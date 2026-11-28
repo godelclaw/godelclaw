@@ -33,7 +33,10 @@
 (= (gateway:cancel $id) (gateway:call "cancel" ((JsonPair "id" $id))))
 (= (gateway:start $id $tool $input-json $seconds)
    (let* (($input (catch (json:parse $input-json))) ($number (lp:python-float $seconds)))
-     (if (or (turn:failed? $input) (case $number (((PythonException $_ $_) True) ($other False))))
+     ; json:parse answers text that is not JSON with a JsonFailureV1 value, not
+     ; an Error: both are input the gateway cannot take.
+     (if (or (case $input (((Error $_ $_) True) ((JsonFailureV1 $_ $_ $_ $_) True) ($parsed False)))
+             (case $number (((PythonException $_ $_) True) ($other False))))
        (gateway:error "invalid-request")
        (gateway:call "submit" ((JsonPair "request" (JsonObject
          ((JsonPair "id" $id) (JsonPair "tool" $tool) (JsonPair "arguments" (JsonArray ()))

@@ -275,6 +275,10 @@
     ("tests/unit/pins_context.metta" "UNIT_PINS_CONTEXT_OK")
     ("tests/unit/action_window.metta" "UNIT_ACTION_WINDOW_OK")
     ("tests/unit/context_caller.metta" "UNIT_CONTEXT_CALLER_OK")
+    ("tests/unit/iter_authoring_receipts.metta" "UNIT_ITER_AUTHORING_RECEIPTS_OK")
+    ("tests/unit/present_continuity.metta" "UNIT_PRESENT_CONTINUITY_OK")
+    ("tests/unit/native_gateway_contract.metta" "UNIT_NATIVE_GATEWAY_CONTRACT_OK")
+    ("tests/unit/json_failure_values.metta" "UNIT_JSON_FAILURE_VALUES_OK")
     ("tests/unit/stream_assembly.metta" "UNIT_STREAM_ASSEMBLY_OK")
     ("tests/unit/usage_history.metta" "UNIT_USAGE_HISTORY_OK"
      (("METTACLAW_INPUT_LEDGER_SOCKET" "{home}/l.sock") ("METTACLAW_LLM_POLICY" "managed")

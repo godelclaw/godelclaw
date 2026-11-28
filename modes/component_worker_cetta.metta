@@ -10,10 +10,14 @@
    (let* (($input (json:parse (fs:read-text $input-path)))
           ($loaded (if (str:ends-with $module ".metta") (collapse (catch (import! &self $module)))
                      ((Error component-worker (Forbidden native-module-required)))))
-          ($answers (if (== $loaded (True))
-                      (if (== $operation "transform") (collapse (catch (eval (component:transform-request $input))))
-                        (collapse (catch (eval (component:run $input)))))
-                      ((Error component-worker (Fault component-import-failed)))))
+          ; Input that is not JSON is refused, never run as a request.
+          ($answers (case $input
+                      (((JsonFailureV1 $_ $_ $_ $_) ((Error component-worker (Fault input-not-json))))
+                       ($request
+                         (if (== $loaded (True))
+                           (if (== $operation "transform") (collapse (catch (eval (component:transform-request $request))))
+                             (collapse (catch (eval (component:run $request)))))
+                           ((Error component-worker (Fault component-import-failed))))))))
           ($result (component-worker:result $answers))
           ($written (sf:replace $output (turn:json $result) 384 True)))
      (if (== $written True) True (system:exit 1))))

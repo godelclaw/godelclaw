@@ -32,7 +32,6 @@ class GatewayInstallationTest(unittest.TestCase):
         (self.runtime / "src").mkdir(parents=True)
         shutil.copytree(ROOT / "src/execution_gateway", self.runtime / "src/execution_gateway",
                         ignore=shutil.ignore_patterns("__pycache__"))
-        shutil.copy2(ROOT / "src/fsops.py", self.runtime / "src/fsops.py")
         shutil.copy2(ROOT / "src/tool_output.py", self.runtime / "src/tool_output.py")
         self.config = self.base / "configuration"
         self.config.mkdir()
@@ -129,7 +128,7 @@ class GatewayInstallationTest(unittest.TestCase):
         original = path.read_bytes()
         with self.assertRaises(ValueError):
             self.plan()
-        (self.runtime / "src/fsops.py").unlink()
+        (self.runtime / "src/execution_gateway/read_tools_cetta.metta").unlink()
         with self.assertRaises(ValueError):
             self.plan()
         self.assertEqual(path.read_bytes(), original)

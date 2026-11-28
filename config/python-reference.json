@@ -589,13 +589,13 @@
    "fate": "delete-with-native-coverage",
    "phase": 5,
    "package": "gateway",
-   "used_by": 2
+   "used_by": 1
   },
   "src/execution_gateway/__main__.py": {
    "fate": "delete-with-native-coverage",
    "phase": 5,
    "package": "gateway",
-   "used_by": 3
+   "used_by": 2
   },
   "src/execution_gateway/cetta_worker.py": {
    "fate": "port-tool",
@@ -609,14 +609,6 @@
    "package": "gateway",
    "used_by": 3
   },
-  "src/execution_gateway/read_tools.py": {
-   "fate": "delete-with-native-coverage",
-   "phase": 4,
-   "package": "gateway",
-   "native": [
-    "src/execution_gateway/read_tools_cetta.metta"
-   ]
-  },
   "src/execution_gateway/server.py": {
    "fate": "delete-with-native-coverage",
    "phase": 5,
@@ -629,22 +621,11 @@
    "package": "gateway",
    "used_by": 2
   },
-  "src/fsops.py": {
-   "fate": "delete-with-native-coverage",
-   "phase": 4,
-   "package": "host-tools",
-   "used_by": 1
-  },
   "src/fuel_modes.py": {
    "fate": "delete-with-native-coverage",
    "phase": 5,
    "package": "process-runtime",
    "used_by": 1
-  },
-  "src/gateway_bridge.py": {
-   "fate": "delete-with-native-coverage",
-   "phase": 4,
-   "package": "gateway"
   },
   "src/helper.py": {
    "fate": "delete-with-native-coverage",
@@ -664,14 +645,6 @@
     "src/ledger_client.metta"
    ],
    "used_by": 10
-  },
-  "src/iter_authoring.py": {
-   "fate": "delete-with-native-coverage",
-   "phase": 4,
-   "package": "host-tools",
-   "native": [
-    "src/iter_authoring_cetta.metta"
-   ]
   },
   "src/jobs.py": {
    "fate": "delete-with-native-coverage",
@@ -1154,7 +1127,7 @@
    "fate": "port-test",
    "phase": 7,
    "sweep": "pass",
-   "support_for": 19
+   "support_for": 18
   },
   "tests/mode_state_cwd_check.py": {
    "fate": "port-tool",
@@ -1668,19 +1641,6 @@
    "sweep": "pass",
    "harness": "tests/effect_receipts_bundle.py"
   },
-  "tests/test_execution_gateway.py": {
-   "fate": "delete-with-native-coverage",
-   "phase": 4,
-   "covers": [
-    "src/execution_gateway/__init__.py",
-    "src/execution_gateway/__main__.py",
-    "src/execution_gateway/cetta_worker.py",
-    "src/execution_gateway/store.py",
-    "src/gateway_bridge.py",
-    "tests/fixtures/gateway_tool.py"
-   ],
-   "sweep": "fail"
-  },
   "tests/test_fuel_cetta.py": {
    "fate": "delete-with-native-coverage",
    "phase": 5,
@@ -1795,14 +1755,6 @@
    ],
    "sweep": "fail",
    "support_for": 17
-  },
-  "tests/test_iter_authoring.py": {
-   "fate": "delete-with-native-coverage",
-   "phase": 4,
-   "covers": [
-    "src/iter_authoring.py"
-   ],
-   "sweep": "pass"
   },
   "tests/test_knowledge_store_cetta.py": {
    "fate": "port-test",
@@ -2128,16 +2080,6 @@
     "tests/oracles/provider_sqlite/llm_policy.py"
    ],
    "sweep": "pass"
-  },
-  "tests/test_present_continuity.py": {
-   "fate": "delete-with-native-coverage",
-   "phase": 4,
-   "covers": [
-    "modes/omega/upstream/src/helper.py",
-    "src/fsops.py",
-    "src/helper.py"
-   ],
-   "sweep": "fail"
   },
   "tests/test_process_supervision.py": {
    "fate": "delete-with-native-coverage",

@@ -84,10 +84,12 @@
      (case (state:ledger "llm-result" ($id))
        ((none (model-receipts:archived-result $id))
         (($state $result $reason $purpose)
+          ; A stored public result that is not JSON is shown as it was stored.
           (let* (($retained (and (== $purpose "turn") (!= $result none)))
-                 ($public (and $retained (str:starts-with $reason "command-output:")))
+                 ($boundary (if (and $retained (str:starts-with $reason "command-output:")) (json:parse $result) JsonNull))
+                 ($public (case $boundary (((JsonObject $_) True) ($other False))))
                  ($full (if (not $retained) ""
-                          (if $public (model-receipts:assistant-text (json:parse $result)) $result))))
+                          (if $public (model-receipts:assistant-text $boundary) $result))))
             (model-receipts:result-page $id $state $purpose $reason
                (if $public "assistant-text" "canonical") $full $retained $offset 2400)))
         ($bad $bad)))))

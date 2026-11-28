@@ -27,8 +27,10 @@
      (let $_ (change-state! &turn-frame (cons-atom ($key $value) $rest)) $value)))
 (= (turn:clear)
    (change-state! &turn-frame ()))
+; A JsonFailureV1 is how json:parse answers text that is not JSON (and how
+; json:stringify answers a value it cannot write): a failure, like an Error.
 (= (turn:failed? $value)
-   (case $value (((Error $_ $_) True) ((ContextPreparationFailed $_) True) ($other False))))
+   (case $value (((Error $_ $_) True) ((ContextPreparationFailed $_) True) ((JsonFailureV1 $_ $_ $_ $_) True) ($other False))))
 (= (turn:text $value)
    ; A callable head remains a value; ($value) would invoke a nullary command.
    (if (== (get-type $value) String) $value (format-args "{}" (cons-atom $value ()))))

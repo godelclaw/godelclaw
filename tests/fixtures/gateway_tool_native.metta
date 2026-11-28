@@ -18,6 +18,7 @@
       ("large-json" (JsonObject ((JsonPair "payload" (gt:repeat (sf:get $value "bytes" 0))))))
       ("large" (progn (system:write stdout (gt:repeat (sf:get $value "bytes" 0))) (system:exit 0)))
       ("invalid-json" (progn (system:write stdout "not JSON") (system:exit 0)))
+      ("identity" (JsonObject ((JsonPair "digest" (str:sha256 (system:getenv-or-default "TEST_AGENT_TOKEN" ""))))))
       ($unknown (system:exit 2)))))
 !(import! &self (library math))
 !(let* (($arg (system:arg 0)) ($mode (str:symbol->string $arg))

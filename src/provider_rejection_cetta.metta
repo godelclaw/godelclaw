@@ -16,7 +16,7 @@
    (case (fs:read-text-result $path 0 "raw")
      ((("ok" $text)
        (case (catch (json:parse $text))
-         (((Error $_ $_) RejectionUnavailableV1) ($value $value))))
+         (((Error $_ $_) RejectionUnavailableV1) ((JsonFailureV1 $_ $_ $_ $_) RejectionUnavailableV1) ($value $value))))
       ($bad RejectionUnavailableV1))))
 (= (rejection:health)
    (let $record (health:read)
@@ -119,6 +119,7 @@
    (let $decoded (catch (json:parse $body))
      (case $decoded
        (((Error $_ $_) ("" "Non-JSON provider rejection"))
+        ((JsonFailureV1 $_ $_ $_ $_) ("" "Non-JSON provider rejection"))
         ((JsonObject $_)
           (let* (($error (sf:get $decoded "error" $decoded))
                  ($code (sf:get $error "code" (sf:get $error "type" "")))
