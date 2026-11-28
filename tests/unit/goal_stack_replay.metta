@@ -1,17 +1,21 @@
 ; The goal stack answers as the Python writer it replaced did, byte for byte.
 ; tests/fixtures/goal_stack_reference.json.gz holds that writer's answers to
 ; every call its own tests and the native comparison suites made: kernel
-; passes and 100-pass tracks, human wakes, goal writes and drops, the goals
-; and affect views, over legacy and duplicate records, flags, budgets, mood
+; passes and 100-pass tracks, human wakes, goal writes and drops, the goals,
+; work-state and affect views, over legacy and duplicate records, flags,
+; budgets, compost logs, whitespace and malformed lines, clipping, mood
 ; traces of every width, byte offsets into growing, shrinking and invalid
 ; logs, non-finite and overflow-sized numbers, invalid UTF-8 and NUL bytes.
 ; For each call it has the goal directory's files before it, its result, and
-; each file's digest after it. Here every call runs on the native writer from
-; the same files, with the same batch remembered as applied; its result and
-; every file it leaves must match. A call that starts from the files the
-; previous call left runs on in that directory. Compost lines begin with the
-; local time, compared as STAMP. Calls under injected faults are not in the
-; record; the native fault cases are in goal_stack.metta.
+; the digest of each of the goal stack's files after it. Here every call runs
+; on the native writer from the same files, with the same batch remembered as
+; applied; its result and every file it leaves must match. A call that starts
+; from the files the previous call left runs on in that directory. Compost
+; lines begin with the local time, compared as STAMP; a work view's first
+; line is its change marker, whose cases are in goal_stack.metta, as are the
+; native fault cases (calls under injected faults are not in the record).
+; Last, numbers round as Python's writer rounded them, at generated binary
+; edges.
 !(import! &self ../native_test_support.metta)
 
 (= (gr:lit $text) (json-stringify (JsonString $text)))
@@ -64,6 +68,7 @@
         ("goal_write" (str:join " " ("(gk:goal-write" (gr:lit (gr:nth $args 0)) (str:concat $goals ")"))))
         ("goal_drop" (str:join " " ("(gk:goal-drop" (gr:lit (gr:nth $args 0)) (gr:lit (gr:nth $args 1)) (str:concat $goals ")"))))
         ("affect_view" (str:join "" ("(gv:affect " $goals ")")))
+        ("work_state_view" (str:join " " ("(gr:unmark (gv:work" $goals (repr (gr:nth $args 0)) (str:concat (repr (gr:nth $args 1)) "))"))))
         ("goals_view" (str:join "" ("(gv:goals " $goals " True)")))))))
 
 ; The guest writes each answer with the digests of the files it left: a
@@ -75,15 +80,35 @@
      "(= (gr:show $x) (case $x (((GkStatus $a $m) $m) ((GoalWake $f $a $m) (str:join \" \" ((repr $f) (repr $a) $m))) ((Error $k $why) (str:concat \"raises \" (if (== (get-type $why) String) $why (repr $why)))) ($other (if (== (get-type $other) String) $other (str:concat \"VALUE \" (repr $other)))))))"
      "!(bind! &gr-stamp (new-state (re:compile \"(?m)^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2} \")))"
      "(= (gr:digest $path $name) (str:byte-slice (if (== $name \"goals_compost.log\") (str:sha256 (re:replace-literal (get-state &gr-stamp) (fs:read-text $path) \"STAMP \")) (case (fs:sha256-file $path) (((fs:hashed-v1 $hex $_) $hex) ($other (repr $other))))) 0 16))"
-     "(= (gr:files $dir) (map-atom (sort-atom (map-atom (filter-atom (fs:entries $dir) $name (fs:is-file (str:join \"/\" ($dir $name)))) $name ($name (gr:digest (str:join \"/\" ($dir $name)) $name)))) $pair (let ($name $hex) $pair (str:join \" \" ($name $hex)))))"
-     "(= (gr:answer $x $dir) (str:join \"\\n\" (cons-atom (gr:show $x) (gr:files $dir))))"
+     "(= (gr:files $dir $names) (map-atom (sort-atom (map-atom (filter-atom (fs:entries $dir) $name (and (fs:is-file (str:join \"/\" ($dir $name))) (gr:member $name $names))) $name ($name (gr:digest (str:join \"/\" ($dir $name)) $name)))) $pair (let ($name $hex) $pair (str:join \" \" ($name $hex)))))"
+     "(= (gr:member $x $items) (if (== $items ()) False (if (== (car-atom $items) $x) True (gr:member $x (cdr-atom $items)))))"
+     "(= (gr:unmark $text) (if (== (get-type $text) String) (if (> (size-atom (str:split \"Active (by last self-reported check\" $text)) 1) (str:join \"\\n\" (cdr-atom (str:split \"\\n\" $text))) $text) $text))"
+     "(= (gr:answer $x $dir $names) (str:join \"\\n\" (cons-atom (gr:show $x) (gr:files $dir $names))))"
      "")))
+; The goal stack's files for a call: its goals file, kernel state and compost
+; log, their temporaries, and its channel log, as a guest literal.
+(= (gr:owned $record)
+   (let* (($goals (gr:get $record "goals")) ($log (gr:get $record "log"))
+          ($names (cons-atom $goals (cons-atom (str:concat $goals ".tmp")
+                    ("goals_kernel.json" "goals_kernel.json.tmp" "goals_compost.log")))))
+     (str:join "" ("(" (str:join " " (map-atom (if (== $log "") $names (cons-atom $log $names)) $name (gr:lit $name))) ")"))))
+; A work view without its change marker, the line before its sections.
+(= (gr:unmark $text)
+   (if (> (size-atom (str:split "Active (by last self-reported check" $text)) 1)
+     (str:join "\n" (cdr-atom (str:split "\n" $text))) $text))
+; A view that refuses (unreadable bytes, a value that is no number) leaves
+; its source unavailable, whatever the refusal says; the writer's refusals
+; are compared word for word.
+(= (gr:view? $op) (or (== $op "goals_view") (or (== $op "affect_view") (== $op "work_state_view"))))
+(= (gr:refusal $op $text)
+   (if (and (gr:view? $op) (str:starts-with $text "raises "))
+     (str:join "\n" (cons-atom "raises" (cdr-atom (str:split "\n" $text)))) $text))
 (= (gr:expected $record)
    (let* (($answer (case (gr:get $record "result")
             ((GrAbsent (str:concat "raises " (gr:nth (gr:items (gr:get $record "raises")) 1)))
              ((JsonArray ($applied $message)) $message)
              ((JsonArray ($fresh $applied $message)) (str:join " " ((repr $fresh) (repr $applied) $message)))
-             ($text $text))))
+             ($text (if (== (gr:get $record "op") "work_state_view") (gr:unmark $text) $text)))))
           ($files (map-atom (sort-atom (map-atom (gr:pairs (gr:get $record "after")) $pair (let (JsonPair $name $hex) $pair ($name $hex))))
                     $pair (let ($name $hex) $pair (str:join " " ($name $hex))))))
      (str:join "\n" (cons-atom $answer $files))))
@@ -99,21 +124,31 @@
         ($restored (map-atom $places $place (let ($i $record $dir) $place
                      (if (== (gr:get $record "continues") True) True (gr:restore $dir (gr:get $record "before"))))))
         ($program (path:join $home "replay.metta"))
+        ($inputs (fs:write (path:join $home "rounding.json") (gr:get $document "rounding_json")))
+        ($calls (map-atom $places $place (let ($i $record $dir) $place
+                  (str:join "" ("!(fs:write " (gr:lit (path:join $home (str:concat "out-" (repr $i))))
+                                " (gr:answer (catch " (gr:call $record $dir) ") " (gr:lit $dir) " " (gr:owned $record) "))\n")))))
+        ($rounding (str:join "" ("!(fs:write " (gr:lit (path:join $home "out-rounding"))
+                     " (str:join \"\\n\" (map-atom (case (json:parse (fs:read-text " (gr:lit (path:join $home "rounding.json"))
+                     ")) (((JsonArray $xs) $xs))) $v (gv:r $v))))\n")))
         ($written (fs:write $program (str:join "" (cons-atom
               (str:join "" ("!(import! &self " (path:join $repo "src/goal_bookkeeping_cetta.metta") ")\n" (gr:guest-definitions)))
-              (map-atom $places $place (let ($i $record $dir) $place
-                (str:join "" ("!(fs:write " (gr:lit (path:join $home (str:concat "out-" (repr $i))))
-                              " (gr:answer " (gr:call $record $dir) " " (gr:lit $dir) "))\n"))))))))
+              (union-atom $calls ($rounding))))))
         ($run (proc:run ((system:executable) "--lang" "petta" "--import-mode" "ancestor-walk" $program) $repo
                         (nt:environment $home) 600000 1048576))
         ($_ (nt:require the-replay-ran (case $run (((proc:exited 0 $_ $_) True) ($refused (let $_ (println! (REPLAY-RUN $refused)) False))))))
         ($wrong (filter-atom (map-atom $places $place (let ($i $record $dir) $place
                    (let* (($answer (fs:read-text (path:join $home (str:concat "out-" (repr $i)))))
-                          ($expected (gr:expected $record)))
-                     ($i (gr:get $record "op") (== $answer $expected) $answer $expected))))
+                          ($expected (gr:expected $record))
+                          ($op (gr:get $record "op")))
+                     ($i $op (== (gr:refusal $op $answer) (gr:refusal $op $expected)) $answer $expected))))
                  $row (let ($_ $_ $same $_ $_) $row (not $same))))
-        ($_ (map-atom $wrong $row (println! (MISMATCH $row)))))
-   (nt:require every-call-answers-and-leaves-the-files-as-the-python-writer-did
-     (and (== $wrong ()) (> (size-atom $places) 800))))
+        ($_ (map-atom $wrong $row (println! (MISMATCH $row))))
+        ($_ (nt:require every-call-answers-and-leaves-the-files-as-the-python-writer-did
+              (and (== $wrong ()) (> (size-atom $places) 1000))))
+        ($rounded (fs:read-text (path:join $home "out-rounding")))
+        ($recorded (str:join "\n" (gr:items (gr:get $document "rounding")))))
+   (nt:require numbers-round-as-the-python-writer-rounded-them-at-binary-edges
+     (and (== $rounded $recorded) (== (size-atom (gr:items (gr:get $document "rounding"))) 460))))
 
 !(println! UNIT_GOAL_STACK_REPLAY_OK)

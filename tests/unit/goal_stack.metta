@@ -236,6 +236,33 @@
               (nt:contains $view "(goal novel Work sti:") (gs:and3 (nt:contains $view "vibes:(日本 care)")
                 (nt:contains $view "note:\"généré 🙂\"") (nt:contains $view "(mood Cn:0.5 ")))))
 
+; The work view's first line marks how long it has stood: nothing at first
+; sight, then unchanged for one turn, two turns, and changed once it differs;
+; another view's marks are its own.
+!(let* (($repo (nt:required-env "TEST_REPOSITORY")) ($home (nt:required-env "HOME"))
+        ($path (gs:stack $home "work-marks" ((gs:free))))
+        ($work (str:join "" ("(gv:work " (gs:lit $path) " 6000 180)")))
+        ($changed (gs:replace (gs:free) "track Zar" "changed note"))
+        (($first $once $twice $wrote $after $other)
+          (gs:run $repo $path ($work $work $work (gs:write $changed $path) $work "(mark:context \"pins-context\" \"x\")"))))
+   (nt:require the-work-view-marks-how-long-it-has-stood
+     (gs:and5 (== $first "(OUT \"") (== $once "(OUT \" (unchanged for 1 turn)")
+              (== $twice "(OUT \" (unchanged for 2 turns)") (== $after "(OUT \" (changed)")
+              (== $other "(OUT \"\")"))))
+
+; Kernel state only Python's JSON accepted (a bare NaN, a lone surrogate) is
+; refused as a whole, never half read: no affect at all, or a refusal that
+; leaves the source unavailable.
+!(let* (($repo (nt:required-env "TEST_REPOSITORY")) ($home (nt:required-env "HOME"))
+        ($nan (gs:stack $home "kernel-nan" ((gs:free))))
+        ($_ (fs:write (gs:file $nan "goals_kernel.json") "{\"mood\":{\"Cn\":0.5,\"C\":NaN,\"Ct\":-0.25}}"))
+        ($surrogate (gs:stack $home "kernel-surrogate" ((gs:free))))
+        ($_ (fs:write (gs:file $surrogate "goals_kernel.json") "{\"mood\":{\"unused\":\"\\ud800\"}}"))
+        (($a) (gs:run $repo $nan ((gs:affect $nan))))
+        (($b) (gs:run $repo $surrogate ((str:join "" ("(catch " (gs:affect $surrogate) ")"))))))
+   (nt:require kernel-state-only-python-read-is-refused-whole
+     (and (== $a "(OUT \"gamma:0.69 (no affect observations yet)\")") (nt:contains $b "(OUT (Error "))))
+
 ; Faults, injected as a directory where the writer needs a file.
 !(let* (($repo (nt:required-env "TEST_REPOSITORY")) ($home (nt:required-env "HOME"))
         ($path (gs:stack $home "first-write" ((gs:free))))

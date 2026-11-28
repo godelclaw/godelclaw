@@ -1,6 +1,6 @@
-; Native body of pins.context_view(): the bounded, newest-first PINNED block
-; that the context bundle shows every turn, WITHOUT its change marker.
-; pins.py stays the behavioural reference and the SWI-PeTTa backend. This file
+; The pins context view: the bounded, newest-first PINNED block that the
+; context bundle shows every turn, WITHOUT its change marker. Its behaviour is
+; the retired Python reader's, held by tests/unit/pins_context.metta. This file
 ; only reads: pin storage, pin/unpin and the full (pins) view are untouched.
 ;
 ; What the oracle's file read means, reproduced here:

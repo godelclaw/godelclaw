@@ -19,7 +19,54 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tests"))
 
 import test_command_dispatch_engine as engine_fixture  # noqa: E402
-from test_pins_context_native import guest_env  # noqa: E402
+
+
+from isolated_env import isolated_environ  # noqa: E402
+PYTHON = pathlib.Path(os.environ.get("PETTA_PY_ENV", sys.prefix))
+
+
+def guest_env(directory, engine="cetta", **overrides):
+    env = isolated_environ(
+        METTACLAW_ENGINE=engine, METTACLAW_ACTIVE_ENGINE=engine,
+        METTACLAW_ENGINE_STATE_PATH=str(directory / "engine"),
+        METTACLAW_HISTORY_PATH=str(directory / "history.metta"),
+        METTACLAW_PINS_PATH=str(directory / "pins.txt"),
+        METTACLAW_TELEGRAM_LOG_PATH=str(directory / "updates.jsonl"),
+        METTACLAW_MEMORY_BACKEND_CONFIG=str(directory / "memory-backend.json"),
+        XDG_STATE_HOME=str(directory / "state"),
+        PYTHONPATH=os.pathsep.join(str(ROOT / name) for name in ("tests", "src", "channels")),
+        TMPDIR=str(directory))
+    # Project-04 direct-boot qualification must never depend on live/default
+    # ledgers, settings, lifecycle/control files, or channel queues.
+    for name, filename in {
+        "METTACLAW_GOALS_PATH": "goals.metta", "METTACLAW_CONTROL_PATH": "control.json",
+        "METTACLAW_CHANNEL_PATH": "channel.metta", "METTACLAW_FUEL_PATH": "fuel",
+        "METTACLAW_LOG_PATH": "runtime.log", "METTACLAW_PUBLIC_WORK_DIR": "public-work",
+        "METTACLAW_STREAM_DIR": "observer", "METTACLAW_ACTIVE_QUERIES_PATH": "queries.json",
+        "METTACLAW_COMMITMENT_STATE_PATH": "commitment.json", "METTACLAW_TASK_PHASE_PATH": "task-phase.json",
+        "METTACLAW_LLM_LEDGER_PATH": "ledger.db", "METTACLAW_STRATEGY_PATH": "strategy.sqlite3",
+        "METTACLAW_LLM_POLICY_PATH": "llm-policy.json", "METTACLAW_MODEL_STATE_PATH": "model",
+        "METTACLAW_COGNITIVE_HEALTH_PATH": "health.json", "METTACLAW_RECYCLE_REQUEST_PATH": "recycle",
+        "METTACLAW_WAKE_REQUEST_PATH": "wake", "METTACLAW_LIFECYCLE_PATH": "lifecycle.json",
+        "METTACLAW_DEPLOYMENT_STATE_PATH": "deployment.json", "METTACLAW_WORKING_SET_PATH": "working.json",
+        "METTACLAW_EFFECT_RECEIPT_PATH": "receipts.jsonl", "METTACLAW_LOOP_MODE_PATH": "loop-mode.json",
+        "METTACLAW_TELEGRAM_OFFSET_PATH": "offset", "METTACLAW_TELEGRAM_OUTBOX_PATH": "outbox.jsonl",
+        "METTACLAW_TELEGRAM_SEQUENCE_PATH": "sequence", "METTACLAW_TELEGRAM_HEALTH_PATH": "telegram-health.json",
+        "METTACLAW_TELEGRAM_ATTACHMENTS_DIR": "attachments", "METTACLAW_ENERGY_PATH": "energy.json",
+    }.items():
+        env[name] = str(directory / filename)
+    env.update(HOME=str(directory / "home"), XDG_CONFIG_HOME=str(directory / "config"),
+               XDG_CACHE_HOME=str(directory / "cache"), METTACLAW_PUBLIC_TOOL_RECEIPTS="0")
+    if PYTHON.is_dir():
+        env.update(PYTHONHOME=str(PYTHON), PYTHONNOUSERSITE="1",
+                   LD_LIBRARY_PATH=str(PYTHON / "lib") + os.pathsep + env.get("LD_LIBRARY_PATH", ""))
+    for name, value in overrides.items():
+        if value is None:
+            env.pop(name, None)
+        else:
+            env[name] = value
+    return env
+
 
 
 def harness():

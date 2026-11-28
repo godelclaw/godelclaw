@@ -22,9 +22,9 @@
      (if (== $computed ()) ()
        (case (car-atom $computed) (((Error $call $why) ()) ($views $views))))))
 
-;; The pins context view: computed natively on CeTTa, left to pins.py's own
-;; loader on SWI-PeTTa. Only exactly (("pins-body" <text>)) is accepted: the
-;; marker-free body, to which context_sources applies the one change marker. A failed
+;; The pins context view, computed natively. Only exactly (("pins-body" <text>))
+;; is accepted: the marker-free body, to which the context bundle's pins source
+;; applies the one change marker. A failed
 ;; read, an unreduced call or any other shape yields no view, so the bundle's
 ;; pins loader answers exactly as it did before; the view is never invented
 ;; as empty. The action views above are unaffected either way.

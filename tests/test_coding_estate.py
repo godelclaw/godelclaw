@@ -498,59 +498,6 @@ class CodingEstateVerbTests(CodingEstateFixture):
             r"\nwork-hold-target launching since \d{4}-\d{2}-\d{2} · pin aaaa1111 \d{4}-\d{2}-\d{2} · resumable\n",
         )
 
-    def test_both_bundle_routes_place_the_coding_sessions_source_after_project_evidence(self):
-        self.make_session("work-bundle-1", status="stopped")
-        self.make_session("work-bundle-2", status="failed", pin=False)
-
-        from test_context_bundle_native import CALLER, HEADER, guest
-        from test_pins_context_native import q
-
-        instructions = self.directory / "instructions.txt"
-        instructions.write_text("Fixture instructions\n", encoding="utf-8")
-        registry = self.directory / "registry.json"
-        registry.write_text('{"schema":1,"projects":[]}', encoding="utf-8")
-        (self.directory / "history.metta").write_text("", encoding="utf-8")
-        (self.directory / "pins.txt").write_text("", encoding="utf-8")
-        settings = {
-            "METTACLAW_PROJECT_ROOT": str(self.directory),
-            "METTACLAW_PROMPT_PATH": str(instructions),
-            "METTACLAW_PROJECT_REGISTRY_PATH": str(registry),
-            "METTACLAW_ITER_PROCESS_DIR": str(self.directory / "transformations"),
-            "METTACLAW_OBSERVED_STRATEGY": "0",
-        }
-        # The guests run with this estate as their working directory.
-        for subdir in ("src", "channels", "tests"):
-            link = self.directory / subdir
-            if not link.exists():
-                link.symlink_to(ROOT / subdir)
-        direct, caller = self.directory / "direct_bundle.txt", self.directory / "caller_bundle.txt"
-        guest(self.directory, HEADER + [
-            "!(import! &self ./src/context_sources_cetta.metta)",
-            "!(py-call (context_bundle_probe.note %s (context-bundle:with-views () \"fixture conversation\")))" % q(direct),
-        ], engine="cetta", runtime_root=self.directory, **settings)
-        guest(self.directory, HEADER + CALLER + [
-            '!(py-call (context_bundle_probe.trigger "idle"))',
-            "!(py-call (context_bundle_probe.note %s (addition-context-sources)))" % q(caller),
-        ], engine="cetta", runtime_root=self.directory, **settings)
-
-        def block(text):
-            for part in text.split("\n\n"):
-                if part.startswith("SOURCE[coding-sessions]"):
-                    return part
-            self.fail(text)
-
-        blocks = []
-        for text in (direct.read_text(encoding="utf-8"), caller.read_text(encoding="utf-8")):
-            stable_group = text.split("\n\n_cache_boundary_\n\n")[0]
-            self.assertLess(stable_group.index("SOURCE[project-evidence]"), stable_group.index("SOURCE[coding-sessions]"))
-            blocks.append(block(text))
-        self.assertEqual(blocks[0], blocks[1])
-        header, body = blocks[0].split("\n", 1)
-        self.assertRegex(header, r"^SOURCE\[coding-sessions\] status=known revision=sha256:[0-9a-f]{64} ")
-        self.assertEqual(body.splitlines()[1:3], [
-            "work-bundle-1 stopped 2026-10-23 · pin aaaa1111 2026-10-22 · resumable",
-            "work-bundle-2 failed 2026-10-23 · unpinned: a resume pins the current runtime"])
-
 
 if __name__ == "__main__":
     unittest.main()

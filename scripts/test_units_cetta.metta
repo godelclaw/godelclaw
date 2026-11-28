@@ -271,6 +271,10 @@
     ("tests/unit/goal_write.metta" "UNIT_GOAL_WRITE_OK")
     ("tests/unit/goal_stack.metta" "UNIT_GOAL_STACK_OK")
     ("tests/unit/goal_stack_replay.metta" "UNIT_GOAL_STACK_REPLAY_OK")
+    ("tests/unit/context_projection.metta" "UNIT_CONTEXT_PROJECTION_OK")
+    ("tests/unit/pins_context.metta" "UNIT_PINS_CONTEXT_OK")
+    ("tests/unit/action_window.metta" "UNIT_ACTION_WINDOW_OK")
+    ("tests/unit/context_caller.metta" "UNIT_CONTEXT_CALLER_OK")
     ("tests/unit/stream_assembly.metta" "UNIT_STREAM_ASSEMBLY_OK")
     ("tests/unit/usage_history.metta" "UNIT_USAGE_HISTORY_OK"
      (("METTACLAW_INPUT_LEDGER_SOCKET" "{home}/l.sock") ("METTACLAW_LLM_POLICY" "managed")

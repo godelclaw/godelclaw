@@ -24,7 +24,6 @@ def setup():
     import effect_receipts
     import public_worklog
     import strategy_host
-    import context_sources
     for name in ('record_command', 'record_suffix', 'capture_public_epoch', 'public_event',
                  'public_text', '_publish_public_event', '_tool_name', '_receipt_id',
                  '_text', '_append', 'view', '_tail_lines'):

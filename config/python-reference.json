@@ -495,12 +495,6 @@
    "phase": 5,
    "used_by": 2
   },
-  "src/active_queries.py": {
-   "fate": "delete-with-native-coverage",
-   "phase": 4,
-   "package": "context-memory",
-   "used_by": 1
-  },
   "src/activity_model_host.py": {
    "fate": "delete-with-native-coverage",
    "phase": 4
@@ -555,12 +549,6 @@
    ],
    "used_by": 2
   },
-  "src/commitment_projection.py": {
-   "fate": "delete-with-native-coverage",
-   "phase": 4,
-   "package": "context-memory",
-   "used_by": 1
-  },
   "src/context_budget.py": {
    "fate": "delete-with-native-coverage",
    "phase": 5,
@@ -568,26 +556,6 @@
    "native": [
     "src/context_budget_cetta.metta"
    ],
-   "used_by": 1
-  },
-  "src/context_source_loaders.py": {
-   "fate": "delete-with-native-coverage",
-   "phase": 4,
-   "package": "context-memory"
-  },
-  "src/context_sources.py": {
-   "fate": "delete-with-native-coverage",
-   "phase": 4,
-   "package": "context-memory",
-   "native": [
-    "src/context_sources_cetta.metta"
-   ],
-   "used_by": 1
-  },
-  "src/development_state.py": {
-   "fate": "delete-with-native-coverage",
-   "phase": 4,
-   "package": "context-memory",
    "used_by": 1
   },
   "src/durable_telegram.py": {
@@ -605,7 +573,7 @@
     "src/effect_receipts_cetta.metta",
     "src/effect_receipts_native.metta"
    ],
-   "used_by": 3
+   "used_by": 2
   },
   "src/engine_modes.py": {
    "fate": "delete-with-native-coverage",
@@ -615,7 +583,7 @@
     "src/engine_modes.metta",
     "src/engine_modes_cetta.metta"
    ],
-   "used_by": 5
+   "used_by": 4
   },
   "src/execution_gateway/__init__.py": {
    "fate": "delete-with-native-coverage",
@@ -678,17 +646,6 @@
    "phase": 4,
    "package": "gateway"
   },
-  "src/goal_views_boundary.py": {
-   "fate": "delete-with-native-coverage",
-   "phase": 4,
-   "package": "context-memory"
-  },
-  "src/goals.py": {
-   "fate": "delete-with-native-coverage",
-   "phase": 4,
-   "package": "context-memory",
-   "used_by": 1
-  },
   "src/helper.py": {
    "fate": "delete-with-native-coverage",
    "phase": 5,
@@ -696,7 +653,7 @@
    "native": [
     "src/goal_views_cetta.metta"
    ],
-   "used_by": 7
+   "used_by": 4
   },
   "src/input_ack.py": {
    "fate": "delete-with-native-coverage",
@@ -714,8 +671,7 @@
    "package": "host-tools",
    "native": [
     "src/iter_authoring_cetta.metta"
-   ],
-   "used_by": 1
+   ]
   },
   "src/jobs.py": {
    "fate": "delete-with-native-coverage",
@@ -803,33 +759,11 @@
    "package": "input-effects",
    "used_by": 4
   },
-  "src/pins.py": {
-   "fate": "delete-with-native-coverage",
-   "phase": 4,
-   "package": "context-memory",
-   "native": [
-    "src/pins_context_cetta.metta",
-    "src/turn_additions.metta"
-   ],
-   "used_by": 1
-  },
   "src/process_supervision.py": {
    "fate": "delete-with-native-coverage",
    "phase": 5,
    "package": "process-runtime",
    "used_by": 3
-  },
-  "src/project_capabilities.py": {
-   "fate": "delete-with-native-coverage",
-   "phase": 4,
-   "package": "context-memory",
-   "used_by": 1
-  },
-  "src/project_evidence.py": {
-   "fate": "delete-with-native-coverage",
-   "phase": 4,
-   "package": "context-memory",
-   "used_by": 1
   },
   "src/provider_protocol.py": {
    "fate": "delete-with-native-coverage",
@@ -887,7 +821,7 @@
    "fate": "delete-with-native-coverage",
    "phase": 5,
    "package": "input-effects",
-   "used_by": 8
+   "used_by": 5
   },
   "src/stream_lifecycle.py": {
    "fate": "delete-with-native-coverage",
@@ -920,12 +854,6 @@
    ],
    "used_by": 1
   },
-  "src/task_phase.py": {
-   "fate": "delete-with-native-coverage",
-   "phase": 4,
-   "package": "context-memory",
-   "used_by": 1
-  },
   "src/terminal_client.py": {
    "fate": "delete-with-native-coverage",
    "phase": 7,
@@ -952,17 +880,6 @@
    "phase": 5,
    "package": "host-tools",
    "used_by": 3
-  },
-  "tests/action_window_probe.py": {
-   "fate": "delete-with-native-coverage",
-   "phase": 4,
-   "covers": [
-    "modes/omega/upstream/src/helper.py",
-    "src/context_sources.py",
-    "src/helper.py"
-   ],
-   "sweep": "pass",
-   "support_for": 1
   },
   "tests/bridge_text.py": {
    "fate": "port-test",
@@ -1026,42 +943,6 @@
    "sweep": "pass",
    "support_for": 1
   },
-  "tests/context_bundle_bench.py": {
-   "fate": "delete-with-native-coverage",
-   "phase": 4,
-   "covers": [
-    "channels/telegram.py",
-    "modes/omega/upstream/src/helper.py",
-    "scripts/render_channel_config.py",
-    "src/context_source_loaders.py",
-    "src/context_sources.py",
-    "src/effect_receipts.py",
-    "src/helper.py",
-    "src/pins.py",
-    "src/project_capabilities.py",
-    "src/project_evidence.py",
-    "src/strategy_host.py"
-   ],
-   "sweep": "fail"
-  },
-  "tests/context_bundle_probe.py": {
-   "fate": "delete-with-native-coverage",
-   "phase": 4,
-   "covers": [
-    "src/context_source_loaders.py",
-    "src/context_sources.py",
-    "src/effect_receipts.py",
-    "src/strategy_host.py"
-   ],
-   "sweep": "pass",
-   "support_for": 1
-  },
-  "tests/context_bundle_transcripts.py": {
-   "fate": "port-test",
-   "phase": 4,
-   "sweep": "fail",
-   "support_for": 3
-  },
   "tests/effect_receipts_bundle.py": {
    "fate": "port-test",
    "phase": 5,
@@ -1072,7 +953,6 @@
    "fate": "delete-with-native-coverage",
    "phase": 5,
    "covers": [
-    "src/context_sources.py",
     "src/effect_receipts.py",
     "src/lifecycle.py",
     "src/public_worklog.py",
@@ -1243,106 +1123,6 @@
    "phase": 5,
    "used_by": 1
   },
-  "tests/goal_views_bench.py": {
-   "fate": "delete-with-native-coverage",
-   "phase": 4,
-   "covers": [
-    "channels/telegram.py",
-    "modes/omega/upstream/src/helper.py",
-    "scripts/render_channel_config.py",
-    "src/active_queries.py",
-    "src/commitment_projection.py",
-    "src/context_source_loaders.py",
-    "src/context_sources.py",
-    "src/development_state.py",
-    "src/effect_receipts.py",
-    "src/engine_modes.py",
-    "src/goal_views_boundary.py",
-    "src/goals.py",
-    "src/helper.py",
-    "src/iter_authoring.py",
-    "src/pins.py",
-    "src/project_capabilities.py",
-    "src/project_evidence.py",
-    "src/strategy_host.py",
-    "src/task_phase.py"
-   ],
-   "sweep": "fail"
-  },
-  "tests/goal_views_bench_probe.py": {
-   "fate": "delete-with-native-coverage",
-   "phase": 4,
-   "covers": [
-    "modes/omega/upstream/src/helper.py",
-    "src/active_queries.py",
-    "src/commitment_projection.py",
-    "src/context_source_loaders.py",
-    "src/context_sources.py",
-    "src/development_state.py",
-    "src/effect_receipts.py",
-    "src/engine_modes.py",
-    "src/goal_views_boundary.py",
-    "src/goals.py",
-    "src/helper.py",
-    "src/iter_authoring.py",
-    "src/project_capabilities.py",
-    "src/project_evidence.py",
-    "src/strategy_host.py",
-    "src/task_phase.py"
-   ],
-   "sweep": "pass",
-   "support_for": 1
-  },
-  "tests/goal_views_private_check.py": {
-   "fate": "delete-with-native-coverage",
-   "phase": 4,
-   "covers": [
-    "channels/telegram.py",
-    "modes/omega/upstream/src/helper.py",
-    "scripts/render_channel_config.py",
-    "src/active_queries.py",
-    "src/commitment_projection.py",
-    "src/context_source_loaders.py",
-    "src/context_sources.py",
-    "src/development_state.py",
-    "src/effect_receipts.py",
-    "src/engine_modes.py",
-    "src/goal_views_boundary.py",
-    "src/goals.py",
-    "src/helper.py",
-    "src/iter_authoring.py",
-    "src/pins.py",
-    "src/project_capabilities.py",
-    "src/project_evidence.py",
-    "src/strategy_host.py",
-    "src/task_phase.py"
-   ],
-   "sweep": "fail"
-  },
-  "tests/goal_views_probe.py": {
-   "fate": "delete-with-native-coverage",
-   "phase": 4,
-   "covers": [
-    "modes/omega/upstream/src/helper.py",
-    "src/active_queries.py",
-    "src/commitment_projection.py",
-    "src/context_source_loaders.py",
-    "src/context_sources.py",
-    "src/development_state.py",
-    "src/effect_receipts.py",
-    "src/engine_modes.py",
-    "src/goal_views_boundary.py",
-    "src/goals.py",
-    "src/helper.py",
-    "src/iter_authoring.py",
-    "src/project_capabilities.py",
-    "src/project_evidence.py",
-    "src/strategy_host.py",
-    "src/task_phase.py"
-   ],
-   "sweep": "pass",
-   "support_for": 3
-  },
   "tests/help_arity_baseline.py": {
    "fate": "delete-with-native-coverage",
    "phase": 5,
@@ -1374,7 +1154,7 @@
    "fate": "port-test",
    "phase": 7,
    "sweep": "pass",
-   "support_for": 25
+   "support_for": 19
   },
   "tests/mode_state_cwd_check.py": {
    "fate": "port-tool",
@@ -1457,30 +1237,6 @@
     "src/native_lifetime_cetta.metta"
    ]
   },
-  "tests/pins_context_bench.py": {
-   "fate": "delete-with-native-coverage",
-   "phase": 4,
-   "covers": [
-    "modes/omega/upstream/src/helper.py",
-    "scripts/render_channel_config.py",
-    "src/context_sources.py",
-    "src/helper.py",
-    "src/pins.py"
-   ],
-   "sweep": "fail"
-  },
-  "tests/pins_context_probe.py": {
-   "fate": "delete-with-native-coverage",
-   "phase": 4,
-   "covers": [
-    "modes/omega/upstream/src/helper.py",
-    "src/context_sources.py",
-    "src/helper.py",
-    "src/pins.py"
-   ],
-   "sweep": "pass",
-   "support_for": 2
-  },
   "tests/provider_policy_reference.py": {
    "fate": "port-test",
    "phase": 5,
@@ -1493,21 +1249,7 @@
    "covers": [
     "src/effect_receipts.py"
    ],
-   "sweep": "pass",
-   "support_for": 5
-  },
-  "tests/run_context_bundle_checks.py": {
-   "fate": "delete-with-native-coverage",
-   "phase": 5,
-   "sweep": "fail",
-   "runs": [
-    "tests/test_action_window_native.py",
-    "tests/test_context_bundle_native.py",
-    "tests/test_context_sources.py",
-    "tests/test_pins_context_native.py",
-    "tests/test_undelivered_prose.py"
-   ],
-   "support_for": 2
+   "sweep": "pass"
   },
   "tests/run_effect_receipts_checks.py": {
    "fate": "delete-with-native-coverage",
@@ -1517,34 +1259,6 @@
     "src/public_worklog.py"
    ],
    "sweep": "fail"
-  },
-  "tests/run_goal_views_checks.py": {
-   "fate": "delete-with-native-coverage",
-   "phase": 4,
-   "sweep": "fail",
-   "runs": [
-    "tests/test_action_window_native.py",
-    "tests/test_context_bundle_native.py",
-    "tests/test_context_sources.py",
-    "tests/test_goal_views_native.py",
-    "tests/test_pins_context_native.py",
-    "tests/test_small_views_cold_bench.py",
-    "tests/test_small_views_native.py",
-    "tests/test_work_state.py"
-   ]
-  },
-  "tests/run_small_views_checks.py": {
-   "fate": "delete-with-native-coverage",
-   "phase": 4,
-   "sweep": "fail",
-   "runs": [
-    "tests/test_action_window_native.py",
-    "tests/test_context_bundle_native.py",
-    "tests/test_context_sources.py",
-    "tests/test_pins_context_native.py",
-    "tests/test_small_views_cold_bench.py",
-    "tests/test_small_views_native.py"
-   ]
   },
   "tests/run_with_ledger_server.py": {
    "fate": "port-test",
@@ -1561,96 +1275,6 @@
    "fate": "port-test",
    "phase": 2,
    "sweep": "pass"
-  },
-  "tests/small_views_bench.py": {
-   "fate": "delete-with-native-coverage",
-   "phase": 4,
-   "covers": [
-    "channels/telegram.py",
-    "modes/omega/upstream/src/helper.py",
-    "scripts/render_channel_config.py",
-    "src/active_queries.py",
-    "src/commitment_projection.py",
-    "src/context_source_loaders.py",
-    "src/context_sources.py",
-    "src/development_state.py",
-    "src/effect_receipts.py",
-    "src/engine_modes.py",
-    "src/helper.py",
-    "src/iter_authoring.py",
-    "src/pins.py",
-    "src/project_capabilities.py",
-    "src/project_evidence.py",
-    "src/strategy_host.py",
-    "src/task_phase.py"
-   ],
-   "sweep": "fail",
-   "support_for": 1
-  },
-  "tests/small_views_cold_bench.py": {
-   "fate": "delete-with-native-coverage",
-   "phase": 4,
-   "covers": [
-    "channels/telegram.py",
-    "modes/omega/upstream/src/helper.py",
-    "scripts/render_channel_config.py",
-    "src/active_queries.py",
-    "src/commitment_projection.py",
-    "src/context_source_loaders.py",
-    "src/context_sources.py",
-    "src/development_state.py",
-    "src/effect_receipts.py",
-    "src/engine_modes.py",
-    "src/helper.py",
-    "src/iter_authoring.py",
-    "src/pins.py",
-    "src/project_capabilities.py",
-    "src/project_evidence.py",
-    "src/strategy_host.py",
-    "src/task_phase.py"
-   ],
-   "sweep": "fail",
-   "support_for": 1
-  },
-  "tests/small_views_cold_probe.py": {
-   "fate": "delete-with-native-coverage",
-   "phase": 4,
-   "covers": [
-    "src/active_queries.py",
-    "src/commitment_projection.py",
-    "src/context_source_loaders.py",
-    "src/context_sources.py",
-    "src/development_state.py",
-    "src/effect_receipts.py",
-    "src/engine_modes.py",
-    "src/iter_authoring.py",
-    "src/project_capabilities.py",
-    "src/project_evidence.py",
-    "src/strategy_host.py",
-    "src/task_phase.py"
-   ],
-   "sweep": "pass",
-   "support_for": 4
-  },
-  "tests/small_views_probe.py": {
-   "fate": "delete-with-native-coverage",
-   "phase": 4,
-   "covers": [
-    "src/active_queries.py",
-    "src/commitment_projection.py",
-    "src/context_source_loaders.py",
-    "src/context_sources.py",
-    "src/development_state.py",
-    "src/effect_receipts.py",
-    "src/engine_modes.py",
-    "src/iter_authoring.py",
-    "src/project_capabilities.py",
-    "src/project_evidence.py",
-    "src/strategy_host.py",
-    "src/task_phase.py"
-   ],
-   "sweep": "pass",
-   "support_for": 6
   },
   "tests/soak_durable_telegram.py": {
    "fate": "delete-with-native-coverage",
@@ -1677,18 +1301,7 @@
     "modes/omega/upstream/src/helper.py",
     "src/helper.py"
    ],
-   "sweep": "pass",
-   "support_for": 1
-  },
-  "tests/test_action_window_native.py": {
-   "fate": "delete-with-native-coverage",
-   "phase": 4,
-   "covers": [
-    "modes/omega/upstream/src/helper.py",
-    "src/context_sources.py",
-    "src/helper.py"
-   ],
-   "sweep": "fail"
+   "sweep": "pass"
   },
   "tests/test_activity_batch.py": {
    "fate": "delete-with-native-coverage",
@@ -1824,27 +1437,15 @@
    "sweep": "fail"
   },
   "tests/test_coding_estate.py": {
-   "fate": "delete-with-native-coverage",
-   "phase": 4,
+   "fate": "port-test",
+   "phase": 5,
    "covers": [
-    "channels/telegram.py",
-    "modes/omega/upstream/src/helper.py",
-    "scripts/render_channel_config.py",
-    "src/context_source_loaders.py",
-    "src/context_sources.py",
     "src/durable_telegram.py",
-    "src/effect_receipts.py",
     "src/execution_gateway/cetta_worker.py",
-    "src/helper.py",
     "src/input_ack.py",
-    "src/observed_strategy.py",
-    "src/pins.py",
-    "src/project_capabilities.py",
-    "src/project_evidence.py",
-    "src/strategy_host.py"
+    "src/observed_strategy.py"
    ],
-   "sweep": "fail",
-   "support_for": 1
+   "sweep": "fail"
   },
   "tests/test_coding_estate_io_native.py": {
    "fate": "port-test",
@@ -1988,25 +1589,6 @@
    ],
    "sweep": "pass"
   },
-  "tests/test_context_bundle_native.py": {
-   "fate": "delete-with-native-coverage",
-   "phase": 4,
-   "covers": [
-    "channels/telegram.py",
-    "modes/omega/upstream/src/helper.py",
-    "scripts/render_channel_config.py",
-    "src/context_source_loaders.py",
-    "src/context_sources.py",
-    "src/effect_receipts.py",
-    "src/helper.py",
-    "src/pins.py",
-    "src/project_capabilities.py",
-    "src/project_evidence.py",
-    "src/strategy_host.py"
-   ],
-   "sweep": "fail",
-   "support_for": 7
-  },
   "tests/test_context_compaction.py": {
    "fate": "delete-with-native-coverage",
    "phase": 4,
@@ -2045,24 +1627,6 @@
     "tests/oracles/provider_sqlite/llm_policy.py"
    ],
    "sweep": "fail"
-  },
-  "tests/test_context_scope.py": {
-   "fate": "delete-with-native-coverage",
-   "phase": 4,
-   "covers": [
-    "src/context_sources.py"
-   ],
-   "sweep": "pass"
-  },
-  "tests/test_context_sources.py": {
-   "fate": "delete-with-native-coverage",
-   "phase": 4,
-   "covers": [
-    "src/context_sources.py",
-    "src/development_state.py",
-    "src/effect_receipts.py"
-   ],
-   "sweep": "pass"
   },
   "tests/test_durable_journal_migration.py": {
    "fate": "port-test",
@@ -2162,33 +1726,6 @@
    ],
    "sweep": "pass",
    "support_for": 1
-  },
-  "tests/test_goal_views_native.py": {
-   "fate": "delete-with-native-coverage",
-   "phase": 4,
-   "covers": [
-    "channels/telegram.py",
-    "modes/omega/upstream/src/helper.py",
-    "scripts/render_channel_config.py",
-    "src/active_queries.py",
-    "src/commitment_projection.py",
-    "src/context_source_loaders.py",
-    "src/context_sources.py",
-    "src/development_state.py",
-    "src/effect_receipts.py",
-    "src/engine_modes.py",
-    "src/goal_views_boundary.py",
-    "src/goals.py",
-    "src/helper.py",
-    "src/iter_authoring.py",
-    "src/pins.py",
-    "src/project_capabilities.py",
-    "src/project_evidence.py",
-    "src/strategy_host.py",
-    "src/task_phase.py"
-   ],
-   "sweep": "fail",
-   "support_for": 2
   },
   "tests/test_handover_ids.py": {
    "fate": "delete-with-native-coverage",
@@ -2592,19 +2129,6 @@
    ],
    "sweep": "pass"
   },
-  "tests/test_pins_context_native.py": {
-   "fate": "delete-with-native-coverage",
-   "phase": 4,
-   "covers": [
-    "modes/omega/upstream/src/helper.py",
-    "scripts/render_channel_config.py",
-    "src/context_sources.py",
-    "src/helper.py",
-    "src/pins.py"
-   ],
-   "sweep": "fail",
-   "support_for": 4
-  },
   "tests/test_present_continuity.py": {
    "fate": "delete-with-native-coverage",
    "phase": 4,
@@ -2736,15 +2260,8 @@
    "sweep": "fail"
   },
   "tests/test_public_work_dispatch.py": {
-   "fate": "delete-with-native-coverage",
-   "phase": 4,
-   "covers": [
-    "modes/omega/upstream/src/helper.py",
-    "scripts/render_channel_config.py",
-    "src/context_sources.py",
-    "src/helper.py",
-    "src/pins.py"
-   ],
+   "fate": "port-test",
+   "phase": 2,
    "sweep": "pass"
   },
   "tests/test_public_work_projector.py": {
@@ -2973,50 +2490,6 @@
     "src/skills_help.py"
    ],
    "sweep": "fail"
-  },
-  "tests/test_small_views_cold_bench.py": {
-   "fate": "delete-with-native-coverage",
-   "phase": 4,
-   "covers": [
-    "src/active_queries.py",
-    "src/commitment_projection.py",
-    "src/context_source_loaders.py",
-    "src/context_sources.py",
-    "src/development_state.py",
-    "src/effect_receipts.py",
-    "src/engine_modes.py",
-    "src/iter_authoring.py",
-    "src/project_capabilities.py",
-    "src/project_evidence.py",
-    "src/strategy_host.py",
-    "src/task_phase.py"
-   ],
-   "sweep": "pass"
-  },
-  "tests/test_small_views_native.py": {
-   "fate": "delete-with-native-coverage",
-   "phase": 4,
-   "covers": [
-    "channels/telegram.py",
-    "modes/omega/upstream/src/helper.py",
-    "scripts/render_channel_config.py",
-    "src/active_queries.py",
-    "src/commitment_projection.py",
-    "src/context_source_loaders.py",
-    "src/context_sources.py",
-    "src/development_state.py",
-    "src/effect_receipts.py",
-    "src/engine_modes.py",
-    "src/helper.py",
-    "src/iter_authoring.py",
-    "src/pins.py",
-    "src/project_capabilities.py",
-    "src/project_evidence.py",
-    "src/strategy_host.py",
-    "src/task_phase.py"
-   ],
-   "sweep": "fail",
-   "support_for": 4
   },
   "tests/test_stimulus_frontier.py": {
    "fate": "delete-with-native-coverage",
@@ -3319,16 +2792,6 @@
     "scripts/build_runtime_release.py",
     "scripts/sync_instances.py",
     "scripts/update_instances.py"
-   ],
-   "sweep": "pass"
-  },
-  "tests/test_work_state.py": {
-   "fate": "delete-with-native-coverage",
-   "phase": 4,
-   "covers": [
-    "modes/omega/upstream/src/helper.py",
-    "src/goals.py",
-    "src/helper.py"
    ],
    "sweep": "pass"
   },
