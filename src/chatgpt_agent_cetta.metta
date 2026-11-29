@@ -116,14 +116,18 @@
               ($deadline (chatgpt-policy "model-list-deadline-ms")) ($cap (chatgpt-policy "response-bytes"))
               ($pending (io:try-submit (http:request "GET" $url ((http:credential $alias)) "" $deadline $cap))))
          (chatgpt:models-submitted $pending)))
+; A failed reply keeps its own reason: an HTTP refusal is not an invalid list.
 (= (chatgpt:models-submitted $pending)
    (case $pending
      (((io:pending $id)
-       (let* (($reply (chatgpt:wait-http $id)) ($models (llm:v1:get $reply "models")))
-         (case $models
-           (((JsonArray $items) (ChatGPTModelList $items))
-            ($other (ChatGPTUnavailable model-list-invalid))))))
-      ($other (ChatGPTUnavailable model-list-submit-error)))))
+       (let $reply (chatgpt:wait-http $id)
+         (case $reply
+           (((ChatGPTUnavailable $why) $reply)
+            ($listed (let $models (llm:v1:get $listed "models")
+                       (case $models
+                         (((JsonArray $items) (ChatGPTModelList $items))
+                          ($shape (ChatGPTUnavailable model-list-invalid))))))))))
+      ($refused (ChatGPTUnavailable model-list-submit-error)))))
 
 ; The list reports each model's default window and the largest it accepts.
 ; Requests may fill the largest, as Codex does when configured to.

@@ -318,6 +318,8 @@
      (("METTACLAW_PROVIDER_OBSERVATION_PATH" "{home}/state/provider-observations.json")
       ("ANTHROPIC_API_KEY" "unit-anthropic") ("KIMI_API_KEY" "kimi-fixture")
       ("KIMI_BASE_URL" "https://kimi.example.invalid/v1")))
+    ("tests/unit/chatgpt_subscription.metta" "UNIT_CHATGPT_SUBSCRIPTION_OK"
+     (("NATIVE_TEST_HTTP_FIXTURE" "{run}/native-http-peer")))
     ("tests/unit/notice_cleanup.metta" "UNIT_NOTICE_CLEANUP_OK"
      (("METTACLAW_INPUT_LEDGER_SOCKET" "{home}/l.sock")))
     ("tests/unit/observed_strategy.metta" "UNIT_OBSERVED_STRATEGY_OK"

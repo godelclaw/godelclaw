@@ -1343,23 +1343,6 @@
    ],
    "sweep": "fail"
   },
-  "tests/test_chatgpt_agent_native.py": {
-   "fate": "delete-with-native-coverage",
-   "phase": 4,
-   "covers": [
-    "src/durable_telegram.py",
-    "src/execution_gateway/cetta_worker.py",
-    "src/input_ack.py",
-    "src/llm_policy.py",
-    "src/native_lifetime.py",
-    "src/native_llm_host.py",
-    "src/observed_strategy.py",
-    "src/provider_protocol.py",
-    "src/strategy_host.py",
-    "tests/oracles/provider_sqlite/llm_policy.py"
-   ],
-   "sweep": "pass"
-  },
   "tests/test_coding_authority.py": {
    "fate": "delete-with-native-coverage",
    "phase": 4,
@@ -1709,24 +1692,6 @@
     "scripts/test_native.py"
    ],
    "sweep": "pass"
-  },
-  "tests/test_native_llm_boundary.py": {
-   "fate": "delete-with-native-coverage",
-   "phase": 4,
-   "covers": [
-    "src/durable_telegram.py",
-    "src/execution_gateway/cetta_worker.py",
-    "src/input_ack.py",
-    "src/llm_policy.py",
-    "src/native_lifetime.py",
-    "src/native_llm_host.py",
-    "src/observed_strategy.py",
-    "src/provider_protocol.py",
-    "src/strategy_host.py",
-    "tests/oracles/provider_sqlite/llm_policy.py"
-   ],
-   "sweep": "fail",
-   "support_for": 1
   },
   "tests/test_notice_cleanup_native.py": {
    "fate": "port-test",
