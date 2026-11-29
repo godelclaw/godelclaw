@@ -147,6 +147,10 @@
     ("tests/unit/input_ledger_replay.metta" "UNIT_INPUT_LEDGER_REPLAY_OK"
      (("METTACLAW_INPUT_LEDGER_SOCKET" "{home}/l.sock")))
     ("tests/unit/input_ledger_verbs.metta" "UNIT_INPUT_LEDGER_VERBS_OK")
+    ("tests/unit/effect_receipt_replay.metta" "UNIT_EFFECT_RECEIPT_REPLAY_OK")
+    ("tests/unit/receipt_dispatch.metta" "UNIT_RECEIPT_DISPATCH_OK")
+    ("tests/unit/receipt_writers.metta" "UNIT_RECEIPT_WRITERS_OK")
+    ("tests/unit/long_cwd.metta" "UNIT_LONG_CWD_OK")
     ("tests/unit/input_ledger_requests.metta" "UNIT_INPUT_LEDGER_REQUESTS_OK"
      (("METTACLAW_INPUT_LEDGER_SOCKET" "{home}/l.sock") ("METTACLAW_STRATEGY_PATH" "{home}/state")
       ("METTACLAW_ENGINE_STATE_PATH" "{home}/engine") ("METTACLAW_OBSERVED_STRATEGY" "1")))

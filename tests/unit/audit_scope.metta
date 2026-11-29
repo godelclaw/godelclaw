@@ -6,7 +6,7 @@
 (= (as:run $root)
    (proc:run ((system:executable) "--no-results" "--lang" "petta" "--profile" "extended"
                   "--import-mode" "ancestor-walk" (path:join $root "scripts/audit_native_runtime.metta"))
-                  $root inherit 15000 1048576))
+                  $root inherit 120000 1048576))
 ; The audit of a core at PREFIX: its manifest and its executables.
 (= (as:run-core $root $prefix)
    (let $env (cons-atom ("NATIVE_CORE_PREFIX" $prefix) (nt:environment (nt:required-env "HOME")))

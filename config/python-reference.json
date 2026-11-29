@@ -836,175 +836,6 @@
    "sweep": "pass",
    "support_for": 1
   },
-  "tests/effect_receipts_bundle.py": {
-   "fate": "port-test",
-   "phase": 5,
-   "sweep": "pass",
-   "support_for": 4
-  },
-  "tests/effect_receipts_caller_probe.py": {
-   "fate": "delete-with-native-coverage",
-   "phase": 5,
-   "covers": [
-    "src/effect_receipts.py",
-    "src/lifecycle.py",
-    "src/public_worklog.py",
-    "src/strategy_host.py"
-   ],
-   "sweep": "pass",
-   "support_for": 5
-  },
-  "tests/effect_receipts_callers_check.py": {
-   "fate": "delete-with-native-coverage",
-   "phase": 5,
-   "covers": [
-    "src/effect_receipts.py"
-   ],
-   "sweep": "fail",
-   "support_for": 3
-  },
-  "tests/effect_receipts_capability_checkpoint.py": {
-   "fate": "port-test",
-   "phase": 5,
-   "sweep": "fail",
-   "support_for": 3
-  },
-  "tests/effect_receipts_edges_check.py": {
-   "fate": "delete-with-native-coverage",
-   "phase": 5,
-   "covers": [
-    "src/effect_receipts.py",
-    "src/public_worklog.py"
-   ],
-   "sweep": "fail"
-  },
-  "tests/effect_receipts_emission_checkpoint.py": {
-   "fate": "delete-with-native-coverage",
-   "phase": 5,
-   "covers": [
-    "src/public_worklog.py"
-   ],
-   "sweep": "fail"
-  },
-  "tests/effect_receipts_fault_oracle.py": {
-   "fate": "delete-with-native-coverage",
-   "phase": 5,
-   "covers": [
-    "src/effect_receipts.py",
-    "src/public_worklog.py"
-   ],
-   "sweep": "fail",
-   "support_for": 1
-  },
-  "tests/effect_receipts_faults_check.py": {
-   "fate": "delete-with-native-coverage",
-   "phase": 5,
-   "covers": [
-    "src/effect_receipts.py"
-   ],
-   "sweep": "fail"
-  },
-  "tests/effect_receipts_io_check.py": {
-   "fate": "delete-with-native-coverage",
-   "phase": 5,
-   "covers": [
-    "src/public_worklog.py"
-   ],
-   "sweep": "fail"
-  },
-  "tests/effect_receipts_lean_check.py": {
-   "fate": "port-tool",
-   "phase": 5,
-   "sweep": "fail"
-  },
-  "tests/effect_receipts_mixed_check.py": {
-   "fate": "delete-with-native-coverage",
-   "phase": 5,
-   "covers": [
-    "src/effect_receipts.py",
-    "src/model_commentary.py"
-   ],
-   "sweep": "fail"
-  },
-  "tests/effect_receipts_native_check.py": {
-   "fate": "delete-with-native-coverage",
-   "phase": 5,
-   "covers": [
-    "src/effect_receipts.py"
-   ],
-   "sweep": "fail",
-   "support_for": 5
-  },
-  "tests/effect_receipts_outcomes_check.py": {
-   "fate": "delete-with-native-coverage",
-   "phase": 5,
-   "covers": [
-    "src/effect_receipts.py",
-    "src/public_worklog.py"
-   ],
-   "sweep": "fail"
-  },
-  "tests/effect_receipts_primitives2.py": {
-   "fate": "port-test",
-   "phase": 5,
-   "sweep": "fail",
-   "support_for": 5
-  },
-  "tests/effect_receipts_probe.py": {
-   "fate": "port-test",
-   "phase": 5,
-   "sweep": "pass",
-   "support_for": 1
-  },
-  "tests/effect_receipts_profile.py": {
-   "fate": "delete-with-native-coverage",
-   "phase": 5,
-   "covers": [
-    "src/effect_receipts.py"
-   ],
-   "sweep": "fail"
-  },
-  "tests/effect_receipts_publication_capabilities.py": {
-   "fate": "delete-with-native-coverage",
-   "phase": 5,
-   "covers": [
-    "src/effect_receipts.py"
-   ],
-   "sweep": "fail"
-  },
-  "tests/effect_receipts_support.py": {
-   "fate": "port-test",
-   "phase": 5,
-   "sweep": "pass",
-   "support_for": 18
-  },
-  "tests/effect_receipts_values_check.py": {
-   "fate": "delete-with-native-coverage",
-   "phase": 5,
-   "covers": [
-    "src/public_worklog.py"
-   ],
-   "sweep": "fail",
-   "support_for": 1
-  },
-  "tests/effect_receipts_worklog_check.py": {
-   "fate": "delete-with-native-coverage",
-   "phase": 5,
-   "covers": [
-    "src/public_worklog.py"
-   ],
-   "sweep": "fail"
-  },
-  "tests/effect_receipts_writer_process.py": {
-   "fate": "delete-with-native-coverage",
-   "phase": 5,
-   "covers": [
-    "src/effect_receipts.py",
-    "src/public_worklog.py"
-   ],
-   "sweep": "fail",
-   "support_for": 1
-  },
   "tests/fixtures/gateway_tool.py": {
    "fate": "delete-with-native-coverage",
    "phase": 5,
@@ -1043,22 +874,6 @@
    "sweep": "pass",
    "support_for": 17
   },
-  "tests/mode_state_cwd_check.py": {
-   "fate": "port-tool",
-   "phase": 5,
-   "sweep": "fail"
-  },
-  "tests/mode_state_policy_crossing_check.py": {
-   "fate": "port-tool",
-   "phase": 5,
-   "sweep": "fail"
-  },
-  "tests/mode_state_support.py": {
-   "fate": "port-test",
-   "phase": 5,
-   "sweep": "pass",
-   "support_for": 3
-  },
   "tests/native_request_client.py": {
    "fate": "delete-with-native-coverage",
    "phase": 5,
@@ -1076,15 +891,6 @@
     "src/effect_receipts.py"
    ],
    "sweep": "pass"
-  },
-  "tests/run_effect_receipts_checks.py": {
-   "fate": "delete-with-native-coverage",
-   "phase": 5,
-   "covers": [
-    "src/effect_receipts.py",
-    "src/public_worklog.py"
-   ],
-   "sweep": "fail"
   },
   "tests/soak_durable_telegram.py": {
    "fate": "delete-with-native-coverage",
@@ -1272,12 +1078,6 @@
    ],
    "sweep": "pass"
   },
-  "tests/test_effect_receipts_bundle.py": {
-   "fate": "delete-with-native-coverage",
-   "phase": 5,
-   "sweep": "pass",
-   "harness": "tests/effect_receipts_bundle.py"
-  },
   "tests/test_fuel_cetta.py": {
    "fate": "delete-with-native-coverage",
    "phase": 5,
@@ -1366,12 +1166,6 @@
     "src/synthetic_llm.py"
    ],
    "sweep": "pass"
-  },
-  "tests/test_mode_state_support.py": {
-   "fate": "delete-with-native-coverage",
-   "phase": 5,
-   "sweep": "pass",
-   "harness": "tests/mode_state_support.py"
   },
   "tests/test_model_commentary.py": {
    "fate": "delete-with-native-coverage",
