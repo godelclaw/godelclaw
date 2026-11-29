@@ -3,9 +3,11 @@
 ; starts one at HOME/NAME.sock: DROPS "1" loses the reply to the first ledger
 ; call after the server committed and holds that client until its release
 ; file exists, made at once when RELEASED; DROPS "0" only counts connections.
-; (lrl:end RELAY) stops it and answers the lines it logged.
+; (lrl:end RELAY) stops it and answers the lines it logged; (lrl:marking NAME
+; UPSTREAM MARK) loses nothing and logs "marked" for each request with MARK.
 !(import! &self ../native_test_support.metta)
 !(import! &self (library io))
+!(import! &self (library list))
 
 (= (lrl:home) (nt:required-env "HOME"))
 (= (lrl:root) (nt:required-env "TEST_REPOSITORY"))
@@ -28,7 +30,10 @@
    (if (fs:exists $path) True
      (if (or (<= $left 0) (not (== (proc:status $handle) proc:pending))) False
        (let $_ (lrl:pause 10) (lrl:wait-path $path $handle (- $left 1))))))
-(= (lrl:relay $name $upstream $released $drops)
+(= (lrl:relay $name $upstream $released $drops) (lrl:relay-with $name $upstream $released $drops ()))
+; A relay that loses nothing and logs "marked" for each request containing MARK.
+(= (lrl:marking $name $upstream $mark) (lrl:relay-with $name $upstream True "0" ($mark)))
+(= (lrl:relay-with $name $upstream $released $drops $mark)
    (let* (($home (lrl:home)) ($binary (lrl:binary))
           ($listen (path:join $home (str:concat $name ".sock")))
           ($events (path:join $home (str:concat $name ".events")))
@@ -36,7 +41,8 @@
           ($_ (if $released (fs:write $release "") True))
           ($env (nt:environment $home))
           ($options ((cwd $home) (env $env) (lifetime owner)))
-          ($handle (proc:spawn ($binary $listen $upstream $events $release "120" $drops) $options)))
+          ($argv (list:append ($binary $listen $upstream $events $release "120" $drops) $mark))
+          ($handle (proc:spawn $argv $options)))
      (if (lrl:wait-path $listen $handle 500) (LrlRelayV1 $handle $listen $events $release) (lrl:stop relay-not-listening $name))))
 (= (lrl:socket (LrlRelayV1 $handle $listen $events $release)) $listen)
 (= (lrl:events (LrlRelayV1 $handle $listen $events $release)) $events)

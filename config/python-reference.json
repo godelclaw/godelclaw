@@ -1005,12 +1005,6 @@
    "sweep": "fail",
    "support_for": 1
   },
-  "tests/estate_blocks.py": {
-   "fate": "port-test",
-   "phase": 5,
-   "sweep": "pass",
-   "support_for": 1
-  },
   "tests/fixtures/gateway_tool.py": {
    "fate": "delete-with-native-coverage",
    "phase": 5,
@@ -1075,20 +1069,6 @@
    "sweep": "fail",
    "support_for": 1
   },
-  "tests/native_turn_cost_bench.py": {
-   "fate": "port-test",
-   "phase": 5,
-   "covers": [
-    "modes/omega/upstream/src/helper.py",
-    "src/durable_telegram.py",
-    "src/execution_gateway/cetta_worker.py",
-    "src/helper.py",
-    "src/input_ack.py",
-    "src/observed_strategy.py",
-    "src/task_context.py"
-   ],
-   "sweep": "pass"
-  },
   "tests/receipt_context_fixture.py": {
    "fate": "delete-with-native-coverage",
    "phase": 5,
@@ -1103,17 +1083,6 @@
    "covers": [
     "src/effect_receipts.py",
     "src/public_worklog.py"
-   ],
-   "sweep": "fail"
-  },
-  "tests/run_with_ledger_server.py": {
-   "fate": "port-test",
-   "phase": 5,
-   "covers": [
-    "src/durable_telegram.py",
-    "src/execution_gateway/cetta_worker.py",
-    "src/input_ack.py",
-    "src/observed_strategy.py"
    ],
    "sweep": "fail"
   },
@@ -1201,28 +1170,6 @@
     "scripts/render_channel_config.py"
    ],
    "sweep": "fail"
-  },
-  "tests/test_coding_estate.py": {
-   "fate": "port-test",
-   "phase": 5,
-   "covers": [
-    "src/durable_telegram.py",
-    "src/execution_gateway/cetta_worker.py",
-    "src/input_ack.py",
-    "src/observed_strategy.py"
-   ],
-   "sweep": "fail"
-  },
-  "tests/test_coding_estate_io_native.py": {
-   "fate": "port-test",
-   "phase": 5,
-   "covers": [
-    "src/durable_telegram.py",
-    "src/execution_gateway/cetta_worker.py",
-    "src/input_ack.py",
-    "src/observed_strategy.py"
-   ],
-   "sweep": "pass"
   },
   "tests/test_cognitive_health.py": {
    "fate": "delete-with-native-coverage",
@@ -1393,29 +1340,6 @@
     "src/skills_help.py"
    ],
    "sweep": "pass"
-  },
-  "tests/test_input_ledger.py": {
-   "fate": "delete-with-native-coverage",
-   "phase": 7,
-   "covers": [
-    "src/durable_telegram.py",
-    "src/input_ack.py",
-    "src/observed_strategy.py"
-   ],
-   "sweep": "pass",
-   "support_for": 7
-  },
-  "tests/test_input_ledger_remote.py": {
-   "fate": "port-test",
-   "phase": 5,
-   "covers": [
-    "src/durable_telegram.py",
-    "src/execution_gateway/cetta_worker.py",
-    "src/input_ack.py",
-    "src/observed_strategy.py"
-   ],
-   "sweep": "fail",
-   "support_for": 17
   },
   "tests/test_lifecycle.py": {
    "fate": "delete-with-native-coverage",

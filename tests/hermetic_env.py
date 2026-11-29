@@ -34,12 +34,9 @@ METTACLAW_MODE_CETTA_BIN (the modes' engine), PATH, LD_LIBRARY_PATH, LEAN_*, PYT
 the *_BASE_URL and model-name settings, and XDG_DATA_DIRS/XDG_CONFIG_DIRS (read-only
 search lists). tests/test_hermetic_guard.py lists every other variable the sources read.
 
-The one deliberate way to give a test process a ledger socket is run_with_ledger_server.py,
-which makes a 0700 directory /tmp/il-run-*, writes the marker file ".godel-test-ledger"
-holding the socket path into it, and exports the path as GODEL_TEST_LEDGER_SOCKET (and
-as METTACLAW_INPUT_LEDGER_SOCKET). This module keeps METTACLAW_INPUT_LEDGER_SOCKET only
-when GODEL_TEST_LEDGER_SOCKET passes harness_socket(); the value is then the validated
-one whatever the environment held, and without the harness variable it is removed.
+No test process is given a ledger socket: METTACLAW_INPUT_LEDGER_SOCKET goes with the
+other inherited METTACLAW_* variables. The ledger's claims are native units, which start
+ledgers of their own.
 """
 import atexit
 import os
@@ -56,9 +53,6 @@ from urllib.parse import unquote, urlparse
 
 import isolated_env  # first: it records the inherited METTACLAW_* before they are removed
 
-LEDGER_SOCKET = "METTACLAW_INPUT_LEDGER_SOCKET"
-HARNESS_SOCKET = "GODEL_TEST_LEDGER_SOCKET"
-HARNESS_MARKER = ".godel-test-ledger"
 ROOT_VARIABLE = "GODEL_TEST_HERMETIC_ROOT"
 ROOT_MARKER = ".godel-hermetic-root"
 ROOT_PREFIX = "gth-"
@@ -69,8 +63,8 @@ SCRUBBED_EXACT = frozenset({
     "MCP_CONFIG_PATH", "STATE_HOME", "CETTA_SIWC_STORE", "CETTA_SHARED_MAIL_SOCKET", "CETTA_JOB_AGENT",
 })
 SCRUBBED_SUFFIXES = re.compile(r"_(SOCKET|SOCK|STATE|STATE_DIR|STATE_PATH|STATE_HOME|STATE_ROOT|STORE|LEDGER|LEDGER_PATH|TOKEN|API_KEY|SECRET|PASSWORD)$")
-KEPT = frozenset({"CETTA_DB_SERVER_MODULE", HARNESS_SOCKET, "XDG_STATE_HOME", "XDG_DATA_HOME", "XDG_CONFIG_HOME",
-                  "XDG_CACHE_HOME", "XDG_RUNTIME_DIR",    # a code location; the harness opt-in; XDG_* are replaced, not removed
+KEPT = frozenset({"CETTA_DB_SERVER_MODULE", "XDG_STATE_HOME", "XDG_DATA_HOME", "XDG_CONFIG_HOME",
+                  "XDG_CACHE_HOME", "XDG_RUNTIME_DIR",    # a code location; XDG_* are replaced, not removed
                   "METTACLAW_LEAN_MODEL_DIR", "METTACLAW_ATLAS_TEST_ROOT",  # read-only locations a test opts in to (verify() refuses a live one)
                   "METTACLAW_MODE_CETTA_BIN"})  # the modes' engine, an engine location like CETTA_BIN
 LEAVES = (("HOME", "h"), ("XDG_STATE_HOME", "s"), ("XDG_CONFIG_HOME", "c"), ("XDG_CACHE_HOME", "k"),
@@ -194,27 +188,6 @@ def _cleanup(root):
         shutil.rmtree(root, ignore_errors=True)
 
 
-def harness_socket(value):
-    """The socket path of a run_with_ledger_server.py run, or raise: it must sit in a 0700 /tmp/il-run-* directory of
-    this user that holds the marker file with exactly this path, and must not be a live path."""
-    path = Path(value)
-    parent = path.parent
-    try:
-        info = parent.lstat()
-        marker = (parent / HARNESS_MARKER).read_text()
-    except OSError as error:
-        raise LiveStateRefused("%s is not a harness socket: %s" % (HARNESS_SOCKET, error.strerror))
-    if not (path.is_absolute() and path.name.endswith(".sock") and parent.name.startswith("il-run-")
-            and _real(parent).parent == _real("/tmp")
-            and stat.S_ISDIR(info.st_mode) and info.st_uid == os.getuid() and not info.st_mode & 0o077
-            and marker == str(path)):
-        raise LiveStateRefused("%s does not name a harness socket" % HARNESS_SOCKET)
-    for zone in _captured_zones:
-        if _under(_real(path), _real(zone)):
-            raise LiveStateRefused("%s names a live state path" % HARNESS_SOCKET)
-    return str(path)
-
-
 def apply():
     """Make this process hermetic. Safe to call again and from every module: later calls only remove state variables
     that have appeared since (a value inside this process tree's temporary home is the test's own and stays), and
@@ -256,11 +229,6 @@ def apply():
                 os.environ[name] = str(ROOT / leaf)
         if not descendant:
             tempfile.tempdir = str(ROOT / "t")
-    harness = os.environ.get(HARNESS_SOCKET)
-    if harness:
-        validated = harness_socket(harness)
-        os.environ[LEDGER_SOCKET] = validated
-        isolated_env._INHERITED[LEDGER_SOCKET] = validated  # children made with isolated_environ still do not get it
     _install_guards()
     verify()
 
@@ -268,12 +236,10 @@ def apply():
 def verify():
     """Raise when the environment still names a live path (a single-path value; PATH-like lists are not looked at)."""
     for name, value in os.environ.items():
-        if name in (ROOT_VARIABLE, HARNESS_SOCKET) or not value.startswith("/") or ":" in value:
+        if name == ROOT_VARIABLE or not value.startswith("/") or ":" in value:
             continue
         path = _real(value)
         if ROOT is not None and _under(path, _real(ROOT)):
-            continue
-        if name == LEDGER_SOCKET and value == os.environ.get(HARNESS_SOCKET):
             continue
         for zone in _captured_zones:
             if _under(path, _real(zone)):

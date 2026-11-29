@@ -1,7 +1,8 @@
 /* A Unix-socket relay to a store server that loses one reply after the
    server committed, for tests of lost replies.
 
-   Usage: dropping_unix_relay LISTEN UPSTREAM EVENTS RELEASE SECONDS DROPS
+   Usage: dropping_unix_relay LISTEN UPSTREAM EVENTS RELEASE SECONDS DROPS [MARK]
+   DROPS is 0, 1 or close.
 
    Connections are taken one at a time and relayed frame by frame; a frame is
    an 8-byte header whose last four bytes are the big-endian size of its body.
@@ -9,8 +10,10 @@
    reply to the first request that names LedgerCall is read and not
    forwarded: the relay appends "dropped" to EVENTS, waits until the file
    RELEASE exists, and closes the client's connection. Every other frame,
-   and with DROPS 0 every frame, is forwarded as it is. The relay exits after
-   SECONDS. */
+   and with DROPS 0 every frame, is forwarded as it is. With MARK, each
+   request that contains it appends "marked" to EVENTS, so a test counts the
+   calls of one verb. With DROPS close, every connection is closed as soon as
+   it is accepted, forwarding nothing. The relay exits after SECONDS. */
 #define _POSIX_C_SOURCE 200809L
 #include <errno.h>
 #include <signal.h>
@@ -74,10 +77,9 @@ static void note(const char *path, const char *line) {
     }
 }
 
-static int names_ledger_call(const unsigned char *frame, size_t size) {
-    static const char marker[] = "LedgerCall";
-    size_t length = sizeof marker - 1;
-    for (size_t i = 0; i + length <= size; i++)
+static int contains(const unsigned char *frame, size_t size, const char *marker) {
+    size_t length = strlen(marker);
+    for (size_t i = 0; length && i + length <= size; i++)
         if (!memcmp(frame + i, marker, length)) return 1;
     return 0;
 }
@@ -108,11 +110,11 @@ static void wait_for(const char *path) {
 }
 
 int main(int argc, char **argv) {
-    if (argc != 7 || (strcmp(argv[6], "0") && strcmp(argv[6], "1"))) {
-        fprintf(stderr, "usage: %s LISTEN UPSTREAM EVENTS RELEASE SECONDS 0|1\n", argv[0]);
+    if ((argc != 7 && argc != 8) || (strcmp(argv[6], "0") && strcmp(argv[6], "1") && strcmp(argv[6], "close"))) {
+        fprintf(stderr, "usage: %s LISTEN UPSTREAM EVENTS RELEASE SECONDS 0|1|close [MARK]\n", argv[0]);
         return 2;
     }
-    const char *upstream = argv[2], *events = argv[3], *release = argv[4];
+    const char *upstream = argv[2], *events = argv[3], *release = argv[4], *mark = argc == 8 ? argv[7] : "";
     signal(SIGPIPE, SIG_IGN);
     struct sockaddr_un address;
     if (address_of(argv[1], &address)) {
@@ -125,7 +127,7 @@ int main(int argc, char **argv) {
         return 2;
     }
     alarm((unsigned)atoi(argv[5]));
-    int dropped = !strcmp(argv[6], "0");
+    int dropped = strcmp(argv[6], "1") != 0, closing = !strcmp(argv[6], "close");
     for (;;) {
         int client = accept(listener, NULL, NULL);
         if (client < 0) {
@@ -133,12 +135,17 @@ int main(int argc, char **argv) {
             break;
         }
         note(events, "connection");
+        if (closing) {
+            close(client);
+            continue;
+        }
         int server = connect_to(upstream);
         while (server >= 0) {
             unsigned char *request, *reply;
             size_t request_size, reply_size;
             if (read_frame(client, &request, &request_size)) break;
-            int lose = !dropped && names_ledger_call(request, request_size);
+            int lose = !dropped && contains(request, request_size, "LedgerCall");
+            if (*mark && contains(request, request_size, mark)) note(events, "marked");
             int failed = full_write(server, request, request_size);
             free(request);
             if (failed || read_frame(server, &reply, &reply_size)) break;

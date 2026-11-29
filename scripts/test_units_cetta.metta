@@ -352,6 +352,9 @@
      (("NATIVE_TEST_HTTP_FIXTURE" "{run}/native-http-peer")))
     ("tests/unit/coding_launch_verbs.metta" "UNIT_CODING_LAUNCH_VERBS_OK"
      (("NATIVE_TEST_HTTP_FIXTURE" "{run}/native-http-peer")))
+    ("tests/unit/coding_estate_verbs.metta" "UNIT_CODING_ESTATE_VERBS_OK"
+     (("METTACLAW_INPUT_LEDGER_SOCKET" "{home}/l.sock")))
+    ("tests/unit/coding_estate_io.metta" "UNIT_CODING_ESTATE_IO_OK")
     ("tests/unit/coding_work_loop.metta" "UNIT_CODING_WORK_LOOP_OK"
      (("NATIVE_TEST_HTTP_FIXTURE" "{run}/native-http-peer")))
     ("tests/unit/notice_cleanup.metta" "UNIT_NOTICE_CLEANUP_OK"
