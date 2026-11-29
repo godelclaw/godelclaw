@@ -1,0 +1,2177 @@
+{
+ "source": "the loads of the retired tests/test_provider_policy_cetta.py (tag python-reference-2026-11-26), with src/llm_policy.py run offline as the reference",
+ "loads": [
+  {
+   "test": "05",
+   "mode": "godelclaw",
+   "env": [],
+   "expected": "managed:300000000000",
+   "reference": "managed:300000000000"
+  },
+  {
+   "test": "05",
+   "mode": "godelclaw",
+   "env": [
+    [
+     "METTACLAW_LLM_POLICY_PATH",
+     {
+      "text": ""
+     }
+    ]
+   ],
+   "expected": "managed:300000000000",
+   "reference": "managed:300000000000"
+  },
+  {
+   "test": "05",
+   "mode": "iter",
+   "env": [],
+   "expected": "upstream:300000000000",
+   "reference": "upstream:300000000000"
+  },
+  {
+   "test": "05",
+   "mode": "iter",
+   "env": [
+    [
+     "METTACLAW_LLM_POLICY_PATH",
+     {
+      "text": ""
+     }
+    ]
+   ],
+   "expected": "upstream:300000000000",
+   "reference": "upstream:300000000000"
+  },
+  {
+   "test": "05",
+   "mode": "omega",
+   "env": [],
+   "expected": "upstream:300000000000",
+   "reference": "upstream:300000000000"
+  },
+  {
+   "test": "05",
+   "mode": "omega",
+   "env": [
+    [
+     "METTACLAW_LLM_POLICY_PATH",
+     {
+      "text": ""
+     }
+    ]
+   ],
+   "expected": "upstream:300000000000",
+   "reference": "upstream:300000000000"
+  },
+  {
+   "test": "05",
+   "mode": "coding",
+   "env": [],
+   "expected": "managed:300000000000",
+   "reference": "managed:300000000000"
+  },
+  {
+   "test": "05",
+   "mode": "coding",
+   "env": [
+    [
+     "METTACLAW_LLM_POLICY_PATH",
+     {
+      "text": ""
+     }
+    ]
+   ],
+   "expected": "managed:300000000000",
+   "reference": "managed:300000000000"
+  },
+  {
+   "test": "05",
+   "mode": "godelclaw",
+   "env": [
+    [
+     "METTACLAW_LLM_POLICY",
+     {
+      "text": ""
+     }
+    ]
+   ],
+   "expected": "refused",
+   "reference": "refused"
+  },
+  {
+   "test": "05",
+   "mode": "godelclaw",
+   "env": [
+    [
+     "METTACLAW_LLM_QUOTA_COOLDOWN_SECONDS",
+     {
+      "text": ""
+     }
+    ]
+   ],
+   "expected": "refused",
+   "reference": "refused"
+  },
+  {
+   "test": "05",
+   "mode": "godelclaw",
+   "env": [
+    [
+     "METTACLAW_LLM_QUOTA_COOLDOWN_SECONDS",
+     {
+      "text": "0"
+     }
+    ]
+   ],
+   "expected": "managed:0",
+   "reference": "managed:0"
+  },
+  {
+   "test": "05",
+   "mode": "godelclaw",
+   "env": [
+    [
+     "METTACLAW_LLM_QUOTA_COOLDOWN_SECONDS",
+     {
+      "text": "-1"
+     }
+    ]
+   ],
+   "expected": "refused",
+   "reference": "refused"
+  },
+  {
+   "test": "05",
+   "mode": "godelclaw",
+   "env": [
+    [
+     "METTACLAW_LLM_QUOTA_COOLDOWN_SECONDS",
+     {
+      "text": " +007 "
+     }
+    ]
+   ],
+   "expected": "managed:7000000000",
+   "reference": "managed:7000000000"
+  },
+  {
+   "test": "05",
+   "mode": "godelclaw",
+   "env": [
+    [
+     "METTACLAW_LLM_QUOTA_COOLDOWN_SECONDS",
+     {
+      "text": "10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+     }
+    ]
+   ],
+   "expected": "managed:10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+   "reference": "managed:10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+  },
+  {
+   "test": "05",
+   "mode": "godelclaw",
+   "env": [
+    [
+     "METTACLAW_LLM_QUOTA_COOLDOWN_SECONDS",
+     {
+      "text": "1.0"
+     }
+    ]
+   ],
+   "expected": "refused",
+   "reference": "refused"
+  },
+  {
+   "test": "05",
+   "mode": "godelclaw",
+   "env": [
+    [
+     "METTACLAW_LLM_POLICY_PATH",
+     {
+      "policy": "{}"
+     }
+    ]
+   ],
+   "expected": "managed:300000000000",
+   "reference": "managed:300000000000"
+  },
+  {
+   "test": "05",
+   "mode": "iter",
+   "env": [
+    [
+     "METTACLAW_LLM_POLICY_PATH",
+     {
+      "policy": "{}"
+     }
+    ]
+   ],
+   "expected": "upstream:300000000000",
+   "reference": "upstream:300000000000"
+  },
+  {
+   "test": "05",
+   "mode": "omega",
+   "env": [
+    [
+     "METTACLAW_LLM_POLICY_PATH",
+     {
+      "policy": "{}"
+     }
+    ]
+   ],
+   "expected": "upstream:300000000000",
+   "reference": "upstream:300000000000"
+  },
+  {
+   "test": "05",
+   "mode": "godelclaw",
+   "env": [
+    [
+     "METTACLAW_LLM_POLICY_PATH",
+     {
+      "policy": "{\"profile\": \"upstream\", \"quota_cooldown_seconds\": 7}"
+     }
+    ]
+   ],
+   "expected": "upstream:7000000000",
+   "reference": "upstream:7000000000"
+  },
+  {
+   "test": "05",
+   "mode": "godelclaw",
+   "env": [
+    [
+     "METTACLAW_LLM_POLICY_PATH",
+     {
+      "policy": "{\"profile\": \"upstream\"}"
+     }
+    ],
+    [
+     "METTACLAW_LLM_POLICY",
+     {
+      "text": "managed"
+     }
+    ]
+   ],
+   "expected": "managed:300000000000",
+   "reference": "managed:300000000000"
+  },
+  {
+   "test": "05",
+   "mode": "godelclaw",
+   "env": [
+    [
+     "METTACLAW_LLM_POLICY_PATH",
+     {
+      "policy": "{\"modes\": {\"godelclaw\": {\"profile\": \"upstream\", \"quota_cooldown_seconds\": 3}}}"
+     }
+    ],
+    [
+     "METTACLAW_LLM_POLICY",
+     {
+      "text": "managed"
+     }
+    ]
+   ],
+   "expected": "upstream:3000000000",
+   "reference": "upstream:3000000000"
+  },
+  {
+   "test": "05",
+   "mode": "godelclaw",
+   "env": [
+    [
+     "METTACLAW_LLM_POLICY_PATH",
+     {
+      "policy": "{\"quota_cooldown_seconds\": 4, \"modes\": {\"godelclaw\": {\"quota_cooldown_seconds\": 3}}}"
+     }
+    ],
+    [
+     "METTACLAW_LLM_QUOTA_COOLDOWN_SECONDS",
+     {
+      "text": "2"
+     }
+    ]
+   ],
+   "expected": "managed:2000000000",
+   "reference": "managed:2000000000"
+  },
+  {
+   "test": "05",
+   "mode": "godelclaw",
+   "env": [
+    [
+     "METTACLAW_LLM_POLICY_PATH",
+     {
+      "policy": "{}"
+     }
+    ],
+    [
+     "METTACLAW_LLM_QUOTA_COOLDOWN_SECONDS",
+     {
+      "text": "0"
+     }
+    ]
+   ],
+   "expected": "managed:0",
+   "reference": "managed:0"
+  },
+  {
+   "test": "05",
+   "mode": "godelclaw",
+   "env": [
+    [
+     "METTACLAW_LLM_POLICY_PATH",
+     {
+      "policy": "{}"
+     }
+    ],
+    [
+     "METTACLAW_LLM_QUOTA_COOLDOWN_SECONDS",
+     {
+      "text": "-1"
+     }
+    ]
+   ],
+   "expected": "refused",
+   "reference": "refused"
+  },
+  {
+   "test": "05",
+   "mode": "godelclaw",
+   "env": [
+    [
+     "METTACLAW_LLM_POLICY_PATH",
+     {
+      "policy": "{\"modes\": {\"godelclaw\": {\"profile\": null}}}"
+     }
+    ],
+    [
+     "METTACLAW_LLM_POLICY",
+     {
+      "text": "managed"
+     }
+    ]
+   ],
+   "expected": "refused",
+   "reference": "refused"
+  },
+  {
+   "test": "05",
+   "mode": "godelclaw",
+   "env": [
+    [
+     "METTACLAW_LLM_POLICY_PATH",
+     {
+      "policy": "{\"profile\": \"managed\"}"
+     }
+    ],
+    [
+     "METTACLAW_LLM_POLICY",
+     {
+      "text": ""
+     }
+    ]
+   ],
+   "expected": "refused",
+   "reference": "refused"
+  },
+  {
+   "test": "05",
+   "mode": "godelclaw",
+   "env": [
+    [
+     "METTACLAW_LLM_POLICY_PATH",
+     {
+      "policy": "{\"modes\": []}"
+     }
+    ]
+   ],
+   "expected": "refused",
+   "reference": "refused"
+  },
+  {
+   "test": "05",
+   "mode": "godelclaw",
+   "env": [
+    [
+     "METTACLAW_LLM_POLICY_PATH",
+     {
+      "policy": "{}"
+     }
+    ],
+    [
+     "METTACLAW_LLM_QUOTA_COOLDOWN_SECONDS",
+     {
+      "text": "100000000000000000000"
+     }
+    ]
+   ],
+   "expected": "managed:100000000000000000000000000000",
+   "reference": "managed:100000000000000000000000000000"
+  },
+  {
+   "test": "05",
+   "mode": "godelclaw",
+   "env": [
+    [
+     "METTACLAW_LLM_POLICY_PATH",
+     {
+      "policy": "{"
+     }
+    ]
+   ],
+   "expected": "refused",
+   "reason": "invalid-json"
+  },
+  {
+   "test": "05",
+   "mode": "godelclaw",
+   "env": [
+    [
+     "METTACLAW_LLM_POLICY_PATH",
+     {
+      "policy": ""
+     }
+    ]
+   ],
+   "expected": "refused",
+   "reason": "invalid-json"
+  },
+  {
+   "test": "05",
+   "mode": "godelclaw",
+   "env": [
+    [
+     "METTACLAW_LLM_POLICY_PATH",
+     {
+      "policy": "{\"profile\":"
+     }
+    ]
+   ],
+   "expected": "refused",
+   "reason": "invalid-json"
+  },
+  {
+   "test": "05",
+   "mode": "godelclaw",
+   "env": [
+    [
+     "METTACLAW_LLM_POLICY_PATH",
+     {
+      "policy": "{\"x\":NaN}"
+     }
+    ]
+   ],
+   "expected": "refused",
+   "reason": "invalid-json"
+  },
+  {
+   "test": "05",
+   "mode": "godelclaw",
+   "env": [
+    [
+     "METTACLAW_LLM_POLICY_PATH",
+     {
+      "policy": "{\"x\":1} trailing"
+     }
+    ]
+   ],
+   "expected": "refused",
+   "reason": "invalid-json"
+  },
+  {
+   "test": "05",
+   "mode": "godelclaw",
+   "env": [
+    [
+     "METTACLAW_LLM_POLICY_PATH",
+     {
+      "policy": "null"
+     }
+    ]
+   ],
+   "expected": "refused",
+   "reference": "refused"
+  },
+  {
+   "test": "05",
+   "mode": "godelclaw",
+   "env": [
+    [
+     "METTACLAW_LLM_POLICY_PATH",
+     {
+      "policy": "[]"
+     }
+    ]
+   ],
+   "expected": "refused",
+   "reference": "refused"
+  },
+  {
+   "test": "05",
+   "mode": "godelclaw",
+   "env": [
+    [
+     "METTACLAW_LLM_POLICY_PATH",
+     {
+      "policy": "true"
+     }
+    ]
+   ],
+   "expected": "refused",
+   "reference": "refused"
+  },
+  {
+   "test": "05",
+   "mode": "godelclaw",
+   "env": [
+    [
+     "METTACLAW_LLM_POLICY_PATH",
+     {
+      "policy": "3"
+     }
+    ]
+   ],
+   "expected": "refused",
+   "reference": "refused"
+  },
+  {
+   "test": "05",
+   "mode": "godelclaw",
+   "env": [
+    [
+     "METTACLAW_LLM_POLICY_PATH",
+     {
+      "policy": "\"managed\""
+     }
+    ]
+   ],
+   "expected": "refused",
+   "reference": "refused"
+  },
+  {
+   "test": "05",
+   "mode": "godelclaw",
+   "env": [
+    [
+     "METTACLAW_LLM_POLICY_PATH",
+     {
+      "policy": "{\"modes\": null}"
+     }
+    ]
+   ],
+   "expected": "refused",
+   "reference": "refused"
+  },
+  {
+   "test": "05",
+   "mode": "godelclaw",
+   "env": [
+    [
+     "METTACLAW_LLM_POLICY_PATH",
+     {
+      "policy": "{\"modes\": {\"godelclaw\": []}}"
+     }
+    ]
+   ],
+   "expected": "refused",
+   "reference": "refused"
+  },
+  {
+   "test": "05",
+   "mode": "godelclaw",
+   "env": [
+    [
+     "METTACLAW_LLM_POLICY_PATH",
+     {
+      "policy": "{\"quota_cooldown_seconds\": true}"
+     }
+    ]
+   ],
+   "expected": "refused",
+   "reason": "invalid-cooldown",
+   "reference": "managed:1000000000",
+   "intentional_difference": true
+  },
+  {
+   "test": "05",
+   "mode": "godelclaw",
+   "env": [
+    [
+     "METTACLAW_LLM_POLICY_PATH",
+     {
+      "policy": "{\"quota_cooldown_seconds\": false}"
+     }
+    ]
+   ],
+   "expected": "refused",
+   "reason": "invalid-cooldown",
+   "reference": "managed:0",
+   "intentional_difference": true
+  },
+  {
+   "test": "05",
+   "mode": "godelclaw",
+   "env": [
+    [
+     "METTACLAW_LLM_POLICY_PATH",
+     {
+      "policy": "{\"quota_cooldown_seconds\": 1.0}"
+     }
+    ]
+   ],
+   "expected": "refused",
+   "reason": "invalid-cooldown",
+   "reference": "managed:1000000000",
+   "intentional_difference": true
+  },
+  {
+   "test": "05",
+   "mode": "godelclaw",
+   "env": [
+    [
+     "METTACLAW_LLM_POLICY_PATH",
+     {
+      "policy": "{\"quota_cooldown_seconds\": 1.5}"
+     }
+    ]
+   ],
+   "expected": "refused",
+   "reason": "invalid-cooldown",
+   "reference": "managed:1000000000",
+   "intentional_difference": true
+  },
+  {
+   "test": "05",
+   "mode": "godelclaw",
+   "env": [
+    [
+     "METTACLAW_LLM_POLICY_PATH",
+     {
+      "policy": "{\"quota_cooldown_seconds\": \"3\"}"
+     }
+    ]
+   ],
+   "expected": "refused",
+   "reason": "invalid-cooldown",
+   "reference": "managed:3000000000",
+   "intentional_difference": true
+  },
+  {
+   "test": "05",
+   "mode": "godelclaw",
+   "env": [
+    [
+     "METTACLAW_LLM_QUOTA_COOLDOWN_SECONDS",
+     {
+      "text": "1_000"
+     }
+    ]
+   ],
+   "expected": "refused",
+   "reason": "invalid-cooldown",
+   "reference": "managed:1000000000000",
+   "intentional_difference": true
+  },
+  {
+   "test": "05",
+   "mode": "godelclaw",
+   "env": [
+    [
+     "METTACLAW_LLM_POLICY_PATH",
+     {
+      "policy": "{\"quota_cooldown_seconds\": null}"
+     }
+    ]
+   ],
+   "expected": "refused",
+   "reference": "refused"
+  },
+  {
+   "test": "05",
+   "mode": "godelclaw",
+   "env": [
+    [
+     "METTACLAW_LLM_POLICY_PATH",
+     {
+      "policy": "{\"quota_cooldown_seconds\": \"\"}"
+     }
+    ]
+   ],
+   "expected": "refused",
+   "reference": "refused"
+  },
+  {
+   "test": "05",
+   "mode": "godelclaw",
+   "env": [
+    [
+     "METTACLAW_LLM_POLICY_PATH",
+     {
+      "policy": "{\"quota_cooldown_seconds\": \"bad\"}"
+     }
+    ]
+   ],
+   "expected": "refused",
+   "reference": "refused"
+  },
+  {
+   "test": "05",
+   "mode": "godelclaw",
+   "env": [
+    [
+     "METTACLAW_LLM_POLICY_PATH",
+     {
+      "policy": "{\"quota_cooldown_seconds\": -1}"
+     }
+    ]
+   ],
+   "expected": "refused",
+   "reference": "refused"
+  },
+  {
+   "test": "05",
+   "mode": "godelclaw",
+   "env": [
+    [
+     "METTACLAW_ACTIVE_LOOP_MODE",
+     {
+      "text": "omega"
+     }
+    ],
+    [
+     "METTACLAW_LLM_LEDGER_PATH",
+     {
+      "work": "must-not-exist.sqlite3"
+     }
+    ]
+   ],
+   "expected": "managed:300000000000",
+   "absent": "must-not-exist.sqlite3"
+  },
+  {
+   "test": "06",
+   "mode": "godelclaw",
+   "env": [
+    [
+     "METTACLAW_LLM_POLICY_PATH",
+     {
+      "special": "missing"
+     }
+    ]
+   ],
+   "expected": "refused",
+   "reason": "file-observation"
+  },
+  {
+   "test": "06",
+   "mode": "godelclaw",
+   "env": [
+    [
+     "METTACLAW_LLM_POLICY_PATH",
+     {
+      "special": "directory"
+     }
+    ]
+   ],
+   "expected": "refused",
+   "reason": "file-observation"
+  },
+  {
+   "test": "06",
+   "mode": "godelclaw",
+   "env": [
+    [
+     "METTACLAW_LLM_POLICY_PATH",
+     {
+      "special": "fifo"
+     }
+    ]
+   ],
+   "expected": "refused",
+   "reason": "file-observation"
+  },
+  {
+   "test": "06",
+   "mode": "godelclaw",
+   "env": [
+    [
+     "METTACLAW_LLM_POLICY_PATH",
+     {
+      "special": "denied-child"
+     }
+    ]
+   ],
+   "expected": "refused",
+   "reason": "file-observation"
+  },
+  {
+   "test": "06",
+   "mode": "godelclaw",
+   "env": [
+    [
+     "METTACLAW_LLM_POLICY_PATH",
+     {
+      "special": "denied"
+     }
+    ]
+   ],
+   "expected": "refused",
+   "reason": "file-read",
+   "reference": "refused"
+  },
+  {
+   "test": "06",
+   "mode": "godelclaw",
+   "env": [
+    [
+     "METTACLAW_LLM_POLICY_PATH",
+     {
+      "metta-bytes": "\"{\\\"x\\\":\\\"\\xff\\\"}\""
+     }
+    ]
+   ],
+   "expected": "refused",
+   "reason": "invalid-json"
+  },
+  {
+   "test": "07",
+   "mode": "godelclaw",
+   "env": [
+    [
+     "METTACLAW_LLM_POLICY",
+     {
+      "inert": "(fs:write \"{work}/not-executed\" \"bad\")"
+     }
+    ]
+   ],
+   "expected": "refused",
+   "absent": "not-executed"
+  },
+  {
+   "test": "07",
+   "mode": "godelclaw",
+   "env": [
+    [
+     "METTACLAW_LLM_POLICY_PATH",
+     {
+      "policy-inert": "{\"unknown\": \"(fs:write \\\"{work}/not-executed\\\" \\\"bad\\\")\"}"
+     }
+    ]
+   ],
+   "expected": "managed:300000000000",
+   "absent": "not-executed"
+  },
+  {
+   "test": "09",
+   "mode": "godelclaw",
+   "env": [
+    [
+     "METTACLAW_LLM_POLICY",
+     {
+      "text": "ProviderPolicyAbsentV2"
+     }
+    ]
+   ],
+   "expected": "refused"
+  },
+  {
+   "test": "09",
+   "mode": "godelclaw",
+   "env": [
+    [
+     "METTACLAW_LLM_POLICY_PATH",
+     {
+      "policy": "{\"profile\":\"managed\",\"profile\":\"upstream\"}"
+     }
+    ]
+   ],
+   "expected": "upstream:300000000000",
+   "reference": "upstream:300000000000"
+  },
+  {
+   "test": "10",
+   "mode": "godelclaw",
+   "env": [
+    [
+     "METTACLAW_LLM_POLICY_PATH",
+     {
+      "policy": "{\"modes\": {\"godelclaw\": {}}}"
+     }
+    ]
+   ],
+   "expected": "managed:300000000000",
+   "reference": "managed:300000000000"
+  },
+  {
+   "test": "10",
+   "mode": "godelclaw",
+   "env": [
+    [
+     "METTACLAW_LLM_QUOTA_COOLDOWN_SECONDS",
+     {
+      "text": "3"
+     }
+    ],
+    [
+     "METTACLAW_LLM_POLICY_PATH",
+     {
+      "policy": "{\"modes\": {\"godelclaw\": {}}}"
+     }
+    ]
+   ],
+   "expected": "managed:3000000000",
+   "reference": "managed:3000000000"
+  },
+  {
+   "test": "10",
+   "mode": "godelclaw",
+   "env": [
+    [
+     "METTACLAW_LLM_POLICY_PATH",
+     {
+      "policy": "{\"modes\": {\"godelclaw\": {\"quota_cooldown_seconds\": 7}}}"
+     }
+    ]
+   ],
+   "expected": "managed:7000000000",
+   "reference": "managed:7000000000"
+  },
+  {
+   "test": "10",
+   "mode": "godelclaw",
+   "env": [
+    [
+     "METTACLAW_LLM_QUOTA_COOLDOWN_SECONDS",
+     {
+      "text": "3"
+     }
+    ],
+    [
+     "METTACLAW_LLM_POLICY_PATH",
+     {
+      "policy": "{\"modes\": {\"godelclaw\": {\"quota_cooldown_seconds\": 7}}}"
+     }
+    ]
+   ],
+   "expected": "managed:3000000000",
+   "reference": "managed:3000000000"
+  },
+  {
+   "test": "10",
+   "mode": "godelclaw",
+   "env": [
+    [
+     "METTACLAW_LLM_POLICY_PATH",
+     {
+      "policy": "{\"quota_cooldown_seconds\": 11, \"modes\": {\"godelclaw\": {}}}"
+     }
+    ]
+   ],
+   "expected": "managed:11000000000",
+   "reference": "managed:11000000000"
+  },
+  {
+   "test": "10",
+   "mode": "godelclaw",
+   "env": [
+    [
+     "METTACLAW_LLM_QUOTA_COOLDOWN_SECONDS",
+     {
+      "text": "3"
+     }
+    ],
+    [
+     "METTACLAW_LLM_POLICY_PATH",
+     {
+      "policy": "{\"quota_cooldown_seconds\": 11, \"modes\": {\"godelclaw\": {}}}"
+     }
+    ]
+   ],
+   "expected": "managed:3000000000",
+   "reference": "managed:3000000000"
+  },
+  {
+   "test": "10",
+   "mode": "godelclaw",
+   "env": [
+    [
+     "METTACLAW_LLM_POLICY_PATH",
+     {
+      "policy": "{\"quota_cooldown_seconds\": 11, \"modes\": {\"godelclaw\": {\"quota_cooldown_seconds\": 7}}}"
+     }
+    ]
+   ],
+   "expected": "managed:7000000000",
+   "reference": "managed:7000000000"
+  },
+  {
+   "test": "10",
+   "mode": "godelclaw",
+   "env": [
+    [
+     "METTACLAW_LLM_QUOTA_COOLDOWN_SECONDS",
+     {
+      "text": "3"
+     }
+    ],
+    [
+     "METTACLAW_LLM_POLICY_PATH",
+     {
+      "policy": "{\"quota_cooldown_seconds\": 11, \"modes\": {\"godelclaw\": {\"quota_cooldown_seconds\": 7}}}"
+     }
+    ]
+   ],
+   "expected": "managed:3000000000",
+   "reference": "managed:3000000000"
+  },
+  {
+   "test": "10",
+   "mode": "godelclaw",
+   "env": [
+    [
+     "METTACLAW_LLM_POLICY_PATH",
+     {
+      "policy": "{\"modes\": {\"godelclaw\": {\"profile\": \"upstream\"}}}"
+     }
+    ]
+   ],
+   "expected": "upstream:300000000000",
+   "reference": "upstream:300000000000"
+  },
+  {
+   "test": "10",
+   "mode": "godelclaw",
+   "env": [
+    [
+     "METTACLAW_LLM_QUOTA_COOLDOWN_SECONDS",
+     {
+      "text": "3"
+     }
+    ],
+    [
+     "METTACLAW_LLM_POLICY_PATH",
+     {
+      "policy": "{\"modes\": {\"godelclaw\": {\"profile\": \"upstream\"}}}"
+     }
+    ]
+   ],
+   "expected": "upstream:3000000000",
+   "reference": "upstream:3000000000"
+  },
+  {
+   "test": "10",
+   "mode": "godelclaw",
+   "env": [
+    [
+     "METTACLAW_LLM_POLICY_PATH",
+     {
+      "policy": "{\"modes\": {\"godelclaw\": {\"profile\": \"upstream\", \"quota_cooldown_seconds\": 7}}}"
+     }
+    ]
+   ],
+   "expected": "upstream:7000000000",
+   "reference": "upstream:7000000000"
+  },
+  {
+   "test": "10",
+   "mode": "godelclaw",
+   "env": [
+    [
+     "METTACLAW_LLM_QUOTA_COOLDOWN_SECONDS",
+     {
+      "text": "3"
+     }
+    ],
+    [
+     "METTACLAW_LLM_POLICY_PATH",
+     {
+      "policy": "{\"modes\": {\"godelclaw\": {\"profile\": \"upstream\", \"quota_cooldown_seconds\": 7}}}"
+     }
+    ]
+   ],
+   "expected": "upstream:3000000000",
+   "reference": "upstream:3000000000"
+  },
+  {
+   "test": "10",
+   "mode": "godelclaw",
+   "env": [
+    [
+     "METTACLAW_LLM_POLICY_PATH",
+     {
+      "policy": "{\"quota_cooldown_seconds\": 11, \"modes\": {\"godelclaw\": {\"profile\": \"upstream\"}}}"
+     }
+    ]
+   ],
+   "expected": "upstream:11000000000",
+   "reference": "upstream:11000000000"
+  },
+  {
+   "test": "10",
+   "mode": "godelclaw",
+   "env": [
+    [
+     "METTACLAW_LLM_QUOTA_COOLDOWN_SECONDS",
+     {
+      "text": "3"
+     }
+    ],
+    [
+     "METTACLAW_LLM_POLICY_PATH",
+     {
+      "policy": "{\"quota_cooldown_seconds\": 11, \"modes\": {\"godelclaw\": {\"profile\": \"upstream\"}}}"
+     }
+    ]
+   ],
+   "expected": "upstream:3000000000",
+   "reference": "upstream:3000000000"
+  },
+  {
+   "test": "10",
+   "mode": "godelclaw",
+   "env": [
+    [
+     "METTACLAW_LLM_POLICY_PATH",
+     {
+      "policy": "{\"quota_cooldown_seconds\": 11, \"modes\": {\"godelclaw\": {\"profile\": \"upstream\", \"quota_cooldown_seconds\": 7}}}"
+     }
+    ]
+   ],
+   "expected": "upstream:7000000000",
+   "reference": "upstream:7000000000"
+  },
+  {
+   "test": "10",
+   "mode": "godelclaw",
+   "env": [
+    [
+     "METTACLAW_LLM_QUOTA_COOLDOWN_SECONDS",
+     {
+      "text": "3"
+     }
+    ],
+    [
+     "METTACLAW_LLM_POLICY_PATH",
+     {
+      "policy": "{\"quota_cooldown_seconds\": 11, \"modes\": {\"godelclaw\": {\"profile\": \"upstream\", \"quota_cooldown_seconds\": 7}}}"
+     }
+    ]
+   ],
+   "expected": "upstream:3000000000",
+   "reference": "upstream:3000000000"
+  },
+  {
+   "test": "10",
+   "mode": "godelclaw",
+   "env": [
+    [
+     "METTACLAW_LLM_POLICY",
+     {
+      "text": "managed"
+     }
+    ],
+    [
+     "METTACLAW_LLM_POLICY_PATH",
+     {
+      "policy": "{\"modes\": {\"godelclaw\": {}}}"
+     }
+    ]
+   ],
+   "expected": "managed:300000000000",
+   "reference": "managed:300000000000"
+  },
+  {
+   "test": "10",
+   "mode": "godelclaw",
+   "env": [
+    [
+     "METTACLAW_LLM_POLICY",
+     {
+      "text": "managed"
+     }
+    ],
+    [
+     "METTACLAW_LLM_QUOTA_COOLDOWN_SECONDS",
+     {
+      "text": "3"
+     }
+    ],
+    [
+     "METTACLAW_LLM_POLICY_PATH",
+     {
+      "policy": "{\"modes\": {\"godelclaw\": {}}}"
+     }
+    ]
+   ],
+   "expected": "managed:3000000000",
+   "reference": "managed:3000000000"
+  },
+  {
+   "test": "10",
+   "mode": "godelclaw",
+   "env": [
+    [
+     "METTACLAW_LLM_POLICY",
+     {
+      "text": "managed"
+     }
+    ],
+    [
+     "METTACLAW_LLM_POLICY_PATH",
+     {
+      "policy": "{\"modes\": {\"godelclaw\": {\"quota_cooldown_seconds\": 7}}}"
+     }
+    ]
+   ],
+   "expected": "managed:7000000000",
+   "reference": "managed:7000000000"
+  },
+  {
+   "test": "10",
+   "mode": "godelclaw",
+   "env": [
+    [
+     "METTACLAW_LLM_POLICY",
+     {
+      "text": "managed"
+     }
+    ],
+    [
+     "METTACLAW_LLM_QUOTA_COOLDOWN_SECONDS",
+     {
+      "text": "3"
+     }
+    ],
+    [
+     "METTACLAW_LLM_POLICY_PATH",
+     {
+      "policy": "{\"modes\": {\"godelclaw\": {\"quota_cooldown_seconds\": 7}}}"
+     }
+    ]
+   ],
+   "expected": "managed:3000000000",
+   "reference": "managed:3000000000"
+  },
+  {
+   "test": "10",
+   "mode": "godelclaw",
+   "env": [
+    [
+     "METTACLAW_LLM_POLICY",
+     {
+      "text": "managed"
+     }
+    ],
+    [
+     "METTACLAW_LLM_POLICY_PATH",
+     {
+      "policy": "{\"quota_cooldown_seconds\": 11, \"modes\": {\"godelclaw\": {}}}"
+     }
+    ]
+   ],
+   "expected": "managed:11000000000",
+   "reference": "managed:11000000000"
+  },
+  {
+   "test": "10",
+   "mode": "godelclaw",
+   "env": [
+    [
+     "METTACLAW_LLM_POLICY",
+     {
+      "text": "managed"
+     }
+    ],
+    [
+     "METTACLAW_LLM_QUOTA_COOLDOWN_SECONDS",
+     {
+      "text": "3"
+     }
+    ],
+    [
+     "METTACLAW_LLM_POLICY_PATH",
+     {
+      "policy": "{\"quota_cooldown_seconds\": 11, \"modes\": {\"godelclaw\": {}}}"
+     }
+    ]
+   ],
+   "expected": "managed:3000000000",
+   "reference": "managed:3000000000"
+  },
+  {
+   "test": "10",
+   "mode": "godelclaw",
+   "env": [
+    [
+     "METTACLAW_LLM_POLICY",
+     {
+      "text": "managed"
+     }
+    ],
+    [
+     "METTACLAW_LLM_POLICY_PATH",
+     {
+      "policy": "{\"quota_cooldown_seconds\": 11, \"modes\": {\"godelclaw\": {\"quota_cooldown_seconds\": 7}}}"
+     }
+    ]
+   ],
+   "expected": "managed:7000000000",
+   "reference": "managed:7000000000"
+  },
+  {
+   "test": "10",
+   "mode": "godelclaw",
+   "env": [
+    [
+     "METTACLAW_LLM_POLICY",
+     {
+      "text": "managed"
+     }
+    ],
+    [
+     "METTACLAW_LLM_QUOTA_COOLDOWN_SECONDS",
+     {
+      "text": "3"
+     }
+    ],
+    [
+     "METTACLAW_LLM_POLICY_PATH",
+     {
+      "policy": "{\"quota_cooldown_seconds\": 11, \"modes\": {\"godelclaw\": {\"quota_cooldown_seconds\": 7}}}"
+     }
+    ]
+   ],
+   "expected": "managed:3000000000",
+   "reference": "managed:3000000000"
+  },
+  {
+   "test": "10",
+   "mode": "godelclaw",
+   "env": [
+    [
+     "METTACLAW_LLM_POLICY",
+     {
+      "text": "managed"
+     }
+    ],
+    [
+     "METTACLAW_LLM_POLICY_PATH",
+     {
+      "policy": "{\"modes\": {\"godelclaw\": {\"profile\": \"upstream\"}}}"
+     }
+    ]
+   ],
+   "expected": "upstream:300000000000",
+   "reference": "upstream:300000000000"
+  },
+  {
+   "test": "10",
+   "mode": "godelclaw",
+   "env": [
+    [
+     "METTACLAW_LLM_POLICY",
+     {
+      "text": "managed"
+     }
+    ],
+    [
+     "METTACLAW_LLM_QUOTA_COOLDOWN_SECONDS",
+     {
+      "text": "3"
+     }
+    ],
+    [
+     "METTACLAW_LLM_POLICY_PATH",
+     {
+      "policy": "{\"modes\": {\"godelclaw\": {\"profile\": \"upstream\"}}}"
+     }
+    ]
+   ],
+   "expected": "upstream:3000000000",
+   "reference": "upstream:3000000000"
+  },
+  {
+   "test": "10",
+   "mode": "godelclaw",
+   "env": [
+    [
+     "METTACLAW_LLM_POLICY",
+     {
+      "text": "managed"
+     }
+    ],
+    [
+     "METTACLAW_LLM_POLICY_PATH",
+     {
+      "policy": "{\"modes\": {\"godelclaw\": {\"profile\": \"upstream\", \"quota_cooldown_seconds\": 7}}}"
+     }
+    ]
+   ],
+   "expected": "upstream:7000000000",
+   "reference": "upstream:7000000000"
+  },
+  {
+   "test": "10",
+   "mode": "godelclaw",
+   "env": [
+    [
+     "METTACLAW_LLM_POLICY",
+     {
+      "text": "managed"
+     }
+    ],
+    [
+     "METTACLAW_LLM_QUOTA_COOLDOWN_SECONDS",
+     {
+      "text": "3"
+     }
+    ],
+    [
+     "METTACLAW_LLM_POLICY_PATH",
+     {
+      "policy": "{\"modes\": {\"godelclaw\": {\"profile\": \"upstream\", \"quota_cooldown_seconds\": 7}}}"
+     }
+    ]
+   ],
+   "expected": "upstream:3000000000",
+   "reference": "upstream:3000000000"
+  },
+  {
+   "test": "10",
+   "mode": "godelclaw",
+   "env": [
+    [
+     "METTACLAW_LLM_POLICY",
+     {
+      "text": "managed"
+     }
+    ],
+    [
+     "METTACLAW_LLM_POLICY_PATH",
+     {
+      "policy": "{\"quota_cooldown_seconds\": 11, \"modes\": {\"godelclaw\": {\"profile\": \"upstream\"}}}"
+     }
+    ]
+   ],
+   "expected": "upstream:11000000000",
+   "reference": "upstream:11000000000"
+  },
+  {
+   "test": "10",
+   "mode": "godelclaw",
+   "env": [
+    [
+     "METTACLAW_LLM_POLICY",
+     {
+      "text": "managed"
+     }
+    ],
+    [
+     "METTACLAW_LLM_QUOTA_COOLDOWN_SECONDS",
+     {
+      "text": "3"
+     }
+    ],
+    [
+     "METTACLAW_LLM_POLICY_PATH",
+     {
+      "policy": "{\"quota_cooldown_seconds\": 11, \"modes\": {\"godelclaw\": {\"profile\": \"upstream\"}}}"
+     }
+    ]
+   ],
+   "expected": "upstream:3000000000",
+   "reference": "upstream:3000000000"
+  },
+  {
+   "test": "10",
+   "mode": "godelclaw",
+   "env": [
+    [
+     "METTACLAW_LLM_POLICY",
+     {
+      "text": "managed"
+     }
+    ],
+    [
+     "METTACLAW_LLM_POLICY_PATH",
+     {
+      "policy": "{\"quota_cooldown_seconds\": 11, \"modes\": {\"godelclaw\": {\"profile\": \"upstream\", \"quota_cooldown_seconds\": 7}}}"
+     }
+    ]
+   ],
+   "expected": "upstream:7000000000",
+   "reference": "upstream:7000000000"
+  },
+  {
+   "test": "10",
+   "mode": "godelclaw",
+   "env": [
+    [
+     "METTACLAW_LLM_POLICY",
+     {
+      "text": "managed"
+     }
+    ],
+    [
+     "METTACLAW_LLM_QUOTA_COOLDOWN_SECONDS",
+     {
+      "text": "3"
+     }
+    ],
+    [
+     "METTACLAW_LLM_POLICY_PATH",
+     {
+      "policy": "{\"quota_cooldown_seconds\": 11, \"modes\": {\"godelclaw\": {\"profile\": \"upstream\", \"quota_cooldown_seconds\": 7}}}"
+     }
+    ]
+   ],
+   "expected": "upstream:3000000000",
+   "reference": "upstream:3000000000"
+  },
+  {
+   "test": "10",
+   "mode": "godelclaw",
+   "env": [
+    [
+     "METTACLAW_LLM_POLICY_PATH",
+     {
+      "policy": "{\"profile\": \"upstream\", \"modes\": {\"godelclaw\": {}}}"
+     }
+    ]
+   ],
+   "expected": "upstream:300000000000",
+   "reference": "upstream:300000000000"
+  },
+  {
+   "test": "10",
+   "mode": "godelclaw",
+   "env": [
+    [
+     "METTACLAW_LLM_QUOTA_COOLDOWN_SECONDS",
+     {
+      "text": "3"
+     }
+    ],
+    [
+     "METTACLAW_LLM_POLICY_PATH",
+     {
+      "policy": "{\"profile\": \"upstream\", \"modes\": {\"godelclaw\": {}}}"
+     }
+    ]
+   ],
+   "expected": "upstream:3000000000",
+   "reference": "upstream:3000000000"
+  },
+  {
+   "test": "10",
+   "mode": "godelclaw",
+   "env": [
+    [
+     "METTACLAW_LLM_POLICY_PATH",
+     {
+      "policy": "{\"profile\": \"upstream\", \"modes\": {\"godelclaw\": {\"quota_cooldown_seconds\": 7}}}"
+     }
+    ]
+   ],
+   "expected": "upstream:7000000000",
+   "reference": "upstream:7000000000"
+  },
+  {
+   "test": "10",
+   "mode": "godelclaw",
+   "env": [
+    [
+     "METTACLAW_LLM_QUOTA_COOLDOWN_SECONDS",
+     {
+      "text": "3"
+     }
+    ],
+    [
+     "METTACLAW_LLM_POLICY_PATH",
+     {
+      "policy": "{\"profile\": \"upstream\", \"modes\": {\"godelclaw\": {\"quota_cooldown_seconds\": 7}}}"
+     }
+    ]
+   ],
+   "expected": "upstream:3000000000",
+   "reference": "upstream:3000000000"
+  },
+  {
+   "test": "10",
+   "mode": "godelclaw",
+   "env": [
+    [
+     "METTACLAW_LLM_POLICY_PATH",
+     {
+      "policy": "{\"profile\": \"upstream\", \"quota_cooldown_seconds\": 11, \"modes\": {\"godelclaw\": {}}}"
+     }
+    ]
+   ],
+   "expected": "upstream:11000000000",
+   "reference": "upstream:11000000000"
+  },
+  {
+   "test": "10",
+   "mode": "godelclaw",
+   "env": [
+    [
+     "METTACLAW_LLM_QUOTA_COOLDOWN_SECONDS",
+     {
+      "text": "3"
+     }
+    ],
+    [
+     "METTACLAW_LLM_POLICY_PATH",
+     {
+      "policy": "{\"profile\": \"upstream\", \"quota_cooldown_seconds\": 11, \"modes\": {\"godelclaw\": {}}}"
+     }
+    ]
+   ],
+   "expected": "upstream:3000000000",
+   "reference": "upstream:3000000000"
+  },
+  {
+   "test": "10",
+   "mode": "godelclaw",
+   "env": [
+    [
+     "METTACLAW_LLM_POLICY_PATH",
+     {
+      "policy": "{\"profile\": \"upstream\", \"quota_cooldown_seconds\": 11, \"modes\": {\"godelclaw\": {\"quota_cooldown_seconds\": 7}}}"
+     }
+    ]
+   ],
+   "expected": "upstream:7000000000",
+   "reference": "upstream:7000000000"
+  },
+  {
+   "test": "10",
+   "mode": "godelclaw",
+   "env": [
+    [
+     "METTACLAW_LLM_QUOTA_COOLDOWN_SECONDS",
+     {
+      "text": "3"
+     }
+    ],
+    [
+     "METTACLAW_LLM_POLICY_PATH",
+     {
+      "policy": "{\"profile\": \"upstream\", \"quota_cooldown_seconds\": 11, \"modes\": {\"godelclaw\": {\"quota_cooldown_seconds\": 7}}}"
+     }
+    ]
+   ],
+   "expected": "upstream:3000000000",
+   "reference": "upstream:3000000000"
+  },
+  {
+   "test": "10",
+   "mode": "godelclaw",
+   "env": [
+    [
+     "METTACLAW_LLM_POLICY_PATH",
+     {
+      "policy": "{\"profile\": \"upstream\", \"modes\": {\"godelclaw\": {\"profile\": \"upstream\"}}}"
+     }
+    ]
+   ],
+   "expected": "upstream:300000000000",
+   "reference": "upstream:300000000000"
+  },
+  {
+   "test": "10",
+   "mode": "godelclaw",
+   "env": [
+    [
+     "METTACLAW_LLM_QUOTA_COOLDOWN_SECONDS",
+     {
+      "text": "3"
+     }
+    ],
+    [
+     "METTACLAW_LLM_POLICY_PATH",
+     {
+      "policy": "{\"profile\": \"upstream\", \"modes\": {\"godelclaw\": {\"profile\": \"upstream\"}}}"
+     }
+    ]
+   ],
+   "expected": "upstream:3000000000",
+   "reference": "upstream:3000000000"
+  },
+  {
+   "test": "10",
+   "mode": "godelclaw",
+   "env": [
+    [
+     "METTACLAW_LLM_POLICY_PATH",
+     {
+      "policy": "{\"profile\": \"upstream\", \"modes\": {\"godelclaw\": {\"profile\": \"upstream\", \"quota_cooldown_seconds\": 7}}}"
+     }
+    ]
+   ],
+   "expected": "upstream:7000000000",
+   "reference": "upstream:7000000000"
+  },
+  {
+   "test": "10",
+   "mode": "godelclaw",
+   "env": [
+    [
+     "METTACLAW_LLM_QUOTA_COOLDOWN_SECONDS",
+     {
+      "text": "3"
+     }
+    ],
+    [
+     "METTACLAW_LLM_POLICY_PATH",
+     {
+      "policy": "{\"profile\": \"upstream\", \"modes\": {\"godelclaw\": {\"profile\": \"upstream\", \"quota_cooldown_seconds\": 7}}}"
+     }
+    ]
+   ],
+   "expected": "upstream:3000000000",
+   "reference": "upstream:3000000000"
+  },
+  {
+   "test": "10",
+   "mode": "godelclaw",
+   "env": [
+    [
+     "METTACLAW_LLM_POLICY_PATH",
+     {
+      "policy": "{\"profile\": \"upstream\", \"quota_cooldown_seconds\": 11, \"modes\": {\"godelclaw\": {\"profile\": \"upstream\"}}}"
+     }
+    ]
+   ],
+   "expected": "upstream:11000000000",
+   "reference": "upstream:11000000000"
+  },
+  {
+   "test": "10",
+   "mode": "godelclaw",
+   "env": [
+    [
+     "METTACLAW_LLM_QUOTA_COOLDOWN_SECONDS",
+     {
+      "text": "3"
+     }
+    ],
+    [
+     "METTACLAW_LLM_POLICY_PATH",
+     {
+      "policy": "{\"profile\": \"upstream\", \"quota_cooldown_seconds\": 11, \"modes\": {\"godelclaw\": {\"profile\": \"upstream\"}}}"
+     }
+    ]
+   ],
+   "expected": "upstream:3000000000",
+   "reference": "upstream:3000000000"
+  },
+  {
+   "test": "10",
+   "mode": "godelclaw",
+   "env": [
+    [
+     "METTACLAW_LLM_POLICY_PATH",
+     {
+      "policy": "{\"profile\": \"upstream\", \"quota_cooldown_seconds\": 11, \"modes\": {\"godelclaw\": {\"profile\": \"upstream\", \"quota_cooldown_seconds\": 7}}}"
+     }
+    ]
+   ],
+   "expected": "upstream:7000000000",
+   "reference": "upstream:7000000000"
+  },
+  {
+   "test": "10",
+   "mode": "godelclaw",
+   "env": [
+    [
+     "METTACLAW_LLM_QUOTA_COOLDOWN_SECONDS",
+     {
+      "text": "3"
+     }
+    ],
+    [
+     "METTACLAW_LLM_POLICY_PATH",
+     {
+      "policy": "{\"profile\": \"upstream\", \"quota_cooldown_seconds\": 11, \"modes\": {\"godelclaw\": {\"profile\": \"upstream\", \"quota_cooldown_seconds\": 7}}}"
+     }
+    ]
+   ],
+   "expected": "upstream:3000000000",
+   "reference": "upstream:3000000000"
+  },
+  {
+   "test": "10",
+   "mode": "godelclaw",
+   "env": [
+    [
+     "METTACLAW_LLM_POLICY",
+     {
+      "text": "managed"
+     }
+    ],
+    [
+     "METTACLAW_LLM_POLICY_PATH",
+     {
+      "policy": "{\"profile\": \"upstream\", \"modes\": {\"godelclaw\": {}}}"
+     }
+    ]
+   ],
+   "expected": "managed:300000000000",
+   "reference": "managed:300000000000"
+  },
+  {
+   "test": "10",
+   "mode": "godelclaw",
+   "env": [
+    [
+     "METTACLAW_LLM_POLICY",
+     {
+      "text": "managed"
+     }
+    ],
+    [
+     "METTACLAW_LLM_QUOTA_COOLDOWN_SECONDS",
+     {
+      "text": "3"
+     }
+    ],
+    [
+     "METTACLAW_LLM_POLICY_PATH",
+     {
+      "policy": "{\"profile\": \"upstream\", \"modes\": {\"godelclaw\": {}}}"
+     }
+    ]
+   ],
+   "expected": "managed:3000000000",
+   "reference": "managed:3000000000"
+  },
+  {
+   "test": "10",
+   "mode": "godelclaw",
+   "env": [
+    [
+     "METTACLAW_LLM_POLICY",
+     {
+      "text": "managed"
+     }
+    ],
+    [
+     "METTACLAW_LLM_POLICY_PATH",
+     {
+      "policy": "{\"profile\": \"upstream\", \"modes\": {\"godelclaw\": {\"quota_cooldown_seconds\": 7}}}"
+     }
+    ]
+   ],
+   "expected": "managed:7000000000",
+   "reference": "managed:7000000000"
+  },
+  {
+   "test": "10",
+   "mode": "godelclaw",
+   "env": [
+    [
+     "METTACLAW_LLM_POLICY",
+     {
+      "text": "managed"
+     }
+    ],
+    [
+     "METTACLAW_LLM_QUOTA_COOLDOWN_SECONDS",
+     {
+      "text": "3"
+     }
+    ],
+    [
+     "METTACLAW_LLM_POLICY_PATH",
+     {
+      "policy": "{\"profile\": \"upstream\", \"modes\": {\"godelclaw\": {\"quota_cooldown_seconds\": 7}}}"
+     }
+    ]
+   ],
+   "expected": "managed:3000000000",
+   "reference": "managed:3000000000"
+  },
+  {
+   "test": "10",
+   "mode": "godelclaw",
+   "env": [
+    [
+     "METTACLAW_LLM_POLICY",
+     {
+      "text": "managed"
+     }
+    ],
+    [
+     "METTACLAW_LLM_POLICY_PATH",
+     {
+      "policy": "{\"profile\": \"upstream\", \"quota_cooldown_seconds\": 11, \"modes\": {\"godelclaw\": {}}}"
+     }
+    ]
+   ],
+   "expected": "managed:11000000000",
+   "reference": "managed:11000000000"
+  },
+  {
+   "test": "10",
+   "mode": "godelclaw",
+   "env": [
+    [
+     "METTACLAW_LLM_POLICY",
+     {
+      "text": "managed"
+     }
+    ],
+    [
+     "METTACLAW_LLM_QUOTA_COOLDOWN_SECONDS",
+     {
+      "text": "3"
+     }
+    ],
+    [
+     "METTACLAW_LLM_POLICY_PATH",
+     {
+      "policy": "{\"profile\": \"upstream\", \"quota_cooldown_seconds\": 11, \"modes\": {\"godelclaw\": {}}}"
+     }
+    ]
+   ],
+   "expected": "managed:3000000000",
+   "reference": "managed:3000000000"
+  },
+  {
+   "test": "10",
+   "mode": "godelclaw",
+   "env": [
+    [
+     "METTACLAW_LLM_POLICY",
+     {
+      "text": "managed"
+     }
+    ],
+    [
+     "METTACLAW_LLM_POLICY_PATH",
+     {
+      "policy": "{\"profile\": \"upstream\", \"quota_cooldown_seconds\": 11, \"modes\": {\"godelclaw\": {\"quota_cooldown_seconds\": 7}}}"
+     }
+    ]
+   ],
+   "expected": "managed:7000000000",
+   "reference": "managed:7000000000"
+  },
+  {
+   "test": "10",
+   "mode": "godelclaw",
+   "env": [
+    [
+     "METTACLAW_LLM_POLICY",
+     {
+      "text": "managed"
+     }
+    ],
+    [
+     "METTACLAW_LLM_QUOTA_COOLDOWN_SECONDS",
+     {
+      "text": "3"
+     }
+    ],
+    [
+     "METTACLAW_LLM_POLICY_PATH",
+     {
+      "policy": "{\"profile\": \"upstream\", \"quota_cooldown_seconds\": 11, \"modes\": {\"godelclaw\": {\"quota_cooldown_seconds\": 7}}}"
+     }
+    ]
+   ],
+   "expected": "managed:3000000000",
+   "reference": "managed:3000000000"
+  },
+  {
+   "test": "10",
+   "mode": "godelclaw",
+   "env": [
+    [
+     "METTACLAW_LLM_POLICY",
+     {
+      "text": "managed"
+     }
+    ],
+    [
+     "METTACLAW_LLM_POLICY_PATH",
+     {
+      "policy": "{\"profile\": \"upstream\", \"modes\": {\"godelclaw\": {\"profile\": \"upstream\"}}}"
+     }
+    ]
+   ],
+   "expected": "upstream:300000000000",
+   "reference": "upstream:300000000000"
+  },
+  {
+   "test": "10",
+   "mode": "godelclaw",
+   "env": [
+    [
+     "METTACLAW_LLM_POLICY",
+     {
+      "text": "managed"
+     }
+    ],
+    [
+     "METTACLAW_LLM_QUOTA_COOLDOWN_SECONDS",
+     {
+      "text": "3"
+     }
+    ],
+    [
+     "METTACLAW_LLM_POLICY_PATH",
+     {
+      "policy": "{\"profile\": \"upstream\", \"modes\": {\"godelclaw\": {\"profile\": \"upstream\"}}}"
+     }
+    ]
+   ],
+   "expected": "upstream:3000000000",
+   "reference": "upstream:3000000000"
+  },
+  {
+   "test": "10",
+   "mode": "godelclaw",
+   "env": [
+    [
+     "METTACLAW_LLM_POLICY",
+     {
+      "text": "managed"
+     }
+    ],
+    [
+     "METTACLAW_LLM_POLICY_PATH",
+     {
+      "policy": "{\"profile\": \"upstream\", \"modes\": {\"godelclaw\": {\"profile\": \"upstream\", \"quota_cooldown_seconds\": 7}}}"
+     }
+    ]
+   ],
+   "expected": "upstream:7000000000",
+   "reference": "upstream:7000000000"
+  },
+  {
+   "test": "10",
+   "mode": "godelclaw",
+   "env": [
+    [
+     "METTACLAW_LLM_POLICY",
+     {
+      "text": "managed"
+     }
+    ],
+    [
+     "METTACLAW_LLM_QUOTA_COOLDOWN_SECONDS",
+     {
+      "text": "3"
+     }
+    ],
+    [
+     "METTACLAW_LLM_POLICY_PATH",
+     {
+      "policy": "{\"profile\": \"upstream\", \"modes\": {\"godelclaw\": {\"profile\": \"upstream\", \"quota_cooldown_seconds\": 7}}}"
+     }
+    ]
+   ],
+   "expected": "upstream:3000000000",
+   "reference": "upstream:3000000000"
+  },
+  {
+   "test": "10",
+   "mode": "godelclaw",
+   "env": [
+    [
+     "METTACLAW_LLM_POLICY",
+     {
+      "text": "managed"
+     }
+    ],
+    [
+     "METTACLAW_LLM_POLICY_PATH",
+     {
+      "policy": "{\"profile\": \"upstream\", \"quota_cooldown_seconds\": 11, \"modes\": {\"godelclaw\": {\"profile\": \"upstream\"}}}"
+     }
+    ]
+   ],
+   "expected": "upstream:11000000000",
+   "reference": "upstream:11000000000"
+  },
+  {
+   "test": "10",
+   "mode": "godelclaw",
+   "env": [
+    [
+     "METTACLAW_LLM_POLICY",
+     {
+      "text": "managed"
+     }
+    ],
+    [
+     "METTACLAW_LLM_QUOTA_COOLDOWN_SECONDS",
+     {
+      "text": "3"
+     }
+    ],
+    [
+     "METTACLAW_LLM_POLICY_PATH",
+     {
+      "policy": "{\"profile\": \"upstream\", \"quota_cooldown_seconds\": 11, \"modes\": {\"godelclaw\": {\"profile\": \"upstream\"}}}"
+     }
+    ]
+   ],
+   "expected": "upstream:3000000000",
+   "reference": "upstream:3000000000"
+  },
+  {
+   "test": "10",
+   "mode": "godelclaw",
+   "env": [
+    [
+     "METTACLAW_LLM_POLICY",
+     {
+      "text": "managed"
+     }
+    ],
+    [
+     "METTACLAW_LLM_POLICY_PATH",
+     {
+      "policy": "{\"profile\": \"upstream\", \"quota_cooldown_seconds\": 11, \"modes\": {\"godelclaw\": {\"profile\": \"upstream\", \"quota_cooldown_seconds\": 7}}}"
+     }
+    ]
+   ],
+   "expected": "upstream:7000000000",
+   "reference": "upstream:7000000000"
+  },
+  {
+   "test": "10",
+   "mode": "godelclaw",
+   "env": [
+    [
+     "METTACLAW_LLM_POLICY",
+     {
+      "text": "managed"
+     }
+    ],
+    [
+     "METTACLAW_LLM_QUOTA_COOLDOWN_SECONDS",
+     {
+      "text": "3"
+     }
+    ],
+    [
+     "METTACLAW_LLM_POLICY_PATH",
+     {
+      "policy": "{\"profile\": \"upstream\", \"quota_cooldown_seconds\": 11, \"modes\": {\"godelclaw\": {\"profile\": \"upstream\", \"quota_cooldown_seconds\": 7}}}"
+     }
+    ]
+   ],
+   "expected": "upstream:3000000000",
+   "reference": "upstream:3000000000"
+  }
+ ]
+}

@@ -1114,12 +1114,6 @@
    ],
    "sweep": "pass"
   },
-  "tests/provider_policy_reference.py": {
-   "fate": "port-test",
-   "phase": 5,
-   "sweep": "fail",
-   "support_for": 1
-  },
   "tests/receipt_context_fixture.py": {
    "fate": "delete-with-native-coverage",
    "phase": 5,
@@ -1531,14 +1525,6 @@
    "covers": [
     "src/durable_telegram.py",
     "src/process_supervision.py"
-   ],
-   "sweep": "pass"
-  },
-  "tests/test_provider_policy_cetta.py": {
-   "fate": "port-test",
-   "phase": 5,
-   "covers": [
-    "src/llm_policy.py"
    ],
    "sweep": "pass"
   },

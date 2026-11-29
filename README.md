@@ -1335,10 +1335,14 @@ selected invalid values and malformed selected objects, and returns exact
 integer nanosecond cooldowns without work quotas. No caller is wired to it.
 Mode names must be native strings; a symbol is explicitly refused instead of
 silently selecting a different default.
-Run `python3 -B tests/test_provider_policy_cetta.py` with explicit
-`CETTA_CHANNEL_ROOT` and `CETTA_VALUE_WORKER` paths for isolated native/model-case
-and offline configuration-reference checks. The model-case fixture is included;
-`PROVIDER_POLICY_CASES` can select a different pinned fixture.
+`tests/unit/provider_policy.metta` resolves the 13 supplied model cases
+(`tests/fixtures/provider_policy_cases.json`), the full precedence matrix and
+every invalid shape in-process. It runs each real load in a fresh engine
+process with exactly its environment and files. The offline Python
+reference's answers for those loads were recorded once in
+`tests/fixtures/provider_policy_loads.json`. `PROVIDER_POLICY_CASES` can select
+a different pinned fixture, and `PROVIDER_POLICY_EVIDENCE` names a directory
+for an `observations.jsonl` of every outcome.
 
 `provider_claims_cetta.metta` adds transport resource claims: activity exclusion,
 declared capacity and an interactive reserve over a compact active frontier.

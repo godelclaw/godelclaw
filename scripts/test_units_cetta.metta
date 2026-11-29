@@ -264,6 +264,8 @@
     ("tests/unit/provider_order.metta" "UNIT_PROVIDER_ORDER_OK")
     ("tests/unit/provider_index_store.metta" "UNIT_PROVIDER_INDEX_STORE_OK")
     ("tests/unit/provider_constraint_store.metta" "UNIT_PROVIDER_CONSTRAINT_STORE_OK")
+    ("tests/unit/provider_policy.metta" "UNIT_PROVIDER_POLICY_OK"
+     (("PROVIDER_POLICY_CASES" "{env}") ("PROVIDER_POLICY_EVIDENCE" "{env}")))
     ("tests/unit/coding_estate_native.metta" "UNIT_CODING_ESTATE_NATIVE_OK")
     ("tests/unit/hierarchy_store.metta" "UNIT_HIERARCHY_STORE_OK")
     ("tests/unit/shared_mail.metta" "UNIT_SHARED_MAIL_OK")
