@@ -480,19 +480,6 @@
    "phase": 5,
    "used_by": 2
   },
-  "src/activity_model_host.py": {
-   "fate": "delete-with-native-coverage",
-   "phase": 4
-  },
-  "src/activity_tool_exec.py": {
-   "fate": "delete-with-native-coverage",
-   "phase": 4,
-   "used_by": 1
-  },
-  "src/activity_worker.py": {
-   "fate": "delete-with-native-coverage",
-   "phase": 4
-  },
   "src/admission_frontier.py": {
    "fate": "delete-with-native-coverage",
    "phase": 5,
@@ -705,11 +692,6 @@
     "src/native_lifetime_cetta.metta"
    ],
    "used_by": 2
-  },
-  "src/native_llm_host.py": {
-   "fate": "delete-with-native-coverage",
-   "phase": 4,
-   "package": "provider"
   },
   "src/observed_strategy.py": {
    "fate": "delete-with-native-coverage",
@@ -1262,21 +1244,12 @@
    "fate": "delete-with-native-coverage",
    "phase": 4,
    "covers": [
-    "src/activity_worker.py",
     "src/durable_telegram.py",
     "src/execution_gateway/cetta_worker.py",
     "src/input_ack.py",
     "src/llm_policy.py",
     "src/observed_strategy.py",
     "tests/oracles/provider_sqlite/llm_policy.py"
-   ],
-   "sweep": "pass"
-  },
-  "tests/test_activity_worker.py": {
-   "fate": "delete-with-native-coverage",
-   "phase": 4,
-   "covers": [
-    "src/activity_worker.py"
    ],
    "sweep": "pass"
   },

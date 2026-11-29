@@ -49,12 +49,10 @@
       "python_files": [
         "src/llm_policy.py",
         "src/model_commentary.py",
-        "src/native_llm_host.py",
         "src/native_lifetime.py",
         "src/provider_protocol.py",
         "src/provider_rejection.py",
-        "src/synthetic_llm.py",
-        "src/usage_history.py"
+        "src/synthetic_llm.py"
       ]
     },
     {

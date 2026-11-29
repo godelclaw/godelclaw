@@ -1,8 +1,9 @@
 """Actual C coordinator, process workers and native HTTP model decoding.
 
-Set CETTA_ACTIVITY_SERVICE and CETTA_ACTIVITY_ENGINE to qualified binaries.
-The HTTP fixture delays real Chat Completions responses; no paid calls occur.
-An optional CETTA_ACTIVITY_PYTHON_PREFIX selects the embedded engine Python.
+Set CETTA_ACTIVITY_SERVICE and CETTA_ACTIVITY_ENGINE to qualified binaries;
+the worker is the native controller (src/activity_worker_main.metta) on that
+engine. The HTTP fixture delays real Chat Completions responses; no paid
+calls occur.
 """
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
@@ -22,7 +23,6 @@ import native_ledger
 ROOT = Path(__file__).resolve().parents[1]
 SERVICE = os.environ.get("CETTA_ACTIVITY_SERVICE")
 ENGINE = os.environ.get("CETTA_ACTIVITY_ENGINE")
-PREFIX = os.environ.get("CETTA_ACTIVITY_PYTHON_PREFIX")
 DELAY = float(os.environ.get("CETTA_ACTIVITY_REPLAY_SECONDS", "16"))
 RESULT = re.compile(r'^result (\S+) \(activity:result 1 "[A-Za-z0-9_.-]+" [0-9]+ (current|late) (".*")\)$')
 
@@ -94,23 +94,19 @@ class Pilot:
         for key in list(env):
             if key.startswith(("METTACLAW_", "SYNTHETIC_", "OPENAI_", "ANTHROPIC_", "CETTA_IO_AUTH_")):
                 env.pop(key)
-        env.update(SYNTHETIC_API_KEY="fixture-only", SYNTHETIC_BASE_URL=
-            "http://127.0.0.1:%d/v1" % self.fixture.server.server_port,
-            METTACLAW_INPUT_LEDGER_SOCKET=self.ledger_socket,
+        base = "http://127.0.0.1:%d/v1" % self.fixture.server.server_port
+        env.update(SYNTHETIC_API_KEY="fixture-secret", SYNTHETIC_BASE_URL=base,
+            CETTA_IO_AUTH_LLM_SYNTHETIC_URL_PREFIX=base + "/", CETTA_IO_AUTH_LLM_SYNTHETIC_ENV="SYNTHETIC_API_KEY",
+            CETTA_IO_AUTH_LLM_SYNTHETIC_HEADER="Authorization", CETTA_IO_AUTH_LLM_SYNTHETIC_PREFIX="Bearer ",
+            METTACLAW_INPUT_LEDGER_SOCKET=self.ledger_socket, METTACLAW_RUNTIME_ROOT=str(ROOT),
             METTACLAW_LLM_POLICY="managed", METTACLAW_LLM_REQUESTS_PER_HOUR="100",
             METTACLAW_LLM_OUTPUT_TOKENS_PER_DAY="100000", METTACLAW_LLM_STREAM="0")
-        python = sys.executable
-        if PREFIX:
-            env["PYTHONHOME"] = PREFIX
-            env["LD_LIBRARY_PATH"] = str(Path(PREFIX) / "lib")
-            env["PATH"] = str(Path(PREFIX) / "bin") + os.pathsep + env.get("PATH", "")
-            python = str(Path(PREFIX) / "bin/python3")
-        self.worker = subprocess.Popen([python, str(ROOT / "src/activity_worker.py"),
-            "--engine", ENGINE, "--socket", str(self.socket), "--state", str(self.root / "worker"),
+        self.worker = subprocess.Popen([ENGINE, "--lang", "petta", "--import-mode", "ancestor-walk", "--quiet",
+            str(ROOT / "src/activity_worker_main.metta"), "--engine", ENGINE, "--socket", str(self.socket), "--state", str(self.root / "worker"),
             "--journal-dir", str(self.root / "journal"), "--budget", str(self.root / "budget/model.sqlite3"),
             "--model", "hf:fixture", "--parallel", "3", "--reserve-interactive", "1",
             "--max-tokens", "64", "--tool", "fixture=" + str(self.tool)],
-            env=env, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
+            env=env, cwd=ROOT, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
 
     def wait(self, predicate, seconds=5, after=0):
         end = time.monotonic() + seconds

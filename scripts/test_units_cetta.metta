@@ -151,6 +151,8 @@
     ("tests/unit/ledger_result.metta" "UNIT_LEDGER_RESULT_OK")
     ("tests/unit/coding_launch.metta" "UNIT_CODING_LAUNCH_OK")
     ("tests/unit/activity_source.metta" "UNIT_ACTIVITY_SOURCE_LEDGER_OK")
+    ("tests/unit/activity_worker.metta" "UNIT_ACTIVITY_WORKER_OK"
+     (("NATIVE_TEST_HTTP_FIXTURE" "{run}/native-http-peer")))
     ("tests/unit/native_transport.metta" "UNIT_NATIVE_TRANSPORT_OK")
     ("tests/unit/runtime_events.metta" "UNIT_RUNTIME_EVENTS_OK")
     ("tests/unit/input_notice.metta" "UNIT_INPUT_NOTICE_OK" (("METTACLAW_INSTANCE" "unit")))

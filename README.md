@@ -759,9 +759,11 @@ Internal completion notices also carry occurrence IDs. New events with equal
 text remain distinct; replaying a checkpointed receipt does not wake cognition
 again. These IDs are settled locally rather than sent to Telegram.
 
-The experimental [`activity_worker.py`](src/activity_worker.py) adapter can
-serve CeTTa's independent durable activity host. Each captured model request
-runs the existing native client in its own process. Tools come from a fixed
+The experimental native activity worker
+([`activity_worker_main.metta`](src/activity_worker_main.metta), over
+[`activity_worker_cetta.metta`](src/activity_worker_cetta.metta)) can serve
+CeTTa's independent durable activity host. Each captured model request runs
+the native client in its own process. Tools come from a fixed
 host registry; model text never dispatches a tool. An interactive lane retains
 configured process capacity and managed request/token headroom while background
 activities wait. Legacy unscoped model calls remain single-flight and cannot
@@ -772,15 +774,16 @@ publishing it under its original CWP1 identity. After a crash, a saved result is
 recovered; a start without a result becomes unknown and is never resubmitted.
 Transport failures after submission likewise retain uncertainty and deny an
 identical managed request. Cancellation revokes the continuation's authority;
-it does not claim that a remote provider stopped. Linux parent-death handling
-scopes direct child lifetimes. Registered tools must remain in their owned
-process group; arbitrary daemonizing tool trees are not qualified.
+it does not claim that a remote provider stopped. Every child runs under the
+controller's lifetime, so its whole process tree ends with the controller.
+Registered tools must remain in their owned process tree; arbitrary daemonizing
+tool trees are not qualified.
 
 Private worker payloads retire after the native `STORED` receipt, including
 cleanup interrupted by a crash. Retained worker results are configurable,
 and pending work is never pruned. The adapter checks its engine, code, tool
 and configuration fingerprint at each launch. Run it from an immutable release;
-this check is not an atomic hot-code loader or a pin of every Python dependency.
+this check is not an atomic hot-code loader.
 
 The offline integration replay uses the actual C coordinator, isolated native
 LLM processes and a delayed local Chat Completions server. It submits a delayed
@@ -789,12 +792,11 @@ It also kills the coordinator and workers and checks late and lost replies:
 
 ```sh
 CETTA_ACTIVITY_SERVICE=/path/to/activity-service \
-  CETTA_ACTIVITY_ENGINE=/path/to/python-enabled/cetta \
+  CETTA_ACTIVITY_ENGINE=/path/to/bundle/cetta \
   python3 tests/test_activity_runtime.py
 ```
 
-Use `CETTA_ACTIVITY_PYTHON_PREFIX` if the engine's embedded Python needs a
-different environment. No paid calls occur. The native service, continuation
+No paid calls occur. The native service, continuation
 policy and build instructions are in CeTTa's
 [durable activity host](https://github.com/godelclaw/CeTTa/tree/feature/durable-responsive-activities-20261012/docs/durable).
 The live foreground loop has not been migrated to this adapter. Immutable full
