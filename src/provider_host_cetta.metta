@@ -242,8 +242,11 @@
                ("last_error" (model:clip (str:concat "no window: " $source) 160)))))
             ($_ (model:update "model-window" $fields $success)))
        (if $success 1 0))))
+; The reason as the provider gave it: a JSON string (a sign-in result's code)
+; is its text, not its wrapper.
 (= (host-native:unavailable-action $reason)
-   (let* (($text (re:replace-literal (re:compile "[^\\p{L}\\p{N}_.:/-]") (system:redact-secrets (turn:text $reason)) "-"))
+   (let* (($given (case $reason (((JsonString $returned) $returned) ($other $other))))
+          ($text (re:replace-literal (re:compile "[^\\p{L}\\p{N}_.:/-]") (system:redact-secrets (turn:text $given)) "-"))
           ($code (str:concat "provider-unavailable:" (str:char-slice $text 0 (min 64 (str:char-length $text))))))
      (host-native:failure $code False)))
 

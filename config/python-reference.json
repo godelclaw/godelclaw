@@ -1972,21 +1972,6 @@
    ],
    "sweep": "pass"
   },
-  "tests/test_synthetic_llm_providers.py": {
-   "fate": "delete-with-native-coverage",
-   "phase": 4,
-   "covers": [
-    "src/admission_frontier.py",
-    "src/durable_telegram.py",
-    "src/execution_gateway/cetta_worker.py",
-    "src/input_ack.py",
-    "src/llm_policy.py",
-    "src/observed_strategy.py",
-    "src/synthetic_llm.py",
-    "tests/oracles/provider_sqlite/llm_policy.py"
-   ],
-   "sweep": "pass"
-  },
   "tests/test_telegram_clock.py": {
    "fate": "delete-with-native-coverage",
    "phase": 5,

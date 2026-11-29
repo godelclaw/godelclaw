@@ -314,6 +314,10 @@
     ("tests/unit/model_call_lifetime.metta" "UNIT_MODEL_CALL_LIFETIME_OK"
      (("METTACLAW_INPUT_LEDGER_SOCKET" "{home}/l.sock") ("METTACLAW_LLM_POLICY_PATH" "{home}/policy.json")
       ("METTACLAW_TELEGRAM_HEALTH_PATH" "{home}/telegram/health.json")))
+    ("tests/unit/provider_choices.metta" "UNIT_PROVIDER_CHOICES_OK"
+     (("METTACLAW_PROVIDER_OBSERVATION_PATH" "{home}/state/provider-observations.json")
+      ("ANTHROPIC_API_KEY" "unit-anthropic") ("KIMI_API_KEY" "kimi-fixture")
+      ("KIMI_BASE_URL" "https://kimi.example.invalid/v1")))
     ("tests/unit/notice_cleanup.metta" "UNIT_NOTICE_CLEANUP_OK"
      (("METTACLAW_INPUT_LEDGER_SOCKET" "{home}/l.sock")))
     ("tests/unit/observed_strategy.metta" "UNIT_OBSERVED_STRATEGY_OK"
