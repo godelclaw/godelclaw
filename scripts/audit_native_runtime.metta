@@ -70,13 +70,28 @@
    (let $code (str:join "\n" (filter-atom (str:split "\n" (fs:read-text (path:join $root $file))) $line
                  (not (str:starts-with (str:trim $line) "#"))))
      (if (re:is-match $python $code) (audit:fail (python-launcher $file)) True)))
+; The core at NATIVE_CORE_PREFIX: a schema-1 manifest of a python-disabled
+; native agent, whose executables are each present, executable, and the
+; bytes the manifest records.
 (= (audit:artifact)
    (let $prefix (system:getenv-or-default "NATIVE_CORE_PREFIX" "")
      (if (== $prefix "") False
        (let $manifest (sf:native-object (path:join $prefix "build-manifest.json"))
-         (if (and (== (sf:get $manifest "python_enabled" JsonNull) False)
-                  (== (sf:get $manifest "runtime_profile" "") "native-agent"))
-           True (audit:fail core-artifact-is-not-python-disabled))))))
+         (if (not (== (sf:get $manifest "schema" JsonNull) 1)) (audit:fail unsupported-core-manifest)
+           (if (and (== (sf:get $manifest "python_enabled" JsonNull) False)
+                    (== (sf:get $manifest "runtime_profile" "") "native-agent"))
+             (let $_ (map-atom ("cetta" "cetta-value-worker" "cetta-space-service" "cetta-telegram-service") $name
+                       (audit:executable $prefix (sf:get $manifest "files" JsonNull) $name))
+               True)
+             (audit:fail core-artifact-is-not-python-disabled)))))))
+(= (audit:executable $prefix $recorded $name)
+   (let $path (path:join $prefix $name)
+     (if (not (fs:is-file $path)) (audit:fail (core-executable-missing $name))
+       (if (not (== (fs:access $path ("execute")) True)) (audit:fail (core-executable-not-executable $name))
+         (case (fs:sha256-file $path)
+           (((fs:hashed-v1 $hex $info)
+             (if (== $hex (sf:get $recorded $name JsonNull)) True (audit:fail (core-executable-differs-from-manifest $name))))
+            ($unread (audit:fail (core-executable-unreadable $name)))))))))
 (= (audit:run)
    (let* (($root (system:getcwd))
           ($selection (sf:native-object (path:join $root "config/runtime-files.json")))

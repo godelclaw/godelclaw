@@ -475,13 +475,6 @@
    "fate": "port-tool",
    "phase": 5
   },
-  "scripts/test_native.py": {
-   "fate": "delete-with-native-coverage",
-   "phase": 4,
-   "native": [
-    "scripts/test_native_cetta.metta"
-   ]
-  },
   "scripts/update_instances.py": {
    "fate": "port-tool",
    "phase": 5,
@@ -1622,12 +1615,11 @@
    "sweep": "pass"
   },
   "tests/test_native_bundle_profile.py": {
-   "fate": "delete-with-native-coverage",
-   "phase": 4,
+   "fate": "port-test",
+   "phase": 5,
    "covers": [
     "scripts/build_cetta.py",
-    "scripts/cetta_profile.py",
-    "scripts/test_native.py"
+    "scripts/cetta_profile.py"
    ],
    "sweep": "pass"
   },

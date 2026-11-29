@@ -7,6 +7,12 @@
    (proc:run ((system:executable) "--no-results" "--lang" "petta" "--profile" "extended"
                   "--import-mode" "ancestor-walk" (path:join $root "scripts/audit_native_runtime.metta"))
                   $root inherit 15000 1048576))
+; The audit of a core at PREFIX: its manifest and its executables.
+(= (as:run-core $root $prefix)
+   (let $env (cons-atom ("NATIVE_CORE_PREFIX" $prefix) (nt:environment (nt:required-env "HOME")))
+     (proc:run ((system:executable) "--no-results" "--lang" "petta" "--profile" "extended"
+                    "--import-mode" "ancestor-walk" (path:join $root "scripts/audit_native_runtime.metta"))
+                    $root $env 120000 1048576)))
 ; The fixture's selection: the checkout's files and $extra.
 (= (as:select $fixture $selection $files $extra)
    (sf:replace (path:join $fixture "config/runtime-files.json")
@@ -22,6 +28,35 @@
          ($_ (nt:require restored-python-roles-prevent-whole-runtime-closure
               (== (sf:get $report "statically_closed_runtime" True)
                   (case $remaining (((JsonArray $items) (== $items ())) ($missing False))))))
+         ; The core under test is a python-disabled agent whose executables are
+         ; the bytes its manifest records; an altered or missing one is refused.
+         ($core (nt:required-env "NATIVE_TEST_CORE"))
+         ($verified (as:run-core $root $core))
+         ($_ (nt:require the-core-under-test-is-native-and-its-executables-match-its-manifest
+               (case $verified (((proc:exited 0 $out $_) (== (sf:get (json:parse-python $out) "python_disabled_artifact" False) True)) ($bad False)))))
+         ($altered (path:join (nt:required-env "HOME") "altered-core")) ($_ (fs:make-directories $altered 448))
+         ($_ (fs:write (path:join $altered "build-manifest.json") (fs:read-text (path:join $core "build-manifest.json"))))
+         ($_ (nt:exit-ok (proc:run ("ln" "-s" (path:join $core "cetta") (path:join $core "cetta-value-worker") (path:join $core "cetta-space-service") $altered)
+                        $root inherit 15000 65536)))
+         ($impostor (path:join $altered "cetta-telegram-service"))
+         ($_ (fs:write $impostor "#!/bin/sh\nexit 0\n"))
+         ($_ (nt:exit-ok (proc:run ("chmod" "755" $impostor) $root inherit 15000 65536)))
+         ($_ (nt:require an-altered-core-executable-is-refused
+               (case (as:run-core $root $altered)
+                 (((proc:exited $code $out $_) (and (!= $code 0) (nt:contains $out "core-executable-differs-from-manifest \"cetta-telegram-service\""))) ($bad False)))))
+         ($_ (fs:remove $impostor))
+         ($_ (nt:require a-missing-core-executable-is-refused
+               (case (as:run-core $root $altered)
+                 (((proc:exited $code $out $_) (and (!= $code 0) (nt:contains $out "core-executable-missing \"cetta-telegram-service\""))) ($bad False)))))
+         ; A manifest of another schema is not read as this one.
+         ($future (path:join (nt:required-env "HOME") "future-core")) ($_ (fs:make-directories $future 448))
+         ($_ (fs:write (path:join $future "build-manifest.json")
+               (json:stringify-python (sf:put (sf:native-object (path:join $core "build-manifest.json")) "schema" 2))))
+         ($_ (nt:exit-ok (proc:run ("ln" "-s" (path:join $core "cetta") (path:join $core "cetta-value-worker") (path:join $core "cetta-space-service")
+                                         (path:join $core "cetta-telegram-service") $future) $root inherit 15000 65536)))
+         ($_ (nt:require a-core-manifest-of-another-schema-is-refused
+               (case (as:run-core $root $future)
+                 (((proc:exited $code $out $_) (and (!= $code 0) (nt:contains $out "unsupported-core-manifest"))) ($bad False)))))
          ($fixture (path:join (nt:required-env "HOME") "selection")) ($_ (fs:make-directories $fixture 448))
          ($selection (sf:native-object (path:join $root "config/runtime-files.json")))
          ((JsonArray $files) (sf:get $selection "files" JsonNull))

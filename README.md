@@ -1067,18 +1067,21 @@ checked by `scripts/test_provider_native.metta`, with the engine bundle in
 `NATIVE_TEST_ARTIFACTS`, and the HTTP peer built from
 `tests/fixtures/native_http_peer.c` in `NATIVE_TEST_HTTP_FIXTURE`.
 
-For the full native unittest suite, the runner verifies an installed bundle
-and configures its engine, space service, and value worker together. Each
-module gets an isolated process; logs and exact test counts are retained:
+The native unit suite, `scripts/test_units_cetta.metta`, runs every
+registered unit in its own process with the bundle's engine, space service
+and value worker (`NATIVE_TEST_CORE`), and counts exact passes. A requirement
+that never ran fails the suite; one that a host cannot exercise prints its
+reason and is listed at the end:
 
 ```sh
-python3 scripts/test_native.py --cetta /path/to/bundle/cetta --log-dir .qualification/native --jobs 2
+NATIVE_TEST_CORE=/path/to/bundle NATIVE_TEST_ARTIFACTS=/path/to/artifacts \
+  /path/to/bundle/cetta --lang petta --import-mode ancestor-walk --quiet scripts/test_units_cetta.metta
 ```
 
-The runner selects the bundle's Python version when needed. Missing optional
-fixtures remain visible as skips; an unavailable or altered bundle is an error.
-Source-fixture checks use `CETTA_SOURCE` (or the sibling `CeTTa-ours` checkout),
-which must be clean and match the bundle revision.
+The source audit, `scripts/audit_native_runtime.metta`, also verifies a
+bundle when `NATIVE_CORE_PREFIX` names it: a python-disabled native agent
+whose executables are the bytes its build manifest records. An altered or
+missing executable is an error; the audit's unit checks the bundle under test.
 
 ## Memory
 

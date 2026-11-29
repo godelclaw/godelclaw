@@ -1,5 +1,4 @@
 """Python-free qualification must not depend on a Python SDK or a label alone."""
-import hashlib
 import json
 import os
 from pathlib import Path
@@ -11,7 +10,6 @@ from unittest.mock import patch
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'scripts'))
 import cetta_profile
-import test_native as runner
 import build_cetta
 
 
@@ -47,22 +45,6 @@ class NativeBundleProfileTests(unittest.TestCase):
             manifest = self.manifest(); mutate(manifest)
             with self.assertRaises(ValueError):
                 cetta_profile.require_native_agent(manifest)
-
-    def test_native_runner_keeps_independent_test_python_and_checks_real_file_hashes(self):
-        with tempfile.TemporaryDirectory(prefix='native-profile-') as directory:
-            root = Path(directory); manifest = self.manifest()
-            for name in ('cetta', 'cetta-value-worker', 'cetta-space-service', 'cetta-telegram-service'):
-                path = root / name; path.write_bytes(b'#!/bin/sh\nexit 0\n'); path.chmod(0o755)
-                manifest['files'][name] = hashlib.sha256(path.read_bytes()).hexdigest()
-            (root / 'build-manifest.json').write_text(json.dumps(manifest))
-            with patch.dict(os.environ, {'CETTA_SOURCE': ''}, clear=True), \
-                 patch.object(os, 'execv', side_effect=AssertionError('must not re-exec into a nonexistent SDK')):
-                environment, _ = runner.bundle_environment(root / 'cetta', require_core=True)
-            self.assertNotIn('PETTA_PY_ENV', environment)
-            self.assertEqual(environment['CETTA_BIN'], str(root / 'cetta'))
-            (root / 'cetta-value-worker').write_bytes(b'changed artifact')
-            with self.assertRaisesRegex(ValueError, 'differs from its manifest'):
-                runner.bundle_environment(root / 'cetta', require_core=True)
 
     def test_native_builder_never_queries_python_config(self):
         with tempfile.TemporaryDirectory(prefix='native-build-') as directory:
