@@ -1121,7 +1121,7 @@
    "fate": "port-test",
    "phase": 7,
    "sweep": "pass",
-   "support_for": 18
+   "support_for": 17
   },
   "tests/mode_state_cwd_check.py": {
    "fate": "port-tool",
@@ -1151,7 +1151,7 @@
     "tests/oracles/provider_sqlite/llm_policy.py"
    ],
    "sweep": "pass",
-   "support_for": 23
+   "support_for": 21
   },
   "tests/native_ledger_client.py": {
    "fate": "port-test",
@@ -1237,11 +1237,6 @@
     "src/observed_strategy.py"
    ],
    "sweep": "fail"
-  },
-  "tests/runtime_spool.py": {
-   "fate": "port-test",
-   "phase": 2,
-   "sweep": "pass"
   },
   "tests/soak_durable_telegram.py": {
    "fate": "delete-with-native-coverage",
@@ -1491,7 +1486,7 @@
    "fate": "port-test",
    "phase": 7,
    "sweep": "fail",
-   "support_for": 10
+   "support_for": 8
   },
   "tests/test_commentary_boundary_hol.py": {
    "fate": "port-test",
@@ -1536,26 +1531,6 @@
     "src/context_budget.py"
    ],
    "sweep": "pass"
-  },
-  "tests/test_context_compaction.py": {
-   "fate": "delete-with-native-coverage",
-   "phase": 4,
-   "covers": [
-    "src/durable_telegram.py",
-    "src/execution_gateway/cetta_worker.py",
-    "src/input_ack.py",
-    "src/llm_policy.py",
-    "src/native_lifetime.py",
-    "src/native_llm_host.py",
-    "src/observed_strategy.py",
-    "src/provider_protocol.py",
-    "src/public_worklog.py",
-    "src/strategy_host.py",
-    "src/task_context.py",
-    "src/topic_jobs.py",
-    "tests/oracles/provider_sqlite/llm_policy.py"
-   ],
-   "sweep": "fail"
   },
   "tests/test_context_failure_feedback.py": {
    "fate": "delete-with-native-coverage",
@@ -1905,23 +1880,6 @@
     "tests/oracles/provider_sqlite/llm_policy.py"
    ],
    "sweep": "fail",
-   "support_for": 3
-  },
-  "tests/test_native_task_context.py": {
-   "fate": "delete-with-native-coverage",
-   "phase": 4,
-   "covers": [
-    "src/durable_telegram.py",
-    "src/execution_gateway/cetta_worker.py",
-    "src/input_ack.py",
-    "src/llm_policy.py",
-    "src/observed_strategy.py",
-    "src/provider_protocol.py",
-    "src/strategy_host.py",
-    "src/topic_jobs.py",
-    "tests/oracles/provider_sqlite/llm_policy.py"
-   ],
-   "sweep": "fail",
    "support_for": 1
   },
   "tests/test_notice_cleanup_engine.py": {
@@ -2096,11 +2054,6 @@
    ],
    "sweep": "fail"
   },
-  "tests/test_public_work_dispatch.py": {
-   "fate": "port-test",
-   "phase": 2,
-   "sweep": "pass"
-  },
   "tests/test_public_work_projector.py": {
    "fate": "delete-with-native-coverage",
    "phase": 5,
@@ -2133,25 +2086,6 @@
     "scripts/update_instances.py"
    ],
    "sweep": "pass"
-  },
-  "tests/test_request_context_roles.py": {
-   "fate": "delete-with-native-coverage",
-   "phase": 4,
-   "covers": [
-    "src/durable_telegram.py",
-    "src/execution_gateway/cetta_worker.py",
-    "src/input_ack.py",
-    "src/llm_policy.py",
-    "src/native_lifetime.py",
-    "src/native_llm_host.py",
-    "src/observed_strategy.py",
-    "src/provider_protocol.py",
-    "src/strategy_host.py",
-    "src/task_context.py",
-    "src/topic_jobs.py",
-    "tests/oracles/provider_sqlite/llm_policy.py"
-   ],
-   "sweep": "fail"
   },
   "tests/test_request_family_native.py": {
    "fate": "delete-with-native-coverage",
@@ -2319,21 +2253,6 @@
     "tests/oracles/provider_sqlite/llm_policy.py"
    ],
    "sweep": "pass"
-  },
-  "tests/test_task_context.py": {
-   "fate": "delete-with-native-coverage",
-   "phase": 4,
-   "covers": [
-    "src/durable_telegram.py",
-    "src/execution_gateway/cetta_worker.py",
-    "src/input_ack.py",
-    "src/llm_policy.py",
-    "src/observed_strategy.py",
-    "src/task_context.py",
-    "tests/oracles/provider_sqlite/llm_policy.py"
-   ],
-   "sweep": "pass",
-   "support_for": 2
   },
   "tests/test_task_context_native.py": {
    "fate": "delete-with-native-coverage",

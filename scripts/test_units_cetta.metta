@@ -290,6 +290,7 @@
     ("tests/unit/task_context_claims.metta" "UNIT_TASK_CONTEXT_CLAIMS_OK"
      (("METTACLAW_INPUT_LEDGER_SOCKET" "{home}/l.sock") ("METTACLAW_STRATEGY_PATH" "{home}/state")
       ("METTACLAW_ENGINE_STATE_PATH" "{home}/engine")))
+    ("tests/unit/public_work_dispatch.metta" "UNIT_PUBLIC_WORK_DISPATCH_OK")
     ("tests/unit/runtime_context_replay.metta" "UNIT_RUNTIME_CONTEXT_REPLAY_OK"
      (("METTACLAW_INPUT_LEDGER_SOCKET" "{home}/l.sock")))
     ("tests/unit/task_context_projection.metta" "UNIT_TASK_CONTEXT_PROJECTION_OK"

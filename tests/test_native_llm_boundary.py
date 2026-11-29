@@ -1,8 +1,8 @@
-"""The harness the remaining Python LLM-host tests borrow: a fixture provider,
-a fresh native ledger, and a guest on the native engine. The boundary's own
-claims are native (tests/native_llm_boundary_cases.metta and
+"""The harness the remaining Python subscription agent test borrows: a fixture
+provider, a fresh native ledger, and a guest on the native engine. The
+boundary's own claims are native (tests/native_llm_boundary_cases.metta and
 tests/native_completion_recovery_cases.metta in the provider suite, and
-tests/unit/provider_rejection.metta); this file leaves with its borrowers."""
+tests/unit/provider_rejection.metta); this file leaves with its borrower."""
 import http.server
 from isolated_env import isolated_environ  # noqa: E402
 import json
