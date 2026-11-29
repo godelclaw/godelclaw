@@ -70,7 +70,13 @@
 
 ; The reply of a structured call, written as JSON where its caller keeps it
 ; (atomically) and returned as a value. It never crosses the host.
-(= (llm:reply-file (ProviderReplyV1 $reply) $path) (call:write-reply $reply $path))
+; A reply is written where its caller reads it; a failed call's error ends
+; its caller's evaluation, and nothing else is a structured call's answer.
+(= (llm:reply-file $answer $path)
+   (case $answer
+     (((ProviderReplyV1 $reply) (call:write-reply $reply $path))
+      ((Error $where $why) $answer)
+      ($unexpected (Error llm:reply-file (Fault (repr $unexpected)))))))
 
 (: llm:owner (-> %Undefined% %Undefined%))
 (= (llm:owner $plan)

@@ -286,6 +286,7 @@
     ("tests/unit/commentary_classify.metta" "UNIT_COMMENTARY_CLASSIFY_OK" (("METTACLAW_MODEL_COMMENTARY" "1")))
     ("tests/unit/iter_request_roles.metta" "UNIT_ITER_REQUEST_ROLES_OK" (("METTACLAW_MODEL_COMMENTARY" "1")))
     ("tests/unit/case_catch_alls.metta" "UNIT_CASE_CATCH_ALLS_OK")
+    ("tests/unit/completion_recovery_cases.metta" "UNIT_COMPLETION_RECOVERY_CASES_OK")
     ("tests/unit/provider_rejection.metta" "UNIT_PROVIDER_REJECTION_OK"
      (("METTACLAW_INPUT_LEDGER_SOCKET" "{home}/l.sock") ("FIXTURE_API_KEY" "fixture-private-token")))
     ("tests/unit/stream_assembly.metta" "UNIT_STREAM_ASSEMBLY_OK")

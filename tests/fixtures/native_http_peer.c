@@ -108,7 +108,14 @@ int main(int argc,char **argv) {
         /* A scripted reply for this request number takes precedence. */
         snprintf(name,sizeof(name),"response-%lu.body",count);
         char scripted[4096];snprintf(scripted,sizeof(scripted),"%s/%s",root,name);
-        char *body=read_file(root,access(scripted,R_OK)==0?name:"response.body",&n);char response[256];int head=snprintf(response,sizeof(response),"HTTP/1.1 %d Fixture\r\nContent-Length: %zu\r\nContent-Type: application/json\r\nConnection: close\r\n\r\n",status,n);
+        char *body=read_file(root,access(scripted,R_OK)==0?name:"response.body",&n);char response[256];
+        /* An optional retry-after file adds its value as a Retry-After header. */
+        char retry_path[4096];long retry=-1;
+        if(snprintf(retry_path,sizeof(retry_path),"%s/retry-after",root)>=(int)sizeof(retry_path)) fail("retry path");
+        if(!access(retry_path,R_OK)){size_t size=0;char *value=read_file(root,"retry-after",&size);retry=strtol(value,NULL,10);free(value);}
+        char retry_header[64]="";
+        if(retry>=0) snprintf(retry_header,sizeof(retry_header),"Retry-After: %ld\r\n",retry);
+        int head=snprintf(response,sizeof(response),"HTTP/1.1 %d Fixture\r\nContent-Length: %zu\r\nContent-Type: application/json\r\n%sConnection: close\r\n\r\n",status,n,retry_header);
         /* An optional prefix barrier: the first prefix-bytes of the body, a
          * prefix-sent marker, then the rest once release-prefix exists, so a
          * reader can observe a reply while it is still arriving. */

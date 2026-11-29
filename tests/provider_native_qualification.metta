@@ -8,11 +8,19 @@
 (: nq:read-number (-> %Undefined% Number))
 (= (nq:read-number $path) (json:parse (str:strip-python (fs:read-text $path))))
 (: nq:wait-file (-> %Undefined% %Undefined% %Undefined% %Undefined%))
+; A fixture's file appears, or its process ends first: then what the process
+; said is the reason, reported at once.
 (= (nq:wait-file $owner $file $left)
    (if (fs:exists $file) True
      (if (<= $left 0)
        (let $_ (println! (FIXTURE_NOT_READY $file (proc:poll $owner))) (system:exit 2))
-       (let $_ (proc:wait $owner 20) (nq:wait-file $owner $file (- $left 1))))))
+       (case (proc:wait $owner 20)
+         (((proc:exited $code $stdout $stderr) (nq:fixture-ended $file (proc:exited $code $stdout $stderr)))
+          ((proc:result $status $kind $out $err $capture) (nq:fixture-ended $file (proc:result $status $kind $out $err $capture)))
+          ($waiting (nq:wait-file $owner $file (- $left 1))))))))
+(= (nq:fixture-ended $file $ended)
+   (if (fs:exists $file) True
+     (let $_ (println! (FIXTURE_ENDED_BEFORE_READY $file $ended)) (system:exit 2))))
 (: nq:base-env (-> %Undefined% %Undefined% %Undefined%))
 (= (nq:base-env $root $home)
    (nt:environment $home))
@@ -109,6 +117,12 @@
      (nq:guest-module $world (nt:join $root "src/native_llm.metta") $model $language $forms $extra $cwd $flags)))
 ; A guest on a given provider module in place of src/native_llm.metta.
 (= (nq:guest-module $world $module $model $language $forms $extra $cwd $flags)
+   (nq:guest-module-for $world $module $model $language $forms $extra $cwd $flags 30000))
+; A PeTTa guest of the provider module that may run up to $timeout ms.
+(= (nq:guest-long $world $model $forms $extra $timeout)
+   (let (NativeProviderTestWorldV1 $root $sdk $core $directory $socket $base $peer $server $env-base $io_fixture) $world
+     (nq:guest-module-for $world (nt:join $root "src/native_llm.metta") $model "petta" $forms $extra $root () $timeout)))
+(= (nq:guest-module-for $world $module $model $language $forms $extra $cwd $flags $timeout)
    (let* (((NativeProviderTestWorldV1 $root $sdk $core $directory $socket $base $peer $server $env-base $io_fixture) $world)
           ($entry (nt:join $directory "guest.metta"))
           ($literal (preq:repr $module))
@@ -121,7 +135,7 @@
           ($start (system:monotonic-ns))
           ($command (preq:append ($io_fixture "--measure" $measurement "--" $engine)
                       (preq:append $flags ("--lang" $language "--profile" "extended" "--import-mode" "ancestor-walk" "--quiet" $entry))))
-          ($result (proc:run $command $cwd $env 30000 16777216))
+          ($result (proc:run $command $cwd $env $timeout 16777216))
           ($outer (- (system:monotonic-ns) $start))
           ($measured (preq:parse (fs:read-text $measurement)))
           ($elapsed (pcall:fact $measured "elapsed_ns")) ($rss (pcall:fact $measured "peak_rss_kib"))

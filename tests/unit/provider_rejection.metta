@@ -243,4 +243,43 @@
             ("bad_request" "bad [redacted] field"))
         (== (rejection:error-fields "<html>private text</html>") ("" "Non-JSON provider rejection"))))
 
+; The host's stated error, in each provider's shape; a body that is not JSON
+; (markup, control bytes, a long run, nothing) is named, never shown.
+(= (prj:repeat $text $n) (if (== $n 0) "" (str:concat $text (prj:repeat $text (- $n 1)))))
+!(nt:require the-stated-error-reads-each-providers-shape
+   (and (and (== (host-native:stated-error "{\"error\": {\"message\": \"too long\", \"type\": \"invalid_request_error\", \"code\": \"string_above_max_length\"}}")
+                 ("string_above_max_length" "too long"))
+             (== (host-native:stated-error "{\"type\": \"error\", \"error\": {\"type\": \"overloaded_error\", \"message\": \"Overloaded\"}}")
+                 ("overloaded_error" "Overloaded")))
+        (== (host-native:stated-error "{\"detail\": \"Unsupported model\"}") ("" "Unsupported model"))))
+!(let* (($markup (str:join "" ("<html>\n<body>Bad\tGateway</body>" (str:from-python-codepoints (0)) "</html>")))
+        ($long (prj:repeat "xxxxxxxxxx" 500)))
+   (nt:require a-body-that-is-not-json-is-named-never-shown
+     (and (== (host-native:stated-error $markup) ("" "Non-JSON provider rejection"))
+          (and (== (index-atom (host-native:stated-error $long) 1) "Non-JSON provider rejection")
+               (== (host-native:stated-error "") ("" "Non-JSON provider rejection"))))))
+
+; A structured call's failure ends its caller with its class: a rejection for
+; a deterministic 4xx, otherwise the failure's type.
+!(nt:require a-structured-failure-ends-its-caller-with-its-class
+   (== (map-atom ((400 "RuntimeError") (422 "OSError") (408 "TimeoutError") (429 "RuntimeError") (503 "RuntimeError") (0 "OSError")) $pair
+         (let ($status $type) $pair (host-native:structured-failed $status $type)))
+       ((Error provider (Fault "native provider rejected the request: HTTP 400"))
+        (Error provider (Fault "native provider rejected the request: HTTP 422"))
+        (Error provider (Fault "native provider failed: TimeoutError"))
+        (Error provider (Fault "native provider failed: RuntimeError"))
+        (Error provider (Fault "native provider failed: RuntimeError"))
+        (Error provider (Fault "native provider failed: OSError")))))
+
+; A rejection the host reports is retained with the state its plan captured.
+!(let* (($root (prj:case "captured"))
+        ($captured "{\"model\": \"fixture-model\", \"operator_input\": [1, 1794600000.25, null]}")
+        ($answer (host-native:rejected 400 "invalid_request" "bad field" $captured))
+        ($block (prj:block-of)))
+   (nt:require a-reported-rejection-keeps-the-state-its-plan-captured
+     (and (== $answer 1)
+          (and (== (sf:get $block "code" "") "invalid_request")
+               (== (json:stringify-python-with (sf:get $block "context" JsonNull) ((sort-keys True)))
+                   (json:stringify-python-with (json:parse $captured) ((sort-keys True))))))))
+
 !(println! UNIT_PROVIDER_REJECTION_OK)

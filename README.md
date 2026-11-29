@@ -1054,17 +1054,20 @@ An uncertain Telegram delivery never causes an automatic resend and does not
 block new messages to that chat.
 
 Offline checks include real evaluator dispatch, failed reads followed by useful
-work, long-running shells, retained timeout output, timer restoration, prompt
-compaction and native provider protocols:
+work, long-running shells, retained timeout output, timer restoration and prompt
+compaction:
 
 ```sh
-python3 -m unittest discover -s tests -p 'test_command_dispatch.py'
 python3 -m unittest discover -s tests -p 'test_task_context.py'
 CETTA_BIN=/path/to/cetta python3 -m unittest discover -s tests -p 'test_command_dispatch_engine.py'
-CETTA_BIN=/path/to/cetta python3 -m unittest discover -s tests -p 'test_native_llm_boundary.py'
 ```
 
-Use the Python environment linked into CeTTa for native checks.
+Use the Python environment linked into CeTTa for native checks. The native
+provider boundary, its protocols and its recovery from local storage faults are
+checked by `scripts/test_provider_native.metta`, with the engine bundle in
+`NATIVE_TEST_SDK` and `NATIVE_TEST_CORE`, an artifacts directory in
+`NATIVE_TEST_ARTIFACTS`, and the HTTP peer built from
+`tests/fixtures/native_http_peer.c` in `NATIVE_TEST_HTTP_FIXTURE`.
 
 For the full native unittest suite, the runner verifies an installed bundle
 and configures its engine, space service, and value worker together. Each
@@ -1205,16 +1208,17 @@ receipt is reported and stops a coding retry. `/activity` distinguishes
 `recording-result` from waiting for a provider. This uses the existing ledger;
 no second journal or schema migration is required.
 
-The recovery model assumes faithful SQLite observations and a live continuation
+The recovery model assumes faithful ledger observations and a live continuation
 while local recording retries. A crash before any durable write can still lose
 an answer held only in memory; the existing interrupted-call recovery reports
 that outcome as unknown and does not automatically replay that call. This is
-not an exactly-once guarantee for external effects. Python retains the shared
-SQLite format and reference policy; the local-write repair above is native.
+not an exactly-once guarantee for external effects.
 
-`tests/test_completion_recovery.py` exercises rolled-back writes, a real lock,
-lost commit acknowledgement, duplicate publication and the real coding retry
-boundary. Its receipt-query cases come from MeTTapedia's
+`tests/native_completion_recovery_cases.metta` exercises refused writes, a long
+ledger outage, lost commit acknowledgement, duplicate publication, a
+conflicting receipt and the real coding retry boundary; the faults are injected
+by `tests/completion_fault_guest.metta`. `tests/unit/completion_recovery_cases.metta`
+checks the ledger's receipt query against the cases compiled from MeTTapedia's
 `lean/pettaclaw/LlmCompletionRecovery.lean`. To compile that model and check the
 fixture, set `RECOVERY_MODEL` to that file and run:
 

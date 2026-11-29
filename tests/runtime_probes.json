@@ -1,53 +1,217 @@
 [
-  ["tests/host_text_cycle_probe.metta", "HOST_TEXT_CYCLE_OK"],
-  ["tests/instruction_scope_probe.metta", "INSTRUCTION_SCOPE_OK"],
-  ["tests/weak_process_core_probe.metta", "WEAK_PROCESS_CORE_OK"],
-  ["tests/weak_process_episode_probe.metta", "WEAK_PROCESS_EPISODE_OK"],
-  ["tests/shared_policy_turn_probe.metta", "SHARED_POLICY_TURN_OK", "godelclaw"],
-  ["tests/shared_policy_turn_probe.metta", "SHARED_POLICY_TURN_OK", "coding"],
-  ["tests/shared_policy_turn_probe.metta", "SHARED_POLICY_TURN_OK", "iter-coding"],
-  ["tests/loop_policy_probe.metta", "LOOP_POLICY_OK"],
-  ["tests/protocol_recovery_probe.metta", "PROTOCOL_RECOVERY_OK"],
-  ["tests/fuel_policy_probe.metta", "FUEL_POLICY_OK"],
-  ["tests/rest_banking_probe.metta", "REST_BANKING_OK"],
-  ["tests/rest_continuation_probe.metta", "REST_CONTINUATION_OK"],
-  ["tests/rest_activity_wait_probe.metta", "REST_ACTIVITY_WAIT_OK"],
-  ["tests/rest_heartbeat_hold_probe.metta", "REST_HEARTBEAT_HOLD_OK"],
-  ["tests/allowance_wake_loop_probe.metta", "ALLOWANCE_WAKE_LOOP_OK"],
-  ["tests/context_sources_probe.metta", "CONTEXT_SOURCES_OK"],
-  ["tests/native_iter_process_probe.metta", "NATIVE_ITER_PROCESS_OK"],
-  ["tests/metta_coding_policy_probe.metta", "METTA_CODING_POLICY_OK"],
-  ["tests/structured_request_probe.metta", "STRUCTURED_REQUEST_OK"],
-  ["tests/integrated_coding_turn_probe.metta", "INTEGRATED_CODING_TURN_OK", "coding"],
-  ["tests/native_iter_multiturn_probe.metta", "NATIVE_ITER_MULTITURN_OK", "coding"],
-  ["tests/interactive_batch_policy_probe.metta", "INTERACTIVE_BATCH_POLICY_OK", "godelclaw"],
-  ["tests/interactive_batch_policy_probe.metta", "INTERACTIVE_BATCH_POLICY_OK", "coding"],
-  ["tests/interrupted_cognitive_turn_probe.metta", "INTERRUPTED_COGNITIVE_TURN_OK"],
-  ["tests/activity_delivery_probe.metta", "ACTIVITY_DELIVERY_OK"],
-  ["tests/activity_delivery_full_turn_probe.metta", "ACTIVITY_DELIVERY_FULL_TURN_OK"],
-  ["tests/telegram_batch_probe.metta", "TELEGRAM_BATCH_OK"],
-  ["tests/telegram_send_and_intake_probe.metta", "TELEGRAM_SEND_AND_INTAKE_OK"],
-  ["tests/telegram_access_probe.metta", "TELEGRAM_ACCESS_OK"],
-  ["tests/telegram_window_probe.metta", "TELEGRAM_WINDOW_OK"],
-  ["tests/input_batch_refresh_probe.metta", "INPUT_BATCH_REFRESH_OK"],
-  ["tests/telegram_responder_probe.metta", "TELEGRAM_RESPONDER_OK"],
-  ["tests/prompt_cache_layout_probe.metta", "PROMPT_CACHE_LAYOUT_OK"],
-  ["tests/change_marker_turn_probe.metta", "CHANGE_MARKER_TURN_OK"],
-  ["tests/py_str_native_probe.metta", "PY_STR_NATIVE_OK"],
-  ["tests/advertised_skills_probe.metta", "ADVERTISED_SKILLS_OK"],
-  ["tests/background_jobs_probe.metta", "BACKGROUND_JOBS_OK"],
-  ["tests/command_error_labels_probe.metta", "COMMAND_ERROR_LABELS_OK"],
-  ["tests/burst_end_and_prose_probe.metta", "BURST_END_AND_PROSE_OK"],
-  ["tests/strategy_continuation_attempt_probe.metta", "STRATEGY_CONTINUATION_ATTEMPT_OK"],
-  ["tests/rest_continuation_fault_probe.metta", "REST_CONTINUATION_FAULT_OK"],
-  ["tests/command_feedback_probe.metta", "COMMAND_FEEDBACK_OK"],
-  ["tests/observed_strategy_probe.metta", "OBSERVED_STRATEGY_OK"],
-  ["tests/strategy_fault_probe.metta", "STRATEGY_FAULT_RECOVERY_OK"],
-  ["tests/task_context_probe.metta", "TASK_CONTEXT_OK"],
-  ["tests/sequential_tools_probe.metta", "SEQUENTIAL_TOOLS_OK"],
-  ["tests/runtime_context_probe.metta", "RUNTIME_CONTEXT_OK"],
-  ["tests/cross_mode_history_probe.metta", "CROSS_MODE_HISTORY_OK"],
-  ["tests/cross_mode_own_records_probe.metta", "CROSS_MODE_OWN_RECORDS_OK"],
-  ["tests/cross_mode_pending_probe.metta", "CROSS_MODE_PENDING_OK"],
-  ["tests/cross_mode_writer_probe.metta", "CROSS_MODE_WRITER_OK"]
+  [
+    "tests/host_text_cycle_probe.metta",
+    "HOST_TEXT_CYCLE_OK"
+  ],
+  [
+    "tests/instruction_scope_probe.metta",
+    "INSTRUCTION_SCOPE_OK"
+  ],
+  [
+    "tests/weak_process_core_probe.metta",
+    "WEAK_PROCESS_CORE_OK"
+  ],
+  [
+    "tests/weak_process_episode_probe.metta",
+    "WEAK_PROCESS_EPISODE_OK"
+  ],
+  [
+    "tests/shared_policy_turn_probe.metta",
+    "SHARED_POLICY_TURN_OK",
+    "godelclaw"
+  ],
+  [
+    "tests/shared_policy_turn_probe.metta",
+    "SHARED_POLICY_TURN_OK",
+    "coding"
+  ],
+  [
+    "tests/shared_policy_turn_probe.metta",
+    "SHARED_POLICY_TURN_OK",
+    "iter-coding"
+  ],
+  [
+    "tests/loop_policy_probe.metta",
+    "LOOP_POLICY_OK"
+  ],
+  [
+    "tests/protocol_recovery_probe.metta",
+    "PROTOCOL_RECOVERY_OK"
+  ],
+  [
+    "tests/fuel_policy_probe.metta",
+    "FUEL_POLICY_OK"
+  ],
+  [
+    "tests/rest_banking_probe.metta",
+    "REST_BANKING_OK"
+  ],
+  [
+    "tests/rest_continuation_probe.metta",
+    "REST_CONTINUATION_OK"
+  ],
+  [
+    "tests/rest_activity_wait_probe.metta",
+    "REST_ACTIVITY_WAIT_OK"
+  ],
+  [
+    "tests/rest_heartbeat_hold_probe.metta",
+    "REST_HEARTBEAT_HOLD_OK"
+  ],
+  [
+    "tests/allowance_wake_loop_probe.metta",
+    "ALLOWANCE_WAKE_LOOP_OK"
+  ],
+  [
+    "tests/context_sources_probe.metta",
+    "CONTEXT_SOURCES_OK"
+  ],
+  [
+    "tests/native_iter_process_probe.metta",
+    "NATIVE_ITER_PROCESS_OK"
+  ],
+  [
+    "tests/metta_coding_policy_probe.metta",
+    "METTA_CODING_POLICY_OK"
+  ],
+  [
+    "tests/structured_request_probe.metta",
+    "STRUCTURED_REQUEST_OK"
+  ],
+  [
+    "tests/integrated_coding_turn_probe.metta",
+    "INTEGRATED_CODING_TURN_OK",
+    "coding"
+  ],
+  [
+    "tests/native_iter_multiturn_probe.metta",
+    "NATIVE_ITER_MULTITURN_OK",
+    "coding"
+  ],
+  [
+    "tests/interactive_batch_policy_probe.metta",
+    "INTERACTIVE_BATCH_POLICY_OK",
+    "godelclaw"
+  ],
+  [
+    "tests/interactive_batch_policy_probe.metta",
+    "INTERACTIVE_BATCH_POLICY_OK",
+    "coding"
+  ],
+  [
+    "tests/interrupted_cognitive_turn_probe.metta",
+    "INTERRUPTED_COGNITIVE_TURN_OK"
+  ],
+  [
+    "tests/activity_delivery_probe.metta",
+    "ACTIVITY_DELIVERY_OK"
+  ],
+  [
+    "tests/activity_delivery_full_turn_probe.metta",
+    "ACTIVITY_DELIVERY_FULL_TURN_OK"
+  ],
+  [
+    "tests/telegram_batch_probe.metta",
+    "TELEGRAM_BATCH_OK"
+  ],
+  [
+    "tests/telegram_send_and_intake_probe.metta",
+    "TELEGRAM_SEND_AND_INTAKE_OK"
+  ],
+  [
+    "tests/telegram_access_probe.metta",
+    "TELEGRAM_ACCESS_OK"
+  ],
+  [
+    "tests/telegram_window_probe.metta",
+    "TELEGRAM_WINDOW_OK"
+  ],
+  [
+    "tests/input_batch_refresh_probe.metta",
+    "INPUT_BATCH_REFRESH_OK"
+  ],
+  [
+    "tests/telegram_responder_probe.metta",
+    "TELEGRAM_RESPONDER_OK"
+  ],
+  [
+    "tests/prompt_cache_layout_probe.metta",
+    "PROMPT_CACHE_LAYOUT_OK"
+  ],
+  [
+    "tests/change_marker_turn_probe.metta",
+    "CHANGE_MARKER_TURN_OK"
+  ],
+  [
+    "tests/py_str_native_probe.metta",
+    "PY_STR_NATIVE_OK"
+  ],
+  [
+    "tests/advertised_skills_probe.metta",
+    "ADVERTISED_SKILLS_OK"
+  ],
+  [
+    "tests/background_jobs_probe.metta",
+    "BACKGROUND_JOBS_OK"
+  ],
+  [
+    "tests/command_error_labels_probe.metta",
+    "COMMAND_ERROR_LABELS_OK"
+  ],
+  [
+    "tests/burst_end_and_prose_probe.metta",
+    "BURST_END_AND_PROSE_OK"
+  ],
+  [
+    "tests/strategy_continuation_attempt_probe.metta",
+    "STRATEGY_CONTINUATION_ATTEMPT_OK"
+  ],
+  [
+    "tests/rest_continuation_fault_probe.metta",
+    "REST_CONTINUATION_FAULT_OK"
+  ],
+  [
+    "tests/command_feedback_probe.metta",
+    "COMMAND_FEEDBACK_OK"
+  ],
+  [
+    "tests/observed_strategy_probe.metta",
+    "OBSERVED_STRATEGY_OK"
+  ],
+  [
+    "tests/strategy_fault_probe.metta",
+    "STRATEGY_FAULT_RECOVERY_OK"
+  ],
+  [
+    "tests/uncertain_action_probe.metta",
+    "UNCERTAIN_ACTION_RETAINED_OK"
+  ],
+  [
+    "tests/task_context_probe.metta",
+    "TASK_CONTEXT_OK"
+  ],
+  [
+    "tests/sequential_tools_probe.metta",
+    "SEQUENTIAL_TOOLS_OK"
+  ],
+  [
+    "tests/runtime_context_probe.metta",
+    "RUNTIME_CONTEXT_OK"
+  ],
+  [
+    "tests/cross_mode_history_probe.metta",
+    "CROSS_MODE_HISTORY_OK"
+  ],
+  [
+    "tests/cross_mode_own_records_probe.metta",
+    "CROSS_MODE_OWN_RECORDS_OK"
+  ],
+  [
+    "tests/cross_mode_pending_probe.metta",
+    "CROSS_MODE_PENDING_OK"
+  ],
+  [
+    "tests/cross_mode_writer_probe.metta",
+    "CROSS_MODE_WRITER_OK"
+  ]
 ]

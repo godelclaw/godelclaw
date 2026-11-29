@@ -156,16 +156,20 @@
           ($logged (system:write stderr $line)))
      (account:settle $kind $purpose $failure (CallStated "" "") "")))
 ; Settling a failure:
-; - a compaction is maintenance: its caller gets whether a later try can pass
-;   and the retry-after (CompactionFailedV1 retryable retry);
+; - a compaction is maintenance and paces nothing. The context's compaction
+;   command gets whether a later try can pass and the retry-after
+;   (CompactionFailedV1 retryable retry); a coding session's compaction, a
+;   structured call, ends like that session's other calls;
 ; - a command turn's deterministic rejection is retained (provider_rejection)
 ;   with the corrective state its plan captured; its facts are paced and
 ;   recorded natively, and the turn answers the empty command list;
 ; - a structured call is paced the same way, and its caller's evaluation ends
-;   with the error its class names (native_llm_host.structured_failed): there
+;   with the error its class names (host-native:structured-failed): there
 ;   is no native raise that its catch could catch.
 (= (account:settle $kind $purpose (CallFailureV1 $code $type $status $transient $retry) $stated $correction)
-   (if (== $purpose "compaction") (failure:compaction (CallFailureV1 $code $type $status $transient $retry))
+   (if (== $purpose "compaction")
+     (if (== $kind "command") (failure:compaction (CallFailureV1 $code $type $status $transient $retry))
+       (host-native:structured-failed $status $type))
      (let* (($retained (if (and (== $kind "command") (gate:invalid-request? $status))
                          (let (CallStated $stated-code $stated-message) $stated
                            (host-native:rejected $status $stated-code $stated-message $correction))
