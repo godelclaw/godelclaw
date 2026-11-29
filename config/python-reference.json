@@ -1491,7 +1491,7 @@
    "fate": "port-test",
    "phase": 7,
    "sweep": "fail",
-   "support_for": 11
+   "support_for": 10
   },
   "tests/test_commentary_boundary_hol.py": {
    "fate": "port-test",
@@ -1918,7 +1918,6 @@
     "src/observed_strategy.py",
     "src/provider_protocol.py",
     "src/strategy_host.py",
-    "src/task_context.py",
     "src/topic_jobs.py",
     "tests/oracles/provider_sqlite/llm_policy.py"
    ],
@@ -2214,20 +2213,6 @@
    ],
    "sweep": "pass"
   },
-  "tests/test_runtime_cetta.py": {
-   "fate": "delete-with-native-coverage",
-   "phase": 4,
-   "covers": [
-    "src/durable_telegram.py",
-    "src/execution_gateway/cetta_worker.py",
-    "src/input_ack.py",
-    "src/llm_policy.py",
-    "src/observed_strategy.py",
-    "src/task_context.py",
-    "tests/oracles/provider_sqlite/llm_policy.py"
-   ],
-   "sweep": "pass"
-  },
   "tests/test_runtime_context.py": {
    "fate": "delete-with-native-coverage",
    "phase": 4,
@@ -2348,7 +2333,7 @@
     "tests/oracles/provider_sqlite/llm_policy.py"
    ],
    "sweep": "pass",
-   "support_for": 4
+   "support_for": 2
   },
   "tests/test_task_context_native.py": {
    "fate": "delete-with-native-coverage",

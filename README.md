@@ -1054,11 +1054,9 @@ An uncertain Telegram delivery never causes an automatic resend and does not
 block new messages to that chat.
 
 Offline checks include real evaluator dispatch, failed reads followed by useful
-work, long-running shells, retained timeout output, timer restoration and prompt
-compaction:
+work, long-running shells, retained timeout output and timer restoration:
 
 ```sh
-python3 -m unittest discover -s tests -p 'test_task_context.py'
 CETTA_BIN=/path/to/cetta python3 -m unittest discover -s tests -p 'test_command_dispatch_engine.py'
 ```
 

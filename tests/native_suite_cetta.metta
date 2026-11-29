@@ -1,4 +1,5 @@
 ; Shared native subprocess checks, with persisted results and explicit witnesses.
+; A stage may run as long as a whole suite does; the bound only ends a hang.
 !(import! &self ./provider_native_qualification.metta)
 (= (native-suite:one $driver $marker $language)
    (let* (($root (system:cwd)) ($core (nt:required-env "NATIVE_TEST_CORE"))
@@ -9,7 +10,7 @@
              ("NATIVE_TEST_ARTIFACTS" $artifacts) ("NATIVE_TEST_HTTP_FIXTURE" (nt:required-env "NATIVE_TEST_HTTP_FIXTURE"))
              ("NATIVE_TEST_LOGS" $logs) ("NATIVE_TEST_MUTANTS" (nt:join $logs "mutants")))))
           ($result (proc:run ((nt:join $core "cetta") "--lang" $language "--profile" "extended" "--import-mode" "ancestor-walk" "--quiet" $driver)
-                      $root $env 300000 8388608))
+                      $root $env 1800000 8388608))
           ($name (str:join "-" (preq:cons $language (str:split "/" $driver))))
           ($log (nt:join $logs (str:concat $name ".log"))) ($record (preq:repr $result))
           ($_ (fs:write $log $record))

@@ -287,6 +287,14 @@
     ("tests/unit/iter_request_roles.metta" "UNIT_ITER_REQUEST_ROLES_OK" (("METTACLAW_MODEL_COMMENTARY" "1")))
     ("tests/unit/case_catch_alls.metta" "UNIT_CASE_CATCH_ALLS_OK")
     ("tests/unit/completion_recovery_cases.metta" "UNIT_COMPLETION_RECOVERY_CASES_OK")
+    ("tests/unit/task_context_claims.metta" "UNIT_TASK_CONTEXT_CLAIMS_OK"
+     (("METTACLAW_INPUT_LEDGER_SOCKET" "{home}/l.sock") ("METTACLAW_STRATEGY_PATH" "{home}/state")
+      ("METTACLAW_ENGINE_STATE_PATH" "{home}/engine")))
+    ("tests/unit/runtime_context_replay.metta" "UNIT_RUNTIME_CONTEXT_REPLAY_OK"
+     (("METTACLAW_INPUT_LEDGER_SOCKET" "{home}/l.sock")))
+    ("tests/unit/task_context_projection.metta" "UNIT_TASK_CONTEXT_PROJECTION_OK"
+     (("METTACLAW_INPUT_LEDGER_SOCKET" "{home}/l.sock") ("METTACLAW_STRATEGY_PATH" "{home}/state")
+      ("METTACLAW_ENGINE_STATE_PATH" "{home}/engine") ("METTACLAW_OBSERVED_STRATEGY" "1")))
     ("tests/unit/provider_rejection.metta" "UNIT_PROVIDER_REJECTION_OK"
      (("METTACLAW_INPUT_LEDGER_SOCKET" "{home}/l.sock") ("FIXTURE_API_KEY" "fixture-private-token")))
     ("tests/unit/stream_assembly.metta" "UNIT_STREAM_ASSEMBLY_OK")

@@ -1,6 +1,6 @@
 ; Bounded, non-authoritative observations for the managed model context, read
-; natively: the same facts and text as src/runtime_context.py, which the SWI
-; lane keeps using. tests/test_runtime_cetta.py compares the two.
+; natively: the facts and text src/runtime_context.py once produced, which
+; tests/unit/runtime_context_replay.metta checks against its frozen readings.
 ;
 ; Reading never acknowledges input, observes a command receipt, spends a
 ; budget or dispatches an effect. A missing, stale, malformed or unsupported

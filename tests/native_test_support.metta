@@ -12,12 +12,21 @@
 (= (nt:equal $actual $expected) (== $actual $expected))
 
 (: nt:require (-> Atom Atom %Undefined%))
+; Each requirement that passes is counted: a file whose blocks can end without
+; an answer checks (nt:passed) against how many it holds, so a block that
+; never reached its requirement fails instead of passing silently.
+!(bind! &nt-passes (new-state 0))
+(= (nt:passed) (get-state &nt-passes))
+(= (nt:pass $name) (let* (($_ (println! (PASS $name))) ($_ (change-state! &nt-passes (+ (get-state &nt-passes) 1)))) 1))
 (= (nt:require $name $condition)
    (let $answers (collapse (eval $condition))
      (case $answers
-       (((True) (let $_ (println! (PASS $name)) 1))
-        ((true) (let $_ (println! (PASS $name)) 1))
+       (((True) (nt:pass $name))
+        ((true) (nt:pass $name))
         ($other (let $_ (println! (FAIL $name $other)) (system:exit 1)))))))
+(= (nt:all-ran $expected)
+   (if (== (nt:passed) $expected) True
+     (let $_ (println! (FAIL requirements-reached (nt:passed) of $expected)) (system:exit 1))))
 (: nt:exit-ok (-> %Undefined% %Undefined%))
 (= (nt:exit-ok $result)
    (case $result
