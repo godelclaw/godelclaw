@@ -13,6 +13,7 @@
 !(import! &self ../task_context_fixture.metta)
 !(import! &self ../support/ledger_operations.metta)
 !(import! &self ../support/ledger_clients.metta)
+!(import! &self ../support/ledger_relay.metta)
 !(import! &self ../../src/input_ledger.metta)
 !(import! &self (library db))
 !(import! &self (library io))
@@ -23,11 +24,8 @@
 (= (rpu:stop $label $seen) (let* (($_ (println! (RPU_STEP_FAILED $label $seen))) ($_ (tcf:stop))) (system:exit 1)))
 (= (rpu:same? $a $b) (== (repr $a) (repr $b)))
 (= (rpu:all? $results) (== (unique-atom $results) (True)))
-(= (rpu:pause $ms) (let (io:pending $id) (io:submit (timer:after $ms)) (io:wait $id 30000)))
 (= (rpu:directory $name)
    (let* (($directory (path:join (rpu:home) $name)) ($_ (fs:make-directories $directory 448))) $directory))
-(= (rpu:lines $path)
-   (if (fs:exists $path) (filter-atom (str:split "\n" (fs:read-text $path)) $line (not (== $line ""))) ()))
 
 ;; ------------------------------------------------------------ records and the model
 
@@ -69,41 +67,9 @@
 
 ;; ------------------------------------------------------------ the relay that loses a reply
 
-!(bind! &rpu-relay (new-state none))
-(= (rpu:relay-binary)
-   (case (get-state &rpu-relay)
-     ((none
-       (let* (($binary (path:join (rpu:home) "dropping-relay")) ($root (rpu:root)) ($env (nt:environment (rpu:home)))
-              ($source (path:join $root "tests/fixtures/dropping_unix_relay.c"))
-              ($built (proc:run ("cc" "-std=c11" "-O2" "-Wall" "-Wextra" "-Werror" $source "-o" $binary) $root $env 60000 65536)))
-         (case $built
-           (((proc:exited 0 $out $err) (let $_ (change-state! &rpu-relay $binary) $binary))
-            ($failed (rpu:stop relay-build $failed))))))
-      ($binary $binary))))
-(= (rpu:wait-path $path $handle $left)
-   (if (fs:exists $path) True
-     (if (or (<= $left 0) (not (== (proc:status $handle) proc:pending))) False
-       (let $_ (rpu:pause 10) (rpu:wait-path $path $handle (- $left 1))))))
-; A relay NAME to the ledger that loses the first reply; it holds that client
-; until its release file exists, made now when RELEASED.
-(= (rpu:relay $name $released) (rpu:relay-dropping $name $released "1"))
-; DROPS "0": a relay that only counts connections.
-(= (rpu:relay-dropping $name $released $drops)
-   (let* (($home (rpu:home)) ($binary (rpu:relay-binary))
-          ($listen (path:join $home (str:concat $name ".sock")))
-          ($events (path:join $home (str:concat $name ".events")))
-          ($release (path:join $home (str:concat $name ".release")))
-          ($_ (if $released (fs:write $release "") True))
-          ($upstream (tcf:socket)) ($env (nt:environment $home))
-          ($options ((cwd $home) (env $env) (lifetime owner)))
-          ($handle (proc:spawn ($binary $listen $upstream $events $release "120" $drops) $options)))
-     (if (rpu:wait-path $listen $handle 500) (RpuRelayV1 $handle $listen $events $release) (rpu:stop relay-not-listening $name))))
-(= (rpu:end-relay (RpuRelayV1 $handle $listen $events $release))
-   (let* (($_ (proc:cancel $handle)) ($_ (proc:wait $handle 5000))) (rpu:lines $events)))
-(= (rpu:wait-line $path $line $left)
-   (if (rpu:has-line? $path $line) True
-     (if (<= $left 0) False (let $_ (rpu:pause 10) (rpu:wait-line $path $line (- $left 1))))))
-(= (rpu:has-line? $path $line) (not (== (filter-atom (rpu:lines $path) $seen (== $seen $line)) ())))
+(= (rpu:relay $name $released) (lrl:relay $name (tcf:socket) $released "1"))
+(= (rpu:relay-dropping $name $released $drops) (lrl:relay $name (tcf:socket) $released $drops))
+(= (rpu:end-relay $relay) (lrl:end $relay))
 
 ; The reply of register is lost after the commit; cognition then processes the
 ; update, which a fresh register would answer with "". The client's own retry
@@ -111,12 +77,12 @@
 (= (rpu:lost-then-replayed)
    (let* (($_ (tcf:start "lost"))
           ($relay (rpu:relay "r0" False))
-          ((RpuRelayV1 $handle $listen $events $release) $relay)
+          ((LrlRelayV1 $handle $listen $events $release) $relay)
           ($key (ltu:send-key "t1" "42.0"))
           ($directory (rpu:directory "lost-client"))
           ($client (lcl:client "lost" (parse "((0 (register \"t1\" \"u1\" \"42.0\" 100.0)))") $directory $listen))
           ($_ (fs:write (path:join $directory "go") ""))
-          ($dropped (rpu:wait-line $events "dropped" 3000))
+          ($dropped (lrl:wait-line $events "dropped" 3000))
           ($marked (tcf:call "mark-processed" (120.0 ("u1"))))
           ($_ (fs:write $release ""))
           ($answers (lcl:answers-of lost $client))
@@ -137,7 +103,7 @@
 ; run once on the model's store.
 (= (rpu:lost-reply $n $verb $arguments)
    (let* (($relay (rpu:relay (str:concat "rv" (repr $n)) True))
-          ((RpuRelayV1 $handle $listen $events $release) $relay)
+          ((LrlRelayV1 $handle $listen $events $release) $relay)
           ($answer (ledger-client:call $listen $verb $arguments))
           ($seen (rpu:end-relay $relay)))
      (if (rpu:same? $seen ("connection" "dropped" "connection")) $answer (Error rpu:lost-reply ($verb $seen $answer)))))
@@ -165,7 +131,7 @@
 (= (rpu:refusal-not-retried)
    (let* (($_ (tcf:start "refusal"))
           ($relay (rpu:relay-dropping "rq" True "0"))
-          ((RpuRelayV1 $handle $listen $events $release) $relay)
+          ((LrlRelayV1 $handle $listen $events $release) $relay)
           ($answer (ledger-client:call $listen "no-such-verb" ()))
           ($seen (rpu:end-relay $relay))
           ($_ (tcf:stop)))

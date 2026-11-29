@@ -147,6 +147,12 @@
     ("tests/unit/input_ledger_replay.metta" "UNIT_INPUT_LEDGER_REPLAY_OK"
      (("METTACLAW_INPUT_LEDGER_SOCKET" "{home}/l.sock")))
     ("tests/unit/input_ledger_verbs.metta" "UNIT_INPUT_LEDGER_VERBS_OK")
+    ("tests/unit/input_ledger_requests.metta" "UNIT_INPUT_LEDGER_REQUESTS_OK"
+     (("METTACLAW_INPUT_LEDGER_SOCKET" "{home}/l.sock") ("METTACLAW_STRATEGY_PATH" "{home}/state")
+      ("METTACLAW_ENGINE_STATE_PATH" "{home}/engine") ("METTACLAW_OBSERVED_STRATEGY" "1")))
+    ("tests/unit/input_ledger_checkpoints.metta" "UNIT_INPUT_LEDGER_CHECKPOINTS_OK"
+     (("METTACLAW_INPUT_LEDGER_SOCKET" "{home}/l.sock") ("METTACLAW_OBSERVED_STRATEGY" "1")
+      ("METTACLAW_WORKING_SET_PATH" "{home}/working_set.json")))
     ("tests/unit/benchmark_statistics.metta" "UNIT_BENCHMARK_STATISTICS_OK")
     ("tests/unit/growth_statistics.metta" "UNIT_GROWTH_STATISTICS_OK")
     ("tests/unit/progress_receipt.metta" "UNIT_PROGRESS_RECEIPT_OK"

@@ -1,0 +1,17 @@
+{
+ "about": "Awkward strings of the input ledger units: a NUL, CR LF and its LF variant, line and paragraph separators, a quote, a backslash, a tab, format and MeTTa syntax, characters beyond the BMP, outer spaces, a long run and non-ASCII letters. Each is an id, a content and a checker.",
+ "strings": [
+  "nul\u0000byte",
+  "cr\r\nlf",
+  "cr\nlf",
+  "line\u2028para\u2029sep",
+  "q\"uote",
+  "back\\slash",
+  "tab\there",
+  "%s {} $x !(y) ;; (z)",
+  "non-bmp \ud834\udd1e\ud83d\ude42",
+  "  spaces  ",
+  "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+  "\u00e9\u65e5\u672c"
+ ]
+}

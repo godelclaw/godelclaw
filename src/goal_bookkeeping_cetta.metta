@@ -422,9 +422,6 @@
        (((GkOk $s) (case (gk:json $lti)
          (((GkOk $l) (GkOk (gk:fmt $goal $s $l))) ($failure $failure))))
         ($failure $failure)))))
-(= (gk:retire $name $reason)
-   (case (catch (turn:retire-goal $name $reason))
-     (((Error $_ $_) 0) ($closed $closed))))
 (= (gk:goal-drop $name $reason) (gk:goal-drop $name $reason (gv:path)))
 (= (gk:goal-drop $name $reason $path)
    (gk:drop-text (gk:text $name) (gk:text $reason) $path))
@@ -455,8 +452,5 @@
              (filter-atom $flags $pair (!= (car-atom $pair) $name)) $budget $other
              (sv:field $state "mood" (JsonObject ())) GkDropped)
            (if (== $written GkDropped)
-             (let $closed (gk:retire $name $reason)
-               (str:join "" ("goal " $name " composted (" $reason ")"
-                 (if (sv:truth $closed) (str:join "" ("; " (repr $closed) " open cycle(s) closed, not achieved")) "")
-                 " — remember a compost note"))) $written)))
+             (str:join "" ("goal " $name " composted (" $reason ") — remember a compost note")) $written)))
         ((GkErr $why) (Error gk:goal-drop $why))))))

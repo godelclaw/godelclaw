@@ -10,10 +10,13 @@
 ;   (committed IDS)
 ;   (pump NOW)                         the store half of the cleanup pass: due 32,
 ;                                      then one check per due notice; its checks' answers
+;   (accept ID CONTENT KIND)           a request the operator gave, with a fresh request id
+;   (settle ID NOW)                    a turn settling it, with a fresh request id
 ; Every answer is one value; anything else is an (Error ltu:... ...).
 !(import! &self ../../src/ledger_client.metta)
 !(import! &self ../../src/notice_key.metta)
 !(import! &self (library list))
+!(import! &self (library system))
 
 (= (ltu:max-age) 172800)
 (= (ltu:error? $value)
@@ -38,6 +41,11 @@
       ((mark $ids $now) (ltu:call $route "mark-processed" ($now $ids)))
       ((committed $ids) (ltu:call $route "committed" ($ids)))
       ((pump $now) (ltu:pump $route $now))
+      ((accept $id $content $kind)
+       (let* (($summary (str:char-slice $content 0 (min 180 (str:char-length $content))))
+              ($digest (str:sha256 $content)) ($rid (system:uuid4-hex)))
+         (ltu:call $route "request-accept" ($id $content "operator" $kind $summary $digest $rid))))
+      ((settle $id $now) (let $rid (system:uuid4-hex) (ltu:call $route "request-settle" ($id $now $rid))))
       ($other (Error ltu:apply (unknown-operation $other))))))
 (= (ltu:pump $route $now)
    (let $rows (ltu:call $route "due" (32))

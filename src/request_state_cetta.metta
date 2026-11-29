@@ -49,10 +49,13 @@
         ($bad (Error turn:request-disposition $bad))))))
 (= (turn:focus-request $request)
    (if (not (strategy:enabled?)) "PROTECTED_STRATEGY_DISABLED"
-     (if (not (turn:selectable? $request)) "REQUEST_FOCUS_WITHHELD_UNKNOWN_OR_FINISHED"
-       (case (turn:write "task-focus" ($request))
-         ((ok (let $_ (turn:put "focus" $request) (str:concat "REQUEST_FOCUSED " $request)))
-          ($bad (Error turn:focus-request $bad)))))))
+     (case (turn:selectable? $request)
+       ((True
+         (case (turn:write "task-focus" ($request))
+           ((ok (let $_ (turn:put "focus" $request) (str:concat "REQUEST_FOCUSED " $request)))
+            ($bad (Error turn:focus-request $bad)))))
+        (False "REQUEST_FOCUS_WITHHELD_UNKNOWN_OR_FINISHED")
+        ($unavailable (Error turn:focus-request $unavailable))))))
 (= (turn:protected-results $rows)
    (if (== $rows ()) ()
      (case (car-atom $rows)

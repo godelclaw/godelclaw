@@ -235,7 +235,6 @@
          (if (turn:failed? $answer) $answer 1)))))
 (= (turn:conversation-mode)
    (if (or (not (strategy:enabled?)) (== (turn:trigger) "operator-event")) "chat" "task"))
-(= (turn:retire-goal $name $reason) 0)
 (= (turn:goal-review-save $digest $entries) "Goal inventory reviews are no longer required. Use goals and goal-write as needed.")
 (= (turn:wake $now) 0)
 (= (turn:autonomous-ready $scheduled) $scheduled)
@@ -250,10 +249,13 @@
 (= (turn:current-focus)
    (case (state:meta "context_focus")
      (((JsonString $focus) $focus) (JsonNull none) ($error $error))))
+; True or False, or the ledger's own (Error ...) when it cannot answer: an
+; unavailable ledger is not an unknown or finished request.
 (= (turn:selectable? $request)
    (case (state:ledger "request-get" ($request head))
      (((got $id $kind $checker $status $processed $note $content)
        (or (== $status "active") (and (== $status "processed") (or (== $kind "message") (== $kind "notification")))))
+      ((Error $where $why) (Error $where $why))
       ($other False))))
 (= (turn:accept $request $message $kind)
    (let $answer (turn:write "request-accept"

@@ -90,6 +90,62 @@
      (and (and (== ($unobserved $finished $again) (0 1 0)) (== (thc:status "exact") "achieved"))
           (== (thc:status "other") "active"))))
 
+;; The prefix of an exact checker is ASCII case-insensitive: SHA256: names
+;; the same checker, which finishes on its observed result.
+!(let* (($_ (tcf:start "upper"))
+        ($checker (str:concat "SHA256:" (turn:digest "expected")))
+        ($content-digest (tcf:digest (JsonString "specific output")))
+        ($_ (tcf:call "request-accept" ("upper" "specific output" $checker "task" "specific output" $content-digest (tcf:rid))))
+        ($ticket (thc:reported "upper" "expected"))
+        ($digest (tcf:digest (JsonString "expected")))
+        ($_ (tcf:observe (($ticket $digest))))
+        ($finished (turn:finish-exact-results)))
+   (nt:require an-upper-case-checker-prefix-names-the-same-exact-checker
+     (and (== $finished 1) (== (thc:status "upper") "achieved"))))
+
+;; Attest and finish guard the ledger's record of an action: nothing attests
+;; an unknown request, another request's ticket or an unobserved return, and
+;; nothing finishes before an attest; each moves once, and only the finish
+;; achieves the request.
+(= (thc:same? $a $b) (== (repr $a) (repr $b)))
+!(let* (($_ (tcf:start "guards"))
+        ($_ (tcf:accept "w1" "work one"))
+        ($_ (tcf:accept "w2" "work two"))
+        ($t1 (thc:reported "w1" "payload1"))
+        ($t2 (thc:reported "w2" "payload2"))
+        ($early (tcf:call "finish" ("w1" $t1 (tcf:rid))))
+        ($unknown (tcf:call "attest" ("nope" $t1 (tcf:rid))))
+        ($foreign (tcf:call "attest" ("w1" $t2 (tcf:rid))))
+        ($unobserved (tcf:call "attest" ("w1" $t1 (tcf:rid))))
+        ($d1 (tcf:digest (JsonString "payload1")))
+        ($_ (tcf:observe (($t1 $d1))))
+        ($before (thc:status "w1"))
+        ($attested (tcf:call "attest" ("w1" $t1 (tcf:rid))))
+        ($attested-again (tcf:call "attest" ("w1" $t1 (tcf:rid))))
+        ($between (thc:status "w1"))
+        ($finished (tcf:call "finish" ("w1" $t1 (tcf:rid))))
+        ($finished-again (tcf:call "finish" ("w1" $t1 (tcf:rid))))
+        ($after (thc:status "w1")))
+   (nt:require attest-and-finish-guard-the-record-of-an-action
+     (and (thc:same? ($early $unknown $foreign $unobserved) (False False False False))
+          (and (thc:same? ($attested $attested-again $finished $finished-again) (True False True False))
+               (== ($before $between $after) ("active" "active" "achieved"))))))
+
+;; A send that did not go out closes nothing, even for a single-input message
+;; answered in its own chat.
+!(let* (($_ (tcf:start "unsent"))
+        ($_ (tcf:accept-kind "single" "work" "message"))
+        ($_ (tcf:begin "single" "operator-event" none "room" none))
+        ($_ (tcf:link-inputs "single" ("telegram-three")))
+        ($_ (turn:put "context-incomplete" 0))
+        ($_ (turn:put "focus" "single"))
+        ($unsent (turn:close-answered ("send-telegram-chat" "room" "answer") "not sent"))
+        ($status (thc:status "single"))
+        ($sent (turn:close-answered ("send-telegram-chat" "room" "answer") "sent message 4"))
+        ($closed (thc:status "single")))
+   (nt:require a-send-that-did-not-go-out-closes-nothing
+     (and (and (== $unsent 0) (== $status "active")) (== $closed "addressed"))))
+
 ; A turn up to its capture: begun, its context presented and prepared, the
 ; prepared text captured. Answers (begun captured).
 (= (thc:capture-turn $n $prompt)
@@ -292,4 +348,4 @@
    (nt:require a-failed-marking-never-fails-the-answered-turn
      (and (case $admitted (((1 $new) (not (== $new ""))) ($other False))) (== $observed 0))))
 
-!(let* (($_ (tcf:stop)) ($_ (nt:all-ran 15))) (println! UNIT_TURN_HOST_CLAIMS_OK))
+!(let* (($_ (tcf:stop)) ($_ (nt:all-ran 18))) (println! UNIT_TURN_HOST_CLAIMS_OK))

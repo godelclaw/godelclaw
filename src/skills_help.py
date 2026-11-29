@@ -101,8 +101,8 @@ PAGES = {
 
     "goal-drop": (
         'usage: (goal-drop "name" "reason")\n'
-        'Retires the goal with your reason: it leaves the inventory, goes to the\n'
-        'compost log, and its open cycles close without counting as achieved.\n'
+        'Retires the goal with your reason: it leaves the inventory and goes to the\n'
+        'compost log.\n'
         'Reason "solved" claims achievement and needs a last-verified date.\n'
         'goal-write brings a retired goal back.'),
     "pin": (

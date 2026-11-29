@@ -2,8 +2,9 @@
 ; its numbered operations from the file LEDGER_TURN_STEPS, each started when
 ; the operation before it completed (operation 0 when the file "go" exists, in
 ; LEDGER_TURN_DIRECTORY), through the agent's client on
-; METTACLAW_INPUT_LEDGER_SOCKET. Prints (LtcAnswer N ANSWER) per operation and
-; LTC_DONE; exits 3 when a turn never comes.
+; METTACLAW_INPUT_LEDGER_SOCKET. With LEDGER_TURN_FREE set to 1, every
+; operation starts once "go" exists: clients race. Prints (LtcAnswer N ANSWER)
+; per operation and LTC_DONE; exits 3 when a turn never comes.
 !(import! &self ./ledger_operations.metta)
 !(import! &self (library io))
 !(import! &self (library fs))
@@ -15,7 +16,9 @@
    (if (fs:exists $path) True
      (if (<= $left 0) False (let $_ (ltc:pause 5) (ltc:wait $path (- $left 1))))))
 (= (ltc:done $directory $n) (path:join $directory (str:concat "done-" (repr $n))))
-(= (ltc:before $directory $n) (if (== $n 0) (path:join $directory "go") (ltc:done $directory (- $n 1))))
+(= (ltc:free?) (== (system:getenv-or-default "LEDGER_TURN_FREE" "") "1"))
+(= (ltc:before $directory $n)
+   (if (or (== $n 0) (ltc:free?)) (path:join $directory "go") (ltc:done $directory (- $n 1))))
 (= (ltc:run $socket $directory $steps)
    (if (== $steps ()) True
      (let* ((($n $operation) (car-atom $steps))
