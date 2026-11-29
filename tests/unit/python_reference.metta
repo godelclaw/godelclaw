@@ -13,7 +13,7 @@
 (= (pr:member? $item $items)
    (not (== (list:len (remove-all-atom $item $items)) (list:len $items))))
 ; The items of $from that $in lacks, in $from's order.
-(= (pr:missing $from $in) (filter-atom $from $item (not (pr:member? $item $in))))
+(= (pr:missing $from $in) (filter-atom $from $item (not (== (collapse (not (pr:member? $item $in))) (False)))))
 
 (= (pr:fates) ("port-test" "delete-with-native-coverage" "port-tool" "dead" "vendored-external"))
 (= (pr:entry-ok? $entry)
@@ -21,7 +21,7 @@
         (case (sf:get $entry "phase" 0)
           (($phase (and (== (get-type $phase) Number) (and (>= $phase 1) (<= $phase 8))))))))
 (= (pr:bad-entries $pairs)
-   (filter-atom $pairs $pair (let (JsonPair $file $entry) $pair (not (pr:entry-ok? $entry)))))
+   (filter-atom $pairs $pair (not (== (collapse (let (JsonPair $file $entry) $pair (not (pr:entry-ok? $entry)))) (False)))))
 (= (pr:report $tag $items) (if (== $items ()) True (println! ($tag $items))))
 
 !(let* (($root (nt:required-env "TEST_REPOSITORY"))

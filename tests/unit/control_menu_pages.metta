@@ -27,7 +27,7 @@
    (let* (($page (menu:page "model" $offset "synthetic"))
           ($buttons (cm:buttons $page))
           ($fits (and (< (size-atom (cm:rows $page)) 100)
-                      (== (filter-atom $buttons $b (> (str:byte-length (cm:data $b)) 64)) ())))
+                      (== (filter-atom $buttons $b (not (== (collapse (> (str:byte-length (cm:data $b)) 64)) (False)))) ())))
           ($names (foldl-atom $buttons () $acc $b
                     (let $data (cm:data $b)
                       (if (str:starts-with $data "choice:") (list:append $acc ((cm:after (menu:button-choice (cm:after $data "choice:")) "model:")))

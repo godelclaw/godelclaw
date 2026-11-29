@@ -214,7 +214,7 @@
                          ($args (map-atom (aw-t:items (aw-t:get $record "args")) $value (aw-t:argument $value)))
                          ($answer (aw-t:call (aw-t:get $record "op") $path $args)))
                     ($i (aw-t:get $record "op") (== (aw-t:digest $answer) (aw-t:recorded (aw-t:get $record "answer"))) $answer)))
-                 $row (let ($i $op $same $answer) $row (not $same))))
+                 $row (not (== (collapse (let ($i $op $same $answer) $row (not $same))) (False)))))
         ($_ (map-atom $wrong $row (println! (STORED-MISMATCH $row)))))
    (nt:require every-stored-call-answers-as-the-python-reader-did
      (and (== $wrong ()) (== (size-atom $records) 1413))))

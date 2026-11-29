@@ -28,7 +28,7 @@
         ($_ (nt:require native-ledger-ready (nls:up? $started)))
         ($many (map-atom (1 2 3 4 5 6) $n (la:admit "fixture" "" 100))))
    (nt:require many-requests-are-admitted-without-an-invented-quota
-     (and (== (filter-atom $many $t (not (la:admitted? $t))) ())
+     (and (== (filter-atom $many $t (not (== (collapse (not (la:admitted? $t))) (False)))) ())
      (and (== (size-atom (unique-atom $many)) 6)
           (== (la:count "fixture" "pending") 6)))))
 

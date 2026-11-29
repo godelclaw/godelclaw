@@ -1,5 +1,6 @@
 ; Deterministic provider refusals remain held until observed correction.
 !(import! &self ./turn_health_cetta.metta)
+!(import! &self ./rejection_gate_cetta.metta)
 !(import! &self ./state_ledger.metta)
 !(import! &self ./turn_frame_cetta.metta)
 !(import! &self ./model_selection_cetta.metta)
@@ -115,16 +116,35 @@
         ($none False)))))
 (= (rejection:safe $text $limit)
    (diagnostic:text $text $limit))
+; A decoded field is present only when true as Python reads it: null, false,
+; zero and the empty string, array and object fall through to the next.
+(= (rejection:truthy? $value)
+   (case $value
+     ((JsonNull False) (False False) ("" False) (0 False) (0.0 False)
+      ((JsonArray ()) False) ((JsonObject ()) False) ($other True))))
+(= (rejection:first $values $default)
+   (if (== $values ()) $default
+     (let $head (car-atom $values)
+       (if (rejection:truthy? $head) $head (rejection:first (cdr-atom $values) $default)))))
+; A string is shown as itself; any other value as its JSON text.
+(= (rejection:text $value) (if (== (get-type $value) String) $value (json:stringify-python $value)))
+; The provider's code (or else its type) and message (or else the body's
+; detail). An error that is not an object names nothing.
 (= (rejection:error-fields $body)
    (let $decoded (catch (json:parse $body))
      (case $decoded
        (((Error $_ $_) ("" "Non-JSON provider rejection"))
         ((JsonFailureV1 $_ $_ $_ $_) ("" "Non-JSON provider rejection"))
         ((JsonObject $_)
-          (let* (($error (sf:get $decoded "error" $decoded))
-                 ($code (sf:get $error "code" (sf:get $error "type" "")))
-                 ($message (sf:get $error "message" (sf:get $decoded "detail" "Provider rejected the request"))))
-            ((rejection:safe $code 64) (rejection:safe $message 400))))
+          (let $error (sf:get $decoded "error" $decoded)
+            (case $error
+              (((JsonObject $_)
+                (let* (($stated (sf:get $error "code" JsonNull)) ($type (sf:get $error "type" JsonNull))
+                       ($said (sf:get $error "message" JsonNull)) ($detail (sf:get $decoded "detail" JsonNull))
+                       ($code (rejection:first ($stated $type) ""))
+                       ($message (rejection:first ($said $detail) "Provider rejected the request")))
+                  ((rejection:safe (rejection:text $code) 64) (rejection:safe (rejection:text $message) 400))))
+               ($other ("" "Provider rejected the request"))))))
         ($other ("" "Provider rejected the request"))))))
 (= (rejection:reason $status $code $message)
    (if (or (== $status 413) (or (erv:contains ("context_length_exceeded" "string_above_max_length") $code)

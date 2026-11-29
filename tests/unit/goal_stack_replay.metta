@@ -142,7 +142,7 @@
                           ($expected (gr:expected $record))
                           ($op (gr:get $record "op")))
                      ($i $op (== (gr:refusal $op $answer) (gr:refusal $op $expected)) $answer $expected))))
-                 $row (let ($_ $_ $same $_ $_) $row (not $same))))
+                 $row (not (== (collapse (let ($_ $_ $same $_ $_) $row (not $same))) (False)))))
         ($_ (map-atom $wrong $row (println! (MISMATCH $row))))
         ($_ (nt:require every-call-answers-and-leaves-the-files-as-the-python-writer-did
               (and (== $wrong ()) (> (size-atom $places) 1000))))

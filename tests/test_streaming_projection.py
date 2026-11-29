@@ -236,4 +236,26 @@ class ProjectionLaws(unittest.TestCase):
             self.assertEqual(p.sessions['s']['status'],'ready')
             self.assertGreaterEqual(p.sessions['s']['updated'],max(i['updated'] for i in p.sessions['s']['items'].values()))
 
+class ProjectionReplay(unittest.TestCase):
+    def test_replay_does_not_duplicate_distinct_occurrences(self):
+        p = stream_sink.Projection()
+        e = dict(producer="p", sequence=1, session="s", attempt="a",
+                 kind="text.delta", item="m", part=0, channel="commentary", text="same")
+        self.assertTrue(p.apply(e))
+        self.assertFalse(p.apply(e))
+        p.apply({**e, "sequence": 2, "item": "other"})
+        self.assertEqual([i["text"] for i in p.sessions["s"]["items"].values()], ["same", "same"])
+        p.apply({**e, "sequence": 3, "kind": "text.reconcile", "item": "final", "text": "authoritative"})
+        self.assertEqual([i["text"] for i in p.sessions["s"]["items"].values()], ["authoritative"])
+
+    def test_storage_keeps_long_text_and_closing_viewer_is_irrelevant(self):
+        with tempfile.TemporaryDirectory() as d:
+            w = stream_sink.Writer(d, "session")
+            text = "λ" * 10000
+            self.assertEqual(w.emit(dict(kind="text.delta", item="m", text=text)), 1)
+            self.assertTrue(w.flush(2))
+            saved = json.loads(w.path.read_text().splitlines()[0])
+            self.assertEqual(saved["text"], text)
+
+
 if __name__=='__main__':unittest.main()

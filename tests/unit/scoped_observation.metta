@@ -15,7 +15,7 @@
 (= (so:empty-head? $x) (and (== (get-metatype $x) Expression) (== (repr (car-atom $x)) "Empty")))
 (= (so:vals $x) (if (and (== (get-metatype $x) Expression) (== (car-atom $x) ObservationValuesV1)) (index-atom $x 3) (NotValues $x)))
 (= (so:range $i $n) (if (>= $i $n) () (cons-atom $i (so:range (+ $i 1) $n))))
-(= (so:all $results $ok) (== (filter-atom $results $r (not (so:check $ok $r))) ()))
+(= (so:all $results $ok) (== (filter-atom $results $r (not (== (collapse (not (so:check $ok $r))) (False)))) ()))
 
 ; A fresh store with $seeds applied, one application each: (Store path epoch).
 (= (so:store $name $seeds)
@@ -61,7 +61,7 @@
 (= (so:both $store $tag $body) ((so:guest $store $tag $body "petta") (so:guest $store $tag $body "he")))
 ; Check each result; report the first one that fails.
 (= (so:each $tag $results $check)
-   (let $bad (filter-atom $results $r (not (so:ok $check $r)))
+   (let $bad (filter-atom $results $r (not (== (collapse (not (so:ok $check $r))) (False))))
      (if (== $bad ()) True (let $_ (println! (SCOPED_CHECK_FAILED $tag (car-atom $bad))) False))))
 
 ; --- the checks, one per case: (so:ok CHECK RESULT) ---
@@ -132,14 +132,14 @@
    (and (== (so:vals (so:at $r 1)) ("old")) (and (== (so:at2 $r 1 2) ObservationClosedV1)
    (and (== (so:at $r 2) (so:at $r 3)) (== (so:at2 $r 4 0) Compacted)))))
 (= (so:ok Budgets $r)
-   (and (== (filter-atom (1 2 3 4) $i (not (== (so:at2 $r $i 0) ObservationRefusedV1))) ()) (so:empty-head? (so:at $r 5))))
+   (and (== (filter-atom (1 2 3 4) $i (not (== (collapse (not (== (so:at2 $r $i 0) ObservationRefusedV1))) (False)))) ()) (so:empty-head? (so:at $r 5))))
 (= (so:ok Inert $r)
    (and (or (== (so:at $r 1) True) (or (== (repr (so:at $r 1)) "true") (== (repr (so:at $r 1)) "True")))
         (== (so:at2 $r 2 1) scope-mismatch)))
 (= (so:ok Overlap $r)
    (and (== (so:vals (so:at $r 1)) ("equal" "equal" "last")) (and (== (so:at $r 2) (a b)) (== (so:at2 $r 3 0) Incomplete))))
 (= (so:ok OverlapRefused $r)
-   (and (== (filter-atom (1 2 3) $i (not (== (so:at2 $r $i 0) ObservationRefusedV1))) ())
+   (and (== (filter-atom (1 2 3) $i (not (== (collapse (not (== (so:at2 $r $i 0) ObservationRefusedV1))) (False)))) ())
    (and (== (so:at2 $r 1 1) occurrence-conflict)
    (and (== (so:at2 $r 2 1) occurrence-order-conflict) (== (so:at2 $r 3 1) closed-observation-changed)))))
 (= (so:ok Explanation $r) (and (nt:contains $r "witnesses=2") (nt:contains $r "faults=1")))
@@ -158,9 +158,9 @@
           ($seeds (map-atom (so:range 0 5) $i (so:data (str:join "" ("(KnowledgePutV1 \"" (repr $i) "\" " (index-atom (so:value-texts) $i) ")")))))
           ($s (so:store "values" $seeds)))
      (== (filter-atom (so:range 0 5) $i
-           (not (so:each values (so:both $s (str:concat "values-" (repr $i))
+           (not (== (collapse (not (so:each values (so:both $s (str:concat "values-" (repr $i))
                                   (str:join "" ("(let $r (kb:read-report $view \"" (repr $i) "\" 1048576) (Results (obs:values $r) (obs:diagnostics $r) (obs:coverage $r)))")))
-                         (ValueKept (index-atom $values $i)))))
+                         (ValueKept (index-atom $values $i))))) (False))))
          ())))
 
 (= (so:case-materialization)

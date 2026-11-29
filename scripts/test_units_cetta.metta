@@ -279,6 +279,11 @@
     ("tests/unit/present_continuity.metta" "UNIT_PRESENT_CONTINUITY_OK")
     ("tests/unit/native_gateway_contract.metta" "UNIT_NATIVE_GATEWAY_CONTRACT_OK")
     ("tests/unit/json_failure_values.metta" "UNIT_JSON_FAILURE_VALUES_OK")
+    ("tests/unit/turn_health_replay.metta" "UNIT_TURN_HEALTH_REPLAY_OK")
+    ("tests/unit/request_capture.metta" "UNIT_REQUEST_CAPTURE_OK")
+    ("tests/unit/sse_framing.metta" "UNIT_SSE_FRAMING_OK")
+    ("tests/unit/provider_rejection.metta" "UNIT_PROVIDER_REJECTION_OK"
+     (("METTACLAW_INPUT_LEDGER_SOCKET" "{home}/l.sock") ("FIXTURE_API_KEY" "fixture-private-token")))
     ("tests/unit/stream_assembly.metta" "UNIT_STREAM_ASSEMBLY_OK")
     ("tests/unit/usage_history.metta" "UNIT_USAGE_HISTORY_OK"
      (("METTACLAW_INPUT_LEDGER_SOCKET" "{home}/l.sock") ("METTACLAW_LLM_POLICY" "managed")

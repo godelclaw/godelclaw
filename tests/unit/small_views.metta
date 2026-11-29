@@ -40,26 +40,26 @@
           ($expected (json:array-items (json:get $case "expected")))
           ($probes (json:array-items (json:get $case "probes")))
           ($wrong (filter-atom (list:range 0 (size-atom $expected)) $i
-                    (let* (($answer-path (path:join $directory (str:concat "answer-" (repr $i))))
+                    (not (== (collapse (let* (($answer-path (path:join $directory (str:concat "answer-" (repr $i))))
                            ($answer (if (fs:exists $answer-path) (json:parse (fs:read-text $answer-path)) Unanswered))
                            ($want (JsonArray (map-atom (json:array-items (list:at $expected $i)) $part (sv-test:fill $directory $part))))
                            ($probe-path (path:join $directory (str:concat "probes-" (repr $i))))
                            ($seen (if (fs:exists $probe-path) (sv-test:lines (fs:read-text $probe-path)) Unrecorded))
                            ($same (and (== $answer $want) (== $seen (json:array-items (list:at $probes $i))))))
                       (if $same False
-                        (let $_ (println! (SMALL_VIEW_DIFFERS $name $i (ANSWER $answer) (EXPECTED $want) (PROBES $seen))) True))))))
+                        (let $_ (println! (SMALL_VIEW_DIFFERS $name $i (ANSWER $answer) (EXPECTED $want) (PROBES $seen))) True)))) (False))))))
      (and $ran (== $wrong ()))))
 
 !(let* (($reference (sv-test:reference))
-        ($failed (filter-atom (json:array-items (json:get $reference "cases")) $case (not (sv-test:case $case)))))
+        ($failed (filter-atom (json:array-items (json:get $reference "cases")) $case (not (== (collapse (not (sv-test:case $case))) (False))))))
    (nt:require every-view-answers-as-recorded (== (map-atom $failed $c (json:get $c "name")) ())))
 !(nt:require the-native-only-checks-pass
    (== (filter-atom ("inner-error" "legacy-metadata" "artifact-key" "model-projection" "json-gaps") $extra
-         (let* (($name (str:concat "extra:" $extra)) ($directory (sv-test:prepare $extra))
+         (not (== (collapse (let* (($name (str:concat "extra:" $extra)) ($directory (sv-test:prepare $extra))
                 ($run (sv-test:guest $name $directory)))
            (case $run
              (((proc:exited 0 $out $err) (not (nt:contains $out "SMALL_VIEWS_CASE_DONE")))
-              ($other (let $_ (println! (SMALL_VIEWS_EXTRA_FAILED $extra $other)) True))))))
+              ($other (let $_ (println! (SMALL_VIEWS_EXTRA_FAILED $extra $other)) True)))))) (False))))
        ()))
 
 !(println! UNIT_SMALL_VIEWS_OK)

@@ -63,11 +63,11 @@
 
 !(let* (($values (pi:values))
          ($_ (nt:require a-prefix-hashes-the-complete-typed-wire-value
-               (== (filter-atom $values $pair (not (pi:range-ok $pair))) ())))
+               (== (filter-atom $values $pair (not (== (collapse (not (pi:range-ok $pair))) (False)))) ())))
          ($_ (nt:require typed-values-get-distinct-prefixes
                (pi:unique (map-atom $values $pair (index-atom $pair 1)))))
          ($_ (nt:require every-entry-points-to-the-original-ordinal-and-field
-               (== (filter-atom (-9223372036854775808 -7 0 1 9223372036854775807) $o (not (pi:ordinal-ok $o))) ())))
+               (== (filter-atom (-9223372036854775808 -7 0 1 9223372036854775807) $o (not (== (collapse (not (pi:ordinal-ok $o))) (False)))) ())))
          ($event (ProviderEventV1 "call" "usage" 97 1.5 "{}"))
          ($_ (nt:require events-index-by-compound-identity-and-sequence
                (case (provider-index:call (Entries $event))

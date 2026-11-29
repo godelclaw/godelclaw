@@ -119,12 +119,18 @@ int main(int argc,char **argv) {
             size_t size=0;char *limit=read_file(root,"prefix-bytes",&size);long wanted=strtol(limit,NULL,10);free(limit);
             if(wanted>=0&&(size_t)wanted<n)prefix=(size_t)wanted;
         }
+        char truncate_path[4096];
+        if(snprintf(truncate_path,sizeof(truncate_path),"%s/truncate",root)>=(int)sizeof(truncate_path)) fail("truncate path");
         if(head>0 && send_all(client,response,(size_t)head) && send_all(client,body,prefix) && prefix<n){
             FILE *sent=file(root,"prefix-sent","wb");fclose(sent);
-            char gate[4096];
-            if(snprintf(gate,sizeof(gate),"%s/release-prefix",root)>=(int)sizeof(gate)) fail("prefix path");
-            while(access(gate,F_OK)!=0){struct timespec pause={.tv_nsec=10000000L};while(nanosleep(&pause,&pause)&&errno==EINTR){}}
-            send_all(client,body+prefix,n-prefix);
+            /* With truncate present the connection closes here: a reply
+             * shorter than its Content-Length. */
+            if(access(truncate_path,F_OK)!=0){
+                char gate[4096];
+                if(snprintf(gate,sizeof(gate),"%s/release-prefix",root)>=(int)sizeof(gate)) fail("prefix path");
+                while(access(gate,F_OK)!=0){struct timespec pause={.tv_nsec=10000000L};while(nanosleep(&pause,&pause)&&errno==EINTR){}}
+                send_all(client,body+prefix,n-prefix);
+            }
         }
         free(body);close(client);
     }

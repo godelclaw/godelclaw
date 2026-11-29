@@ -89,7 +89,7 @@ sleep 3; prlimit --pid \"$PPID\" --nofile=\"$saved\" && : > \"$1/restored\"" "li
          ($expected ((ce:oracle $partial)))
          ($before (ce:fds))
          ($walks (filter-atom (1 2 3 4 5 6 7 8 9 10 11 12) $i
-                   (let $_ (estate-probe:call Clear) (not (== (ce:blocks $partial) $expected)))))
+                   (not (== (collapse (let $_ (estate-probe:call Clear) (not (== (ce:blocks $partial) $expected)))) (False)))))
          ($after (ce:fds))
          ($_ (ce:sh "chmod 700 \"$1/denied\"" ($partial)))
          ($_ (if (and (== $walks ()) (== $after $before)) True (println! (PARTIAL_WALK $walks DESCRIPTORS $before $after))))

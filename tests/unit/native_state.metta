@@ -51,7 +51,7 @@
                              ($_ (ns:chmod "600" $locked-pins)))
                         (and (and (== (get-type $out) String) (nt:contains $out "pins unavailable:"))
                              (and (nt:contains $out (str:concat $command " failed:")) (== (fs:read-text $locked-pins) $kept)))))
-                     $ok (not (== $ok True)))
+                     $ok (not (== (collapse (not (== $ok True))) (False))))
                    ())))
          ; A missing pin file is created.
          ($empty (ns:dir $home "empty"))

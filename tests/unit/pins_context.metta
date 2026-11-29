@@ -113,7 +113,7 @@
         ($fixture-wrong (filter-atom (map-atom $fixtures $fixture
                           (let $put (pc:put $file $fixture)
                             ((pc:get $fixture "name") (== (pc:digest (pc:view $error)) (pc:get $fixture "body")))))
-                          $row (let ($name $same) $row (not $same))))
+                          $row (not (== (collapse (let ($name $same) $row (not $same))) (False)))))
         ($_ (map-atom $fixture-wrong $row (println! (FIXTURE-MISMATCH $row))))
         ($_ (nt:require every-fixture-shows-as-the-python-reader-showed-it
               (and (== $fixture-wrong ()) (== (size-atom $fixtures) 49))))
@@ -141,7 +141,7 @@
                          ($set (pc:pins-at (if (== $relative "") "" (path:join $dir $relative))))
                          ($seen (pc:view (pc:get $reference "error"))))
                     ((pc:get $case "kind") (== $seen (pc:get $case "body")) $seen)))
-                 $row (let ($kind $same $seen) $row (not $same))))
+                 $row (not (== (collapse (let ($kind $same $seen) $row (not $same))) (False)))))
         ($_ (map-atom $wrong $row (println! (UNREADABLE-MISMATCH $row))))
         ($restored (pc:sh (str:join "" ("chmod 600 " (pc:lit (path:join $dir "denied")))) "/")))
    (nt:require an-unreadable-path-is-named-or-is-no-pins-as-python-said (== $wrong ())))
@@ -172,7 +172,7 @@
                          ($seen (fs:read-text $out))
                          ($want (str:join $dir (str:split "{dir}" (pc:get $case "body")))))
                     ((pc:get $case "settings") (== $seen $want) $seen)))
-                 $row (let ($settings $same $seen) $row (not $same))))
+                 $row (not (== (collapse (let ($settings $same $seen) $row (not $same))) (False)))))
         ($_ (map-atom $wrong $row (println! (PATH-MISMATCH $row)))))
    (nt:require the-pins-file-is-found-as-python-found-it (and (== $wrong ()) (== (size-atom (pc:items (pc:get $reference "paths"))) 15))))
 

@@ -191,9 +191,9 @@
 ; 13. A malformed output counter is unknown and still completes the reply.
 !(let $stranded
    (filter-atom ("\"abc\"" "\"5_0\"" "\"+5\"" "true" "1.5" "-1" "{}" "[]") $value
-     (let* (($ticket (uh:call (uh:at 13 100)))
+     (not (== (collapse (let* (($ticket (uh:call (uh:at 13 100)))
             ($done (lp:complete $ticket (uh:usage (str:join "" ("{\"prompt_tokens\": 12, \"completion_tokens\": " $value "}"))) "stop" (uh:at 13 101))))
-       (not (and (uh:changed? $done) (== (uh:status-and-output $ticket) ("completed" none))))))
+       (not (and (uh:changed? $done) (== (uh:status-and-output $ticket) ("completed" none)))))) (False))))
    (nt:require a-bad-output-counter-cannot-strand-a-completed-response (== $stranded ())))
 
 ; 14. Usage beyond the 64-bit request column is reported exactly.
@@ -225,7 +225,7 @@
    (nt:require the-totals-add-across-time-windows
      (and (== (uh:field $whole "calls" 0) 2)
           (== (filter-atom $keys $key
-                (not (== (+ (uh:field $first $key 0) (uh:field $second $key 0)) (json:get $whole $key))))
+                (not (== (collapse (not (== (+ (uh:field $first $key 0) (uh:field $second $key 0)) (json:get $whole $key)))) (False))))
               ()))))
 
 ; 17. A request row without history (one migrated from an older ledger)

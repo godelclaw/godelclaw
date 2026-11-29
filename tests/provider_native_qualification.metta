@@ -551,6 +551,170 @@
           ($_ (nt:require rejection-sent-once (nt:equal (nq:posts $world) 1)))
           ($_ (nq:close $world))) 3))
 
+; A rejection is visible in the health record and is never sent again: not
+; by a second call, and not by a fresh process, which reads it back. Selecting
+; a corrected model is a new request, and it carries the retained input.
+(: nq:rejection-restart (-> %Undefined% %Undefined% %Undefined% %Undefined% %Undefined% %Undefined%))
+(= (nq:rejection-restart $root $sdk $core $artifacts $fixture)
+   (let* (($world (nq:world $root $sdk $core $artifacts $fixture "rejected-restart"))
+          ($_ (fs:write (nq:path $world "status") "400"))
+          ($_ (fs:write (nq:path $world "response.body") "{\"error\":{\"code\":\"invalid_input\",\"message\":\"Field too long\"}}"))
+          ($call "!(nt:require rejected-call-answers-nothing (nt:equal (llm:command \"fixture-model\" 42 \"low\" \"retained input\") \"()\"))\n")
+          ($first (nq:output (nq:guest $world "fixture-model" "petta" (str:join "" ($call $call "!(println! NATIVE_REJECTION_FIRST_OK)")) ())))
+          ($_ (nt:require rejection-first-process-finished (nt:contains $first "NATIVE_REJECTION_FIRST_OK")))
+          ($again (nq:output (nq:guest $world "fixture-model" "petta" (str:join "" ($call "!(println! NATIVE_REJECTION_RESTART_OK)")) ())))
+          ($_ (nt:require rejection-fresh-process-finished (nt:contains $again "NATIVE_REJECTION_RESTART_OK")))
+          ($_ (nt:require rejection-never-sent-again (nt:equal (nq:posts $world) 1)))
+          ($health (preq:parse (fs:read-text (nq:path $world "health.json"))))
+          ($block (preq:get $health "provider_rejection" JsonNull))
+          ($_ (nt:require rejection-visible-in-health
+                (and (and (nt:equal (preq:get $block "code" JsonNull) (preq:string "invalid_input"))
+                          (nt:equal (preq:get $block "status" JsonNull) (preq:number "400")))
+                     (nt:equal (preq:get $health "failed_count" JsonNull) (preq:number "1")))))
+          ($_ (fs:write (nq:path $world "status") "200"))
+          ($_ (fs:write (nq:path $world "response.body")
+                "{\"id\":\"fixture\",\"choices\":[{\"message\":{\"role\":\"assistant\",\"content\":\"(nop)\"},\"finish_reason\":\"stop\"}],\"usage\":{\"prompt_tokens\":10,\"completion_tokens\":2}}"))
+          ($corrected (nq:output (nq:guest $world "corrected-fixture" "petta"
+                        "!(nt:require corrected-model-answers (nt:equal (llm:command \"corrected-fixture\" 42 \"low\" \"retained input\") \"(nop)\"))\n!(println! NATIVE_REJECTION_CORRECTED_OK)" ())))
+          ($_ (nt:require corrected-model-finished (nt:contains $corrected "NATIVE_REJECTION_CORRECTED_OK")))
+          ($_ (nt:require corrected-model-is-a-new-request (nt:equal (nq:posts $world) 2)))
+          ($body (preq:parse (fs:read-text (nq:path $world "request-2.body"))))
+          ($messages (case (preq:get $body "messages" JsonNull) (((JsonArray $items) $items) ($other ()))))
+          ($last (if (== $messages ()) JsonNull (index-atom $messages (- (size-atom $messages) 1))))
+          ($_ (nt:require corrected-request-carries-the-retained-input
+                (nt:contains (preq:render (preq:get $last "content" JsonNull)) "retained input")))
+          ($_ (nq:close $world))) 9))
+
+; Native failure evidence on real requests. A refused connection is the
+; transport's code 7; a reply cut short of its length is code 18, a transport
+; failure and never a timeout; a genuine hard deadline is code 28; neither
+; leaks the URL, the prompt or the reply, and both leave the call uncertain
+; after one request. An error event for another request leaves a pending one
+; pending.
+(= (nq:leaks? $text) (or (nt:contains $text "URL-CANARY") (or (nt:contains $text "PROMPT-CANARY") (nt:contains $text "RESPONSE-CANARY"))))
+(: nq:transport-failures (-> %Undefined% %Undefined% %Undefined% %Undefined% %Undefined% %Undefined%))
+(= (nq:transport-failures $root $sdk $core $artifacts $fixture)
+   (let* (($refused (nq:world $root $sdk $core $artifacts $fixture "refused"))
+          ($transport (preq:repr (nt:join $root "src/native_transport_cetta.metta")))
+          ($refusal (nq:guest $refused "fixture-model" "petta"
+                      (format-args "!(import! &self {})\n!(let (io:pending $id) (io:submit (http:request \"GET\" \"http://127.0.0.1:1/URL-CANARY\" () \"\" 1000 4096)) (println! (OBSERVATION (llm-transport:wait $id 2000))))\n!(println! (FOREIGN (llm:observe-plan \"unused-plan\" StillPending \"e\" \"c\" \"responses\" 7 (io:event 8 (NativeHttpFailureV1 \"timeout\" 28)))))\n!(println! NATIVE_REFUSED_OK)" ($transport))
+                      ()))
+          ($refusal-out (nq:output $refusal))
+          ($_ (nt:require a-refused-connection-is-transport-code-7
+                (and (nt:contains $refusal-out "(NativeHttpFailureV1 \"transport\" 7)")
+                     (and (not (nq:leaks? (str:concat $refusal-out (nq:stderr $refusal)))) (not (nt:contains $refusal-out "http:error"))))))
+          ($_ (nt:require a-foreign-error-event-leaves-a-pending-request-pending
+                (and (nt:contains $refusal-out "(FOREIGN StillPending)") (nt:equal (nq:posts $refused) 0))))
+          ($_ (nq:close $refused))
+          ($cut (nq:world $root $sdk $core $artifacts $fixture "truncated"))
+          ($_ (fs:write (nq:path $cut "response.body")
+                (str:concat "{\"private\":\"RESPONSE-CANARY" (nq:repeat " " 100))))
+          ($_ (fs:write (nq:path $cut "prefix-bytes") "27"))
+          ($_ (fs:write (nq:path $cut "truncate") ""))
+          ($canary-url (("SYNTHETIC_BASE_URL" (str:concat (nq:base $cut) "/URL-CANARY"))))
+          ($truncated (nq:guest $cut "fixture-model" "petta"
+                        "!(println! (RESULT (llm:command \"fixture-model\" 42 \"low\" \"PROMPT-CANARY\")))\n!(println! NATIVE_TRUNCATED_OK)" $canary-url))
+          ($truncated-out (nq:output $truncated))
+          ($truncated-err (nq:stderr $truncated))
+          ($_ (nt:require a-reply-cut-short-is-transport-code-18-and-no-timeout
+                (and (and (nt:contains $truncated-out "NATIVE_TRUNCATED_OK") (nt:contains $truncated-out "(RESULT \"()\")"))
+                     (and (nt:contains $truncated-err "transport_code=18; transport_kind=transport")
+                          (not (nt:contains (str:concat $truncated-out $truncated-err) "TimeoutError"))))))
+          ($_ (nt:require a-cut-reply-leaks-nothing-and-is-uncertain-after-one-request
+                (and (not (nq:leaks? (str:concat $truncated-out $truncated-err)))
+                     (and (nt:equal (nq:posts $cut) 1) (nt:contains (repr (nq:rows $cut "calls")) "uncertain")))))
+          ($_ (nq:close $cut))
+          ($slow (nq:world $root $sdk $core $artifacts $fixture "hard-timeout"))
+          ($_ (fs:write (nq:path $slow "delay-ms") "400"))
+          ($timed (nq:guest $slow "fixture-model" "petta"
+                    "!(println! (RESULT (llm:command \"fixture-model\" 42 \"low\" \"input\")))\n!(println! NATIVE_TIMEOUT_OK)"
+                    (("METTACLAW_LLM_SOFT_SECONDS" ".02") ("METTACLAW_LLM_HARD_SECONDS" ".08"))))
+          ($_ (nt:require a-genuine-hard-deadline-is-timeout-code-28-and-uncertain
+                (and (and (nt:contains (nq:output $timed) "(RESULT \"()\")") (nt:contains (nq:stderr $timed) "transport_code=28; transport_kind=timeout"))
+                     (and (nt:equal (nq:posts $slow) 1) (nt:contains (repr (nq:rows $slow "calls")) "uncertain")))))
+          ($_ (nq:close $slow))) 6))
+(= (nq:base (NativeProviderTestWorldV1 $root $sdk $core $directory $socket $base $peer $server $env-base $io_fixture)) $base)
+
+; A native call's wire and ledger contract: the chat route's path and the
+; credential header; the cache boundary's system and user messages; a
+; structured request's messages exactly; a large quoted context unchanged;
+; and each call one completed request.
+(= (nq:repeat $text $n) (if (== $n 1) $text (let $half (nq:repeat $text (math:floor (/ $n 2))) (if (== (- $n (* 2 (math:floor (/ $n 2)))) 0) (str:concat $half $half) (str:concat $text (str:concat $half $half))))))
+(: nq:wire-contract (-> %Undefined% %Undefined% %Undefined% %Undefined% %Undefined% %Undefined%))
+(= (nq:wire-contract $root $sdk $core $artifacts $fixture)
+   (let* (($world (nq:world $root $sdk $core $artifacts $fixture "wire-contract"))
+          ($payload (nq:repeat "λ \"memo\" (data)\n" 131072))
+          ($payload-file (nq:path $world "payload.txt"))
+          ($_ (fs:write $payload-file $payload))
+          ($request-file (nq:path $world "structured.json"))
+          ($_ (fs:write $request-file "{\"max_tokens\": 42, \"messages\": [{\"role\": \"user\", \"content\": \"Quote \\\"λ\\\" (data)\"}], \"tools\": []}"))
+          ($forms (str:join "" (
+             "!(println! (FIRST (llm:command \"fixture-model\" 42 \"low\" \"system_cache_boundary_λ (data)\")))\n"
+             "!(let $plan (llm:structured-plan (json-parse (fs:read-text " (preq:repr $request-file) ")) \"turn\") (println! (SECOND (llm:run $plan))))\n"
+             "!(let $context (fs:read-text " (preq:repr $payload-file) ") (println! (THIRD (llm:command \"fixture-model\" 42 \"low\" (str:concat \"system_cache_boundary_\" $context)))))\n"
+             "!(println! NATIVE_WIRE_CONTRACT_OK)")))
+          ($output (nq:output (nq:guest $world "fixture-model" "petta" $forms ())))
+          ($_ (nt:require wire-contract-finished (and (nt:contains $output "NATIVE_WIRE_CONTRACT_OK") (and (nt:contains $output "(FIRST \"(nop)\")") (nt:contains $output "(THIRD \"(nop)\")")))))
+          ($_ (nt:require wire-contract-three-requests (nt:equal (nq:posts $world) 3)))
+          ($headers (str:lower (fs:read-text (nq:path $world "request-1.headers"))))
+          ($_ (nt:require chat-route-and-credential-on-the-wire
+                (and (nt:contains $headers "post /v1/chat/completions") (nt:contains $headers "authorization: bearer fixture-secret"))))
+          ($first (preq:parse (fs:read-text (nq:path $world "request-1.body"))))
+          ($_ (nt:require cache-boundary-sends-system-then-user
+                (nt:equal (preq:canonical (preq:get $first "messages" JsonNull))
+                          (preq:canonical (preq:parse "[{\"role\": \"system\", \"content\": \"system\"}, {\"role\": \"user\", \"content\": \"λ (data)\"}]")))))
+          ($second (preq:parse (fs:read-text (nq:path $world "request-2.body"))))
+          ($_ (nt:require structured-messages-sent-exactly
+                (nt:equal (preq:canonical (preq:get $second "messages" JsonNull))
+                          (preq:canonical (preq:get (preq:parse (fs:read-text $request-file)) "messages" JsonNull)))))
+          ($third (preq:parse (fs:read-text (nq:path $world "request-3.body"))))
+          ($messages (case (preq:get $third "messages" JsonNull) (((JsonArray $items) $items) ($other ()))))
+          ($_ (nt:require large-quoted-context-unchanged
+                (and (> (size-atom $messages) 0)
+                     (nt:equal (preq:get (index-atom $messages (- (size-atom $messages) 1)) "content" JsonNull) (preq:string $payload)))))
+          ($rows (nq:rows $world "requests"))
+          ($_ (nt:require each-call-one-completed-request
+                (and (nt:equal (size-atom $rows) 3)
+                     (nt:equal (filter-atom $rows $row
+                                 (case $row (((llm:request $i $t $m $status $out $p $mode $f $o $fp)
+                                              (not (and (== $status "completed") (== $out 2))))
+                                             ($other True))))
+                               ()))))
+          ($_ (nq:close $world))) 7))
+
+; A request capture holds the very bytes the provider received, on the
+; API-key route and on the subscription route, and never the credential.
+(: nq:capture-wire (-> %Undefined% %Undefined% %Undefined% %Undefined% %Undefined% %Undefined% %Undefined%))
+(= (nq:capture-wire $root $sdk $core $artifacts $fixture $subscription)
+   (let* (($world (nq:world $root $sdk $core $artifacts $fixture (if $subscription "capture-subscription" "capture-api")))
+          ((NativeProviderTestWorldV1 $r $s $c $directory $socket $base $peer $server $env-base $io) $world)
+          ($_ (nq:reply $world "responses"))
+          ($capture (nq:path $world "request-capture"))
+          ($_ (fs:make-directories $capture 448))
+          ($_ (fs:write (nt:join $capture "control.json") "{\"remaining\":1,\"purpose\":\"turn\"}"))
+          ($session (preq:repr (str:join "" ("{\"value\": {\"credential_alias\": \"CONTEXT_FIXTURE\"}, \"api_base\": \"" $base "/\"}"))))
+          ($forms (if $subscription
+                    (format-args "!(let $plan (chatgpt:command-plan \"chatgpt:fixture-model\" 100 \"low\" \"private λ fixture\" (json-parse {})) (println! (RESULT (llm:run $plan))))\n!(println! NATIVE_CAPTURE_OK)" ($session))
+                    "!(println! (RESULT (llm:command \"openai:fixture-model\" 100 \"low\" \"private λ fixture\")))\n!(println! NATIVE_CAPTURE_OK)"))
+          ($extra (if $subscription
+                    (("CETTA_IO_AUTH_CONTEXT_FIXTURE_URL_PREFIX" (str:concat $base "/")) ("CETTA_IO_AUTH_CONTEXT_FIXTURE_HEADER" "Authorization")
+                     ("CETTA_IO_AUTH_CONTEXT_FIXTURE_ENV" "OPENAI_API_KEY") ("CETTA_IO_AUTH_CONTEXT_FIXTURE_PREFIX" "Bearer "))
+                    ()))
+          ($output (nq:output (nq:guest $world "openai:fixture-model" "petta" $forms $extra)))
+          ($_ (nt:require capture-call-finished (nt:contains $output "NATIVE_CAPTURE_OK")))
+          ($_ (nt:require capture-call-sent-once (nt:equal (nq:posts $world) 1)))
+          ($names (filter-atom (fs:entries $capture) $name (and (str:ends-with $name ".json") (not (== $name "control.json")))))
+          ($_ (nt:require one-capture (nt:equal (size-atom $names) 1)))
+          ($record-text (fs:read-text (nt:join $capture (car-atom $names))))
+          ($record (preq:parse $record-text))
+          ($sent (fs:read-text (nq:path $world "request-1.body")))
+          ($_ (nt:require capture-is-the-sent-body (nt:equal (preq:get $record "wire_body" JsonNull) (preq:string $sent))))
+          ($_ (nt:require capture-holds-no-credential (not (nt:contains $record-text "fixture-secret"))))
+          ; Only the subscription profile drops the output cap: the two routes differ.
+          ($_ (nt:require only-the-subscription-wire-drops-the-output-cap
+                (if $subscription (not (nt:contains $sent "max_output_tokens")) (nt:contains $sent "max_output_tokens"))))
+          ($_ (nq:close $world))) 6))
+
 ; The model controls' background refresh (src/model_menu_cetta.metta): one
 ; call starts a child per stale catalog, each child reads its catalog with the
 ; credential alias it was handed and records it, and a fresh catalog starts

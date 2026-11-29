@@ -1,6 +1,7 @@
 ; Native turn health (src/turn_health_cetta.metta) on the core engine: the
 ; owned outcome phase, the record transitions and their labels. The bytes a
-; transition writes are compared with Python's in tests/test_turn_health_native.py.
+; transition writes are held to the retired Python record's answers in
+; tests/unit/turn_health_replay.metta.
 ;   NATIVE_TEST_ARTIFACTS=... $NATIVE_TEST_CORE/cetta --lang petta --import-mode ancestor-walk \
 ;     --quiet scripts/test_turn_health_cetta.metta
 !(import! &self ../tests/native_test_support.metta)

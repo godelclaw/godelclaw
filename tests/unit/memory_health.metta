@@ -39,7 +39,7 @@
       ("{\"mode\": null}" "{\"mode\": null, \"name\": null, \"socket\": null}" "memory-health: no native memory is configured (backend None)")
       ("{\"mode\": [\"other\"]}" "{\"mode\": [\"other\"], \"name\": null, \"socket\": null}" "memory-health: no native memory is configured (backend ['other'])")
       ("{}" "{\"mode\": \"unconfigured\", \"name\": null, \"socket\": null}" "memory-health: no native memory is configured (backend unconfigured)"))
-      $case (let ($bytes $backend $report) $case (not (mh:agrees? $bytes $backend $report))))
+      $case (not (== (collapse (let ($bytes $backend $report) $case (not (mh:agrees? $bytes $backend $report)))) (False))))
        ()))
 
 !(let* (($_ (mh:write "{\"mode\":\"native\",\"name\":\"fixture\"}"))

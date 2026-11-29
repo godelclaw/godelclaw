@@ -26,11 +26,11 @@
          ($comments (re:compile ";[^\n]*"))
          ($_ (nt:require the-lexer-sees-the-forms (> (size-atom (ms:parens (ms:source $repo "lifecycle_cetta") $lexer)) 100)))
          ($_ (nt:require every-mode-module-balances
-               (== (filter-atom (ms:names) $name (not (ms:balanced? (ms:parens (ms:source $repo $name) $lexer) 0))) ())))
+               (== (filter-atom (ms:names) $name (not (== (collapse (not (ms:balanced? (ms:parens (ms:source $repo $name) $lexer) 0))) (False)))) ())))
          ($_ (nt:require no-mode-module-crosses-a-foreign-boundary
                (== (filter-atom (ms:names) $name
-                     (let $code (ms:code (ms:source $repo $name) $comments)
-                       (or (nt:contains $code "(py-call") (nt:contains $code "(import_prolog_function"))))
+                     (not (== (collapse (let $code (ms:code (ms:source $repo $name) $comments)
+                       (or (nt:contains $code "(py-call") (nt:contains $code "(import_prolog_function")))) (False))))
                    ())))
          ($lifecycle (ms:source $repo "lifecycle_cetta"))
          ($_ (nt:require the-retry-budget-comes-from-the-platform

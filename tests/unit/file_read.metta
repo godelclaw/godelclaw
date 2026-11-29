@@ -28,7 +28,7 @@
 
 !(nt:require every-file-reads-as-its-utf8-text
    (== (filter-atom ("unicode" "long-line" "nul" "malformed" "all-byte-pairs" "random") $name
-         (not (fr:reads-as-python? $name (read-file (fr:path $name)))))
+         (not (== (collapse (not (fr:reads-as-python? $name (read-file (fr:path $name))))) (False))))
        ()))
 !(nt:require an-empty-file-says-it-is-empty
    (== (read-file (fr:path "empty"))

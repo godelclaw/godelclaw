@@ -12,9 +12,9 @@
    (and (== (arity:bounds "recent-messages") (ArityBoundsV1 2 3))
         (== (arity:bounds "shell") (ArityBoundsV1 1 2)))))
 !(nt:require commands-named-only-by-equations-join
-   (== (filter-atom (arity:equation-commands) $name (not (arity:known? $name))) ()))
+   (== (filter-atom (arity:equation-commands) $name (not (== (collapse (not (arity:known? $name))) (False)))) ()))
 !(nt:require retired-names-are-not-commands
-   (== (filter-atom ("rest-command" "background-model" "model-adopt" "task-resolve") $name (arity:known? $name)) ()))
+   (== (filter-atom ("rest-command" "background-model" "model-adopt" "task-resolve") $name (not (== (collapse (arity:known? $name)) (False)))) ()))
 !(nt:require the-names-are-listed-in-order
    (== (arity:names-text) (str:join "\n" (sort-strings (arity:names)))))
 !(nt:require a-bare-command-is-recognized-by-the-table

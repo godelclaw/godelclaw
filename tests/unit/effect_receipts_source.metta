@@ -41,7 +41,7 @@
          ($names ("effect_receipt_values_cetta.metta" "effect_receipt_io_cetta.metta" "public_worklog_cetta.metta"
                   "worklog_sink_cetta.metta" "effect_receipts_cetta.metta" "effect_receipts_native.metta"))
          ($_ (nt:require the-parser-reads-each-module
-               (== (filter-atom $names $n (not (er:read? (er:forms $repo $n $lexer)))) ())))
+               (== (filter-atom $names $n (not (== (collapse (not (er:read? (er:forms $repo $n $lexer)))) (False)))) ())))
          ($bad (map-atom $names $n ($n (er:bad (er:forms $repo $n $lexer)))))
          ($_ (if (== (filter-atom $bad $row (not (== (index-atom $row 1) ()))) ()) True (println! (ARITY_PROBLEMS $bad))))
          ($_ (nt:require every-form-has-its-arity (== (filter-atom $bad $row (not (== (index-atom $row 1) ()))) ())))

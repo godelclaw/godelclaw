@@ -14,9 +14,9 @@
          ($_ (nt:require the-manifest-names-libraries (and (== (sf:get $manifest "schema" 0) 1) (> (size-atom $libraries) 0))))
          ($_ (nt:require every-library-ships-as-qualified
                (== (filter-atom $libraries $library
-                     (let $runtime (sf:get $library "runtime" "")
+                     (not (== (collapse (let $runtime (sf:get $library "runtime" "")
                        (not (and (nl:member? $runtime $selected)
-                                 (== (nl:digest (path:join $repo $runtime)) (sf:get $library "sha256" ""))))))
+                                 (== (nl:digest (path:join $repo $runtime)) (sf:get $library "sha256" "")))))) (False))))
                    ())))
          ($_ (nt:require the-manifest-ships (nl:member? "config/native-libraries.json" $selected)))
          ($_ (nt:require the-knowledge-store-ships
