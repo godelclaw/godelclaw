@@ -680,7 +680,7 @@
                (== (sm:pending-id $space $id) ($pending))
                (sm:apply-current $space $profile $pending $vector (+ $rev 1))
                True)))
-          ($error False)))))))
+          ($unopened False)))))))
 
 (= (semantic:retry-wait)
    (case

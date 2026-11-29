@@ -107,7 +107,7 @@
           ($_ (nt:exit-ok (proc:run ("kill" "-TERM" $server-pid) (system:getcwd) inherit 1000 1024)))
           ($stopped (proc:await $server)) ($_ (proc:close $server))
           ($_ (nt:require requested-gateway-stop-is-clean (case $stopped
-               (((proc:result (proc:exited 0) $_ $_ $_ $_) True) ($bad False)))))
+               (((proc:result (proc:exited 0) $_ $_ $_ $_) True) ($bad-2 False)))))
           ($restarted (gn:start $config))
           ($_ (gtest:state "owned-write" "uncertain"))
           ($_ (nt:require interrupted-effect-occurs-once (== (fs:read-text $effect) "effect\n")))

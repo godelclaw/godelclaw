@@ -39,9 +39,9 @@
          (let* (($sent (rpc:perform (tcp:send $connection $request) $deadline))
                 ($reply (case $sent
                    (((tcp:sent $_) (rpc:read-line $connection $deadline $maximum () 0))
-                    ($bad $bad))))
+                    ($bad-2 $bad-2))))
                 ($_ (rpc:close $connection)))
            (case $reply
              (((RpcReplyV1 $text) (RpcReplyV1 $text))
-              ($bad (RpcFailedV1 "uncertain"))))))
+              ($bad-3 (RpcFailedV1 "uncertain"))))))
         ($bad (RpcFailedV1 "unreachable"))))))

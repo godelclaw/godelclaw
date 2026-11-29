@@ -678,9 +678,199 @@
                      (nt:equal (filter-atom $rows $row
                                  (case $row (((llm:request $i $t $m $status $out $p $mode $f $o $fp)
                                               (not (and (== $status "completed") (== $out 2))))
-                                             ($other True))))
+                                             ($other-2 True))))
                                ()))))
           ($_ (nq:close $world))) 7))
+
+; Large context stays in ordered input items on every Responses route, over
+; the wire: commands on the API-key and the subscription route with
+; commentary off and on, and structured requests on both. Each is one
+; completed request to /v1/responses with no instructions field.
+(= (nq:responses-forms api-command $prompt $request $session)
+   (format-args "!(let $prompt (fs:read-text {}) (println! (RESULT (llm:command \"openai:fixture-model\" 100 \"high\" $prompt))))" ((preq:repr $prompt))))
+(= (nq:responses-forms subscription-command $prompt $request $session)
+   (format-args "!(let* (($prompt (fs:read-text {})) ($session (json-parse {})) ($plan (chatgpt:command-plan \"chatgpt:fixture-model\" 100 \"high\" $prompt $session))) (println! (RESULT (llm:run $plan))))"
+                ((preq:repr $prompt) (preq:repr $session))))
+(= (nq:responses-forms api-structured $prompt $request $session)
+   (format-args "!(let* (($request (json-parse (fs:read-text {}))) ($plan (llm:structured-plan $request \"turn\"))) (println! (RESULT (llm:run $plan))))" ((preq:repr $request))))
+(= (nq:responses-forms subscription-structured $prompt $request $session)
+   (format-args "!(let* (($request (json-parse (fs:read-text {}))) ($plan (chatgpt:structured-plan \"chatgpt:fixture-model\" $request (json-parse {})))) (println! (RESULT (llm:run $plan))))"
+                ((preq:repr $request) (preq:repr $session))))
+(= (nq:responses-run $root $sdk $core $artifacts $fixture $name $commentary $kind $prompt $request $expected)
+   (let* (($world (nq:world $root $sdk $core $artifacts $fixture $name))
+          ($base (nq:base $world))
+          ($_ (fs:write (nq:path $world "response.body")
+                "{\"id\":\"r\",\"status\":\"completed\",\"output\":[{\"type\":\"function_call\",\"id\":\"item\",\"call_id\":\"c17\",\"name\":\"metta\",\"arguments\":\"{\\\"program\\\": \\\"((nop))\\\"}\"}],\"usage\":{\"input_tokens\":10,\"output_tokens\":2}}"))
+          ($session (str:join "" ("{\"value\": {\"credential_alias\": \"CONTEXT_FIXTURE\"}, \"api_base\": \"" $base "/\"}")))
+          ($extra (cons-atom ("METTACLAW_MODEL_COMMENTARY" $commentary)
+                    (("CETTA_IO_AUTH_CONTEXT_FIXTURE_URL_PREFIX" (str:concat $base "/")) ("CETTA_IO_AUTH_CONTEXT_FIXTURE_HEADER" "Authorization")
+                     ("CETTA_IO_AUTH_CONTEXT_FIXTURE_ENV" "OPENAI_API_KEY") ("CETTA_IO_AUTH_CONTEXT_FIXTURE_PREFIX" "Bearer "))))
+          ($forms (nq:responses-forms $kind $prompt $request $session))
+          ($output (nq:output (nq:guest $world "openai:fixture-model" "petta"
+                     (str:join "" ("!(import! &self (library fs))\n" $forms "\n!(println! NATIVE_RESPONSES_CONTEXT_OK)")) $extra)))
+          ($sent (preq:parse (fs:read-text (nq:path $world "request-1.body"))))
+          ($held (and (and (nt:contains $output "NATIVE_RESPONSES_CONTEXT_OK") (nt:equal (nq:posts $world) 1))
+                  (and (nt:contains (str:lower (fs:read-text (nq:path $world "request-1.headers"))) "post /v1/responses")
+                  (and (not (preq:has $sent "instructions"))
+                  (and (nt:equal (preq:canonical (preq:field $sent "input")) (preq:canonical $expected))
+                  (and (nt:contains (repr (nq:rows $world "requests")) "\"completed\"")
+                       (not (nt:contains (repr (nq:rows $world "calls")) "uncertain"))))))))
+          ($_ (nq:close $world)))
+     $held))
+(: nq:responses-context (-> %Undefined% %Undefined% %Undefined% %Undefined% %Undefined% %Undefined%))
+(= (nq:responses-context $root $sdk $core $artifacts $fixture)
+   (let* (($large (request-test:large))
+          ($files (nt:join $artifacts "responses-context"))
+          ($_ (fs:make-directories $files 448))
+          ($prompt (nt:join $files "prompt.txt"))
+          ($_ (fs:write $prompt (request-test:context-prompt $large "turn")))
+          ($request (nt:join $files "request.json"))
+          ($_ (fs:write $request (str:join "" ("{\"max_tokens\": 100, \"messages\": [{\"role\": \"system\", \"content\": \"" $large
+                                               "\"}, {\"role\": \"developer\", \"content\": \"policy\"}, {\"role\": \"user\", \"content\": \"task\"}]}"))))
+          ($s1 (request-test:message "system" $large)) ($s2 (request-test:message "system" "policy"))
+          ($s3 (request-test:message "system" "completed history")) ($s4 (request-test:message "system" "next chunk"))
+          ($u (request-test:message "user" "turn"))
+          ($command-input (JsonArray ($s1 $s2 $s3 $s4 $u)))
+          ($d (request-test:message "developer" "policy")) ($t (request-test:message "user" "task"))
+          ($structured-input (JsonArray ($s1 $d $t)))
+          ($_ (nt:require api-command-large-context-commentary-off
+                (nq:responses-run $root $sdk $core $artifacts $fixture "responses-api-0" "0" api-command $prompt $request $command-input)))
+          ($_ (nt:require api-command-large-context-commentary-on
+                (nq:responses-run $root $sdk $core $artifacts $fixture "responses-api-1" "1" api-command $prompt $request $command-input)))
+          ($_ (nt:require subscription-command-large-context-commentary-off
+                (nq:responses-run $root $sdk $core $artifacts $fixture "responses-sub-0" "0" subscription-command $prompt $request $command-input)))
+          ($_ (nt:require subscription-command-large-context-commentary-on
+                (nq:responses-run $root $sdk $core $artifacts $fixture "responses-sub-1" "1" subscription-command $prompt $request $command-input)))
+          ($_ (nt:require api-structured-large-context
+                (nq:responses-run $root $sdk $core $artifacts $fixture "responses-structured-api" "0" api-structured $prompt $request $structured-input)))
+          ($_ (nt:require subscription-structured-large-context
+                (nq:responses-run $root $sdk $core $artifacts $fixture "responses-structured-sub" "0" subscription-structured $prompt $request $structured-input))))
+     True))
+
+; Responses streams over the native peer. A streamed reply answers once and
+; the API-key request keeps its own shape (no stream flag, not stored, its
+; output limit, system and user input, the cache key of its stable part); a
+; reply cut before its completion runs nothing and fails the call; an empty
+; terminal output keeps the completed answer from its items and the whole
+; reply as the result; a failure after deltas fails once; and the
+; subscription profile posts its own shape through native HTTP.
+!(import! &self ./fixtures/responses_stream_cases.metta)
+(= (nq:rs-text $name) (case (collapse (match &self (rs-text $name $text) $text)) ((($text) $text) ($other ""))))
+(= (nq:call-states $world)
+   (map-atom (nq:rows $world "calls") $row
+     (case $row (((llm:call $id $e $pid $s $c $u $state $g $t $so $b $q $r $a $l $pu $n) $state) ($other $other)))))
+(= (nq:responses-http $root $sdk $core $artifacts $fixture $name $body $prompt)
+   (let* (($world (nq:world $root $sdk $core $artifacts $fixture $name))
+          ($_ (fs:write (nq:path $world "response.body") (nq:rs-text $body)))
+          ($output (nq:output (nq:guest $world "openai:fixture-model" "petta"
+                     (str:join "" ("!(println! (RESULT (llm:command \"openai:fixture-model\" 42 \"high\" " (preq:repr $prompt) ")))\n!(println! NATIVE_RESPONSES_HTTP_OK)")) ()))))
+     ($world $output)))
+(: nq:responses-stream-http (-> %Undefined% %Undefined% %Undefined% %Undefined% %Undefined% %Undefined%))
+(= (nq:responses-stream-http $root $sdk $core $artifacts $fixture)
+   (let* ((($complete $complete-out) (nq:responses-http $root $sdk $core $artifacts $fixture "responses-http-complete" "http-complete" "stable_cache_boundary_input"))
+          ($sent (preq:parse (fs:read-text (nq:path $complete "request-1.body"))))
+          ($headers (str:lower (fs:read-text (nq:path $complete "request-1.headers"))))
+          ($_ (nt:require a-streamed-reply-answers-once
+                (and (and (nt:contains $complete-out "(RESULT \"(nop)\")") (nt:equal (nq:posts $complete) 1))
+                     (and (nt:contains $headers "post /v1/responses") (nt:contains $headers "authorization: bearer fixture-secret")))))
+          ($_ (nt:require the-api-key-request-keeps-its-own-shape
+                (and (and (not (preq:has $sent "stream")) (nt:equal (preq:get $sent "store" JsonNull) (JsonBool False)))
+                     (and (nt:equal (preq:get $sent "max_output_tokens" JsonNull) (preq:number "42"))
+                          (and (nt:equal (preq:canonical (preq:get $sent "input" JsonNull))
+                                         (preq:canonical (preq:parse "[{\"role\": \"system\", \"content\": \"stable\"}, {\"role\": \"user\", \"content\": \"input\"}]")))
+                               (and (nt:equal (preq:get $sent "prompt_cache_key" JsonNull) (preq:string (nq:rs-text "cache-key-openai-fixture-model-stable")))
+                                    (not (nt:contains $complete-out "fixture-secret"))))))))
+          ($_ (nq:close $complete))
+          (($cut $cut-out) (nq:responses-http $root $sdk $core $artifacts $fixture "responses-http-truncated" "http-truncated" "input"))
+          ($_ (nt:require a-reply-cut-before-completion-runs-nothing-and-fails-the-call
+                (and (and (nt:contains $cut-out "NATIVE_RESPONSES_HTTP_OK") (not (nt:contains $cut-out "(RESULT \"(nop)\")")))
+                     (and (nt:equal (nq:posts $cut) 1) (nt:equal (nq:call-states $cut) ("failed"))))))
+          ($_ (nq:close $cut))
+          (($omitted $omitted-out) (nq:responses-http $root $sdk $core $artifacts $fixture "responses-http-omitted" "http-omitted" "input"))
+          ($results (nq:rows $omitted "results"))
+          ($kept (case $results ((((llm:result $id $canonical)) (preq:get (preq:parse $canonical) "native" JsonNull)) ($other $other))))
+          ($_ (nt:require an-empty-terminal-output-keeps-the-completed-answer-and-the-whole-reply
+                (and (and (nt:contains $omitted-out "(RESULT \"(nop)\")") (nt:equal (nq:posts $omitted) 1))
+                     (and (nt:equal (nq:call-states $omitted) ("completed"))
+                          (nt:equal (preq:canonical $kept) (preq:canonical (preq:parse (nq:rs-text "http-native-expected"))))))))
+          ($_ (nq:close $omitted))
+          (($failed $failed-out) (nq:responses-http $root $sdk $core $artifacts $fixture "responses-http-failed" "http-failed" "input"))
+          ($_ (nt:require a-failure-after-deltas-fails-once
+                (and (and (nt:contains $failed-out "NATIVE_RESPONSES_HTTP_OK") (not (nt:contains $failed-out "(RESULT \"(nop)\")")))
+                     (and (nt:equal (nq:posts $failed) 1) (nt:equal (nq:call-states $failed) ("failed"))))))
+          ($_ (nq:close $failed))
+          ($plan (nq:world $root $sdk $core $artifacts $fixture "responses-http-plan"))
+          ($_ (fs:write (nq:path $plan "response.body") (nq:rs-text "http-complete")))
+          ($base (nq:base $plan))
+          ($stream (preq:repr (nt:join $root "src/responses_stream_cetta.metta")))
+          ($profile (preq:repr (nt:join $root "src/chatgpt_plan_cetta.metta")))
+          ($forms (format-args "!(import! &self {})\n!(import! &self {})\n!(let $wire (chatgpt:wire {}) (let $call (io:submit (http:request \"POST\" {} ((http:header \"Content-Type\" \"application/json\") (http:credential \"PLAN_FIXTURE\")) $wire 10000 1048576)) (case $call (((io:pending $id) (case (io:wait $id 10000) (((io:event $id (http:response 200 $body)) (let $done (responses:stream $body) (println! $done))) ($bad (println! $bad))))) ($bad (println! $bad))))))\n!(println! NATIVE_PLAN_HTTP_OK)"
+                       ($stream $profile (preq:repr (nq:rs-text "http-plan-request")) (preq:repr (str:concat $base "/responses")))))
+          ($plan-out (nq:output (nq:guest $plan "openai:fixture-model" "petta" $forms
+                       (("CETTA_IO_AUTH_PLAN_FIXTURE_URL_PREFIX" (str:concat $base "/")) ("CETTA_IO_AUTH_PLAN_FIXTURE_HEADER" "Authorization")
+                        ("CETTA_IO_AUTH_PLAN_FIXTURE_ENV" "OPENAI_API_KEY") ("CETTA_IO_AUTH_PLAN_FIXTURE_PREFIX" "Bearer ")))))
+          ($plan-sent (preq:parse (fs:read-text (nq:path $plan "request-1.body"))))
+          ($plan-headers (str:lower (fs:read-text (nq:path $plan "request-1.headers"))))
+          ($_ (nt:require the-subscription-profile-posts-its-own-shape-through-native-http
+                (and (and (nt:contains $plan-out "(ResponsesComplete ") (nt:equal (nq:posts $plan) 1))
+                     (and (and (nt:contains $plan-headers "post /v1/responses") (nt:contains $plan-headers "authorization: bearer fixture-secret"))
+                          (and (and (nt:equal (preq:get $plan-sent "stream" JsonNull) (JsonBool True)) (nt:equal (preq:get $plan-sent "store" JsonNull) (JsonBool False)))
+                               (and (not (preq:has $plan-sent "max_output_tokens"))
+                                    (and (nt:equal (preq:canonical (preq:get $plan-sent "input" JsonNull)) (preq:canonical (preq:parse "[{\"role\": \"user\", \"content\": \"hello\"}]")))
+                                         (not (nt:contains $plan-out "fixture-secret")))))))))
+          ($_ (nq:close $plan)))
+     True))
+
+; Role provenance on the actual wire, for an Iter request whose evidence
+; holds cache markers: the API-key Responses request keeps every role; the
+; Anthropic request carries the evidence as an assistant message, never as
+; system text, marks the frame's cache point (the end of the trusted
+; instructions, at the configured TTL) and not the per-call observation, and
+; ends with the operator's correction.
+(= (nq:role-run $root $sdk $core $artifacts $fixture $name $model $reply $extra)
+   (let* (($world (nq:world $root $sdk $core $artifacts $fixture $name))
+          ($_ (fs:write (nq:path $world "response.body") $reply))
+          ($frame-file (nq:path $world "frame.json"))
+          ($forms (str:join "" ("!(import! &self " (preq:repr (nt:join $root "src/iter_process_policy.metta")) ")\n"
+                    "!(import! &self " (preq:repr (nt:join $root "src/utils.metta")) ")\n"
+                    "!(let* (($frame (request:render (iter-process-render-request (iter-process-prepare-request (InstructionContext \"Authored protocol\" "
+                    (preq:repr (rt:text "note")) ") " (preq:repr (rt:text "current")) " \"tools\" 0))))"
+                    " ($kept (fs:write " (preq:repr $frame-file) " $frame))) (println! (RESULT (llm:command " (preq:repr $model) " 100 \"high\" $frame))))\n"
+                    "!(println! NATIVE_ROLE_WIRE_OK)")))
+          ($output (nq:output (nq:guest $world $model "petta" $forms $extra)))
+          ($frame (preq:parse (fs:read-text $frame-file)))
+          ($sent (preq:parse (fs:read-text (nq:path $world "request-1.body"))))
+          ($posts (nq:posts $world))
+          ($_ (nq:close $world)))
+     ($output $posts $frame $sent)))
+(: nq:role-wire (-> %Undefined% %Undefined% %Undefined% %Undefined% %Undefined% %Undefined%))
+(= (nq:role-wire $root $sdk $core $artifacts $fixture)
+   (let* ((($api-out $api-posts $api-frame $api-sent)
+           (nq:role-run $root $sdk $core $artifacts $fixture "roles-api" "openai:fixture-model"
+             "{\"status\":\"completed\",\"output\":[{\"type\":\"message\",\"role\":\"assistant\",\"content\":[{\"type\":\"output_text\",\"text\":\"((nop))\"}]}]}" ()))
+          ($_ (nt:require the-api-request-keeps-every-role-on-the-wire
+                (and (and (nt:contains $api-out "NATIVE_ROLE_WIRE_OK") (nt:equal $api-posts 1))
+                     (nt:equal (preq:canonical (preq:get $api-sent "input" JsonNull)) (preq:canonical (preq:get $api-frame "messages" JsonNull))))))
+          (($a-out $a-posts $a-frame $a-sent)
+           (nq:role-run $root $sdk $core $artifacts $fixture "roles-anthropic" "claude-fixture"
+             "{\"stop_reason\":\"end_turn\",\"content\":[{\"type\":\"text\",\"text\":\"((nop))\"}]}" (("METTACLAW_ANTHROPIC_CACHE_TTL" "1h"))))
+          ($messages (case (preq:get $a-sent "messages" JsonNull) (((JsonArray $items) $items) ($other ()))))
+          ($first (if (== $messages ()) JsonNull (car-atom (case (preq:get (car-atom $messages) "content" JsonNull) (((JsonArray $c) $c) ($o (JsonNull)))))))
+          ($last (if (== $messages ()) JsonNull (car-atom (case (preq:get (index-atom $messages (- (size-atom $messages) 1)) "content" JsonNull) (((JsonArray $tail-blocks) $tail-blocks) ($no-tail (JsonNull)))))))
+          ($system (case (preq:get $a-sent "system" JsonNull) (((JsonArray $blocks) $blocks) ($no-system ()))))
+          ($marked (filter-atom $system $block (preq:has $block "cache_control")))
+          ($_ (nt:require anthropic-carries-evidence-as-an-assistant-message-never-system
+                (and (and (nt:contains $a-out "NATIVE_ROLE_WIRE_OK") (nt:equal $a-posts 1))
+                     (and (not (nt:contains (preq:render (preq:get $a-sent "system" JsonNull)) (rt:text "note")))
+                          (and (nt:equal (preq:get (car-atom $messages) "role" JsonNull) (preq:string "assistant"))
+                               (and (nt:equal (preq:get $first "text" JsonNull) (preq:string (rt:text "note")))
+                                    (nt:equal (preq:get $last "text" JsonNull) (preq:string (rt:text "current")))))))))
+          ($_ (nt:require anthropic-marks-the-trusted-end-and-not-the-observation
+                (and (and (nt:equal (size-atom $marked) 1)
+                          (nt:equal (preq:get (car-atom $marked) "text" JsonNull) (preq:string "Authored protocol")))
+                     (and (nt:equal (preq:canonical (preq:get (car-atom $marked) "cache_control" JsonNull)) "{\"ttl\":\"1h\",\"type\":\"ephemeral\"}")
+                          (not (preq:has $first "cache_control")))))))
+     True))
 
 ; A request capture holds the very bytes the provider received, on the
 ; API-key route and on the subscription route, and never the credential.

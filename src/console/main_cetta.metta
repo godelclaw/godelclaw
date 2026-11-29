@@ -200,7 +200,7 @@
           ($result (case $record (((ConsoleFailureV1 $_) $record) ($ok (cm:publish (cc:settings) $record))))))
      (case $result
        (((ConsoleFailureV1 $why) (progn (system:write stderr (str:concat $why "\n")) 1))
-        ($ok (progn (system:write stdout (str:concat (json:stringify-python $ok) "\n")) 0))))))
+        ($ok-2 (progn (system:write stdout (str:concat (json:stringify-python $ok-2) "\n")) 0))))))
 (= (cc:main $args)
    (let $options (cc:option-args $args)
      (case $options

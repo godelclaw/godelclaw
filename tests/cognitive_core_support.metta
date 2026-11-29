@@ -93,7 +93,7 @@
             (not (case $owner (((proc:failed $_ $_) True) ($other False))))))
           ($working (core-turn:finish $world $owner $measured))
           ($_ (fs:write (nq:path $world "working-result.metta") (repr $working)))
-          ($_ (nt:require normal-loop-settled-captured-input (not (case $working (((Error $_ $_) True) ($other False))))))
+          ($_ (nt:require normal-loop-settled-captured-input (not (case $working (((Error $_ $_) True) ($other-2 False))))))
           ($_ (nt:require normal-loop-made-native-provider-call (> (nq:posts $world) 0)))
           ($_ (if (== $task-budget "") True
                 (nt:require budgeted-turn-submitted-its-context-view

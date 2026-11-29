@@ -84,7 +84,7 @@
      (case $closed
        ((fs:closed $after-unlock)
         ((ErFailure $_ $_ $_) (erio:cleanup-outcome $after-unlock $closed))
-        ($other (ErFailure NativeCapabilityError "missing close outcome" ($other $after-unlock)))))))
+        ($other-2 (ErFailure NativeCapabilityError "missing close outcome" ($other-2 $after-unlock)))))))
 (= (erio:write-sync $owner $payload)
    (let $written (erio:write $owner $payload)
      (if (erv:failed? $written) $written

@@ -70,7 +70,7 @@
           ($one (op:recover $root)) ($two (op:recover $root))
           ($_ (nt:require (conflicting-recovery-is-explicit $kind)
                (and (case $one (((ObservatoryFailureV1 $_) True) ($bad False)))
-                    (case $two (((ObservatoryFailureV1 $_) True) ($bad False))))))
+                    (case $two (((ObservatoryFailureV1 $_) True) ($bad-2 False))))))
           ($_ (nt:require (conflicting-recovery-preserves-evidence $kind)
                (and (== (fs:read-text $target) $before)
                     (and (== (op:read (path:join $root "cursor.json")) $cursor-before)

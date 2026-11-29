@@ -162,9 +162,9 @@
         (case $cooldown
           (((ProviderCooldownV2 $until $source)
             (ProviderAdmissionPlanV2 (ProviderAdmissionWaitingV2 $call $until $remaining $source) ()))
-           ($other (pa:refuse stored-cooldown-format)))))
+           ($other-3 (pa:refuse stored-cooldown-format)))))
        ((ProviderAdmissionRefusedV2 $why) (pa:refuse $why))
-       ($other (pa:refuse deadline-decision))))))
+       ($other-2 (pa:refuse deadline-decision))))))
 
 (= (pa:plan-ready (ProviderDeferV2 $provider $until $source) $points)
   (case (kb:lookup $points (ProviderCooldownKeyV2 $provider))

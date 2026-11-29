@@ -315,7 +315,7 @@
    (case (agent-history:file)
      (((AgentHistoryFileV1 $device $inode $end)
        (let $start (case $before (((AgentHistoryFileV1 $device $inode $at) $at) (AgentHistoryMissingV1 0)
-                                  ((AgentHistoryUnknownV1 $_) (- $end $length)) ($other -1)))
+                                  ((AgentHistoryUnknownV1 $_) (- $end $length)) ($other-2 -1)))
          (if (< $start 0) True
            (let $raw (agent-history:cursor-raw)
              (if (agent-history:failed? $raw) $raw
@@ -328,7 +328,7 @@
                   ((AgentHistoryCursorV1 $_ $device $inode $at (AgentHistoryOwnV1 $entries))
                     (case (agent-history:own-walk $at $entries $end)
                       (((OwnAtV1 $end) (agent-history:move $raw (AgentHistoryFileV1 $device $inode $end) $end))
-                       ($other True))))
+                       ($other-3 True))))
                   ; This record created the file: nothing before it is another loop's.
                   ((AgentHistoryCursorV1 $_ "" "" $_ $_)
                     (if (== $start 0) (agent-history:move $raw (AgentHistoryFileV1 $device $inode $end) $end) True))

@@ -147,7 +147,7 @@
           ($_ (nt:require resume-spares-live-worker
                 (case (cio:freeze-runtime $program $d NoNote) (((CodingLaunch running $r $b $t $x) True) ($o False)))))
           ($_ (nt:require repin-spares-live-worker
-                (case (cio:repin $program $d) (((CodingLaunch running $r $b $t $x) True) ($o False)))))
+                (case (cio:repin $program $d) (((CodingLaunch running $r $b $t $x) True) ($o-2 False)))))
           ($_ (nt:require live-manifest-unchanged (nt:equal (fs:read-text (path:join $d "runtime.json")) $before)))
           ($_ (nt:require refused-resume-leaves-files
                 (nt:equal (cat:files-text $d ("stop" "report.txt" "lifecycle.json" "inbox.jsonl")) $kept))))
@@ -230,7 +230,7 @@
           ($_ (nt:require check-has-no-keys (not (nt:contains $env "API_KEY"))))
           ($_ (fs:write (path:join $d "task.json") "not json"))
           ($_ (nt:require real-check-refuses-broken-task
-                (case (cio:check-checkpoint $d $bundle (cio:engine-binary)) (((CheckpointRefused $why) True) ($o False))))))
+                (case (cio:check-checkpoint $d $bundle (cio:engine-binary)) (((CheckpointRefused $why) True) ($o-2 False))))))
      True))
 
 ; Durability faults: before the rename the old file stands (failed); after

@@ -4,6 +4,7 @@
 !(import! &self (library str))
 !(import! &self ./commentary_contract_cetta.metta)
 !(import! &self ./native_call_cetta.metta)
+!(import! &self (library llm))
 
 (: CommentaryPublicationV1 Type)
 (: CommentaryDecisionV1 Type)

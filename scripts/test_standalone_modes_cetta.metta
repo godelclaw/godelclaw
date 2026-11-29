@@ -83,7 +83,7 @@
           ($_ (proc:run ("chmod" "700" $closed) $home $environment 5000 4096)))
      (nt:require ($mode reports-unready-ledger)
        (case $stopped (((proc:exited 75 $_ $err) (nt:contains $err "ledger-not-ready"))
-                       ($other (standalone-test:unexpected $other)))))))
+                       ($other-2 (standalone-test:unexpected $other-2)))))))
 (= (standalone-test:history $runtime $mode)
    (path:join $runtime (if (== $mode "omega") "repos/Omega/memory/history.metta" "experience.json")))
 (= (standalone-test:prompt $runtime $mode)

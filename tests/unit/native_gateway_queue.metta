@@ -24,7 +24,7 @@
             (and (== (sf:get $finished "state" "") "succeeded") (== (sf:get $finished "result" "") "ok"))))
           ($_ (ngq:submit (queue-test:request "interrupted" $deadline) "fp-second" (quote write)))
           ($next (ngq:claim))
-          ($_ (nt:require next-write-was-claimed (case $next (((GatewayDispatchJobV1 $row) True) ($bad False)))))
+          ($_ (nt:require next-write-was-claimed (case $next (((GatewayDispatchJobV1 $row) True) ($bad-2 False)))))
           ($_ (ngq:recover))
           ($_ (nt:require interrupted-write-remains-uncertain (== (sf:get (ngq:get "interrupted") "state" "") "uncertain")))
           ($_ (nt:require uncertain-write-is-not-replayed (== (ngq:claim) GatewayNoJobV1)))
@@ -59,7 +59,7 @@
           ($q5 (nt:require reopen-invalidates-quiet-observation
                  (case $visible
                    (((GatewayDispatchJobV1 (GatewayJobV1 "after-observation" $state $seq $ready $running $effect $fields)) True)
-                    ($bad False)))))
+                    ($bad-2 False)))))
           ($ended (ngq:close)))
      True))
 !(nt:require native-queue-quiet-controls-completed (queue-test:quiet-controls))

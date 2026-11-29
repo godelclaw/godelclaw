@@ -173,11 +173,11 @@
                 (nt:equal (coding:field (sf:object (path:join $d (str:concat "executions/" (str:concat $id ".json")))) "status")
                           (JsonString "dispatching"))))
           ($_ (nt:require identity-used-once
-                (case (cio:execution-create $d $id "again") (((ExecutionRefused $why) True) ($other False)))))
+                (case (cio:execution-create $d $id "again") (((ExecutionRefused $why) True) ($other-2 False)))))
           ($_ (nt:require invalid-identity-refused
-                (case (cio:execution-create $d "../escape" "x") (((ExecutionRefused $why) True) ($other False)))))
+                (case (cio:execution-create $d "../escape" "x") (((ExecutionRefused $why) True) ($other-3 False)))))
           ($_ (nt:require uppercase-identity-refused
-                (case (cio:execution-create $d "0123456789ABCDEF0123456789ABCDEF" "x") (((ExecutionRefused $why) True) ($other False)))))
+                (case (cio:execution-create $d "0123456789ABCDEF0123456789ABCDEF" "x") (((ExecutionRefused $why) True) ($other-4 False)))))
           ($_ (nt:require unfinished-is-uncertain
                 (nt:contains (cio:execution-result $d $id) "uncertain: this runtime does not own the execution")))
           ($_ (fs:write $log "hello\n"))
@@ -285,7 +285,7 @@
           ($second (cio:freeze-runtime $program $new "Resume from the evidence."))
           ($again (sf:object (path:join $new "runtime.json")))
           ($_ (nt:require resume-reserved
-                (case $second (((CodingLaunch reserved $r $b $t "") (nt:equal $t (coding:text (coding:field $again "run")))) ($other False)))))
+                (case $second (((CodingLaunch reserved $r $b $t "") (nt:equal $t (coding:text (coding:field $again "run")))) ($other-2 False)))))
           ($_ (nt:require resume-new-token (not (nt:equal (coding:text (coding:field $again "run")) $run))))
           ($_ (nt:require resume-keeps-pin (nt:equal (coding:field $again "digest") (coding:field $manifest "digest"))))
           ($_ (nt:require resume-clears-stop (not (fs:exists (path:join $new "stop")))))
@@ -299,7 +299,7 @@
                 (format-args "{\"status\":\"running\",\"worker_owner\":\"{}\"}" ((process:owner)))))
           ($before (fs:read-text (path:join $new "runtime.json")))
           ($_ (nt:require live-session-running
-                (case (cio:freeze-runtime $program $new NoNote) (((CodingLaunch running $r $b $t $d) True) ($other False)))))
+                (case (cio:freeze-runtime $program $new NoNote) (((CodingLaunch running $r $b $t $d) True) ($other-3 False)))))
           ($_ (nt:require live-manifest-unchanged (nt:equal (fs:read-text (path:join $new "runtime.json")) $before)))
           ;; A dead run is settled before the next reservation.
           ($_ (fs:write (path:join $new "state.json")
@@ -311,7 +311,7 @@
           ($gone (path:join $sessions "work-gone")) ($_ (fs:make-directories $gone 504))
           ($_ (fs:write (path:join $gone "runtime.json") "{\"root\":\"/nonexistent-runtime\",\"run\":\"x\",\"phase\":\"ended\"}"))
           ($_ (nt:require missing-runtime-refused
-                (case (cio:freeze-runtime $program $gone NoNote) (((CodingLaunch failed $r $b $t $d) (nt:contains $d "runtime is missing")) ($other False))))))
+                (case (cio:freeze-runtime $program $gone NoNote) (((CodingLaunch failed $r $b $t $d) (nt:contains $d "runtime is missing")) ($other-4 False))))))
      True))
 
 (= (cit:launch-values $root)
@@ -366,7 +366,7 @@
           ($_ (fs:write (path:join $d "runs.jsonl") "{\"from\":null,\"to\":\"a\"}\nnot json\n{\"torn\":"))
           ($moved (cio:repin $program $d))
           ($pin (sf:object (path:join $d "runtime.json")))
-          ($_ (nt:require older-pin-repinned (case $moved (((CodingLaunch repinned $r $b $t $x) True) ($o False)))))
+          ($_ (nt:require older-pin-repinned (case $moved (((CodingLaunch repinned $r $b $t $x) True) ($o-2 False)))))
           ($_ (nt:require repinned-to-current (nt:equal (coding:field $pin "digest") (JsonString $digest))))
           ($_ (nt:require checkpoint-recorded (nt:equal (coding:field $pin "checkpoint") (JsonString (cio:checkpoint-revision $d)))))
           ($_ (nt:require previous-pin-kept (nt:equal (coding:field (coding:field $pin "previous") "digest") (JsonString "old-digest"))))
@@ -380,18 +380,18 @@
           ;; A refused check leaves the pin.
           ($_ (cit:pin-elsewhere $d)) ($_ (fs:remove (path:join $d "task.json")))
           ($refused (cio:repin $program $d))
-          ($_ (nt:require refused-check-reported (case $refused (((CodingLaunch failed $r $b $t $why) (nt:equal $why "no task here")) ($o False)))))
+          ($_ (nt:require refused-check-reported (case $refused (((CodingLaunch failed $r $b $t $why) (nt:equal $why "no task here")) ($o-3 False)))))
           ($_ (nt:require refused-pin-unchanged (nt:equal (coding:field (sf:object (path:join $d "runtime.json")) "digest") (JsonString "old-digest"))))
           ;; A session that changes during the check is not moved.
           ($_ (fs:write (path:join $d "task.json") "{\"task\":\"t\"}"))
           ($_ (fs:write (path:join $d "mutate-live") (path:join $d "messages.jsonl")))
           ($changed (cio:repin $program $d))
           ($_ (fs:remove (path:join $d "mutate-live")))
-          ($_ (nt:require change-during-check-refused (case $changed (((CodingLaunch changed $r $b $t $why) True) ($o False)))))
+          ($_ (nt:require change-during-check-refused (case $changed (((CodingLaunch changed $r $b $t $why) True) ($o-4 False)))))
           ($_ (nt:require changed-pin-unchanged (nt:equal (coding:field (sf:object (path:join $d "runtime.json")) "digest") (JsonString "old-digest"))))
           ;; A live session is left alone.
           ($_ (fs:write (path:join $d "state.json") (format-args "{\"status\":\"running\",\"worker_owner\":\"{}\"}" ((process:owner)))))
-          ($_ (nt:require live-session-not-repinned (case (cio:repin $program $d) (((CodingLaunch running $r $b $t $x) True) ($o False))))))
+          ($_ (nt:require live-session-not-repinned (case (cio:repin $program $d) (((CodingLaunch running $r $b $t $x) True) ($o-5 False))))))
      True))
 ; A resume whose preparation fails after the manifest was replaced is
 ; reported, never claimed: uncertain for a re-pin, failed for a pinned resume.
@@ -405,7 +405,7 @@
                 (case (cio:repin $program $d) (((CodingLaunch uncertain $r $b $t $why) True) ($o False)))))
           ($_ (nt:require resume-preparation-failed
                 (case (cio:freeze-runtime $program $d (cio:note-pinned))
-                  (((CodingLaunch failed $r $b $t $why) (nt:contains $why "could not prepare the resume")) ($o False))))))
+                  (((CodingLaunch failed $r $b $t $why) (nt:contains $why "could not prepare the resume")) ($o-2 False))))))
      True))
 (= (cio:nonblank $lines)
    (if (== $lines ()) ()

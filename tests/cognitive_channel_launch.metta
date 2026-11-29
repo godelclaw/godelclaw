@@ -118,7 +118,7 @@
           ($_ (fs:write $facts "(owner (sender telegram 66))\n"))
           ($_ (nt:require a-malformed-fact-refuses-the-launch
                 (case (channel-launch-case:run $root $command $env $world (("METTACLAW_ACCESS_POLICY_PATH" $facts)))
-                  (((LaunchFailedV1 $why) True) ($o False)))))
+                  (((LaunchFailedV1 $why) True) ($unlaunched False)))))
           ($menu (json:parse (fs:read-text (nq:path $world "menu.json"))))
           ($names (map-atom (json:array-items (json:get $menu "commands")) $c (json:get $c "command")))
           ($_ (nt:require the-menu-lists-every-declared-command-help-first
@@ -127,7 +127,7 @@
                      (== (size-atom $names) (- (size-atom (str:split "(tg-cmd:command " $shared)) 1))))))
           ($_ (fs:write (nq:path $world "status") "500"))
           ($_ (nt:require an-unsubmitted-menu-never-stops-the-launch
-                (case (channel-launch-case:run $root $command $env $world ()) (((LaunchV1 $a $c) True) ($o False)))))
+                (case (channel-launch-case:run $root $command $env $world ()) (((LaunchV1 $a $c) True) ($o-2 False)))))
           ($_ (nq:close $world))) NativeChannelCasesPassedV1))
 !(nt:require native-channel-launch-completed (== (collapse (channel-flow:run)) (NativeChannelLaunchPassedV1)))
 !(nt:require native-channel-cases-completed (== (collapse (channel-cases:run)) (NativeChannelCasesPassedV1)))

@@ -60,5 +60,5 @@
                 ($closed (fs:close $owner)))
            (case ($written $synced)
              ((((fs:written $n) fs:synced) (if (== $n (str:byte-length $payload)) 1 (Incomplete $n)))
-              ($other $other)))))
+              ($other-2 $other-2)))))
         ($refused $refused)))))
