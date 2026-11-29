@@ -71,12 +71,14 @@
 !(import! &self ./src/input_scope_cetta.metta)
 (= (addition-strategy-begin $turn $source $message)
    (let* (($_ (turn:put "reply-chat" (if (== (commchannel) telegram) (tg:get reply-chat "") "")))
+          ($_ (turn:put "begin-failure" ""))
           ($receipt
        (if (input-scope:known?)
          (let $ids (input-scope:json) (turn:begin $turn $source $message $ids))
          (turn:begin $turn $source $message))))
      (if (turn:failed? $receipt)
-       (let $_ (turn:put "phase" "failed") $receipt)
+       ; the turn's health names why it could not begin
+       (let* (($_ (turn:put "phase" "failed")) ($_ (turn:put "begin-failure" (turn:begin-failure-code $receipt)))) $receipt)
        (let* (($_ (hierarchy:begin $turn $source (turn:view)))
               ($_ (ws:begin (hierarchy:task) $source
                     (if (== $source "operator-event")
@@ -104,7 +106,7 @@
         ($ready
           (if (== (turn:capture $ready $wake) 1)
               (turn:after-model-call (llm:command $model $tokens $reasoning $ready))
-              (let* (($recorded (health:fail "strategy-not-ready" 0)) ($failed (health:turn-failed))) "()")))))))
+              (let* (($recorded (health:fail (turn:begin-failure-reason) 0)) ($failed (health:turn-failed))) "()")))))))
 
 (= (addition-request-observation $request)
    (case $request

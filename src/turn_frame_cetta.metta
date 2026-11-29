@@ -171,9 +171,47 @@
 (= (turn:admitted $turn $ticket)
    (let* (($_ (turn:put "turn" (turn:text $turn))) ($_ (turn:put "ticket" $ticket))
           ($_ (turn:put "broker-feedback" "recorded")) ($_ (turn:put "phase" "executing"))
-          ($observed (turn:observe-presented)))
-     (let $_ (if (turn:failed? $observed) (println! (OBSERVE_PRESENTED_FAILED $observed)) True)
+          ($observed (turn:observe-presented))
+          ($_ (if (turn:failed? $observed) (println! (OBSERVE_PRESENTED_FAILED $observed)) True))
+          ($finished (turn:finish-exact-results)))
+     (let $_ (if (turn:failed? $finished) (println! (EXACT_RESULTS_FAILED $finished)) True)
        (1 $ticket))))
+
+; An operator-registered exact-output checker, "sha256:" and the digest of the
+; expected result, achieves its request when one of the request's observed
+; actions returned exactly that result: the action is attested and the request
+; finished, oldest action first. Only this check achieves a request
+; (TurnLedger achieved_only_by_check). Answers how many it finished.
+(= (turn:exact-digest $checker)
+   (if (== (get-type $checker) String)
+     (if (== (str:lower (str:char-slice $checker 0 7)) "sha256:") (str:char-slice $checker 7 (str:char-length $checker)) none)
+     none))
+(= (turn:finish-exact-results)
+   (let $rows (state:ledger "request-rows" (active))
+     (if (turn:failed? $rows) $rows (turn:finish-exact-rows $rows 0))))
+(= (turn:finish-exact-rows $rows $count)
+   (if (== $rows ()) $count
+     (let* (($done (case (car-atom $rows)
+                     (((row $id $content $status $checker $kind $processed $note)
+                       (let $expected (turn:exact-digest $checker)
+                         (if (== $expected none) 0 (turn:finish-exact-request $id $expected))))
+                      ($other 0)))))
+       (if (turn:failed? $done) $done (turn:finish-exact-rows (cdr-atom $rows) (+ $count $done))))))
+(= (turn:exact-serial-order $left $right) (<= (index-atom $left 3) (index-atom $right 3)))
+(= (turn:exact-candidate? $action $expected)
+   (case $action
+     (((action $ticket $request $serial $tool $command $status $observed (receipt $disposition $domain) $payload)
+       (and (or (== $observed 1) (== $observed True)) (== (turn:digest $payload) $expected)))
+      ($other False))))
+(= (turn:finish-exact-request $request $expected)
+   (let $actions (state:ledger "actions" ((request $request)))
+     (if (turn:failed? $actions) $actions
+       (let $matching (filter-atom (list:sort-by turn:exact-serial-order $actions) $action (turn:exact-candidate? $action $expected))
+         (if (== $matching ()) 0
+           (let* (($ticket (index-atom (car-atom $matching) 1))
+                  ($_ (turn:write "attest" ($request $ticket)))
+                  ($finished (turn:write "finish" ($request $ticket))))
+             (if (== $finished True) 1 0)))))))
 (= (turn:report $ticket $payload)
    (turn:write "report" ($ticket $payload "returned" "unknown" (turn:digest $payload) (str:char-length $payload))))
 (: turn:after-broker-report (-> Number String %Undefined%))
@@ -245,6 +283,17 @@
            (let $ready (turn:boot)
              (if (turn:failed? $ready) $ready
                (turn:begin-managed $source $message $ids $incoming))))))))
+; Why a turn could not begin, as its health records it: a delivery identity
+; already naming other input is an input-identity conflict; a begin refused
+; for its delivery identities names that refusal; anything else leaves the
+; strategy not ready.
+(= (turn:begin-failure-code $receipt)
+   (case $receipt
+     (((Error turn:accept conflict) "input-identity-conflict")
+      ((Error turn:begin $why) (if (== (get-metatype $why) Symbol) (repr $why) "strategy-not-ready"))
+      ($other "strategy-not-ready"))))
+(= (turn:begin-failure-reason)
+   (let $code (turn:get "begin-failure" "") (if (== $code "") "strategy-not-ready" $code)))
 (= (turn:input-focus $ids)
    (str:concat "input:"
      (turn:digest (JsonArray

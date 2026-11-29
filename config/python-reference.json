@@ -1998,27 +1998,6 @@
    ],
    "sweep": "pass"
   },
-  "tests/test_strategy_host.py": {
-   "fate": "delete-with-native-coverage",
-   "phase": 4,
-   "covers": [
-    "src/cognitive_health.py",
-    "src/durable_telegram.py",
-    "src/effect_receipts.py",
-    "src/execution_gateway/__init__.py",
-    "src/execution_gateway/__main__.py",
-    "src/execution_gateway/cetta_worker.py",
-    "src/input_ack.py",
-    "src/lifecycle.py",
-    "src/llm_policy.py",
-    "src/observed_strategy.py",
-    "src/strategy_host.py",
-    "src/synthetic_llm.py",
-    "src/task_context.py",
-    "tests/oracles/provider_sqlite/llm_policy.py"
-   ],
-   "sweep": "fail"
-  },
   "tests/test_streaming_projection.py": {
    "fate": "delete-with-native-coverage",
    "phase": 7,

@@ -326,6 +326,12 @@
       ("METTACLAW_LIFECYCLE_PATH" "{home}/lifecycle.json")))
     ("tests/unit/task_context_ledger.metta" "UNIT_TASK_CONTEXT_LEDGER_OK"
      (("METTACLAW_INPUT_LEDGER_SOCKET" "{home}/l.sock")))
+    ("tests/unit/turn_host_claims.metta" "UNIT_TURN_HOST_CLAIMS_OK"
+     (("METTACLAW_INPUT_LEDGER_SOCKET" "{home}/l.sock") ("METTACLAW_STRATEGY_PATH" "{home}/state")
+      ("METTACLAW_ENGINE_STATE_PATH" "{home}/engine") ("METTACLAW_OBSERVED_STRATEGY" "1")
+      ("METTACLAW_TELEGRAM_PRIMARY_CHAT_ID" "primary") ("METTACLAW_LIFECYCLE_PATH" "{home}/lifecycle.json")
+      ("METTACLAW_COGNITIVE_HEALTH_PATH" "{home}/health.json")
+      ("METTACLAW_PROVIDER_OBSERVATION_PATH" "{home}/observations.json") ("METTACLAW_MODEL_STATE_PATH" "{home}/model.metta")))
     ("tests/unit/turn_checkpoint.metta" "UNIT_TURN_CHECKPOINT_OK"
      (("METTACLAW_INPUT_LEDGER_SOCKET" "{home}/l.sock") ("METTACLAW_STRATEGY_PATH" "{home}/state")
       ("METTACLAW_ENGINE_STATE_PATH" "{home}/engine") ("METTACLAW_WORKING_SET_PATH" "{home}/working.json")
