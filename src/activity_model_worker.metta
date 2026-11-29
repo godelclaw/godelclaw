@@ -1,4 +1,5 @@
 !(import! &self ./activity_model_host.py)
+!(import! &self (library llm))
 !(py-call (activity_model_host.arm))
 !(import! &self ./native_llm.metta)
 ; The captured request is prepared natively and owned like any agent call: one

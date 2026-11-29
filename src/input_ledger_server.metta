@@ -26,6 +26,8 @@
 !(import! &self (library db))
 !(import! &self (library system))
 !(import! &self ./input_ledger)
+!(import! &self (library act))
+!(import! &self (library store))
 
 (= (db-server:configuration)
   (let* (($path (system:getenv-or-default "CETTA_DB_SOURCE" ""))

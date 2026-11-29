@@ -1,6 +1,8 @@
 ; Compatibility adapter for the historical single-turn boundary. New clients
 ; use CeTTa's versioned ordered result and handle-specific lifecycle directly.
 !(import! &self llm:compat)
+!(import! &self (library io))
+!(import! &self (library llm))
 
 (= (llm:decode $protocol $body)
    (let $decoded (llm:v1:decode $protocol $body)

@@ -2,6 +2,7 @@
 !(import! &self "native_kb_server.metta")
 !(import! &self (library kb_query))
 !(import! &self (library list))
+!(import! &self (library store))
 
 ; Applications declare reviewed pure callbacks as program data:
 ; (QueryPureCallbackV1 their-function). KB facts cannot extend this list.

@@ -4,6 +4,9 @@
 ; worker) is (ledger <socket> <verb> <arguments>) and its answer (answer <value>).
 ; This client only sends server calls. It does not need PeTTa's local DB/query
 ; facade; use the same connection/adoption protocol in both native dialects.
+!(import! &self (library list))
+!(import! &self (library space_service))
+!(import! &self (library store))
 !(case (import! &self (library store))
      (((Error $where $why)
        (let $reason (format-args "{}" (cons-atom $why ()))

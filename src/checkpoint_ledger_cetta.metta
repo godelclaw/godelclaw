@@ -4,6 +4,7 @@
 !(import! &self ./src/ledger_client.metta)
 !(import! &self ./src/effect_receipt_values_cetta.metta)
 !(import! &self (library math))
+!(import! &self (library space_service))
 
 (= (checkpoint:socket) (system:getenv-or-default "METTACLAW_INPUT_LEDGER_SOCKET" ""))
 (= (checkpoint:failure $verb $detail)

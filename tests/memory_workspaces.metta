@@ -8,6 +8,9 @@
 ; works through the bootstrap, corrupt data is kept and repairs reload, and
 ; invalid arguments do not stop later calls.
 
+!(import! &self (library fs))
+!(import! &self (library lib_tensor))
+!(import! &self (library path))
 (= (mws:recall $world $root $env)
    (mc:guest $world $root "
 !(println! (READS (memory-read \"a\") (memory-read \"b\")))

@@ -6,6 +6,7 @@
 !(import! &self ./memory_attention.metta)
 !(import! &self ./memory_studies.metta)
 !(import! &self (library lib_tensor))
+!(import! &self (library space_service))
 (= (memory-flow:run)
    (let* (($root (system:cwd)) ($core (nt:required-env "NATIVE_TEST_CORE"))
           ($world (nq:world $root $core $core (nt:required-env "NATIVE_TEST_ARTIFACTS")

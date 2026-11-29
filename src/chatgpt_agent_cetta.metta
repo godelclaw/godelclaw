@@ -10,6 +10,7 @@
 !(import! &self fs)
 !(import! &self (library path))
 !(import! &self system)
+!(import! &self (library siwc))
 
 (CommandSpec 1 "chatgpt" "chatgpt-policy" 0 2 "(chatgpt-policy [\"key\" [value]])" "Inspect/change account, deadlines and response size. Subscription use requires an SIWC-enabled CeTTa in godelclaw command mode; model ids use chatgpt:slug." "chatgpt")
 (CommandSpec 1 "chatgpt" "chatgpt-login" 0 3 "(chatgpt-login [\"registration|new\" [port [deadline-ms]]])" "Start browser sign-in. Returns an owned handle; chatgpt-login-status shows the browser link or validated result. No credential bytes enter MeTTa." "")

@@ -2,6 +2,10 @@
 ; after tests/memory_world.metta). Guests that check numbers import
 ; tests/memory_attention_guest.metta.
 
+!(import! &self (library fs))
+!(import! &self (library lib_tensor))
+!(import! &self (library path))
+!(import! &self (library str))
 (= (mat:guest-module $root) (str:join "" ("!(import! &self " (repr (path:join $root "tests/memory_attention_guest.metta")) ")\n")))
 (= (mat:zero) "-?0(?:\\.0)?")
 (= (mat:ecan $id $s $m $l) (str:join "" ("\\(ECANValue \"" $id "\" " $s " " $m " " $l "\\)")))

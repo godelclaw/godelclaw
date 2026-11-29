@@ -1,5 +1,8 @@
 ; Checks of a rendered request, for the runtime probes that read one: the same
 ; rules as the Python check modules they called before that host was retired.
+!(import! &self (library json))
+!(import! &self (library list))
+!(import! &self (library str))
 (= (pc:has? $text $part) (case (str:find $text $part) (((TextNotFound $_) False) ($at True))))
 (= (pc:count $text $part) (- (size-atom (str:split $part $text)) 1))
 (= (pc:sum $numbers) (if (== $numbers ()) 0 (+ (car-atom $numbers) (pc:sum (cdr-atom $numbers)))))

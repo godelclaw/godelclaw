@@ -1,5 +1,7 @@
 ; Provider policy and its usage history, kept in the native LLM ledger (src/llm_ledger.metta).
 !(import! &self ./process_identity_cetta.metta)
+!(import! &self (library json))
+!(import! &self (library math))
 !(case (import! &self (library json))
      (((Error $where $why)
        (let $reason (format-args "{}" (cons-atom $why ()))

@@ -4,6 +4,8 @@
 ; it; complete attention metadata whose inspection writes nothing; and the
 ; same metadata shared by help, check and dispatch through the bootstrap.
 
+!(import! &self (library fs))
+!(import! &self (library str))
 (= (mapi:imported $world $service $root)
    (let* (((MemoryCase $server $socket $data $config) (mc:store $world $service "api-import"))
           ($component (nq:path $world "component.metta"))

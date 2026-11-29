@@ -3,6 +3,7 @@
 ; no non-ASCII character lowercases into a letter in those names. This is NOT
 ; a general replacement for Python str.lower on text returned to the caller.
 !(import! &self (library str))
+!(import! &self (library list))
 ; Use the native sequence library in both HE and PeTTa profiles.
 !(case (import! &self (library list))
      (((Error $where $why)

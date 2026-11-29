@@ -7,6 +7,7 @@
 !(import! &self ./llm_ledger)
 !(import! &self ./notice_key)
 !(import! &self ./conversation_index_cetta)
+!(import! &self (library store))
 
 ; Input ledger in the native library db: collection `inputs` holds two kinds
 ; of record, ported from the tables of input_ack.py.
@@ -454,15 +455,25 @@
                     ($_ (input-ledger:advance $space)))
                ok)))))
 
+; A disposition is one of the five workflow moves, with a short reason of
+; 1-800 characters; workflow never certifies achievement.
+(= (input-ledger:valid-disposition? $disposition $note)
+   (and (input-ledger:member $disposition ("keep" "waiting-user" "defer" "addressed" "reopen"))
+        (if (== (get-type $note) String)
+            (let $length (str:char-length $note) (and (>= $length 1) (<= $length 800)))
+            False)))
+
 (= (input-ledger:disposition-in $space $id $disposition $note)
-   (let $found (input-ledger:heads $space $id)
+   (let $found (if (input-ledger:valid-disposition? $disposition $note) (input-ledger:heads $space $id) invalid)
+     (if (== $found invalid)
+         (refused "use keep, waiting-user, defer, addressed or reopen with a short reason")
      (if (== $found ())
          (refused "unknown request ID")
          (case (input-ledger:disposition-head $space (car-atom $found) $disposition $note)
            ((ok (let* (($now (system:wall-time))
                        ($_ (input-ledger:settle-in $space $id $now))
                        ($_ (input-ledger:record-all $space (input-ledger:inputs-of $space $id) $now))) ok))
-            ($refused $refused))))))
+            ($refused $refused)))))))
 
 ; UPDATE requests SET status=$to WHERE id=$id AND status IN (<$from>): True when
 ; the request had one of those statuses.

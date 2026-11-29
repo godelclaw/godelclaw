@@ -7,6 +7,7 @@
 !(import! &self (library math))
 !(import! &self (library space_service))
 !(import! &self ./src/semantic_memory_cetta)
+!(import! &self (library mailbox))
 
 (= (idle:token)
    (let $values (collapse (match &self (idle:cwp-token $token) $token))

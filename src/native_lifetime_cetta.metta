@@ -1,6 +1,7 @@
 ; Native ownership/settlement over the existing provider ledger. OS facts
 ; are observed before a transaction; guarded updates recheck the DB facts.
 !(import! &self ./llm_policy_cetta.metta)
+!(import! &self (library math))
 
 (: nl:field (-> %Undefined% %Undefined% %Undefined% %Undefined%))
 (= (nl:field $metadata $key $default) (lp:field $metadata $key $default))

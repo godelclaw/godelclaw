@@ -4,6 +4,7 @@
 !(import! &self ./provider_native_qualification.metta)
 !(import! &self (library lib_tensor))
 !(import! &self (library re))
+!(import! &self (library space_service))
 
 (= (mc:prefix $root)
    (str:join "" ("!(import! &self " (repr (path:join $root "src/semantic_memory_cetta.metta")) ")

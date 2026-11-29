@@ -213,5 +213,9 @@
   [
     "tests/cross_mode_writer_probe.metta",
     "CROSS_MODE_WRITER_OK"
+  ],
+  [
+    "tests/turn_checkpoint_probe.metta",
+    "TURN_CHECKPOINT_OK"
   ]
 ]

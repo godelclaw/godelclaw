@@ -75,16 +75,20 @@
                 ($other (repr $other)))))
 
 ; With the native ledger the topics are its records (topic-select, topic-note, topics,
-; topic-context in src/input_ledger.metta), with the same answers.
+; topic-context in src/input_ledger.metta), with the same answers. A topic is
+; named by any non-empty text, in any script.
+(= (topics:valid-name? $name) (if (== (get-type $name) String) (not (== $name "")) False))
 (= (topic-select $name)
-   (case (state:ledger "topic-select" ($name (system:uuid4-hex)))
-       (((Error $where $why) (str:concat "topic-select: " (repr (Error $where $why))))
-        ($ok (str:concat "active topic: " $name)))))
+   (if (not (topics:valid-name? $name))
+     "topic-select: a topic is named by non-empty text"
+     (case (state:ledger "topic-select" ($name (system:uuid4-hex)))
+         (((Error $where $why) (str:concat "topic-select: " (repr (Error $where $why))))
+          ($ok (str:concat "active topic: " $name))))))
 (= (topic-note $text)
    (case (state:ledger "topic-note" ($text (system:uuid4-hex)))
        (((Error $where $why) (str:concat "topic-note: " (repr (Error $where $why))))
         (none "topic-note: no active topic")
-        ($name "saved topic notes"))))
+        ($name (str:concat "saved topic notes: " (if (== (get-type $name) String) $name (repr $name)))))))
 (= (topics)
    (case (state:ledger "topics" ())
        (((ledger:topics $active $rows)

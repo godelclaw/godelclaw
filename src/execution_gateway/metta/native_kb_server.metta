@@ -3,6 +3,7 @@
 !(import! &self (library durable_space))
 !(import! &self (library durable_reindex))
 !(import! &self (library system))
+!(import! &self (library store))
 
 (= (kb-server:configuration)
   (let* (($directory (system:getenv-or-default "CETTA_KB_DIRECTORY" ""))

@@ -3,6 +3,10 @@
 ; answers request N with response-N.body when that file exists, otherwise
 ; with response.body, and keeps each request's body as request-N.body and the
 ; number of requests in "count", all in NATIVE_TEST_WORLD.
+!(import! &self (library fs))
+!(import! &self (library json))
+!(import! &self (library str))
+!(import! &self (library system))
 (= (scripted:path $name) (str:concat (system:getenv-or-default "NATIVE_TEST_WORLD" "") $name))
 ; A Chat Completions answer whose message is $content.
 (= (scripted:reply $content)

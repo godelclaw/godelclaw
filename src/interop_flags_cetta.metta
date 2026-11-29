@@ -1,5 +1,6 @@
 ; Shared typed host values, explicitly imported by their consumers.
 ; Atom would pass an inline host call as syntax rather than compute its flag.
+!(import! &self (library str))
 (: host:flag (-> %Undefined% Bool))
 (= (host:flag $value)
    (case $value ((True True) (true True) ("true" True) ($other False))))

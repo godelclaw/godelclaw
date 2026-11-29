@@ -5,6 +5,7 @@
 !(import! &self ../../src/semantic_memory_cetta.metta)
 !(import! &self (library io))
 !(import! &self (library list))
+!(import! &self (library lib_tensor))
 
 (= (smi:wait-socket $sock $left)
    (if (fs:exists $sock)

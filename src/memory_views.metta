@@ -2,6 +2,8 @@
 ; Composable, inert retrieval predicates. A view never moves source records.
 ; Masks select before top-k and deduplicate overlapping memberships by row.
 !(import! &self (library lib_memory_collection))
+!(import! &self (library lib_tensor))
+!(import! &self (library list))
 
 (= (view:matches $meta $filter)
    (case $filter

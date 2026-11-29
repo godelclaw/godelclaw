@@ -3,6 +3,9 @@
 ; One constant-size trace per memory; no mandatory feedback or history quota.
 !(import! &self ./src/api_registry.metta)
 !(import! &self (library json))
+!(import! &self (library fs))
+!(import! &self (library list))
+!(import! &self (library system))
 !(bind! &ax-override (new-state ""))
 !(bind! &ax-inputs (new-state Missing))
 !(bind! &ax-last (new-state (AttentionStudy none ())))

@@ -144,6 +144,9 @@
     ("METTACLAW_TELEGRAM_ALLOWED_CHAT_IDS" "42,-100") ("METTACLAW_TELEGRAM_WAKE_IDS" "8")))
 ; Input refresh across a failed turn runs without a Telegram service.
 (= (nr:probe-settings "tests/input_batch_refresh_probe.metta") (("METTACLAW_TELEGRAM_SERVICE_SOCKET" "")))
+; The ack gate's checkpoint settles input in the managed ledger, without a Telegram service.
+(= (nr:probe-settings "tests/turn_checkpoint_probe.metta")
+   (("METTACLAW_TELEGRAM_SERVICE_SOCKET" "") ("METTACLAW_OBSERVED_STRATEGY" "1")))
 (= (nr:probe-settings "tests/telegram_window_probe.metta")
    (("METTACLAW_TELEGRAM_OPERATOR_IDS" "7") ("METTACLAW_TELEGRAM_PRIMARY_CHAT_ID" "42")
     ("METTACLAW_TELEGRAM_ALLOWED_CHAT_IDS" "42,-100")))

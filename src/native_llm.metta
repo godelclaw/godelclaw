@@ -9,6 +9,7 @@
 !(import! &self ./src/native_call_cetta.metta)
 !(import! &self ./src/rejection_gate_cetta.metta)
 !(import! &self ./src/turn_health_cetta.metta)
+!(import! &self (library llm))
 ; A flag consumes a computed value. Atom would treat an inline host call as
 ; quoted syntax and silently classify it as false.
 (: llm:host-flag (-> %Undefined% Bool))

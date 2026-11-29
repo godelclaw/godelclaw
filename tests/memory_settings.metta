@@ -5,6 +5,9 @@
 ; nothing, a failed provider that hides no other control, and the context
 ; provider and prompt index through the bootstrap.
 
+!(import! &self (library fs))
+!(import! &self (library path))
+!(import! &self (library str))
 (= (msets:case $world $service $case)
    (let (MemoryCase $server $socket $data $config) (mc:store $world $service $case)
      ($server (mc:case-env $world $config $case ".05"))))

@@ -1,5 +1,6 @@
 ; Request projections and recovery views over existing native ledger verbs.
 !(import! &self ./turn_frame_cetta.metta)
+!(import! &self (library re))
 (= (turn:json-atom $value)
    (case $value
      ((none JsonNull) (True True) (False False)
@@ -126,7 +127,7 @@
      (if (< $end (str:char-length $raw)) (turn:receipt-cursor $row $end) $next)))
 (= (turn:receipt-fit $row $id $raw $offset $low $high $next)
    (if (>= $low $high) (turn:receipt-fragment $row $id $raw $offset $low $next)
-     (let* (($mid (math:floor (/ (+ $low $high 1) 2)))
+     (let* (($mid (math:floor (/ (+ (+ $low $high) 1) 2)))
             ($candidate (turn:receipt-fragment $row $id $raw $offset $mid $next)))
        (if (<= (str:byte-length (turn:json $candidate)) 8192)
          (turn:receipt-fit $row $id $raw $offset $mid $high $next)

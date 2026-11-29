@@ -291,6 +291,48 @@
      (("METTACLAW_INPUT_LEDGER_SOCKET" "{home}/l.sock") ("METTACLAW_STRATEGY_PATH" "{home}/state")
       ("METTACLAW_ENGINE_STATE_PATH" "{home}/engine")))
     ("tests/unit/public_work_dispatch.metta" "UNIT_PUBLIC_WORK_DISPATCH_OK")
+    ("tests/unit/checkpoint_ledger.metta" "UNIT_CHECKPOINT_LEDGER_OK"
+     (("METTACLAW_INPUT_LEDGER_SOCKET" "{home}/l.sock")))
+    ("tests/unit/cognition_ledger_reads.metta" "UNIT_COGNITION_LEDGER_READS_OK"
+     (("METTACLAW_INPUT_LEDGER_SOCKET" "{home}/l.sock") ("METTACLAW_STRATEGY_PATH" "{home}/state")
+      ("METTACLAW_ENGINE_STATE_PATH" "{home}/engine")))
+    ("tests/unit/ledger_pages.metta" "UNIT_LEDGER_PAGES_OK"
+     (("METTACLAW_INPUT_LEDGER_SOCKET" "{home}/l.sock") ("METTACLAW_STRATEGY_PATH" "{home}/state")
+      ("METTACLAW_ENGINE_STATE_PATH" "{home}/engine")))
+    ("tests/unit/context_failure_feedback.metta" "UNIT_CONTEXT_FAILURE_FEEDBACK_OK"
+     (("METTACLAW_STRATEGY_PATH" "{home}/state") ("METTACLAW_ENGINE_STATE_PATH" "{home}/engine")
+      ("METTACLAW_COGNITIVE_HEALTH_PATH" "{home}/health.json") ("METTACLAW_OBSERVED_STRATEGY" "1")))
+    ("tests/unit/input_envelopes.metta" "UNIT_INPUT_ENVELOPES_OK"
+     (("METTACLAW_INPUT_LEDGER_SOCKET" "{home}/l.sock") ("METTACLAW_STRATEGY_PATH" "{home}/state")
+      ("METTACLAW_ENGINE_STATE_PATH" "{home}/engine")))
+    ("tests/unit/llm_ledger_records.metta" "UNIT_LLM_LEDGER_RECORDS_OK"
+     (("METTACLAW_INPUT_LEDGER_SOCKET" "{home}/l.sock") ("METTACLAW_COGNITIVE_HEALTH_PATH" "{home}/health.json")
+      ("METTACLAW_ACTIVE_LOOP_MODE" "godelclaw") ("METTACLAW_INSTANCE" "fixture")
+      ("METTACLAW_ACTIVITY_CALL_CAPACITY" "2") ("METTACLAW_ACTIVITY_INTERACTIVE_RESERVE" "1")))
+    ("tests/unit/notice_cleanup.metta" "UNIT_NOTICE_CLEANUP_OK"
+     (("METTACLAW_INPUT_LEDGER_SOCKET" "{home}/l.sock")))
+    ("tests/unit/observed_strategy.metta" "UNIT_OBSERVED_STRATEGY_OK"
+     (("METTACLAW_INPUT_LEDGER_SOCKET" "{home}/l.sock")))
+    ("tests/unit/observe_shown_history.metta" "UNIT_OBSERVE_SHOWN_HISTORY_OK"
+     (("METTACLAW_INPUT_LEDGER_SOCKET" "{home}/l.sock")))
+    ("tests/unit/request_lifecycle.metta" "UNIT_REQUEST_LIFECYCLE_OK"
+     (("METTACLAW_INPUT_LEDGER_SOCKET" "{home}/l.sock") ("METTACLAW_STRATEGY_PATH" "{home}/state")
+      ("METTACLAW_ENGINE_STATE_PATH" "{home}/engine") ("METTACLAW_OBSERVED_STRATEGY" "1")))
+    ("tests/unit/runtime_context_facts.metta" "UNIT_RUNTIME_CONTEXT_FACTS_OK"
+     (("METTACLAW_INPUT_LEDGER_SOCKET" "{home}/l.sock") ("METTACLAW_COGNITIVE_HEALTH_PATH" "{home}/health.json")
+      ("METTACLAW_MODE_STATE_ROOT" "{home}/modes") ("METTACLAW_EFFECT_RECEIPT_PATH" "{home}/receipts.jsonl")
+      ("METTACLAW_ENGINE_STATE_PATH" "{home}/engine") ("METTACLAW_STRATEGY_PATH" "{home}/strategy")
+      ("METTACLAW_OBSERVED_STRATEGY" "1") ("METTACLAW_CONTEXT_WINDOW_TOKENS" "100000")
+      ("METTACLAW_LIFECYCLE_PATH" "{home}/lifecycle.json")))
+    ("tests/unit/task_context_ledger.metta" "UNIT_TASK_CONTEXT_LEDGER_OK"
+     (("METTACLAW_INPUT_LEDGER_SOCKET" "{home}/l.sock")))
+    ("tests/unit/turn_checkpoint.metta" "UNIT_TURN_CHECKPOINT_OK"
+     (("METTACLAW_INPUT_LEDGER_SOCKET" "{home}/l.sock") ("METTACLAW_STRATEGY_PATH" "{home}/state")
+      ("METTACLAW_ENGINE_STATE_PATH" "{home}/engine") ("METTACLAW_WORKING_SET_PATH" "{home}/working.json")
+      ("METTACLAW_OBSERVED_STRATEGY" "1")))
+    ("tests/unit/turn_effect_claims.metta" "UNIT_TURN_EFFECT_CLAIMS_OK"
+     (("METTACLAW_INPUT_LEDGER_SOCKET" "{home}/l.sock") ("METTACLAW_STRATEGY_PATH" "{home}/state")
+      ("METTACLAW_ENGINE_STATE_PATH" "{home}/engine") ("METTACLAW_OBSERVED_STRATEGY" "1")))
     ("tests/unit/runtime_context_replay.metta" "UNIT_RUNTIME_CONTEXT_REPLAY_OK"
      (("METTACLAW_INPUT_LEDGER_SOCKET" "{home}/l.sock")))
     ("tests/unit/task_context_projection.metta" "UNIT_TASK_CONTEXT_PROJECTION_OK"

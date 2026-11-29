@@ -12,6 +12,7 @@
 !(import! &self (library json))
 !(import! &self (library system))
 !(import! &self ./llm_policy_cetta.metta)
+!(import! &self (library math))
 
 (: NativeCallOwnerV1 (-> %Undefined% %Undefined% %Undefined% %Undefined%))
 (: CallPhaseV1 (-> %Undefined% %Undefined% %Undefined% %Undefined% %Undefined% %Undefined% %Undefined% %Undefined%))

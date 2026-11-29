@@ -2,6 +2,9 @@
 ; Payloads stay data; this module never dispatches an external action.
 !(import! &self "../native_space_query_server.metta")
 !(import! &self (library math))
+!(import! &self (library list))
+!(import! &self (library store))
+!(import! &self (library system))
 
 (: jobs:intent (-> Atom %Undefined%))
 (: jobs:transition (-> %Undefined% Atom %Undefined%))

@@ -1,6 +1,8 @@
 ; A received answer survives local storage faults: retries record it, never
 ; send it again (tests/completion_fault_guest.metta injects the faults).
 
+!(import! &self (library fs))
+!(import! &self (library str))
 (= (cr:fault-forms $world)
    (let (NativeProviderTestWorldV1 $root $sdk $core $directory $socket $base $peer $server $env-base $io_fixture) $world
      (fs:read-text (nt:join $root "tests/completion_fault_guest.metta"))))

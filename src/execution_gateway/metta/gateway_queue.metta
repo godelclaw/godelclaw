@@ -2,6 +2,8 @@
 ; All normal queue transitions, receipt checks, and event queries delegate
 ; directly to the unmodified qualified definitions in kb/space_job_queue.metta.
 !(import! &self "kb/space_job_queue.metta")
+!(import! &self (library store))
+!(import! &self (library str))
 
 !(bind! &gw:owner-state (new-state GatewayClosedStateV1))
 !(bind! &gw:scan-state (new-state GatewayNoScanV1))

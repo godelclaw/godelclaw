@@ -9,6 +9,7 @@
 !(import! &self (library io))
 !(import! &self (library math))
 !(import! &self ./src/attention_memory_cetta.metta)
+!(import! &self (library lib_tensor))
 !(bind! &semantic-cache (new-state Missing))
 !(bind! &semantic-reloads (new-state 0))
 !(bind! &semantic-http (new-space))

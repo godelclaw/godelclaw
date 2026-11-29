@@ -3,6 +3,7 @@
 !(import! &self ./src/stream_cursors_cetta.metta)
 !(import! &self ./src/stream_events)
 !(import! &self ./src/display_cetta.metta)
+!(import! &self (library io))
 
 ; $id is the attempt (the owner's correlation): it keys the native cursors and
 ; the call's display (src/display_cetta.metta).

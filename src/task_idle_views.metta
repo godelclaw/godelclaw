@@ -1,6 +1,7 @@
 ; Rendering only: collapse consecutive identical, confirmed plain rests.
 ; The original ledger rows and identities remain unchanged and recoverable.
 ; Queries, continuations, unknown shapes and request changes break a run.
+!(import! &self (library str))
 (= (task:idle-append $items $item)
    (if (== $items ()) ($item)
      (cons-atom (car-atom $items)

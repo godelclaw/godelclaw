@@ -1,4 +1,8 @@
 ; Text, paths and configuration arguments use native PeTTa operations.
+!(import! &self (library fs))
+!(import! &self (library list))
+!(import! &self (library str))
+!(import! &self (library system))
 (= (string_concat $left $right) (str:concat $left $right))
 (= (atomic_list_concat $parts) (str:join "" (map-atom $parts $part (turn:text $part))))
 (= (make-directory $path) (fs:make-directories $path 448))

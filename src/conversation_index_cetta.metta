@@ -15,6 +15,9 @@
 ; out-of-order insertion fails closed by resetting to ConvIdxNone and
 ; rebuilding cleanly from the durable snapshot.
 
+!(import! &self (library list))
+!(import! &self (library str))
+!(import! &self (library system))
 !(bind! &cidx-meta (new-state ConvIdxNone))
 !(bind! &cidx-gen (new-state none))
 !(bind! &cidx-entries (new-space))

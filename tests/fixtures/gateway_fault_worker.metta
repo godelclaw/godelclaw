@@ -2,6 +2,9 @@
 ; Production modules carry zero fault-injection hooks.
 !(import! &self "../../src/execution_gateway/metta/gateway_queue.metta")
 !(import! &self (library proc))
+!(import! &self (library store))
+!(import! &self (library str))
+!(import! &self (library system))
 
 !(bind! &fault:mode (new-state NoFaultV1))
 

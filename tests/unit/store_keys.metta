@@ -2,6 +2,7 @@
 ; ordinal with its sign bit flipped, as eight big-endian bytes written as a
 ; literal and read back.
 !(import! &self (library math))
+!(import! &self (library str))
 (= (sk:digit $d) (str:byte-slice "0123456789abcdef" $d (+ $d 1)))
 (= (sk:hex2 $b) (let (IntegerDivmodV1 $hi $lo) (math:integer-divmod $b 16) (str:concat (sk:digit $hi) (sk:digit $lo))))
 (= (sk:escaped $u $n $acc)

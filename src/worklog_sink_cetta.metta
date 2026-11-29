@@ -1,6 +1,7 @@
 ; A sharing sink uses the native worklog transaction or an explicit native plugin.
 !(import! &self (library system))
 !(import! &self ./public_worklog_cetta.metta)
+!(import! &self (library path))
 !(bind! &worklog-module (new-state ""))
 (= (worklog:setting $name) (erv:strip (system:getenv-or-default $name "")))
 ; A configured extension supplies worklog.metta and worklog-plugin:transact.

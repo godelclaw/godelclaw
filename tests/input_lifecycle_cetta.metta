@@ -1,5 +1,6 @@
 ; Real native ledger transitions and the conversation projection, without an LLM.
 !(import! &self ./provider_native_qualification.metta)
+!(import! &self (library space_service))
 
 (= (il:call (NativeProviderTestWorldV1 $root $sdk $core $directory $socket $base $peer $server $env $io_fixture) $verb $arguments)
    (ledger-client:call $socket $verb $arguments))

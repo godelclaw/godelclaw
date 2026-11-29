@@ -1,5 +1,7 @@
 ; A pure usage observation. Missing counters are JsonNull, never zero.
 ; Ordinary JSON values retain Int/BigInt versus Float/Bool distinctions.
+!(import! &self (library json))
+!(import! &self (library str))
 !(case (import! &self (library json))
      (((Error $where $why)
        (let $reason (format-args "{}" (cons-atom $why ()))

@@ -4,6 +4,11 @@
 ; compaction provider. The parent turn's health and completion records are
 ; fixtures that maintenance must leave as they are.
 
+!(import! &self (library fs))
+!(import! &self (library list))
+!(import! &self (library math))
+!(import! &self (library str))
+!(import! &self (library system))
 (= (ctx:base) "soul_cache_boundary_tools_cache_boundary_conversation_cache_boundary_now")
 (= (ctx:health-fixture) "{\"fixture\":\"parent turn must remain unchanged\"}\n")
 (= (ctx:completion-fixture) "{\"fixture\":\"parent completion must remain unchanged\"}\n")
@@ -589,6 +594,50 @@
           ($_ (nq:close $world)))
      True))
 
+; A conversation read the ledger leaves uncertain fails the turn's preparation
+; closed, once: one withheld report, one read with its session retries, no
+; model call; and a consumer that backtracks runs the turn request once.
+(= (ctx:uncertain-conversation $root $sdk $core $artifacts $fixture)
+   (let* (($stub (nt:join $root "tests/fixtures/uncertain_conversation_ledger.metta"))
+          ($world (nq:world-at $root $sdk $core $artifacts $fixture "compaction-uncertain-conversation" $stub "ucl:configuration"))
+          ($_ (fs:write (nq:path $world "health.json") (ctx:health-fixture)))
+          ($_ (fs:write (nq:path $world "completion.json") (ctx:completion-fixture)))
+          ($_ (ctx:guest $world (str:join "" ("!(tcf:accept-kind \"guide\" \"Check ledger resilience\" \"message\")\n"
+                                              "!(tcf:begin \"guide\" \"operator-event\" none \"private\" none)\n")) ()))
+          ($bootstrap (preq:repr (nt:join (ctx:repo $world) "cetta_bootstrap.metta")))
+          ($history (nq:path $world "history")) ($updates (nq:path $world "updates.jsonl"))
+          ($loop-mode (nq:path $world "loop-mode.json")) ($working (nq:path $world "working-set.json"))
+          ($result (nq:guest $world "fixture-model" "petta"
+                     (str:join "" ("!(import! &self " $bootstrap ")\n"
+                       "!(initMemory)\n!(configure commchannel telegram)\n"
+                       "!(println! (BEGUN (addition-strategy-begin 1 \"continuation-tick\" \"\")))\n"
+                       "!(println! (FOCUS (turn:focus-request \"guide\")))\n"
+                       "!(let* (($periphery (process-periphery (initLoop)))\n"
+                       "        ($request (turnRequest $periphery (NEW_ACTIVITY: \"Check ledger resilience\")))\n"
+                       "        ($send (addition-protected-request (coding-request-prompt $request) (maxOutputToken)))\n"
+                       "        ($_ (addition-request-observation $send))\n"
+                       "        ($rmode (policy-reasoning (loop-active-policy $periphery) (reasoningMode)))\n"
+                       "        ($respi (addition-model-call (LLM) (maxOutputToken) $rmode $send (policy-idle-wait (loop-active-policy $periphery)))))\n"
+                       "   (println! (TURN_OUTCOME $send $respi)))\n"
+                       "!(println! (BACKTRACK_CHECK (collapse (let* (($periphery (initialPeriphery))\n"
+                       "                                             ($req (turnRequest $periphery (NEW_ACTIVITY: \"backtrack\")))\n"
+                       "                                             ($_ (println! BACKTRACK_OBS_RAN))\n"
+                       "                                             ($_ (empty)))\n"
+                       "                                        $req))))\n"))
+                     (ctx:env $world (("METTACLAW_OBSERVED_STRATEGY" "1") ("METTACLAW_CONTEXT_WINDOW_TOKENS" "100000")
+                                      ("METTACLAW_HISTORY_PATH" $history) ("METTACLAW_TELEGRAM_LOG_PATH" $updates)
+                                      ("METTACLAW_LOOP_MODE_PATH" $loop-mode) ("METTACLAW_WORKING_SET_PATH" $working)))))
+          (($out $err) (case $result (((NativeTestGuestResultV1 $elapsed (proc:exited 0 $o $e)) ($o $e)) ($other ((repr $other) "")))))
+          ($reads-file (nq:path $world "conversation-reads"))
+          ($reads (if (fs:exists $reads-file) (ctx:count (fs:read-text $reads-file) "x\n") 0))
+          ($_ (nt:require an-uncertain-conversation-read-fails-the-preparation-closed-once
+                (and (and (ctx:mentions $out "(TURN_OUTCOME (ContextPreparationFailed \"context-conversation-read-failed\")")
+                          (== (ctx:count $err "preparation withheld: context-conversation-read-failed") 1))
+                     (and (and (== $reads 3) (== (nq:posts $world) 0))
+                          (and (ctx:mentions $out "(BACKTRACK_CHECK ())") (== (ctx:count $out "BACKTRACK_OBS_RAN") 1))))))
+          ($_ (nq:close $world)))
+     True))
+
 (= (ctx:run $root $sdk $core $artifacts $fixture)
    (let* (($_ (ctx:input-middle $root $sdk $core $artifacts $fixture))
           ($_ (ctx:summary-middle $root $sdk $core $artifacts $fixture))
@@ -611,5 +660,6 @@
           ($_ (ctx:explicit-migration $root $sdk $core $artifacts $fixture))
           ($_ (ctx:empty-seed $root $sdk $core $artifacts $fixture))
           ($_ (ctx:commentary-contract $root $sdk $core $artifacts $fixture))
-          ($_ (ctx:size-rejection $root $sdk $core $artifacts $fixture)))
+          ($_ (ctx:size-rejection $root $sdk $core $artifacts $fixture))
+          ($_ (ctx:uncertain-conversation $root $sdk $core $artifacts $fixture)))
      NativeContextCompactionCasesPassedV1))

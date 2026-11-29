@@ -1,3 +1,7 @@
+!(import! &self (library fs))
+!(import! &self (library path))
+!(import! &self (library str))
+!(import! &self (library system))
 (= (maxFeedback) (empty))
 (= (maxRecallItems) (empty))
 (= (maxEpisodeRecallLines) (empty))

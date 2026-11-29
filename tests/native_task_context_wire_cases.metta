@@ -2,6 +2,8 @@
 ; tests/task_context_fixture.metta on its world's ledger, renders the full
 ; context and sends it; the claims read the request bodies the provider got.
 
+!(import! &self (library fs))
+!(import! &self (library str))
 (= (tcw:root $world)
    (let (NativeProviderTestWorldV1 $root $sdk $core $directory $socket $base $peer $server $env-base $io_fixture) $world $root))
 (= (tcw:prelude $world)

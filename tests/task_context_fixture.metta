@@ -19,15 +19,30 @@
      ((none True)
       ($server (let* (($_ (proc:cancel $server)) ($_ (proc:wait $server 10000)) ($_ (change-state! &tcf-ledger none)))
                  (if (fs:exists (tcf:socket)) (fs:remove (tcf:socket)) True))))))
-; A ledger on the store NAME under HOME, the previous one stopped.
-(= (tcf:start $name)
+; A ledger on the store NAME under HOME, the previous one stopped; one taking
+; values of at most VALUE-BYTES bytes. Its process id is in HOME/ledger.pid
+; (tcf:server-pid): the shell that starts it becomes the server.
+(= (tcf:start $name) (tcf:start-sized $name 268435456))
+(= (tcf:pid-file) (path:join (nt:required-env "HOME") "ledger.pid"))
+(= (tcf:server-pid) (str:trim (fs:read-text (tcf:pid-file))))
+; The production server is started as its unit starts it; a test module (one
+; that imports it by a relative path) with the ancestor-walk import mode.
+(= (tcf:start-sized $name $value-bytes) (tcf:start-module $name $value-bytes "src/input_ledger_server.metta" ()))
+; The server MODULE (relative to the repository) with EXTRA settings.
+(= (tcf:start-module $name $value-bytes $module $extra)
    (let* (($_ (tcf:stop)) ($home (nt:required-env "HOME")) ($root (nt:required-env "TEST_REPOSITORY"))
-          ($server (proc:spawn ((path:join (nt:required-env "NATIVE_TEST_CORE") "cetta-value-worker")
-                                "--value-bytes" "268435456" "--serve" "--lang" "petta"
-                                (path:join $root "src/input_ledger_server.metta") "db-server:configuration")
+          ($worker (path:join (nt:required-env "NATIVE_TEST_CORE") "cetta-value-worker"))
+          ($bytes (repr $value-bytes))
+          ($walk (if (== $module "src/input_ledger_server.metta") () ("--import-mode" "ancestor-walk")))
+          ($module-path (path:join $root $module))
+          ($entry ($module-path "db-server:configuration"))
+          ($pid-file (tcf:pid-file))
+          ($argv (list:append (list:append ("/bin/sh" "-c" "echo $$ > \"$1\"; shift; exec \"$@\"" "sh" $pid-file
+                                             $worker "--value-bytes" $bytes "--serve" "--lang" "petta") $walk) $entry))
+          ($server (proc:spawn $argv
                      ((cwd $root)
                       (env (cons-atom ("CETTA_DB_SOURCE" (path:join $home (str:concat "store-" $name)))
-                             (cons-atom ("CETTA_DB_SOCKET" (tcf:socket)) (nt:environment $home))))
+                             (cons-atom ("CETTA_DB_SOCKET" (tcf:socket)) (list:append $extra (nt:environment $home)))))
                       (max-bytes 65536) (lifetime owner))))
           ($_ (change-state! &tcf-ledger $server)))
      (if (tcf:wait-socket $server 500) $name (nt:require ledger-started False))))
@@ -126,3 +141,28 @@
 (= (tcf:text $view) (state:encoded $view))
 (= (tcf:has $view $needle) (case (str:find (tcf:text $view) $needle) (((TextNotFound $missing) False) ($found True))))
 (= (tcf:repeat $text $n) (if (<= $n 0) "" (str:concat $text (tcf:repeat $text (- $n 1)))))
+
+; One turn's steps, for scenarios that step through a turn: a capture of
+; FOCUS under BOUNDARY and ROUTER (a JSON value), a decision, an attempt and
+; its result (RESULT a JSON value or none), a report, observations.
+(= (tcf:capture $focus $boundary $router $guard)
+   (tcf:call "capture" ($focus (tcf:digest (JsonString $boundary)) (tcf:encoded $router) $guard (tcf:owner) (tcf:rid))))
+(= (tcf:decide $serial $kind $tool $command) (tcf:call "decide" ($serial $kind $tool $command (tcf:rid))))
+(= (tcf:attempt $ticket $position $command $result)
+   (let* (($text (tcf:encoded $command)) ($begun (tcf:call "attempt-begin" ($ticket $position $text (tcf:rid)))))
+     (if (== $result none) $begun (tcf:call "attempt-result" ($ticket $position $text (tcf:encoded $result) (tcf:rid))))))
+(= (tcf:report $ticket $payload)
+   (tcf:call "report" ($ticket $payload "returned" "unknown" (tcf:digest (JsonString $payload)) (str:char-length $payload) (tcf:rid))))
+(= (tcf:observe $pairs) (tcf:call "observe" ($pairs (tcf:rid))))
+; The actions an answered prompt presented, as (ticket position) calls:
+; the ledger names those whose receipt exists and every attempt was carried.
+(= (tcf:observe-presented $calls)
+   (if (== $calls ()) 0
+     (let $pairs (tcf:call "presented-receipts" ($calls))
+       (let $_ (tcf:observe $pairs) (size-atom $pairs)))))
+(= (tcf:protected-tickets $focus)
+   (map-atom (tcf:call "actions" ((protected $focus))) $row (index-atom $row 1)))
+(= (tcf:actions) (tcf:call "actions" ("all")))
+(= (tcf:control $mode $paused $router) (tcf:call "control" ($mode $paused $router (tcf:rid))))
+(= (tcf:restore) (tcf:call "restore" ((tcf:rid))))
+(= (tcf:has-text $text $needle) (case (str:find $text $needle) (((TextNotFound $missing) False) ($found True))))

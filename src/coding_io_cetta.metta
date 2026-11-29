@@ -22,6 +22,7 @@
 !(import! &self ./src/coding_values.metta)
 !(import! &self ./src/state_file_cetta.metta)
 !(import! &self ./src/process_identity_cetta.metta)
+!(import! &self (library proc))
 
 ;; ------------------------------------------------------------- values
 

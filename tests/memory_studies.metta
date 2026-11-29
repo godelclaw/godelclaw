@@ -7,6 +7,10 @@
 ; changes no evidence, temporary inhibition, a comparison that writes
 ; nothing, and scoped queries that stay scoped.
 
+!(import! &self (library fs))
+!(import! &self (library lib_tensor))
+!(import! &self (library path))
+!(import! &self (library str))
 (= (mst:quiet) "
 !(attention-policy \"exposure\" 0)
 !(attention-policy \"bootstrap-neighbours\" 0)

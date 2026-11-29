@@ -23,6 +23,7 @@
 !(import! &self (library path))
 !(import! &self (library str))
 !(import! &self (library system))
+!(import! &self (library proc))
 
 ;; ------------------------------------------------------------- lists
 

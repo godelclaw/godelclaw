@@ -3,6 +3,11 @@
 ; state cannot be read. An add is accepted only under the state's own epoch
 ; while sharing is on, and its note is appended to notes.jsonl. Values are
 ; read and answered as the native worklog reads them (json:parse-python).
+!(import! &self (library fs))
+!(import! &self (library json))
+!(import! &self (library path))
+!(import! &self (library str))
+!(import! &self (library system))
 (= (trace-plugin:trace $what)
    (fs:append-text (system:getenv-or-default "STUB_TRACE" "") (str:concat $what "\n")))
 (= (trace-plugin:state $root) (json:parse-python (fs:read-text (path:join $root "state.json"))))

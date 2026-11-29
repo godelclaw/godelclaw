@@ -5,6 +5,8 @@
 !(import! &self (library fs))
 !(import! &self (library json))
 !(import! &self (library system))
+!(import! &self (library space_service))
+!(import! &self (library str))
 
 (= (shadow-hierarchy:socket) "/work/hierarchy.sock")
 (= (shadow-hierarchy:space) "hierarchy-replay")

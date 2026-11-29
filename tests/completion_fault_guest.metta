@@ -15,6 +15,8 @@
 ;                                its first request), every call is lost for
 ;                                SECONDS.
 ; (cf:faults) lists the faults injected, latest first: request or reply.
+!(import! &self (library fs))
+!(import! &self (library system))
 !(bind! &cf-fault (new-state CfNone))
 !(bind! &cf-faults (new-state ()))
 !(match &self (= (ledger-client:attempt $socket $route $request) $body) (add-atom &self (= (cf:real-attempt $socket $route $request) $body)))

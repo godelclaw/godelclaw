@@ -1,3 +1,7 @@
+!(import! &self (library fs))
+!(import! &self (library list))
+!(import! &self (library str))
+!(import! &self (library system))
 (= (maxNewInputLoops) (empty))
 (= (maxWakeLoops) (empty))
 (= (sleepInterval) (empty))
