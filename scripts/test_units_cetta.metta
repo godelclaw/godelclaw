@@ -322,6 +322,10 @@
      (("NATIVE_TEST_HTTP_FIXTURE" "{run}/native-http-peer")))
     ("tests/unit/coding_guidance.metta" "UNIT_CODING_GUIDANCE_OK"
      (("NATIVE_TEST_HTTP_FIXTURE" "{run}/native-http-peer")))
+    ("tests/unit/coding_launch_verbs.metta" "UNIT_CODING_LAUNCH_VERBS_OK"
+     (("NATIVE_TEST_HTTP_FIXTURE" "{run}/native-http-peer")))
+    ("tests/unit/coding_work_loop.metta" "UNIT_CODING_WORK_LOOP_OK"
+     (("NATIVE_TEST_HTTP_FIXTURE" "{run}/native-http-peer")))
     ("tests/unit/notice_cleanup.metta" "UNIT_NOTICE_CLEANUP_OK"
      (("METTACLAW_INPUT_LEDGER_SOCKET" "{home}/l.sock")))
     ("tests/unit/observed_strategy.metta" "UNIT_OBSERVED_STRATEGY_OK"
@@ -440,11 +444,14 @@
 ;; and the marker alone would pass it. So every requirement a unit's own code
 ;; writes, (nt:require NAME ...) outside string literals, must have printed
 ;; its PASS in at least one of the file's registrations (several registrations
-;; of a file may each enable different cases). (nt:require NAME False), a
-;; failure path, is not counted. A requirement inside a string
-;; belongs to a program the unit writes for a child, whose marker it checks.
+;; of a file may each enable different cases), or its SKIP with the reason
+;; this host cannot exercise it (nt:skip); every skip is listed at the end.
+;; (nt:require NAME False), a failure path, is not counted. A requirement
+;; inside a string belongs to a program the unit writes for a child, whose
+;; marker it checks.
 !(bind! &units-require (new-state (re:compile "\\(nt:require ([^\\s()\"]+)")))
 !(bind! &units-pass (new-state (re:compile "\\(PASS ([^\\s()\"]+)\\)")))
+!(bind! &units-skip (new-state (re:compile "\\(SKIP ([^\\s()\"]+) ")))
 ; (nt:require NAME False) marks a failure path, as on a wait's timeout: it
 ; never passes, by design.
 !(bind! &units-failure-only (new-state (re:compile "\\(nt:require [^\\s()\"]+ False\\)")))
@@ -459,8 +466,13 @@
           ($checked (re:replace-literal (get-state &units-failure-only) $code "")))
      (units:names (get-state &units-require) $checked)))
 (= (units:record-passes $file $output)
-   (map-atom (units:names (get-state &units-pass) $output) $name
-     (let $seen (UnitPassedV1 $file $name) (add-atom &units-seen $seen))))
+   (let* (($passed (map-atom (units:names (get-state &units-pass) $output) $name
+                     (let $seen (UnitPassedV1 $file $name) (add-atom &units-seen $seen))))
+          ($skipped (map-atom (units:names (get-state &units-skip) $output) $skip
+                      (let* (($reached (UnitPassedV1 $file $skip)) ($_ (add-atom &units-seen $reached))
+                             ($noted (UnitSkippedV1 $file $skip))) (add-atom &units-seen $noted)))))
+     $passed))
+(= (units:skipped) (unique-atom (collapse (match &units-seen (UnitSkippedV1 $file $name) ($file $name)))))
 (= (units:never-ran $root $files)
    (filter-atom
      (map-atom $files $file
@@ -504,6 +516,7 @@
      (let* (($count (units:run $root $engine $artifacts $cases 0))
             ($never (units:never-ran $root (unique-atom (map-atom $cases $case (car-atom $case)))))
             ($_ (map-atom $never $row (println! (UNIT_REQUIREMENTS_NEVER_RAN $row))))
+            ($_ (map-atom (units:skipped) $skip (println! (UNIT_REQUIREMENT_SKIPPED $skip))))
             ($_ (nt:require every-unit-requirement-ran (== $never ()))))
        $count)))
 !(let $count (units:main) (println! (NATIVE_UNITS_PASSED $count)))

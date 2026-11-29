@@ -98,6 +98,16 @@ int main(int argc,char **argv) {
                 while(nanosleep(&pause,&pause)&&errno==EINTR){}
             }
         }
+        /* An optional before-N.sh runs with /bin/sh in ROOT, and finishes,
+         * before request N's reply is chosen: a test acts while that request
+         * waits, as it would with a hook in its own server. */
+        snprintf(name,sizeof(name),"before-%lu.sh",count);
+        char hook[4096];snprintf(hook,sizeof(hook),"%s/%s",root,name);
+        if(!access(hook,R_OK)){
+            pid_t child=fork();
+            if(child==0){if(chdir(root)!=0)_exit(126);execl("/bin/sh","sh",hook,(char*)NULL);_exit(127);}
+            if(child>0){int status_code;while(waitpid(child,&status_code,0)<0&&errno==EINTR){}}
+        }
         size_t n=0;char *setting=read_file(root,"delay-ms",&n);long delay=strtol(setting,NULL,10);free(setting);
         if(delay>0){struct timespec pause={.tv_sec=delay/1000,.tv_nsec=(delay%1000)*1000000L};while(nanosleep(&pause,&pause)&&errno==EINTR){}}
         /* A scripted status for this request number takes precedence. */

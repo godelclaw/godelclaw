@@ -43,7 +43,8 @@
      (cio:worker-state $dir (coding:run-token) (process:owner)
        $status $steps $progress $inbox $delivery-id NoReport)))
 
-; Codex keeps the beginning and the end of long output.
+; Long handover evidence keeps its beginning and its end, as Codex keeps
+; long output's.
 (= (coding:cut $text)
    (let $length (str:char-length $text)
      (if (<= $length 40000) $text
@@ -51,8 +52,6 @@
                      (str:join "" ("\n…" (repr (math:ceil (/ (- $length 40000) 4))) " tokens truncated…\n"))
                      (str:char-slice $text (- $length 20000) $length))))))
 
-(= (coding:exec-report $code $seconds $output)
-   (str:join "" ("Exit code: " $code "\nWall time: " (repr $seconds) " seconds\nOutput:\n" (coding:cut $output))))
 (= (coding:patch $workdir $patch)
    (patch:apply $patch $workdir))
 (= (coding:plan $dir $args)

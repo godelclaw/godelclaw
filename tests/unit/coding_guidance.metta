@@ -26,7 +26,7 @@
 ; Global, then root to leaf; an override shadows its directory's standard
 ; file; nothing above the repository or in a sibling; each source's digest and
 ; size; and a resumed session sends the same guidance message.
-!(let* (($world (cw:world-in (cw:outside) "guidance-order"))
+!(let* (($world (cw:world "guidance-order"))
         (($root $workspace) (cw:repo $world "repo" "sub/deep" True))
         ($global (nq:path $world "global"))
         ($_ (cw:write (path:join $global "AGENTS.override.md") "  \n "))
@@ -53,7 +53,7 @@
                (and (and (not (nt:contains $first "OUTSIDE_REPOSITORY")) (and (not (nt:contains $first "SHADOWED_STANDARD")) (not (nt:contains $first "WRONG_SIBLING"))))
                     (and (not (nt:contains $wire "_coding_guidance")) (and (not (== $first "")) (== $first $second))))))))
 
-!(let* (($world (cw:world-in (cw:outside) "guidance-unversioned"))
+!(let* (($world (cw:world "guidance-unversioned"))
         ($workspace (nq:path $world "unversioned/leaf")) ($_ (fs:make-directories $workspace 448))
         ($_ (cw:write (path:join (path:dirname $workspace) "AGENTS.md") "OUTSIDE_UNVERSIONED"))
         ($_ (cw:write (path:join $workspace "AGENTS.override.md") " \n"))
@@ -67,7 +67,7 @@
    (nt:require no-repository-uses-only-the-workspace-and-an-empty-override-masks-the-standard
      (and (== $sources ()) (and (== $messages 2) (== $root $workspace)))))
 
-!(let* (($world (cw:world-in (cw:outside) "guidance-nested"))
+!(let* (($world (cw:world "guidance-nested"))
         (($outer $first-workspace) (cw:repo $world "repo" "nested" False))
         ($nested (path:join $outer "nested")) ($_ (fs:make-directories (path:join $nested ".git") 448))
         ($leaf (path:join $nested "work")) ($_ (fs:make-directories $leaf 448))
@@ -83,7 +83,7 @@
    (nt:require the-nearest-repository-and-the-physical-workspace-scope-guidance
      (and $sources (== $physical $leaf))))
 
-!(let* (($world (cw:world-in (cw:outside) "guidance-markers"))
+!(let* (($world (cw:world "guidance-markers"))
         (($root $workspace) (cw:repo $world "repo" "sub/deep" False))
         ($_ (cw:write (path:join $root ".project-root") ""))
         ($doc (cw:write (path:join $workspace "TEAM_GUIDE.txt") "fallback rules"))
@@ -96,7 +96,7 @@
    (nt:require custom-root-markers-and-fallback-names-are-honoured
      (and $sources (== $project $root))))
 
-!(let* (($world (cw:world-in (cw:outside) "guidance-no-markers"))
+!(let* (($world (cw:world "guidance-no-markers"))
         (($root $workspace) (cw:repo $world "repo" "sub/deep" False))
         ($_ (cw:write (path:join $root "AGENTS.md") "ANCESTOR_NOT_SELECTED"))
         ($doc (cw:write (path:join $workspace "AGENTS.md") "only cwd"))
@@ -107,7 +107,7 @@
    (nt:require empty-root-markers-disable-the-ancestor-search $sources))
 
 ; A large document is read whole; an invalid byte reads as U+FFFD.
-!(let* (($world (cw:world-in (cw:outside) "guidance-complete"))
+!(let* (($world (cw:world "guidance-complete"))
         (($root $workspace) (cw:repo $world "repo" "sub/deep" False))
         ($large (str:concat (str:join "" (map-atom (list:range 0 7000) $n "λ rule\n")) "END_OF_COMPLETE_GUIDANCE"))
         ($doc (cw:write (path:join $root "AGENTS.md") $large))
@@ -122,7 +122,7 @@
      (and $sources (nt:contains $message $large))))
 
 ; A resumed session keeps the guidance it pinned, once, whatever the source becomes.
-!(let* (($world (cw:world-in (cw:outside) "guidance-resume"))
+!(let* (($world (cw:world "guidance-resume"))
         (($root $workspace) (cw:repo $world "repo" "sub/deep" False))
         ($doc (cw:write (path:join $root "AGENTS.md") "PINNED_SOURCE_RULE"))
         ($session (cw:session $world "Resume the same task." $workspace "session"))
@@ -143,7 +143,7 @@
           (and (== $changed ()) (== (size-atom $history) 1)))))
 
 ; Compaction keeps the guidance in every request; local markers never go on the wire.
-!(let* (($world (cw:world-in (cw:outside) "guidance-compaction"))
+!(let* (($world (cw:world "guidance-compaction"))
         (($root $workspace) (cw:repo $world "repo" "sub/deep" False))
         ($text "GUIDANCE_MUST_SURVIVE\nKeep the exact source values. λ")
         ($_ (cw:write (path:join $root "AGENTS.md") $text))
@@ -161,7 +161,7 @@
    (nt:require compaction-keeps-the-guidance-and-local-markers-stay-off-the-wire
      (and (and (== (size-atom $requests) 3) (== (size-atom $kept) 3)) (and (== $leaked ()) (== (size-atom $archived) 1)))))
 
-!(let* (($world (cw:world-in (cw:outside) "guidance-unreadable"))
+!(let* (($world (cw:world "guidance-unreadable"))
         (($root $workspace) (cw:repo $world "repo" "sub/deep" False))
         ($doc (cw:write (path:join $root "AGENTS.md") "cannot silently omit this rule"))
         ($session (cw:session $world "Do not run without guidance." $workspace "session"))
@@ -174,7 +174,7 @@
    (nt:require unreadable-guidance-fails-before-any-provider-or-workspace-effect
      (and (== $posts 0) (and (== $state "failed") (nt:contains $report "Cannot read coding guidance")))))
 
-!(let* (($world (cw:world-in (cw:outside) "guidance-invalid"))
+!(let* (($world (cw:world "guidance-invalid"))
         (($root $workspace) (cw:repo $world "repo" "sub/deep" False))
         ($session (cw:session $world "Reject invalid configuration." $workspace "session"))
         ($_ (cw:run $world $session (("METTACLAW_CODING_DOC_FALLBACKS" "[\"../outside.md\"]"))))
@@ -195,7 +195,7 @@
      (and $refused (and (== $after $before) (nt:contains $report "digest")))))
 
 ; A legacy conversation acquires guidance once; its unfinished tool is never rerun.
-!(let* (($world (cw:world-in (cw:outside) "guidance-legacy"))
+!(let* (($world (cw:world "guidance-legacy"))
         (($root $workspace) (cw:repo $world "repo" "sub/deep" False))
         ($_ (cw:write (path:join $root "AGENTS.md") "LEGACY_GUIDANCE"))
         ($session (cw:session $world "Resume existing evidence." $workspace "session"))
@@ -218,7 +218,7 @@
    (nt:require a-legacy-conversation-acquires-guidance-once-after-uncertain-tools
      (and (> (size-atom $requests) 0) (== (size-atom $good) (size-atom $requests)))))
 
-!(let* (($world (cw:world-in (cw:outside) "guidance-prepared"))
+!(let* (($world (cw:world "guidance-prepared"))
         (($root $workspace) (cw:repo $world "repo" "sub/deep" False))
         ($doc (cw:write (path:join $root "AGENTS.md") "PREPARED_GUIDANCE"))
         ($session (cw:session $world "Recover initialization." $workspace "session"))
@@ -232,7 +232,7 @@
    (nt:require a-snapshot-without-a-published-transcript-recovers-its-exact-guidance
      (and $prepared (and (nt:contains (cw:guidance-message $request) "PREPARED_GUIDANCE") (not (nt:contains (preq:canonical $request) "LATER_REPLACEMENT"))))))
 
-!(let* (($world (cw:world-in (cw:outside) "guidance-lost"))
+!(let* (($world (cw:world "guidance-lost"))
         (($root $workspace) (cw:repo $world "repo" "sub/deep" False))
         ($doc (cw:write (path:join $root "AGENTS.md") "ORIGINAL_RULE"))
         ($session (cw:session $world "Preserve the instruction receipt." $workspace "session"))
@@ -269,7 +269,7 @@
           ($_ (proc:run ("chmod" "755" (path:join $bin "systemctl") (path:join $bin "systemd-run")) "/" $env 10000 4096))
           ($path (str:concat $bin (str:concat ":" (system:getenv-or-default "PATH" "/usr/bin:/bin")))))
      (("PATH" $path) ("FIXTURE_SCOPE_ACTIVE" (nq:path $world "scope-active")) ("FIXTURE_SCOPE_LAUNCHES" (nq:path $world "scope-launches.jsonl")))))
-!(let* (($world (cw:world-in (cw:outside) "guidance-launcher"))
+!(let* (($world (cw:world "guidance-launcher"))
         ($scope (cgu:fake-scope $world))
         ($runner (nq:path $world "runner")) ($workspace (path:join $runner "repo")) ($_ (fs:make-directories $workspace 448))
         ($global (path:join $runner "identity"))
@@ -289,7 +289,7 @@
    (nt:require the-launcher-pins-guidance-options-before-freezing-the-runtime
      (and (and $started (== (cw:plain (preq:get $task "workdir" JsonNull)) $workspace)) (and (== $guidance $expected) $sources))))
 
-!(let* (($world (cw:world-in (cw:outside) "guidance-empty-snapshot"))
+!(let* (($world (cw:world "guidance-empty-snapshot"))
         (($root $workspace) (cw:repo $world "repo" "sub/deep" False))
         ($session (cw:session $world "Retain an empty instruction snapshot." $workspace "session"))
         ($task-path (path:join $session "task.json"))
@@ -346,7 +346,7 @@
           ($expected (if (== $want ()) () ($want)))
           ($got (cgu:collected $workspace)))
      (if (== $got $expected) ok (selection-differs $kinds $got $expected))))
-!(let* (($world (cw:world-in (cw:outside) "guidance-selection"))
+!(let* (($world (cw:world "guidance-selection"))
         ($combos (cgu:combos))
         ($numbered (map-atom (list:range 0 (size-atom $combos)) $n (cgu:case $world $n (index-atom $combos $n))))
         ($wrong (filter-atom $numbered $verdict (not (== $verdict ok))))
@@ -357,7 +357,7 @@
      (and (== (size-atom $combos) 64) (and (== $wrong ()) (== $posts 0)))))
 
 ; The shipped coding rules enter a session; no persona files do.
-!(let* (($world (cw:world-in (cw:outside) "harness-rules"))
+!(let* (($world (cw:world "harness-rules"))
         ($workspace (nq:path $world "workspace")) ($_ (fs:make-directories $workspace 448))
         ($session (cw:session $world "Read the coding rules and finish." $workspace "session"))
         ($shipped (path:join (cw:root) "identity"))
@@ -372,7 +372,7 @@
 
 ; The coding context ceiling also respects a smaller provider window
 ; (capacity reserves 32768 output tokens before the cap).
-!(let* (($world (cw:world-in (cw:outside) "harness-window"))
+!(let* (($world (cw:world "harness-window"))
         ($native (repr (path:join (cw:root) "src/native_llm.metta")))
         ($forms (str:join "" ("!(import! &self " $native ")\n!(println! (Window (coding:window)))\n")))
         ($cases (("1000000" "256000" 256000) ("64000" "256000" 31232) ("1000000" "128000" 128000) ("1000000" "invalid" 256000) ("1000000" "0" 256000)))
@@ -400,14 +400,14 @@
                                 "        ($result (coding:poll " (repr $session) " $args)))\n"
                                 "   (progn (println! (PollResult $result)) (coding:cancel " (repr $session) " $args)))\n"))))
      (cw:stdout (cw:probe $world $forms "coding_session.metta" (cw:root) ()))))
-!(let* (($world (cw:world-in (cw:outside) "harness-poll"))
+!(let* (($world (cw:world "harness-poll"))
         ($out (cgu:poll $world "sleep 1.4; printf POLL_COMPLETED" False))
         ($posts (nq:posts $world))
         ($_ (nq:close $world)))
    (nt:require the-default-poll-waits-for-a-delayed-result-without-another-model-call
      (and (and (nt:contains $out "Exit code: 0") (nt:contains $out "POLL_COMPLETED"))
           (and (not (nt:contains $out "Still running")) (== $posts 0)))))
-!(let* (($world (cw:world-in (cw:outside) "harness-stop"))
+!(let* (($world (cw:world "harness-stop"))
         ($out (cgu:poll $world "exec sleep 5" True))
         ($posts (nq:posts $world))
         ($_ (nq:close $world)))
