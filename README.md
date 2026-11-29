@@ -791,10 +791,15 @@ tool and model together, then new input, a short model request and periodic work
 It also kills the coordinator and workers and checks late and lost replies:
 
 ```sh
-CETTA_ACTIVITY_SERVICE=/path/to/activity-service \
-  CETTA_ACTIVITY_ENGINE=/path/to/bundle/cetta \
-  python3 tests/test_activity_runtime.py
+CETTA_ACTIVITY_SERVICE=/path/to/activity-service NATIVE_TEST_CORE=/path/to/bundle \
+  TEST_REPOSITORY=$PWD METTACLAW_INPUT_LEDGER_SOCKET=/path/to/scratch/l.sock \
+  /path/to/bundle/cetta --lang petta --import-mode ancestor-walk --quiet tests/unit/activity_runtime.metta
 ```
+
+Without `CETTA_ACTIVITY_SERVICE` each of its claims reports itself skipped.
+`scripts/test_units_cetta.metta` passes its own `CETTA_ACTIVITY_SERVICE` and
+`CETTA_ACTIVITY_REPLAY_SECONDS` to this unit, so the unit suite runs the
+replay whenever a coordinator is named.
 
 No paid calls occur. The native service, continuation
 policy and build instructions are in CeTTa's

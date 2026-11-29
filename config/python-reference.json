@@ -1108,7 +1108,7 @@
   },
   "tests/native_ledger.py": {
    "fate": "delete-with-native-coverage",
-   "phase": 4,
+   "phase": 5,
    "covers": [
     "src/durable_telegram.py",
     "src/execution_gateway/cetta_worker.py",
@@ -1237,19 +1237,6 @@
    "phase": 5,
    "covers": [
     "channels/telegram.py"
-   ],
-   "sweep": "pass"
-  },
-  "tests/test_activity_runtime.py": {
-   "fate": "delete-with-native-coverage",
-   "phase": 4,
-   "covers": [
-    "src/durable_telegram.py",
-    "src/execution_gateway/cetta_worker.py",
-    "src/input_ack.py",
-    "src/llm_policy.py",
-    "src/observed_strategy.py",
-    "tests/oracles/provider_sqlite/llm_policy.py"
    ],
    "sweep": "pass"
   },

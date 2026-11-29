@@ -150,6 +150,9 @@
     ("tests/unit/stream_cursors.metta" "UNIT_STREAM_CURSORS_OK")
     ("tests/unit/ledger_result.metta" "UNIT_LEDGER_RESULT_OK")
     ("tests/unit/coding_launch.metta" "UNIT_CODING_LAUNCH_OK")
+    ("tests/unit/activity_runtime.metta" "UNIT_ACTIVITY_RUNTIME_OK"
+     (("METTACLAW_INPUT_LEDGER_SOCKET" "{home}/l.sock") ("CETTA_ACTIVITY_SERVICE" "{env}")
+      ("CETTA_ACTIVITY_REPLAY_SECONDS" "{env}")))
     ("tests/unit/activity_source.metta" "UNIT_ACTIVITY_SOURCE_LEDGER_OK")
     ("tests/unit/activity_worker.metta" "UNIT_ACTIVITY_WORKER_OK"
      (("NATIVE_TEST_HTTP_FIXTURE" "{run}/native-http-peer")))
@@ -407,15 +410,16 @@
        $base)))
 ; A setting may name a path in the unit's own scratch directory as "{home}/...",
 ; or in the run's artifacts as "{run}/..." to pass state between units that
-; run in sequence (one process writes, the next reads).
+; run in sequence (one process writes, the next reads). "{env}" passes the
+; runner's own value of the same name, empty when it has none.
 (= (units:homed $settings $directory $artifacts)
    (map-atom $settings $setting
      (let ($name $value) $setting
-       ($name (if (== $value "{home}") $directory
+       ($name (if (== $value "{env}") (system:getenv-or-default $name "") (if (== $value "{home}") $directory
                 (if (str:starts-with $value "{home}/")
                   (nt:join $directory (str:byte-slice $value 7 (str:byte-length $value)))
                   (if (str:starts-with $value "{run}/")
-                    (nt:join $artifacts (str:byte-slice $value 6 (str:byte-length $value))) $value)))))))
+                    (nt:join $artifacts (str:byte-slice $value 6 (str:byte-length $value))) $value))))))))
 (= (preq-free:append $front $back)
    (if (== $front ()) $back (cons-atom (car-atom $front) (preq-free:append (cdr-atom $front) $back))))
 (= (units:override $base $extra)
