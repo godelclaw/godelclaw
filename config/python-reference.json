@@ -1666,20 +1666,6 @@
    ],
    "sweep": "pass"
   },
-  "tests/test_llm_policy_cetta.py": {
-   "fate": "delete-with-native-coverage",
-   "phase": 4,
-   "covers": [
-    "src/durable_telegram.py",
-    "src/execution_gateway/cetta_worker.py",
-    "src/input_ack.py",
-    "src/llm_policy.py",
-    "src/observed_strategy.py",
-    "tests/oracles/provider_sqlite/llm_policy.py"
-   ],
-   "sweep": "pass",
-   "support_for": 1
-  },
   "tests/test_loop_modes.py": {
    "fate": "delete-with-native-coverage",
    "phase": 5,
@@ -1721,36 +1707,6 @@
     "scripts/build_cetta.py",
     "scripts/cetta_profile.py",
     "scripts/test_native.py"
-   ],
-   "sweep": "pass"
-  },
-  "tests/test_native_lifetime.py": {
-   "fate": "delete-with-native-coverage",
-   "phase": 4,
-   "covers": [
-    "src/durable_telegram.py",
-    "src/execution_gateway/cetta_worker.py",
-    "src/input_ack.py",
-    "src/llm_policy.py",
-    "src/native_lifetime.py",
-    "src/observed_strategy.py",
-    "tests/oracles/provider_sqlite/llm_policy.py",
-    "tests/oracles/provider_sqlite/native_lifetime.py"
-   ],
-   "sweep": "pass"
-  },
-  "tests/test_native_lifetime_cetta.py": {
-   "fate": "delete-with-native-coverage",
-   "phase": 4,
-   "covers": [
-    "src/durable_telegram.py",
-    "src/execution_gateway/cetta_worker.py",
-    "src/input_ack.py",
-    "src/llm_policy.py",
-    "src/native_lifetime.py",
-    "src/observed_strategy.py",
-    "tests/oracles/provider_sqlite/llm_policy.py",
-    "tests/oracles/provider_sqlite/native_lifetime.py"
    ],
    "sweep": "pass"
   },

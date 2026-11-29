@@ -18,15 +18,18 @@
        (let* ((($id $state) (car-atom $rows))
               ($identity (str:join ":" ("runtime" "model-call" $id $state)))
               ($message (str:join "" ("retained model call " $id " is " $state "; inspect model-result before reconsidering")))
-              ($queued (rtev:enqueue (tg:health-path) $identity $message "model call evidence ready")))
+              ($queued (rtev:enqueue (rtev:health-path) $identity $message "model call evidence ready")))
          (let $_ (if (== $queued True) (turn:write "llm-notified" ($id)) False)
            (model-receipts:notify-rows (cdr-atom $rows)))))))
+; The ledger keeps a missing reason as none; JSON shows it as null.
+(= (model-receipts:nullable $value) (if (== $value none) JsonNull $value))
 (= (model-receipts:retained $rows $left)
    (if (or (== $rows ()) (== $left 0)) ()
      (let (($id $state $created $updated $soft $bytes $quiet $reason) $rest) (decons-atom $rows)
        (if (or (== $state "late") (== $state "uncertain"))
-         (cons-atom (JsonObject ((JsonPair "id" $id) (JsonPair "state" $state) (JsonPair "reason" $reason)))
-                    (model-receipts:retained $rest (- $left 1)))
+         (let $why (model-receipts:nullable $reason)
+           (cons-atom (JsonObject ((JsonPair "id" $id) (JsonPair "state" $state) (JsonPair "reason" $why)))
+                      (model-receipts:retained $rest (- $left 1))))
          (model-receipts:retained $rest $left)))))
 (= (model-receipts:latest-completed $rows)
    (if (== $rows ()) none
@@ -90,7 +93,7 @@
                  ($public (case $boundary (((JsonObject $_) True) ($other False))))
                  ($full (if (not $retained) ""
                           (if $public (model-receipts:assistant-text $boundary) $result))))
-            (model-receipts:result-page $id $state $purpose $reason
+            (model-receipts:result-page $id $state $purpose (model-receipts:nullable $reason)
                (if $public "assistant-text" "canonical") $full $retained $offset 2400)))
         ($bad $bad)))))
 (= (model-receipts:archived-result $id)

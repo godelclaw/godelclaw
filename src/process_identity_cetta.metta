@@ -11,12 +11,17 @@
 (: process:birth (-> %Undefined% %Undefined%))
 (= (process:birth $pid)
    (case (fs:read-text-result (format-args "/proc/{}/stat" (cons-atom $pid ())) 0 "raw")
-     ((("ok" $stat)
-       (let $fields (str:split-whitespace (process:last (str:split ")" $stat)))
-         (if (or (< (size-atom $fields) 20)
-                 (or (process:equal (car-atom $fields) "Z") (process:equal (car-atom $fields) "X")))
-           JsonNull (index-atom $fields 19))))
+     ((("ok" $stat) (process:birth-of-stat $stat))
       ($other JsonNull))))
+; A /proc/PID/stat line's start time, after the command name (which may hold
+; spaces and parentheses); JsonNull for a zombie or dead process, whose
+; number may already name another.
+(: process:birth-of-stat (-> %Undefined% %Undefined%))
+(= (process:birth-of-stat $stat)
+   (let $fields (str:split-whitespace (process:last (str:split ")" $stat)))
+     (if (or (< (size-atom $fields) 20)
+             (or (process:equal (car-atom $fields) "Z") (process:equal (car-atom $fields) "X")))
+       JsonNull (index-atom $fields 19))))
 (= (process:owner)
    (let* (($pid (system:pid)) ($birth (process:birth $pid))
           ($stamp (if (== $birth JsonNull) "portable" $birth)))

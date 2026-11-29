@@ -1626,11 +1626,7 @@
 ; a file beside the health file, rewritten whole on each change. The health
 ; file keeps the liveness facts a monitor reads (runtime_health); this client
 ; and channels/telegram.py each merge their own facts into it under its lock.
-(= (tg:health-path)
-   (let $configured (tg:env "METTACLAW_TELEGRAM_HEALTH_PATH" "")
-     (if (not (== $configured "")) $configured
-       (str:join "/" ((tg:env "XDG_STATE_HOME" (str:concat (tg:env "HOME" "") "/.local/state"))
-                      "pettaclaw" (tg:env "METTACLAW_INSTANCE" "default") "telegram-health.json")))))
+(= (tg:health-path) (rtev:health-path))
 (= (tg:client-state-path)
    (let $health (tg:health-path)
      (str:concat (if (str:ends-with $health ".json")

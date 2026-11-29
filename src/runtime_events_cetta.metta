@@ -24,6 +24,14 @@
 !(import! &self (library re))
 !(import! &self ./effect_receipt_values_cetta.metta)
 
+; The Telegram client's health file; its runtime-event spool is beside it.
+(= (rtev:health-path)
+   (let $configured (system:getenv-or-default "METTACLAW_TELEGRAM_HEALTH_PATH" "")
+     (if (not (== $configured "")) $configured
+       (let* (($home (system:getenv-or-default "HOME" ""))
+              ($state (system:getenv-or-default "XDG_STATE_HOME" (str:concat $home "/.local/state")))
+              ($instance (system:getenv-or-default "METTACLAW_INSTANCE" "default")))
+         (str:join "/" ($state "pettaclaw" $instance "telegram-health.json"))))))
 (= (rtev:spool $health-path) (path:join (path:dirname $health-path) "runtime-events"))
 
 ; The names a spool holds, oldest first: whole files only, never a sibling

@@ -309,6 +309,11 @@
      (("METTACLAW_INPUT_LEDGER_SOCKET" "{home}/l.sock") ("METTACLAW_COGNITIVE_HEALTH_PATH" "{home}/health.json")
       ("METTACLAW_ACTIVE_LOOP_MODE" "godelclaw") ("METTACLAW_INSTANCE" "fixture")
       ("METTACLAW_ACTIVITY_CALL_CAPACITY" "2") ("METTACLAW_ACTIVITY_INTERACTIVE_RESERVE" "1")))
+    ("tests/unit/llm_policy_replay.metta" "UNIT_LLM_POLICY_REPLAY_OK"
+     (("METTACLAW_INPUT_LEDGER_SOCKET" "{home}/l.sock")))
+    ("tests/unit/model_call_lifetime.metta" "UNIT_MODEL_CALL_LIFETIME_OK"
+     (("METTACLAW_INPUT_LEDGER_SOCKET" "{home}/l.sock") ("METTACLAW_LLM_POLICY_PATH" "{home}/policy.json")
+      ("METTACLAW_TELEGRAM_HEALTH_PATH" "{home}/telegram/health.json")))
     ("tests/unit/notice_cleanup.metta" "UNIT_NOTICE_CLEANUP_OK"
      (("METTACLAW_INPUT_LEDGER_SOCKET" "{home}/l.sock")))
     ("tests/unit/observed_strategy.metta" "UNIT_OBSERVED_STRATEGY_OK"

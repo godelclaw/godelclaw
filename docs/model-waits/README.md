@@ -75,11 +75,12 @@ Offline checks use loopback peers and fixture credentials. Stream assembly
 (tests/unit/stream_assembly.metta) and the provider call's edges, commentary
 before completion and sharing epochs (scripts/test_provider_native.metta, with
 tests/native_llm_cases.metta and tests/native_commentary_cases.metta) are
-native and run in the native gate. The remaining checks are:
+native and run in the native gate, as are the call lifetime
+(tests/unit/model_call_lifetime.metta) and the call policy
+(tests/unit/llm_policy_replay.metta). The remaining checks are:
 
 ```sh
 python -m unittest discover -s tests -p 'test_handover_ids.py'
-python -m unittest discover -s tests -p 'test_native_lifetime.py'
 CETTA_BIN=/path/to/http-python-cetta python -m unittest discover -s tests -p 'test_native_llm*.py'
 ```
 
