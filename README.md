@@ -1305,7 +1305,7 @@ transport owner. Admission, transport integration, complete readers and migratio
 are still required before this inactive application slice can be selected.
 The native tests exercise stale decisions, concurrent independent changes,
 inert data, actual write/synchronization failures, worker death and readback.
-`tests/check_provider_domain_contract.py` audits the corresponding Lean laws
+`tests/check_provider_domain_contract.metta` audits the corresponding Lean laws
 and replays their focused trace through the actual MeTTa/store boundary. This
 is finite conformance evidence, with interpreter and I/O assumptions explicit.
 
@@ -1323,7 +1323,7 @@ intact bound observation through `pa:execute-scoped`; the API checks its view
 before using the dependencies, and does not itself authenticate a caller.
 Real transport integration, migration and complete
 reporting remain required before selecting this inactive application.
-`tests/check_provider_admission_contract.py` audits the pure deadline laws and
+`tests/check_provider_admission_contract.metta` audits the pure deadline laws and
 compares their decisions and cooldown updates with the native program.
 
 `provider_policy_cetta.metta` is an additive, storage-independent policy reader:
@@ -1352,11 +1352,27 @@ it preserves an unknown external outcome. Unavailable process observations
 never establish death. The trusted process boundary must supply incarnation
 identities, not bare reused PIDs. Late evidence can be recorded without a new
 completion or send. Fault tests exercise failed writes, lost acknowledgements
-and worker death; `tests/check_provider_claims_contract.py` audits scheduling
-and recovery laws and replays their cases through the native definitions.
+and worker death; `tests/check_provider_claims_contract.metta` audits scheduling
+and recovery laws and replays their cases through the native definitions, and
+`tests/check_provider_termination_contract.metta` replays the model's terminal
+resource projections through actual native commits.
 These remain inactive application modules. Real clock/process acquisition,
 one-send transport execution, complete readers and migration are separate
 qualification gates. The pure kernels themselves perform no external effect.
+
+The domain, admission, claim and settlement claims are native units
+(`tests/unit/provider_{domain,admission,claims,settlement}.metta`). The four
+contract checkers take a Lean binary and the matching MeTTapedia model
+(`Mettapedia/Machines/NativeProvider{Domain,Admission,Claims}.lean`; the
+termination checker reads the claims model). Run them from the repository root:
+
+```sh
+cetta --lang petta --profile extended --import-mode ancestor-walk \
+  tests/check_provider_domain_contract.metta --lean LEAN --model MODEL --output RECEIPT
+```
+
+Each pins its programs, model and compiler by SHA-256 before and after the
+replay, and works in a private temporary directory that it removes.
 
 The inactive SQLite-free provider-store modules are migration experiments,
 not a selected runtime backend. `provider_store_cetta.metta` preserves typed

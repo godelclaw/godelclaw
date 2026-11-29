@@ -1,0 +1,27 @@
+; Shared by the provider admission unit and its contract checker: admission
+; and deferral commands through the admission probe
+; (tests/support/provider_admission_probe.metta).
+!(import! &self ./support/provider_admission_probe.metta)
+!(import! &self ./provider_world.metta)
+
+(= (pau:probe) "tests/support/provider_admission_probe.metta")
+(= (pau:admission $call $token $profile $now $maximum $provider $request $origin $process)
+   (ProviderAdmitV2 $call $token (ProviderCallInfoV2 $provider "model" "coding" $origin)
+                    (ProviderAdmissionTermsV2 $profile "godelclaw" $now $maximum $request $process)))
+(= (pau:admit-full $call $token $profile $now $maximum $provider)
+   (pau:admission $call $token $profile $now $maximum $provider (RequestRef "request") (Origin "operator" "session") (ProcessRef "process")))
+(= (pau:admit $call) (pau:admit-full $call "owner" ProviderManagedV2 10 100 "provider"))
+(= (pau:admit-as $call $profile) (pau:admit-full $call "owner" $profile 10 100 "provider"))
+(= (pau:defer $until $provider $source) (ProviderDeferV2 $provider $until $source))
+(= (pau:execute $w $command $receipt)
+   (let* (($n (pkw:next)) ($chosen (if (== $receipt none) (Command $n) $receipt)) ($path (pkw:path $w)))
+     (provider-admission-probe:run (At $path $chosen $command))))
+(= (pau:answer $w $command $receipt)
+   (let $result (pau:execute $w $command $receipt)
+     (if (or (pkw:headed? $result KnowledgeCommittedV1) (pkw:headed? $result KnowledgeReplayedV1))
+       (index-atom $result 1)
+       (pkw:stop (PauAnswerV1 $command) $result))))
+(= (pau:race $w $command $first $extra $receipt)
+   (let $path (pkw:path $w) (provider-admission-probe:run (Race $path $receipt $command $first $extra))))
+(= (pau:first-admission $result) (provider-admission-probe:run (FirstAdmission $result)))
+(= (pau:grant) (GrantKey "owner" "dispatch"))

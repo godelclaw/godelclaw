@@ -1,0 +1,87 @@
+{
+ "source": "frozen pre-retirement SQL oracles: tests/oracles/provider_sqlite at tag python-reference-2026-11-26",
+ "deadlines": [
+  {
+   "profile": "managed",
+   "now": 10,
+   "deadline": null,
+   "decision": "eligible",
+   "retry_after_ns": null
+  },
+  {
+   "profile": "managed",
+   "now": 10,
+   "deadline": 11,
+   "decision": "deferred",
+   "retry_after_ns": 1000000000
+  },
+  {
+   "profile": "managed",
+   "now": 11,
+   "deadline": 11,
+   "decision": "eligible",
+   "retry_after_ns": null
+  },
+  {
+   "profile": "managed",
+   "now": 12,
+   "deadline": 11,
+   "decision": "eligible",
+   "retry_after_ns": null
+  },
+  {
+   "profile": "managed",
+   "now": 1234567890,
+   "deadline": 1234567891,
+   "decision": "deferred",
+   "retry_after_ns": 1000000000
+  },
+  {
+   "profile": "upstream",
+   "now": 10,
+   "deadline": null,
+   "decision": "eligible",
+   "retry_after_ns": null
+  },
+  {
+   "profile": "upstream",
+   "now": 10,
+   "deadline": 11,
+   "decision": "eligible",
+   "retry_after_ns": null
+  },
+  {
+   "profile": "upstream",
+   "now": 11,
+   "deadline": 11,
+   "decision": "eligible",
+   "retry_after_ns": null
+  },
+  {
+   "profile": "upstream",
+   "now": 12,
+   "deadline": 11,
+   "decision": "eligible",
+   "retry_after_ns": null
+  },
+  {
+   "profile": "upstream",
+   "now": 1234567890,
+   "deadline": 1234567891,
+   "decision": "eligible",
+   "retry_after_ns": null
+  }
+ ],
+ "zero_maximum": [
+  {
+   "profile": "managed",
+   "decision": "invalid-maximum",
+   "retry_after_ns": null
+  },
+  {
+   "profile": "upstream",
+   "decision": "invalid-maximum",
+   "retry_after_ns": null
+  }
+ ]
+}

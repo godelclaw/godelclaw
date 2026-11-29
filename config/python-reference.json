@@ -827,23 +827,7 @@
    "sweep": "pass",
    "support_for": 3
   },
-  "tests/check_provider_admission_contract.py": {
-   "fate": "port-tool",
-   "phase": 5,
-   "sweep": "fail"
-  },
-  "tests/check_provider_claims_contract.py": {
-   "fate": "port-tool",
-   "phase": 5,
-   "sweep": "fail",
-   "support_for": 1
-  },
   "tests/check_provider_constraint_contract.py": {
-   "fate": "port-tool",
-   "phase": 5,
-   "sweep": "fail"
-  },
-  "tests/check_provider_domain_contract.py": {
    "fate": "port-tool",
    "phase": 5,
    "sweep": "fail"
@@ -854,11 +838,6 @@
    "sweep": "fail"
   },
   "tests/check_provider_order_contract.py": {
-   "fate": "port-tool",
-   "phase": 5,
-   "sweep": "fail"
-  },
-  "tests/check_provider_termination_contract.py": {
    "fate": "port-tool",
    "phase": 5,
    "sweep": "fail"
@@ -1158,7 +1137,7 @@
   },
   "tests/oracles/provider_sqlite/llm_policy.py": {
    "fate": "delete-with-native-coverage",
-   "phase": 4,
+   "phase": 5,
    "native": [
     "src/llm_policy_cetta.metta"
    ],
@@ -1166,7 +1145,7 @@
   },
   "tests/oracles/provider_sqlite/native_lifetime.py": {
    "fate": "delete-with-native-coverage",
-   "phase": 4,
+   "phase": 5,
    "native": [
     "src/native_lifetime_cetta.metta"
    ]
@@ -1603,49 +1582,7 @@
    ],
    "sweep": "pass"
   },
-  "tests/test_provider_admission_cetta.py": {
-   "fate": "port-test",
-   "phase": 5,
-   "sweep": "pass",
-   "support_for": 4
-  },
-  "tests/test_provider_admission_failures_cetta.py": {
-   "fate": "port-test",
-   "phase": 5,
-   "sweep": "pass",
-   "support_for": 1
-  },
-  "tests/test_provider_admission_reference_cetta.py": {
-   "fate": "port-test",
-   "phase": 5,
-   "sweep": "pass",
-   "support_for": 1
-  },
-  "tests/test_provider_claims_cetta.py": {
-   "fate": "port-test",
-   "phase": 5,
-   "sweep": "pass",
-   "support_for": 2
-  },
   "tests/test_provider_constraint_store_cetta.py": {
-   "fate": "port-test",
-   "phase": 5,
-   "sweep": "pass",
-   "support_for": 1
-  },
-  "tests/test_provider_domain_cetta.py": {
-   "fate": "port-test",
-   "phase": 5,
-   "sweep": "pass",
-   "support_for": 4
-  },
-  "tests/test_provider_domain_failures_cetta.py": {
-   "fate": "port-test",
-   "phase": 5,
-   "sweep": "pass",
-   "support_for": 1
-  },
-  "tests/test_provider_domain_reference_cetta.py": {
    "fate": "port-test",
    "phase": 5,
    "sweep": "pass",
@@ -1678,12 +1615,6 @@
     "src/provider_protocol.py"
    ],
    "sweep": "pass"
-  },
-  "tests/test_provider_settlement_cetta.py": {
-   "fate": "port-test",
-   "phase": 5,
-   "sweep": "pass",
-   "support_for": 2
   },
   "tests/test_public_tree_audit.py": {
    "fate": "port-test",

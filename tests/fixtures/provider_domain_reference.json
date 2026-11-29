@@ -1,0 +1,345 @@
+{
+ "source": "frozen pre-retirement SQL oracles: tests/oracles/provider_sqlite at tag python-reference-2026-11-26",
+ "normalization": [
+  {
+   "raw": "null",
+   "usage": [
+    null,
+    null,
+    null,
+    null
+   ]
+  },
+  {
+   "raw": "[]",
+   "usage": [
+    null,
+    null,
+    null,
+    null
+   ]
+  },
+  {
+   "raw": "{}",
+   "usage": [
+    null,
+    null,
+    null,
+    null
+   ]
+  },
+  {
+   "raw": "true",
+   "usage": [
+    null,
+    null,
+    null,
+    null
+   ]
+  },
+  {
+   "raw": "{\"prompt_tokens\": 0, \"completion_tokens\": 0}",
+   "usage": [
+    0,
+    0,
+    null,
+    null
+   ]
+  },
+  {
+   "raw": "{\"prompt_tokens\": 100, \"completion_tokens\": 7, \"prompt_tokens_details\": {\"cached_tokens\": 80}}",
+   "usage": [
+    100,
+    7,
+    80,
+    null
+   ]
+  },
+  {
+   "raw": "{\"input_tokens\": 10, \"output_tokens\": 7, \"cache_read_input_tokens\": 80, \"cache_creation_input_tokens\": 12}",
+   "usage": [
+    102,
+    7,
+    80,
+    12
+   ]
+  },
+  {
+   "raw": "{\"input_tokens\": 10, \"output_tokens\": 7, \"cache_read_input_tokens\": null}",
+   "usage": [
+    null,
+    7,
+    null,
+    null
+   ]
+  },
+  {
+   "raw": "{\"input_tokens\": 10, \"prompt_tokens_details\": {\"cached_tokens\": 11}}",
+   "usage": [
+    10,
+    null,
+    null,
+    null
+   ]
+  },
+  {
+   "raw": "{\"input_tokens\": 1267650600228229401496703205376, \"output_tokens\": 1208925819614629174706176}",
+   "usage": [
+    1267650600228229401496703205376,
+    1208925819614629174706176,
+    null,
+    null
+   ]
+  },
+  {
+   "raw": "{\"input_tokens\": NaN, \"output_tokens\": 7}",
+   "usage": [
+    null,
+    7,
+    null,
+    null
+   ]
+  },
+  {
+   "raw": "{\"input_tokens\": Infinity, \"output_tokens\": 7}",
+   "usage": [
+    null,
+    7,
+    null,
+    null
+   ]
+  },
+  {
+   "raw": "{\"input_tokens\": -Infinity, \"output_tokens\": 7}",
+   "usage": [
+    null,
+    7,
+    null,
+    null
+   ]
+  },
+  {
+   "raw": "{\"input_tokens\": null, \"output_tokens\": 7}",
+   "usage": [
+    null,
+    7,
+    null,
+    null
+   ]
+  },
+  {
+   "raw": "{\"input_tokens\": true, \"output_tokens\": 7}",
+   "usage": [
+    null,
+    7,
+    null,
+    null
+   ]
+  },
+  {
+   "raw": "{\"input_tokens\": -1, \"output_tokens\": 7}",
+   "usage": [
+    null,
+    7,
+    null,
+    null
+   ]
+  },
+  {
+   "raw": "{\"input_tokens\": 1.5, \"output_tokens\": 7}",
+   "usage": [
+    null,
+    7,
+    null,
+    null
+   ]
+  },
+  {
+   "raw": "{\"input_tokens\": \"10\", \"output_tokens\": 7}",
+   "usage": [
+    null,
+    7,
+    null,
+    null
+   ]
+  },
+  {
+   "raw": "{\"input_tokens\": 10, \"output_tokens\": null}",
+   "usage": [
+    10,
+    null,
+    null,
+    null
+   ]
+  },
+  {
+   "raw": "{\"input_tokens\": 10, \"output_tokens\": true}",
+   "usage": [
+    10,
+    null,
+    null,
+    null
+   ]
+  },
+  {
+   "raw": "{\"input_tokens\": 10, \"output_tokens\": -1}",
+   "usage": [
+    10,
+    null,
+    null,
+    null
+   ]
+  },
+  {
+   "raw": "{\"input_tokens\": 10, \"output_tokens\": 1.5}",
+   "usage": [
+    10,
+    null,
+    null,
+    null
+   ]
+  },
+  {
+   "raw": "{\"input_tokens\": 10, \"output_tokens\": \"10\"}",
+   "usage": [
+    10,
+    null,
+    null,
+    null
+   ]
+  },
+  {
+   "raw": "{\"input_tokens\": 10, \"output_tokens\": 7, \"cache_read_input_tokens\": null}",
+   "usage": [
+    null,
+    7,
+    null,
+    null
+   ]
+  },
+  {
+   "raw": "{\"input_tokens\": 10, \"output_tokens\": 7, \"cache_read_input_tokens\": true}",
+   "usage": [
+    null,
+    7,
+    null,
+    null
+   ]
+  },
+  {
+   "raw": "{\"input_tokens\": 10, \"output_tokens\": 7, \"cache_read_input_tokens\": -1}",
+   "usage": [
+    null,
+    7,
+    null,
+    null
+   ]
+  },
+  {
+   "raw": "{\"input_tokens\": 10, \"output_tokens\": 7, \"cache_read_input_tokens\": 1.5}",
+   "usage": [
+    null,
+    7,
+    null,
+    null
+   ]
+  },
+  {
+   "raw": "{\"input_tokens\": 10, \"output_tokens\": 7, \"cache_read_input_tokens\": \"10\"}",
+   "usage": [
+    null,
+    7,
+    null,
+    null
+   ]
+  },
+  {
+   "raw": "{\"input_tokens\": 10, \"output_tokens\": 7, \"cache_creation_input_tokens\": null}",
+   "usage": [
+    10,
+    7,
+    null,
+    null
+   ]
+  },
+  {
+   "raw": "{\"input_tokens\": 10, \"output_tokens\": 7, \"cache_creation_input_tokens\": true}",
+   "usage": [
+    10,
+    7,
+    null,
+    null
+   ]
+  },
+  {
+   "raw": "{\"input_tokens\": 10, \"output_tokens\": 7, \"cache_creation_input_tokens\": -1}",
+   "usage": [
+    10,
+    7,
+    null,
+    null
+   ]
+  },
+  {
+   "raw": "{\"input_tokens\": 10, \"output_tokens\": 7, \"cache_creation_input_tokens\": 1.5}",
+   "usage": [
+    10,
+    7,
+    null,
+    null
+   ]
+  },
+  {
+   "raw": "{\"input_tokens\": 10, \"output_tokens\": 7, \"cache_creation_input_tokens\": \"10\"}",
+   "usage": [
+    10,
+    7,
+    null,
+    null
+   ]
+  }
+ ],
+ "ordinary": {
+  "raw": "{\"prompt_tokens\": 100, \"completion_tokens\": 7, \"prompt_tokens_details\": {\"cached_tokens\": 80}}",
+  "changed": true,
+  "duplicate_changed": false,
+  "request": "completed",
+  "state": "completed",
+  "answer": "canonical result",
+  "evidence": {
+   "counts": {
+    "cached_tokens": 80,
+    "input_tokens": 100,
+    "output_tokens": 7
+   },
+   "reported_usage": {
+    "completion_tokens": 7,
+    "prompt_tokens": 100,
+    "prompt_tokens_details": {
+     "cached_tokens": 80
+    }
+   },
+   "usage_status": "reported"
+  }
+ },
+ "uncertain": {
+  "raw": "{\"prompt_tokens\": 100, \"completion_tokens\": 7}",
+  "changed": false,
+  "duplicate_changed": false,
+  "request": "unknown",
+  "state": "uncertain",
+  "answer": null,
+  "evidence": {
+   "counts": {
+    "cached_tokens": null,
+    "input_tokens": 100,
+    "output_tokens": 7
+   },
+   "reported_usage": {
+    "completion_tokens": 7,
+    "prompt_tokens": 100
+   },
+   "usage_status": "partial"
+  }
+ }
+}

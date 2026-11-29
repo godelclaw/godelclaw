@@ -1,0 +1,33 @@
+; Shared by the claim and settlement units: a store whose scheduler policy
+; for "pool" holds two claims with one slot kept for interactive work, calls
+; admitted through the admission kernel, and claims and dispatch intents
+; through the claims probe (tests/support/provider_claims_probe.metta).
+!(import! &self ./support/provider_claims_probe.metta)
+!(import! &self ./provider_world.metta)
+
+(= (pcw:probe) "tests/support/provider_claims_probe.metta")
+(= (pcw:policy $w $scope $capacity $reserve)
+   (pkw:put $w ((PkwFactV1 (ProviderSchedulerPolicyKeyV3 $scope) (ProviderSchedulerPolicyV3 $capacity $reserve)))))
+(= (pcw:world $name) (let* (($w (pkw:world $name)) ($_ (pcw:policy $w "pool" 2 1))) $w))
+(= (pcw:activity $name $lane) (if (== $name none) ProviderExclusiveActivityV3 (ProviderNamedActivityV3 $name $lane)))
+(= (pcw:admit $call $owner)
+   (ProviderAdmitV2 $call $owner (ProviderCallInfoV2 "provider" "model" "coding" (Origin "operator" "session"))
+                    (ProviderAdmissionTermsV2 ProviderManagedV2 "godelclaw" 10 100 (RequestRef "request") (ProcessRef "process"))))
+(= (pcw:register $w $call)
+   (let* (($n (pkw:next)) ($path (pkw:path $w)) ($command (pcw:admit $call "owner"))
+          ($result (provider-claims-probe:run (Admit $path (Admission $n) $command))))
+     (if (pkw:committed? $result) $result (pkw:stop register $result))))
+(= (pcw:claim $call $scope $name $lane)
+   (let $activity (pcw:activity $name $lane) (ProviderAcquireV3 $scope $call "owner" "process" $activity)))
+(= (pcw:claim-default $call) (pcw:claim $call "pool" "activity" ProviderInteractiveV3))
+(= (pcw:intent $call $process $transport) (ProviderBeginDispatchV3 $call "owner" $process $transport))
+(= (pcw:execute $w $command $receipt)
+   (let* (($n (pkw:next)) ($chosen (if (== $receipt none) (ClaimCommand $n) $receipt)) ($path (pkw:path $w)))
+     (provider-claims-probe:run (At $path $chosen $command))))
+(= (pcw:answer $w $command $receipt)
+   (let $result (pcw:execute $w $command $receipt)
+     (if (or (pkw:headed? $result KnowledgeCommittedV1) (pkw:headed? $result KnowledgeReplayedV1))
+       (index-atom $result 1)
+       (pkw:stop (PcwAnswerV1 $command) $result))))
+(= (pcw:race $w $first-id $first $second-id $second)
+   (let $path (pkw:path $w) (provider-claims-probe:run (Race $path $first-id $first $second-id $second))))

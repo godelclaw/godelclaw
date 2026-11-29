@@ -1,0 +1,162 @@
+; The Lean model's terminal resource projections, replayed through actual
+; native commits. The claims checker first audits the model, in a process of
+; its own. Each case then builds its captured state in a fresh store, applies
+; one abandonment or transport ending, and compares the projected claim, lease,
+; frontier and index with the model's, keeping all evidence and unrelated
+; resources. This does not prove the transport observation true, implement an
+; executor, or establish C or file-system refinement; usage merging has its
+; own domain and fault checks. --output is required. The claims checker runs
+; on this same engine.
+!(import! &self ./provider_claims_world.metta)
+!(import! &self ./provider_contract.metta)
+
+(= (pcz:programs)
+   ("src/provider_settlement_cetta.metta" "src/provider_claims_cetta.metta" "src/provider_domain_cetta.metta" "src/knowledge_store_cetta.metta"
+    "tests/support/provider_claims_probe.metta" "tests/provider_world.metta" "tests/provider_claims_world.metta"
+    "tests/unit/provider_settlement.metta" "tests/provider_contract.metta"
+    "tests/check_provider_claims_contract.metta" "tests/check_provider_termination_contract.metta"))
+
+; The claims checker's audit, run as a separate process: (PczAuditV1 declarations model-output).
+(= (pcz:claims-audit $root $lean $model)
+   (let* (($work (pct:work))
+          ($receipt (path:join $work "claims.json")) ($kept (path:join $work "model.txt"))
+          ($binary (system:executable))
+          ($path (system:getenv-or-default "PATH" "/usr/bin:/bin")) ($home (system:getenv-or-default "HOME" "/"))
+          ($tmp (system:getenv-or-default "TMPDIR" "/tmp"))
+          ($env (("PATH" $path) ("HOME" $home) ("TMPDIR" $tmp) ("LEAN_NUM_THREADS" "1")))
+          ($argv ($binary "--lang" "petta" "--profile" "extended" "--import-mode" "ancestor-walk" "--quiet"
+                  "tests/check_provider_claims_contract.metta" "--lean" $lean "--model" $model "--output" $receipt "--model-output" $kept))
+          ($ran (proc:run $argv $root $env 300000 16777216)))
+     (case $ran
+       (((proc:exited 0 $out $err)
+         (let* (($audit (json:parse-python (fs:read-text $receipt))) ($output (fs:read-text $kept))
+                ($declarations (pkw:field $audit "declarations")))
+           (PczAuditV1 $declarations $output)))
+        ($failed (pct:fail (PczClaimsCheckerV1 $failed)))))))
+
+(= (pcz:reason 0) ProviderClaimUnsentV3)
+(= (pcz:reason 1) ProviderClaimFailedV3)
+(= (pcz:reason 2) ProviderClaimUnknownV3)
+(= (pcz:reason 3) ProviderClaimCompletedV3)
+(= (pcz:reason-code ProviderClaimUnsentV3) 0)
+(= (pcz:reason-code ProviderClaimFailedV3) 1)
+(= (pcz:reason-code ProviderClaimUnknownV3) 2)
+(= (pcz:reason-code ProviderClaimCompletedV3) 3)
+; A model lease code: 0 the owner's active lease, 1 a successor's, 2 to 4 the
+; owner's completed, failed or unknown lease, 5 none.
+(= (pcz:lease 0) (ProviderLeaseV2 "owner" ProviderLeaseActiveV2))
+(= (pcz:lease 1) (ProviderLeaseV2 "successor" ProviderLeaseActiveV2))
+(= (pcz:lease 2) (ProviderLeaseV2 "owner" ProviderLeaseCompletedV2))
+(= (pcz:lease 3) (ProviderLeaseV2 "owner" ProviderLeaseFailedV2))
+(= (pcz:lease 4) (ProviderLeaseV2 "owner" ProviderLeaseUnknownV2))
+(= (pcz:phase-code ProviderLeaseCompletedV2) 2)
+(= (pcz:phase-code ProviderLeaseFailedV2) 3)
+(= (pcz:phase-code ProviderLeaseUnknownV2) 4)
+(= (pcz:own) (let $activity (pcw:activity "A" ProviderInteractiveV3) (ProviderActiveClaimV3 "call" "owner" "process" $activity)))
+(= (pcz:other) (let $activity (pcw:activity "B" ProviderInteractiveV3) (ProviderActiveClaimV3 "other-call" "owner" "process" $activity)))
+(= (pcz:keys)
+   ((ProviderClaimKeyV3 "call") (ProviderLeaseKeyV2 "call") (ProviderAnswerKeyV2 "call") (ProviderDispatchKeyV3 "call")
+    (ProviderAttemptKeyV2 "call" "owner") (ProviderActiveClaimsKeyV3 "pool") (ProviderActiveClaimKeyV3 "pool" "call")
+    (ProviderActiveClaimKeyV3 "pool" "other-call")))
+(= (pcz:state $stage)
+   (if (== $stage 0) ProviderClaimReservedV3
+     (if (== $stage 1) (ProviderClaimDispatchV3 "transport") (let $reason (pcz:reason (- $stage 2)) (ProviderClaimEndedV3 $reason)))))
+; The captured state a packet describes, as facts.
+(= (pcz:facts $stage $lease $answer $intent $indexed)
+   (let* (($own (pcz:own)) ($other (pcz:other)) ($state (pcz:state $stage))
+          ($activity (pcw:activity "A" ProviderInteractiveV3))
+          ($frontier (if (< $stage 2) (ProviderActiveClaimsV3 ($own $other)) (ProviderActiveClaimsV3 ($other))))
+          ($base ((PkwFactV1 (ProviderCallKeyV2 "call") (ProviderCallInfoV2 "p" "m" "work" (Origin "fixture")))
+                  (PkwFactV1 (ProviderClaimKeyV3 "call") (ProviderClaimV3 "pool" "owner" "process" $activity $state))
+                  (PkwFactV1 (ProviderActiveClaimsKeyV3 "pool") $frontier)
+                  (PkwFactV1 (ProviderActiveClaimKeyV3 "pool" "other-call") $other)))
+          ($index (if (and (< $stage 2) (== $indexed 1)) ((PkwFactV1 (ProviderActiveClaimKeyV3 "pool" "call") $own)) ()))
+          ($leases (if (< $lease 5) (let $value (pcz:lease $lease) ((PkwFactV1 (ProviderLeaseKeyV2 "call") $value))) ()))
+          ($answers (if (== $answer 0) () ((PkwFactV1 (ProviderAnswerKeyV2 "call") (ProviderAnswerV2 "transport" (AnswerRef "existing"))))))
+          ($intents (if (== $intent 0) ()
+                      (let* (($birth (if (== $intent 3) "other-process" "process")) ($sent (if (== $intent 2) "different" "transport")))
+                        ((PkwFactV1 (ProviderDispatchKeyV3 "call") (ProviderDispatchIntentV3 "call" "owner" $birth $sent))
+                         (PkwFactV1 (ProviderAttemptKeyV2 "call" "owner") (ProviderSubmittedAttemptV2 "transport")))))))
+     (list:append (list:append $base $index) (list:append (list:append $leases $answers) $intents))))
+(= (pcz:command $owner $process $operation)
+   (let* (($actor (if (== $owner 1) "owner" "stranger")) ($birth (if (== $process 1) "process" "other-process")))
+     (if (== $operation 0) (ProviderAbandonClaimV3 "call" $actor $birth "model")
+       (let $observation (if (== $operation 1) (ProviderTransportClosedV3 "transport" ProviderFailureKnownV3)
+                           (if (== $operation 2) (ProviderTransportClosedV3 "transport" ProviderFailureUnknownV3)
+                             (if (== $operation 3) (ProviderTransportRunningV3 "transport") (ProviderTransportUnavailableV3 "transport"))))
+         (ProviderEndTransportV3 "call" $actor $birth $observation ProviderNoUsageV3 "model")))))
+; The value held at KEY among observed POINTS, or none.
+(= (pcz:at $points $key)
+   (if (== $points ()) (pct:fail (PczUnobservedV1 $key))
+     (let $point (car-atom $points)
+       (if (== (index-atom $point 1) $key)
+         (case (index-atom $point 2) ((KnowledgeAbsentV1 none) ((KnowledgePresentV1 $held) $held) ($odd (pct:fail (PczPointV1 $key $odd)))))
+         (pcz:at (cdr-atom $points) $key)))))
+(= (pcz:fact-value $facts $key)
+   (if (== $facts ()) none
+     (case (car-atom $facts) (((PkwFactV1 $at $value) (if (== $at $key) $value (pcz:fact-value (cdr-atom $facts) $key)))))))
+(= (pcz:holds-call? $entries)
+   (if (== $entries ()) False (if (== (index-atom (car-atom $entries) 1) "call") True (pcz:holds-call? (cdr-atom $entries)))))
+(= (pcz:claim-code $after)
+   (if (== $after ProviderClaimReservedV3) 0
+     (if (pkw:headed? $after ProviderClaimDispatchV3) 1 (let $reason (index-atom $after 1) (+ 2 (pcz:reason-code $reason))))))
+(= (pcz:lease-code $lease)
+   (if (== $lease none) 5
+     (if (== (index-atom $lease 2) ProviderLeaseActiveV2) (if (== (index-atom $lease 1) "owner") 0 1)
+       (let $phase (index-atom $lease 2) (pcz:phase-code $phase)))))
+; One model case, natively: its projected state "claim,lease,frontier,index".
+(= (pcz:case $number $packet $wanted)
+   (let* (($fields (map-atom (str:split "," $packet) $field (parse $field)))
+          ($_ (if (== (size-atom $fields) 8) True (pct:fail (PczPacketV1 $packet))))
+          ($stage (index-atom $fields 0)) ($lease (index-atom $fields 1)) ($answer (index-atom $fields 2)) ($intent (index-atom $fields 3))
+          ($owner (index-atom $fields 4)) ($process (index-atom $fields 5)) ($operation (index-atom $fields 6)) ($indexed (index-atom $fields 7))
+          ($w (pkw:world (str:concat "case-" (repr $number))))
+          ($facts (pcz:facts $stage $lease $answer $intent $indexed))
+          ($_ (pkw:put $w $facts))
+          ($command (pcz:command $owner $process $operation))
+          ($n (pkw:next)) ($path (pkw:path $w))
+          ($reply (provider-claims-probe:run (Settlement $path (Settle $n) $command)))
+          ($_ (if (or (pkw:headed? $reply KnowledgeCommittedV1) (pkw:headed? $reply ProviderSettlementRefusedV3)) True
+                (pct:fail (PczReplyV1 $packet $reply))))
+          ($keys (pcz:keys))
+          ($read (KnowledgeReadV1 $keys 1048576))
+          ($points (case (pkw:knowledge $w $read) (((KnowledgeObservedV1 $observed $reads) $observed) ($unread (pct:fail (PczReadV1 $unread))))))
+          ($claim (pcz:at $points (ProviderClaimKeyV3 "call")))
+          ($code (pcz:claim-code (index-atom $claim 5)))
+          ($lease-code (pcz:lease-code (pcz:at $points (ProviderLeaseKeyV2 "call"))))
+          ($frontier (index-atom (pcz:at $points (ProviderActiveClaimsKeyV3 "pool")) 1))
+          ($listed (if (pcz:holds-call? $frontier) 1 0))
+          ($indexed-now (if (== (pcz:at $points (ProviderActiveClaimKeyV3 "pool" "call")) none) 0 1))
+          ($c1 (repr $code)) ($c2 (repr $lease-code)) ($c3 (repr $listed)) ($c4 (repr $indexed-now))
+          ($actual (str:join "," ($c1 $c2 $c3 $c4)))
+          ($evidence (map-atom ((ProviderDispatchKeyV3 "call") (ProviderAttemptKeyV2 "call" "owner") (ProviderAnswerKeyV2 "call")) $key
+                               (== (pcz:at $points $key) (pcz:fact-value $facts $key))))
+          ($_ (if (== (unique-atom $evidence) (True)) True (pct:fail (PczLostEvidenceV1 $packet))))
+          ($other (pcz:other))
+          ($_ (if (and (pct:member? $other $frontier) (== (pcz:at $points (ProviderActiveClaimKeyV3 "pool" "other-call")) $other)) True
+                (pct:fail (PczLostUnrelatedResourceV1 $packet)))))
+     (if (== $actual $wanted) $actual (pct:fail (PczStateV1 $packet $actual $wanted $reply)))))
+(= (pcz:cases $number $inputs $expected)
+   (if (== $inputs ()) ()
+     (let* (($first (pcz:case $number (car-atom $inputs) (car-atom $expected)))
+            ($rest (pcz:cases (+ $number 1) (cdr-atom $inputs) (cdr-atom $expected))))
+       (cons-atom $first $rest))))
+
+!(let* (($root (pct:root))
+        ($lean (pct:required "--lean")) ($model (pct:required "--model")) ($output (pct:required "--output"))
+        ($programs (pcz:programs))
+        ($pins (pct:pins $root $programs))
+        ($external (pct:external $lean $model))
+        ((PczAuditV1 $declarations $out) (pcz:claims-audit $root $lean $model))
+        ($inputs (pct:trace $out "NATIVE_TERMINAL_INPUTS "))
+        ($expected (pct:trace $out "NATIVE_TERMINAL_STATES "))
+        ($_ (if (and (== (size-atom $inputs) (size-atom $expected)) (not (== $inputs ()))) True (pct:fail incomplete-terminal-model-trace)))
+        ($stores (pct:stores))
+        ($_ (change-state! &pkw-root $stores))
+        ($results (pcz:cases 0 $inputs $expected))
+        ($_ (pct:unchanged $root $programs $lean $model $pins $external))
+        ($count (size-atom $inputs)))
+   (pct:receipt (JsonObject ((JsonPair "cases" $count) (JsonPair "declarations" $declarations)
+                             (JsonPair "inputs" (JsonArray $inputs)) (JsonPair "projected_states" (JsonArray $results))
+                             (JsonPair "program_sha256" (JsonObject $pins)) (JsonPair "external_sha256" (JsonObject $external))
+                             (JsonPair "scope" "actual native store transitions against the model's terminal resource projections; not a transport-observation, executor, C or file-system proof")))))
