@@ -4,7 +4,7 @@
 !(import! &self ./provider_index_store_cetta.metta)
 
 (= (provider-order:bounds $kind)
-  (if (== (provider-index:positions $kind) ()) (ProviderIndexRefusedV1 unknown-table)
+  (if (== (provider-index:columns $kind) ()) (ProviderIndexRefusedV1 unknown-table)
     (let $prefix (provider-store:prefix $kind)
       (case (store:key-i64 9223372036854775807)
         (((StoreKeyBytes $last)

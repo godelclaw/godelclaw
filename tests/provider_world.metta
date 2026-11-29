@@ -10,7 +10,15 @@
 
 !(bind! &pkw-sequence (new-state 0))
 (= (pkw:next) (let $n (+ (get-state &pkw-sequence) 1) (let $_ (change-state! &pkw-sequence $n) $n)))
-(= (pkw:stop $label $seen) (let $_ (println! (PROVIDER_WORLD_STEP_FAILED $label $seen)) (system:exit 1)))
+; A checker's transient directory, removed before a failed step exits.
+!(bind! &pkw-transient (new-state none))
+(= (pkw:discard)
+   (let $transient (get-state &pkw-transient)
+     (if (== $transient none) True
+       (let* (($path (system:getenv-or-default "PATH" "/usr/bin:/bin")) ($env (("PATH" $path)))
+              ($_ (proc:run ("rm" "-rf" "--" $transient) "/" $env 30000 4096)))
+         (change-state! &pkw-transient none)))))
+(= (pkw:stop $label $seen) (let* (($_ (pkw:discard)) ($_ (println! (PROVIDER_WORLD_STEP_FAILED $label $seen)))) (system:exit 1)))
 (= (pkw:headed? $atom $head)
    (if (== (get-metatype $atom) Expression) (if (== $atom ()) False (== (car-atom $atom) $head)) False))
 (= (pkw:committed? $result) (pkw:headed? $result KnowledgeCommittedV1))
@@ -19,6 +27,10 @@
 
 ;; ------------------------------------------------------------ the store
 
+; The engine for fresh processes: the unit runner's core, else this one.
+(= (pkw:engine) (let $core (system:getenv-or-default "NATIVE_TEST_CORE" "") (if (== $core "") (system:executable) (path:join $core "cetta"))))
+; The repository: the unit runner names it; a checker runs from its root.
+(= (pkw:repository) (let $named (system:getenv-or-default "TEST_REPOSITORY" "") (if (== $named "") (system:getcwd) $named)))
 ; Worlds live under the unit's home, or under a root a checker chose.
 !(bind! &pkw-root (new-state none))
 (= (pkw:home) (let $root (get-state &pkw-root) (if (== $root none) (nt:required-env "HOME") $root)))
@@ -66,7 +78,7 @@
 
 ; A JSON file of the repository, parsed.
 (= (pkw:json-file $relative)
-   (let* (($root (nt:required-env "TEST_REPOSITORY"))
+   (let* (($root (pkw:repository))
           ($text (fs:read-text (path:join $root $relative))))
      (json:parse-python $text)))
 (= (pkw:pair $pairs $key)
@@ -86,12 +98,12 @@
 (= (pkw:child $world $label $probe $expressions $extra)
    (let* (($directory (pkw:directory $world))
           ($program (path:join $directory (str:concat $label ".metta")))
-          ($module (path:join (nt:required-env "TEST_REPOSITORY") $probe))
+          ($module (path:join (pkw:repository) $probe))
           ($forms (map-atom $expressions $expression (str:join "" ("!(let $r " $expression " (println! (PkwOut $r)))\n"))))
           ($body (str:join "" $forms))
           ($text (str:join "" ("!(import! &self " $module ")\n" $body)))
           ($_ (fs:write $program $text))
-          ($engine (path:join (nt:required-env "NATIVE_TEST_CORE") "cetta"))
+          ($engine (pkw:engine))
           ($env (list:append (nt:environment $directory) $extra))
           ($argv ($engine "--lang" "petta" "--profile" "extended" "--import-mode" "ancestor-walk" "--quiet" $program))
           ($ran (proc:run $argv $directory $env 120000 1048576)))
@@ -113,7 +125,7 @@
      (if (not (== $built none)) $built
        (let* (($home (nt:required-env "HOME"))
               ($out (path:join $home "knowledge-fault.so"))
-              ($root (nt:required-env "TEST_REPOSITORY"))
+              ($root (pkw:repository))
               ($source (path:join $root "tests/support/knowledge_store_fault.c"))
               ($env (nt:environment $home))
               ($ran (proc:run ("cc" "-shared" "-fPIC" "-Wall" "-Wextra" "-Werror" "-O2" $source "-ldl" "-o" $out) $root $env 60000 65536)))

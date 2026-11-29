@@ -1,0 +1,605 @@
+{
+ "source": "random.Random(42927) as in the retired comparison with SQLite MAX(ordinal)",
+ "operations": [
+  {
+   "verb": "put",
+   "ordinal": 0,
+   "state": "pending",
+   "maximum": 0
+  },
+  {
+   "verb": "put",
+   "ordinal": 0,
+   "state": "completed",
+   "maximum": 0
+  },
+  {
+   "verb": "put",
+   "ordinal": 9223372036854775807,
+   "state": "unknown",
+   "maximum": 9223372036854775807
+  },
+  {
+   "verb": "remove",
+   "ordinal": 0,
+   "state": "completed",
+   "maximum": 9223372036854775807
+  },
+  {
+   "verb": "put",
+   "ordinal": -1,
+   "state": "completed",
+   "maximum": 9223372036854775807
+  },
+  {
+   "verb": "put",
+   "ordinal": -3,
+   "state": "unknown",
+   "maximum": 9223372036854775807
+  },
+  {
+   "verb": "remove",
+   "ordinal": -1,
+   "state": "completed",
+   "maximum": 9223372036854775807
+  },
+  {
+   "verb": "put",
+   "ordinal": 1,
+   "state": "completed",
+   "maximum": 9223372036854775807
+  },
+  {
+   "verb": "put",
+   "ordinal": 9223372036854775807,
+   "state": "unknown",
+   "maximum": 9223372036854775807
+  },
+  {
+   "verb": "put",
+   "ordinal": -15,
+   "state": "completed",
+   "maximum": 9223372036854775807
+  },
+  {
+   "verb": "put",
+   "ordinal": 9223372036854775807,
+   "state": "pending",
+   "maximum": 9223372036854775807
+  },
+  {
+   "verb": "put",
+   "ordinal": -9223372036854775808,
+   "state": "unknown",
+   "maximum": 9223372036854775807
+  },
+  {
+   "verb": "put",
+   "ordinal": -1,
+   "state": "pending",
+   "maximum": 9223372036854775807
+  },
+  {
+   "verb": "put",
+   "ordinal": -1,
+   "state": "pending",
+   "maximum": 9223372036854775807
+  },
+  {
+   "verb": "put",
+   "ordinal": -15,
+   "state": "completed",
+   "maximum": 9223372036854775807
+  },
+  {
+   "verb": "put",
+   "ordinal": 0,
+   "state": "pending",
+   "maximum": 9223372036854775807
+  },
+  {
+   "verb": "remove",
+   "ordinal": -1,
+   "state": "pending",
+   "maximum": 9223372036854775807
+  },
+  {
+   "verb": "remove",
+   "ordinal": 9223372036854775807,
+   "state": "pending",
+   "maximum": 1
+  },
+  {
+   "verb": "remove",
+   "ordinal": 0,
+   "state": "pending",
+   "maximum": 1
+  },
+  {
+   "verb": "put",
+   "ordinal": -12,
+   "state": "pending",
+   "maximum": 1
+  },
+  {
+   "verb": "put",
+   "ordinal": -1,
+   "state": "unknown",
+   "maximum": 1
+  },
+  {
+   "verb": "put",
+   "ordinal": -1,
+   "state": "pending",
+   "maximum": 1
+  },
+  {
+   "verb": "remove",
+   "ordinal": -9223372036854775808,
+   "state": "unknown",
+   "maximum": 1
+  },
+  {
+   "verb": "put",
+   "ordinal": -17,
+   "state": "unknown",
+   "maximum": 1
+  },
+  {
+   "verb": "remove",
+   "ordinal": -1,
+   "state": "pending",
+   "maximum": 1
+  },
+  {
+   "verb": "put",
+   "ordinal": 1,
+   "state": "pending",
+   "maximum": 1
+  },
+  {
+   "verb": "put",
+   "ordinal": 1,
+   "state": "pending",
+   "maximum": 1
+  },
+  {
+   "verb": "put",
+   "ordinal": -14,
+   "state": "completed",
+   "maximum": 1
+  },
+  {
+   "verb": "put",
+   "ordinal": -17,
+   "state": "unknown",
+   "maximum": 1
+  },
+  {
+   "verb": "put",
+   "ordinal": -9223372036854775808,
+   "state": "unknown",
+   "maximum": 1
+  },
+  {
+   "verb": "put",
+   "ordinal": 9,
+   "state": "unknown",
+   "maximum": 9
+  },
+  {
+   "verb": "put",
+   "ordinal": -20,
+   "state": "completed",
+   "maximum": 9
+  },
+  {
+   "verb": "put",
+   "ordinal": -9223372036854775808,
+   "state": "unknown",
+   "maximum": 9
+  },
+  {
+   "verb": "remove",
+   "ordinal": -9223372036854775808,
+   "state": "unknown",
+   "maximum": 9
+  },
+  {
+   "verb": "put",
+   "ordinal": -17,
+   "state": "pending",
+   "maximum": 9
+  },
+  {
+   "verb": "put",
+   "ordinal": -2,
+   "state": "pending",
+   "maximum": 9
+  },
+  {
+   "verb": "put",
+   "ordinal": 11,
+   "state": "unknown",
+   "maximum": 11
+  },
+  {
+   "verb": "remove",
+   "ordinal": -17,
+   "state": "pending",
+   "maximum": 11
+  },
+  {
+   "verb": "put",
+   "ordinal": 9,
+   "state": "unknown",
+   "maximum": 11
+  },
+  {
+   "verb": "put",
+   "ordinal": 9,
+   "state": "pending",
+   "maximum": 11
+  },
+  {
+   "verb": "put",
+   "ordinal": -1,
+   "state": "pending",
+   "maximum": 11
+  },
+  {
+   "verb": "put",
+   "ordinal": 9,
+   "state": "unknown",
+   "maximum": 11
+  },
+  {
+   "verb": "put",
+   "ordinal": -7,
+   "state": "unknown",
+   "maximum": 11
+  },
+  {
+   "verb": "put",
+   "ordinal": -9223372036854775808,
+   "state": "completed",
+   "maximum": 11
+  },
+  {
+   "verb": "put",
+   "ordinal": 9,
+   "state": "pending",
+   "maximum": 11
+  },
+  {
+   "verb": "remove",
+   "ordinal": 9,
+   "state": "pending",
+   "maximum": 11
+  },
+  {
+   "verb": "put",
+   "ordinal": -17,
+   "state": "completed",
+   "maximum": 11
+  },
+  {
+   "verb": "put",
+   "ordinal": 9223372036854775807,
+   "state": "completed",
+   "maximum": 9223372036854775807
+  },
+  {
+   "verb": "put",
+   "ordinal": 1,
+   "state": "pending",
+   "maximum": 9223372036854775807
+  },
+  {
+   "verb": "remove",
+   "ordinal": 1,
+   "state": "pending",
+   "maximum": 9223372036854775807
+  },
+  {
+   "verb": "put",
+   "ordinal": 9,
+   "state": "pending",
+   "maximum": 9223372036854775807
+  },
+  {
+   "verb": "put",
+   "ordinal": 9,
+   "state": "completed",
+   "maximum": 9223372036854775807
+  },
+  {
+   "verb": "put",
+   "ordinal": 9223372036854775807,
+   "state": "completed",
+   "maximum": 9223372036854775807
+  },
+  {
+   "verb": "put",
+   "ordinal": 1,
+   "state": "pending",
+   "maximum": 9223372036854775807
+  },
+  {
+   "verb": "remove",
+   "ordinal": 1,
+   "state": "pending",
+   "maximum": 9223372036854775807
+  },
+  {
+   "verb": "put",
+   "ordinal": -17,
+   "state": "completed",
+   "maximum": 9223372036854775807
+  },
+  {
+   "verb": "put",
+   "ordinal": 1,
+   "state": "pending",
+   "maximum": 9223372036854775807
+  },
+  {
+   "verb": "put",
+   "ordinal": 9,
+   "state": "completed",
+   "maximum": 9223372036854775807
+  },
+  {
+   "verb": "put",
+   "ordinal": 9223372036854775807,
+   "state": "unknown",
+   "maximum": 9223372036854775807
+  },
+  {
+   "verb": "remove",
+   "ordinal": 9223372036854775807,
+   "state": "unknown",
+   "maximum": 11
+  },
+  {
+   "verb": "put",
+   "ordinal": 9,
+   "state": "unknown",
+   "maximum": 11
+  },
+  {
+   "verb": "put",
+   "ordinal": 1,
+   "state": "completed",
+   "maximum": 11
+  },
+  {
+   "verb": "put",
+   "ordinal": -9223372036854775808,
+   "state": "completed",
+   "maximum": 11
+  },
+  {
+   "verb": "put",
+   "ordinal": 0,
+   "state": "unknown",
+   "maximum": 11
+  },
+  {
+   "verb": "put",
+   "ordinal": 9,
+   "state": "completed",
+   "maximum": 11
+  },
+  {
+   "verb": "put",
+   "ordinal": -1,
+   "state": "completed",
+   "maximum": 11
+  },
+  {
+   "verb": "put",
+   "ordinal": 17,
+   "state": "pending",
+   "maximum": 17
+  },
+  {
+   "verb": "put",
+   "ordinal": -1,
+   "state": "unknown",
+   "maximum": 17
+  },
+  {
+   "verb": "remove",
+   "ordinal": 9,
+   "state": "completed",
+   "maximum": 17
+  },
+  {
+   "verb": "put",
+   "ordinal": 9223372036854775807,
+   "state": "completed",
+   "maximum": 9223372036854775807
+  },
+  {
+   "verb": "put",
+   "ordinal": -1,
+   "state": "unknown",
+   "maximum": 9223372036854775807
+  },
+  {
+   "verb": "put",
+   "ordinal": 0,
+   "state": "completed",
+   "maximum": 9223372036854775807
+  },
+  {
+   "verb": "put",
+   "ordinal": 9,
+   "state": "pending",
+   "maximum": 9223372036854775807
+  },
+  {
+   "verb": "remove",
+   "ordinal": -1,
+   "state": "unknown",
+   "maximum": 9223372036854775807
+  },
+  {
+   "verb": "remove",
+   "ordinal": 9,
+   "state": "pending",
+   "maximum": 9223372036854775807
+  },
+  {
+   "verb": "put",
+   "ordinal": 5,
+   "state": "pending",
+   "maximum": 9223372036854775807
+  },
+  {
+   "verb": "put",
+   "ordinal": -1,
+   "state": "pending",
+   "maximum": 9223372036854775807
+  },
+  {
+   "verb": "remove",
+   "ordinal": 1,
+   "state": "completed",
+   "maximum": 9223372036854775807
+  },
+  {
+   "verb": "put",
+   "ordinal": 1,
+   "state": "unknown",
+   "maximum": 9223372036854775807
+  },
+  {
+   "verb": "put",
+   "ordinal": 9223372036854775807,
+   "state": "pending",
+   "maximum": 9223372036854775807
+  },
+  {
+   "verb": "put",
+   "ordinal": -9223372036854775808,
+   "state": "completed",
+   "maximum": 9223372036854775807
+  },
+  {
+   "verb": "remove",
+   "ordinal": 0,
+   "state": "completed",
+   "maximum": 9223372036854775807
+  },
+  {
+   "verb": "put",
+   "ordinal": -9223372036854775808,
+   "state": "pending",
+   "maximum": 9223372036854775807
+  },
+  {
+   "verb": "remove",
+   "ordinal": -1,
+   "state": "pending",
+   "maximum": 9223372036854775807
+  },
+  {
+   "verb": "put",
+   "ordinal": -9223372036854775808,
+   "state": "pending",
+   "maximum": 9223372036854775807
+  },
+  {
+   "verb": "put",
+   "ordinal": -9223372036854775808,
+   "state": "completed",
+   "maximum": 9223372036854775807
+  },
+  {
+   "verb": "put",
+   "ordinal": 9,
+   "state": "pending",
+   "maximum": 9223372036854775807
+  },
+  {
+   "verb": "put",
+   "ordinal": -9223372036854775808,
+   "state": "completed",
+   "maximum": 9223372036854775807
+  },
+  {
+   "verb": "put",
+   "ordinal": 1,
+   "state": "completed",
+   "maximum": 9223372036854775807
+  },
+  {
+   "verb": "put",
+   "ordinal": -9223372036854775808,
+   "state": "completed",
+   "maximum": 9223372036854775807
+  },
+  {
+   "verb": "put",
+   "ordinal": 0,
+   "state": "completed",
+   "maximum": 9223372036854775807
+  },
+  {
+   "verb": "put",
+   "ordinal": 2,
+   "state": "completed",
+   "maximum": 9223372036854775807
+  },
+  {
+   "verb": "put",
+   "ordinal": -1,
+   "state": "pending",
+   "maximum": 9223372036854775807
+  },
+  {
+   "verb": "put",
+   "ordinal": 1,
+   "state": "unknown",
+   "maximum": 9223372036854775807
+  },
+  {
+   "verb": "remove",
+   "ordinal": 9,
+   "state": "pending",
+   "maximum": 9223372036854775807
+  },
+  {
+   "verb": "put",
+   "ordinal": 0,
+   "state": "completed",
+   "maximum": 9223372036854775807
+  },
+  {
+   "verb": "remove",
+   "ordinal": 0,
+   "state": "completed",
+   "maximum": 9223372036854775807
+  },
+  {
+   "verb": "put",
+   "ordinal": 13,
+   "state": "completed",
+   "maximum": 9223372036854775807
+  },
+  {
+   "verb": "put",
+   "ordinal": 0,
+   "state": "pending",
+   "maximum": 9223372036854775807
+  },
+  {
+   "verb": "remove",
+   "ordinal": 0,
+   "state": "pending",
+   "maximum": 9223372036854775807
+  }
+ ]
+}

@@ -827,26 +827,6 @@
    "sweep": "pass",
    "support_for": 3
   },
-  "tests/check_provider_constraint_contract.py": {
-   "fate": "port-tool",
-   "phase": 5,
-   "sweep": "fail"
-  },
-  "tests/check_provider_index_contract.py": {
-   "fate": "port-tool",
-   "phase": 5,
-   "sweep": "fail"
-  },
-  "tests/check_provider_order_contract.py": {
-   "fate": "port-tool",
-   "phase": 5,
-   "sweep": "fail"
-  },
-  "tests/check_sql_value_contract.py": {
-   "fate": "port-tool",
-   "phase": 5,
-   "sweep": "fail"
-  },
   "tests/console_fixture.py": {
    "fate": "delete-with-native-coverage",
    "phase": 7,
@@ -1093,8 +1073,7 @@
     "src/execution_gateway/cetta_worker.py",
     "src/input_ack.py",
     "src/llm_policy.py",
-    "src/observed_strategy.py",
-    "tests/oracles/provider_sqlite/llm_policy.py"
+    "src/observed_strategy.py"
    ],
    "sweep": "pass",
    "support_for": 21
@@ -1134,21 +1113,6 @@
     "src/task_context.py"
    ],
    "sweep": "pass"
-  },
-  "tests/oracles/provider_sqlite/llm_policy.py": {
-   "fate": "delete-with-native-coverage",
-   "phase": 5,
-   "native": [
-    "src/llm_policy_cetta.metta"
-   ],
-   "used_by": 1
-  },
-  "tests/oracles/provider_sqlite/native_lifetime.py": {
-   "fate": "delete-with-native-coverage",
-   "phase": 5,
-   "native": [
-    "src/native_lifetime_cetta.metta"
-   ]
   },
   "tests/provider_policy_reference.py": {
    "fate": "port-test",
@@ -1191,12 +1155,6 @@
     "src/durable_telegram.py"
    ],
    "sweep": "fail"
-  },
-  "tests/sqlite_provider_reference.py": {
-   "fate": "port-test",
-   "phase": 5,
-   "sweep": "pass",
-   "support_for": 3
   },
   "tests/support/python_entry_census.py": {
    "fate": "dead",
@@ -1505,12 +1463,6 @@
    "sweep": "fail",
    "support_for": 17
   },
-  "tests/test_knowledge_store_cetta.py": {
-   "fate": "port-test",
-   "phase": 5,
-   "sweep": "pass",
-   "support_for": 1
-  },
   "tests/test_lifecycle.py": {
    "fate": "delete-with-native-coverage",
    "phase": 5,
@@ -1582,26 +1534,8 @@
    ],
    "sweep": "pass"
   },
-  "tests/test_provider_constraint_store_cetta.py": {
-   "fate": "port-test",
-   "phase": 5,
-   "sweep": "pass",
-   "support_for": 1
-  },
-  "tests/test_provider_index_store_cetta.py": {
-   "fate": "port-test",
-   "phase": 5,
-   "sweep": "pass",
-   "support_for": 1
-  },
-  "tests/test_provider_order_cetta.py": {
-   "fate": "port-test",
-   "phase": 5,
-   "sweep": "pass",
-   "support_for": 1
-  },
   "tests/test_provider_policy_cetta.py": {
-   "fate": "delete-with-native-coverage",
+   "fate": "port-test",
    "phase": 5,
    "covers": [
     "src/llm_policy.py"

@@ -15,6 +15,7 @@
 !(import! &self (library path))
 !(import! &self (library system))
 !(import! &self (library crypto))
+!(import! &self (library list))
 
 ; A failure removes the checker's work directory before it exits.
 (= (pct:fail $why)
@@ -103,20 +104,29 @@
 ; (PctModelV1 output declarations).
 (= (pct:audit-model $lean $model $namespace $file-name)
    (let* (($source (fs:read-text $model))
-          ($escape (re:find (get-state &pct-escape) $source))
-          ($_ (if (== $escape re:no-match) True (pct:fail model-contains-an-unaudited-proof-escape)))
           ($names (pct:groups (re:find-all (get-state &pct-theorem) $source) $source 1))
-          ($_ (if (== $names ()) (pct:fail no-declarations-to-audit) True))
+          ($_ (if (== $names ()) (pct:fail no-declarations-to-audit) True)))
+     (pct:audit-names $lean $source $namespace $file-name $names ())))
+; The same for exactly the declarations NAMES, compiled with FLAGS (for
+; example "-DwarningAsError=true").
+(= (pct:audit-declarations $lean $model $namespace $file-name $names $flags)
+   (let $source (fs:read-text $model) (pct:audit-names $lean $source $namespace $file-name $names $flags)))
+(= (pct:occurrences $text $part) (- (size-atom (str:split $part $text)) 1))
+(= (pct:audit-names $lean $source $namespace $file-name $names $flags)
+   (let* (($escape (re:find (get-state &pct-escape) $source))
+          ($_ (if (== $escape re:no-match) True (pct:fail model-contains-an-unaudited-proof-escape)))
           ($lines (map-atom $names $name (str:join "" ("#print axioms " $namespace "." $name))))
           ($audits (str:join "\n" $lines))
           ($directory (pct:work))
           ($path (path:join $directory $file-name))
           ($text (str:join "" ($source "\n" $audits "\n")))
           ($_ (fs:write $path $text))
-          ($ran (pct:lean-run $lean ("-j1" $path) $directory)))
+          ($arguments (list:append (cons-atom "-j1" $flags) ($path)))
+          ($ran (pct:lean-run $lean $arguments $directory)))
      (case $ran
        (((proc:exited 0 $out $err)
          (let* (($_ (if (or (pct:contains? $out "warning:") (pct:contains? $out "error:")) (pct:fail (PctLeanV1 $out)) True))
+                ($_ (map-atom $names $name (pct:audited-once $out $namespace $name)))
                 ($axioms (pct:groups (re:find-all (get-state &pct-axioms) $out) $out 1))
                 ($free (pct:groups (re:find-all (get-state &pct-free) $out) $out 0))
                 ($audited (+ (size-atom $axioms) (size-atom $free)))
@@ -124,6 +134,10 @@
                 ($_ (map-atom $axioms $entry (pct:allowed-axioms $entry))))
            (PctModelV1 $out (size-atom $names))))
         ($failed (pct:fail (PctLeanV1 $failed)))))))
+; Each declaration's audit appears exactly once.
+(= (pct:audited-once $out $namespace $name)
+   (let* (($head (str:join "" ("'" $namespace "." $name "' "))) ($count (pct:occurrences $out $head)))
+     (if (== $count 1) True (pct:fail (PctDeclarationAuditV1 $name $count)))))
 ; The one line of OUTPUT beginning with PREFIX.
 (= (pct:line $out $prefix)
    (let $lines (filter-atom (str:split "\n" $out) $line (str:starts-with $line $prefix))
@@ -133,6 +147,9 @@
    (let* (($line (pct:line $out $prefix)) ($size (str:byte-length $line)) ($start (str:byte-length $prefix))
           ($rest (str:byte-slice $line $start $size)))
      (str:split-whitespace $rest)))
+
+; Every line of OUTPUT beginning with PREFIX, in order.
+(= (pct:lines $out $prefix) (filter-atom (str:split "\n" $out) $line (str:starts-with $line $prefix)))
 
 ;; ------------------------------------------------------------ the receipt
 

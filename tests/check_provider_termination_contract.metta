@@ -153,6 +153,7 @@
         ($_ (if (and (== (size-atom $inputs) (size-atom $expected)) (not (== $inputs ()))) True (pct:fail incomplete-terminal-model-trace)))
         ($stores (pct:stores))
         ($_ (change-state! &pkw-root $stores))
+        ($_ (change-state! &pkw-transient (pct:work)))
         ($results (pcz:cases 0 $inputs $expected))
         ($_ (pct:unchanged $root $programs $lean $model $pins $external))
         ($count (size-atom $inputs)))

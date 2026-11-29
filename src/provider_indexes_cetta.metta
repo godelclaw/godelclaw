@@ -3,14 +3,14 @@
 ; both the bucket and every inspected primary row as read dependencies.
 !(import! &self ./provider_store_cetta.metta)
 
-(= (provider-index:positions $kind)
+; The indexed columns of each table; values come from the row structurally.
+(= (provider-index:columns $kind)
   (case $kind
-    ((ProviderRequestV1 (("id" 1) ("status" 5) ("provider" 7) ("mode" 8) ("owner" 10)))
-     (ProviderCooldownV1 (("provider" 1)))
-     (ProviderCallV1 (("id" 1) ("epoch" 3) ("state" 8) ("activity" 16) ("lane" 17)
-                      ("purpose" 18) ("notified" 19)))
-     (ProviderEventV1 (("call_id" 1) ("event" 2)))
-     (ProviderAdmissionRecoveryV1 (("id" 1)))
+    ((ProviderRequestV1 ("id" "status" "provider" "mode" "owner"))
+     (ProviderCooldownV1 ("provider"))
+     (ProviderCallV1 ("id" "epoch" "state" "activity" "lane" "purpose" "notified"))
+     (ProviderEventV1 ("call_id" "event"))
+     (ProviderAdmissionRecoveryV1 ("id"))
      ($other ()))))
 
 ; Bind stored data structurally. Evaluating a projected Boolean as an
@@ -49,12 +49,11 @@
 
 (= (provider-index:known-column? $kind $name)
   (if (== $kind ProviderEventV1)
-    (if (== $name "identity") True (provider-index:position-known? (provider-index:positions $kind) $name))
-    (provider-index:position-known? (provider-index:positions $kind) $name)))
-(= (provider-index:position-known? $positions $name)
-  (if (== $positions ()) False
-    (let ($column $position) (car-atom $positions)
-      (if (== $column $name) True (provider-index:position-known? (cdr-atom $positions) $name)))))
+    (if (== $name "identity") True (provider-index:listed? (provider-index:columns $kind) $name))
+    (provider-index:listed? (provider-index:columns $kind) $name)))
+(= (provider-index:listed? $columns $name)
+  (if (== $columns ()) False
+    (if (== (car-atom $columns) $name) True (provider-index:listed? (cdr-atom $columns) $name))))
 
 (= (provider-index:prefix $kind $name $value)
   (if (provider-index:known-column? $kind $name)

@@ -61,6 +61,7 @@
         ($_ (if (== (size-atom $inputs) (size-atom $expected)) True (pct:fail input-result-count-mismatch)))
         ($stores (pct:stores))
         ($_ (change-state! &pkw-root $stores))
+        ($_ (change-state! &pkw-transient (pct:work)))
         ($decisions (map-atom $inputs $input (pca:decide $input)))
         ($_ (if (== $decisions $expected) True (pct:fail (PcaDecisionsV1 $expected $decisions))))
         ($w (pkw:world "contract"))

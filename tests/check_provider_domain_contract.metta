@@ -10,7 +10,7 @@
 (= (pcd:programs)
    ("src/knowledge_store_cetta.metta" "src/provider_domain_cetta.metta" "src/usage_evidence_cetta.metta"
     "tests/support/knowledge_store_probe.metta" "tests/support/provider_domain_probe.metta" "tests/support/knowledge_store_fault.c"
-    "tests/provider_world.metta" "tests/provider_domain_world.metta" "tests/unit/provider_domain.metta"
+    "tests/provider_world.metta" "tests/provider_domain_world.metta" "tests/unit/knowledge_store.metta" "tests/unit/provider_domain.metta"
     "tests/fixtures/provider_domain_reference.json" "tests/provider_contract.metta" "tests/check_provider_domain_contract.metta"))
 
 (= (pcd:outcome $head)
@@ -112,6 +112,7 @@
         ($expected-states (pct:line $out "NATIVE_PROVIDER_STATES "))
         ($stores (pct:stores))
         ($_ (change-state! &pkw-root $stores))
+        ($_ (change-state! &pkw-transient (pct:work)))
         ((PcdReplayV1 $trace $states) (pcd:replay))
         ($_ (if (== $trace $expected-trace) True (pct:fail (PcdTraceV1 $expected-trace $trace))))
         ($_ (if (== $states $expected-states) True (pct:fail (PcdStatesV1 $expected-states $states))))

@@ -1,0 +1,1188 @@
+{
+ "source": "SQLite on the frozen pre-retirement schema (tests/oracles/provider_sqlite at tag python-reference-2026-11-26)",
+ "sqlite": "3.53.2",
+ "required": {
+  "ProviderRequestV1": [
+   "started",
+   "reserved",
+   "status",
+   "provider",
+   "mode",
+   "owner",
+   "fingerprint"
+  ],
+  "ProviderCooldownV1": [
+   "until"
+  ],
+  "ProviderCallV1": [
+   "epoch",
+   "pid",
+   "created",
+   "updated",
+   "state",
+   "soft_elapsed",
+   "bytes",
+   "quiet_ms",
+   "activity",
+   "lane",
+   "purpose",
+   "notified"
+  ],
+  "ProviderEventV1": [
+   "call_id",
+   "event",
+   "observed",
+   "detail"
+  ],
+  "ProviderAdmissionRecoveryV1": [
+   "recovered_at",
+   "reason",
+   "cutoff"
+  ]
+ },
+ "tests": {
+  "nullable": [
+   {
+    "kind": "apply",
+    "mutations": "((add (ProviderRequestV1 \"id\" 1 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")))",
+    "accepted": true,
+    "rows": "((ProviderRequestV1 \"id\" 1 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\"))"
+   },
+   {
+    "kind": "apply",
+    "mutations": "((add (ProviderRequestV1 \"id\" 2 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")))",
+    "accepted": false
+   },
+   {
+    "kind": "apply",
+    "mutations": "((add (ProviderRequestV1 JsonNull 3 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")) (add (ProviderRequestV1 JsonNull 4 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")))",
+    "accepted": true,
+    "rows": "((ProviderRequestV1 \"id\" 1 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 JsonNull 3 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 JsonNull 4 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\"))"
+   },
+   {
+    "kind": "apply",
+    "mutations": "((add (ProviderRequestV1 \"fresh-started\" 10 JsonNull 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")))",
+    "accepted": false
+   },
+   {
+    "kind": "apply",
+    "mutations": "((add (ProviderRequestV1 \"fresh-reserved\" 10 1.0 JsonNull \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")))",
+    "accepted": false
+   },
+   {
+    "kind": "apply",
+    "mutations": "((add (ProviderRequestV1 \"fresh-status\" 10 1.0 20 JsonNull JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")))",
+    "accepted": false
+   },
+   {
+    "kind": "apply",
+    "mutations": "((add (ProviderRequestV1 \"fresh-provider\" 10 1.0 20 \"pending\" JsonNull JsonNull \"mode\" JsonNull \"owner\" \"fingerprint\")))",
+    "accepted": false
+   },
+   {
+    "kind": "apply",
+    "mutations": "((add (ProviderRequestV1 \"fresh-mode\" 10 1.0 20 \"pending\" JsonNull \"provider\" JsonNull JsonNull \"owner\" \"fingerprint\")))",
+    "accepted": false
+   },
+   {
+    "kind": "apply",
+    "mutations": "((add (ProviderRequestV1 \"fresh-owner\" 10 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull JsonNull \"fingerprint\")))",
+    "accepted": false
+   },
+   {
+    "kind": "apply",
+    "mutations": "((add (ProviderRequestV1 \"fresh-fingerprint\" 10 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" JsonNull)))",
+    "accepted": false
+   },
+   {
+    "kind": "apply",
+    "mutations": "((add (ProviderCooldownV1 \"id\" 1 1.0)))",
+    "accepted": true,
+    "rows": "((ProviderRequestV1 \"id\" 1 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 JsonNull 3 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 JsonNull 4 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderCooldownV1 \"id\" 1 1.0))"
+   },
+   {
+    "kind": "apply",
+    "mutations": "((add (ProviderCooldownV1 \"id\" 2 1.0)))",
+    "accepted": false
+   },
+   {
+    "kind": "apply",
+    "mutations": "((add (ProviderCooldownV1 JsonNull 3 1.0)) (add (ProviderCooldownV1 JsonNull 4 1.0)))",
+    "accepted": true,
+    "rows": "((ProviderRequestV1 \"id\" 1 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 JsonNull 3 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 JsonNull 4 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderCooldownV1 \"id\" 1 1.0) (ProviderCooldownV1 JsonNull 3 1.0) (ProviderCooldownV1 JsonNull 4 1.0))"
+   },
+   {
+    "kind": "apply",
+    "mutations": "((add (ProviderCooldownV1 \"fresh-until\" 10 JsonNull)))",
+    "accepted": false
+   },
+   {
+    "kind": "apply",
+    "mutations": "((add (ProviderCallV1 \"id\" 1 \"epoch\" 17 \"born\" 1.0 2.0 \"claimed\" JsonNull JsonNull 0 0 0 JsonNull JsonNull \"activity\" \"lane\" \"turn\" 0)))",
+    "accepted": true,
+    "rows": "((ProviderRequestV1 \"id\" 1 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 JsonNull 3 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 JsonNull 4 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderCooldownV1 \"id\" 1 1.0) (ProviderCooldownV1 JsonNull 3 1.0) (ProviderCooldownV1 JsonNull 4 1.0) (ProviderCallV1 \"id\" 1 \"epoch\" 17 \"born\" 1.0 2.0 \"claimed\" JsonNull JsonNull 0 0 0 JsonNull JsonNull \"activity\" \"lane\" \"turn\" 0))"
+   },
+   {
+    "kind": "apply",
+    "mutations": "((add (ProviderCallV1 \"id\" 2 \"epoch\" 17 \"born\" 1.0 2.0 \"claimed\" JsonNull JsonNull 0 0 0 JsonNull JsonNull \"activity\" \"lane\" \"turn\" 0)))",
+    "accepted": false
+   },
+   {
+    "kind": "apply",
+    "mutations": "((add (ProviderCallV1 JsonNull 3 \"epoch\" 17 \"born\" 1.0 2.0 \"claimed\" JsonNull JsonNull 0 0 0 JsonNull JsonNull \"activity\" \"lane\" \"turn\" 0)) (add (ProviderCallV1 JsonNull 4 \"epoch\" 17 \"born\" 1.0 2.0 \"claimed\" JsonNull JsonNull 0 0 0 JsonNull JsonNull \"activity\" \"lane\" \"turn\" 0)))",
+    "accepted": true,
+    "rows": "((ProviderRequestV1 \"id\" 1 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 JsonNull 3 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 JsonNull 4 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderCooldownV1 \"id\" 1 1.0) (ProviderCooldownV1 JsonNull 3 1.0) (ProviderCooldownV1 JsonNull 4 1.0) (ProviderCallV1 \"id\" 1 \"epoch\" 17 \"born\" 1.0 2.0 \"claimed\" JsonNull JsonNull 0 0 0 JsonNull JsonNull \"activity\" \"lane\" \"turn\" 0) (ProviderCallV1 JsonNull 3 \"epoch\" 17 \"born\" 1.0 2.0 \"claimed\" JsonNull JsonNull 0 0 0 JsonNull JsonNull \"activity\" \"lane\" \"turn\" 0) (ProviderCallV1 JsonNull 4 \"epoch\" 17 \"born\" 1.0 2.0 \"claimed\" JsonNull JsonNull 0 0 0 JsonNull JsonNull \"activity\" \"lane\" \"turn\" 0))"
+   },
+   {
+    "kind": "apply",
+    "mutations": "((add (ProviderCallV1 \"fresh-epoch\" 10 JsonNull 17 \"born\" 1.0 2.0 \"claimed\" JsonNull JsonNull 0 0 0 JsonNull JsonNull \"activity\" \"lane\" \"turn\" 0)))",
+    "accepted": false
+   },
+   {
+    "kind": "apply",
+    "mutations": "((add (ProviderCallV1 \"fresh-pid\" 10 \"epoch\" JsonNull \"born\" 1.0 2.0 \"claimed\" JsonNull JsonNull 0 0 0 JsonNull JsonNull \"activity\" \"lane\" \"turn\" 0)))",
+    "accepted": false
+   },
+   {
+    "kind": "apply",
+    "mutations": "((add (ProviderCallV1 \"fresh-created\" 10 \"epoch\" 17 \"born\" JsonNull 2.0 \"claimed\" JsonNull JsonNull 0 0 0 JsonNull JsonNull \"activity\" \"lane\" \"turn\" 0)))",
+    "accepted": false
+   },
+   {
+    "kind": "apply",
+    "mutations": "((add (ProviderCallV1 \"fresh-updated\" 10 \"epoch\" 17 \"born\" 1.0 JsonNull \"claimed\" JsonNull JsonNull 0 0 0 JsonNull JsonNull \"activity\" \"lane\" \"turn\" 0)))",
+    "accepted": false
+   },
+   {
+    "kind": "apply",
+    "mutations": "((add (ProviderCallV1 \"fresh-state\" 10 \"epoch\" 17 \"born\" 1.0 2.0 JsonNull JsonNull JsonNull 0 0 0 JsonNull JsonNull \"activity\" \"lane\" \"turn\" 0)))",
+    "accepted": false
+   },
+   {
+    "kind": "apply",
+    "mutations": "((add (ProviderCallV1 \"fresh-soft_elapsed\" 10 \"epoch\" 17 \"born\" 1.0 2.0 \"claimed\" JsonNull JsonNull JsonNull 0 0 JsonNull JsonNull \"activity\" \"lane\" \"turn\" 0)))",
+    "accepted": false
+   },
+   {
+    "kind": "apply",
+    "mutations": "((add (ProviderCallV1 \"fresh-bytes\" 10 \"epoch\" 17 \"born\" 1.0 2.0 \"claimed\" JsonNull JsonNull 0 JsonNull 0 JsonNull JsonNull \"activity\" \"lane\" \"turn\" 0)))",
+    "accepted": false
+   },
+   {
+    "kind": "apply",
+    "mutations": "((add (ProviderCallV1 \"fresh-quiet_ms\" 10 \"epoch\" 17 \"born\" 1.0 2.0 \"claimed\" JsonNull JsonNull 0 0 JsonNull JsonNull JsonNull \"activity\" \"lane\" \"turn\" 0)))",
+    "accepted": false
+   },
+   {
+    "kind": "apply",
+    "mutations": "((add (ProviderCallV1 \"fresh-activity\" 10 \"epoch\" 17 \"born\" 1.0 2.0 \"claimed\" JsonNull JsonNull 0 0 0 JsonNull JsonNull JsonNull \"lane\" \"turn\" 0)))",
+    "accepted": false
+   },
+   {
+    "kind": "apply",
+    "mutations": "((add (ProviderCallV1 \"fresh-lane\" 10 \"epoch\" 17 \"born\" 1.0 2.0 \"claimed\" JsonNull JsonNull 0 0 0 JsonNull JsonNull \"activity\" JsonNull \"turn\" 0)))",
+    "accepted": false
+   },
+   {
+    "kind": "apply",
+    "mutations": "((add (ProviderCallV1 \"fresh-purpose\" 10 \"epoch\" 17 \"born\" 1.0 2.0 \"claimed\" JsonNull JsonNull 0 0 0 JsonNull JsonNull \"activity\" \"lane\" JsonNull 0)))",
+    "accepted": false
+   },
+   {
+    "kind": "apply",
+    "mutations": "((add (ProviderCallV1 \"fresh-notified\" 10 \"epoch\" 17 \"born\" 1.0 2.0 \"claimed\" JsonNull JsonNull 0 0 0 JsonNull JsonNull \"activity\" \"lane\" \"turn\" JsonNull)))",
+    "accepted": false
+   },
+   {
+    "kind": "apply",
+    "mutations": "((add (ProviderEventV1 \"id\" \"event\" 1 1.0 \"{}\")))",
+    "accepted": true,
+    "rows": "((ProviderRequestV1 \"id\" 1 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 JsonNull 3 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 JsonNull 4 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderCooldownV1 \"id\" 1 1.0) (ProviderCooldownV1 JsonNull 3 1.0) (ProviderCooldownV1 JsonNull 4 1.0) (ProviderCallV1 \"id\" 1 \"epoch\" 17 \"born\" 1.0 2.0 \"claimed\" JsonNull JsonNull 0 0 0 JsonNull JsonNull \"activity\" \"lane\" \"turn\" 0) (ProviderCallV1 JsonNull 3 \"epoch\" 17 \"born\" 1.0 2.0 \"claimed\" JsonNull JsonNull 0 0 0 JsonNull JsonNull \"activity\" \"lane\" \"turn\" 0) (ProviderCallV1 JsonNull 4 \"epoch\" 17 \"born\" 1.0 2.0 \"claimed\" JsonNull JsonNull 0 0 0 JsonNull JsonNull \"activity\" \"lane\" \"turn\" 0) (ProviderEventV1 \"id\" \"event\" 1 1.0 \"{}\"))"
+   },
+   {
+    "kind": "apply",
+    "mutations": "((add (ProviderEventV1 \"id\" \"event\" 2 1.0 \"{}\")))",
+    "accepted": false
+   },
+   {
+    "kind": "apply",
+    "mutations": "((add (ProviderEventV1 JsonNull \"event\" 3 1.0 \"{}\")) (add (ProviderEventV1 JsonNull \"event\" 4 1.0 \"{}\")))",
+    "accepted": false
+   },
+   {
+    "kind": "apply",
+    "mutations": "((add (ProviderEventV1 JsonNull \"event\" 10 1.0 \"{}\")))",
+    "accepted": false
+   },
+   {
+    "kind": "apply",
+    "mutations": "((add (ProviderEventV1 \"fresh-event\" JsonNull 10 1.0 \"{}\")))",
+    "accepted": false
+   },
+   {
+    "kind": "apply",
+    "mutations": "((add (ProviderEventV1 \"fresh-observed\" \"event\" 10 JsonNull \"{}\")))",
+    "accepted": false
+   },
+   {
+    "kind": "apply",
+    "mutations": "((add (ProviderEventV1 \"fresh-detail\" \"event\" 10 1.0 JsonNull)))",
+    "accepted": false
+   },
+   {
+    "kind": "apply",
+    "mutations": "((add (ProviderAdmissionRecoveryV1 \"id\" 1 1.0 \"fixture\" 0.0)))",
+    "accepted": true,
+    "rows": "((ProviderRequestV1 \"id\" 1 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 JsonNull 3 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 JsonNull 4 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderCooldownV1 \"id\" 1 1.0) (ProviderCooldownV1 JsonNull 3 1.0) (ProviderCooldownV1 JsonNull 4 1.0) (ProviderCallV1 \"id\" 1 \"epoch\" 17 \"born\" 1.0 2.0 \"claimed\" JsonNull JsonNull 0 0 0 JsonNull JsonNull \"activity\" \"lane\" \"turn\" 0) (ProviderCallV1 JsonNull 3 \"epoch\" 17 \"born\" 1.0 2.0 \"claimed\" JsonNull JsonNull 0 0 0 JsonNull JsonNull \"activity\" \"lane\" \"turn\" 0) (ProviderCallV1 JsonNull 4 \"epoch\" 17 \"born\" 1.0 2.0 \"claimed\" JsonNull JsonNull 0 0 0 JsonNull JsonNull \"activity\" \"lane\" \"turn\" 0) (ProviderEventV1 \"id\" \"event\" 1 1.0 \"{}\") (ProviderAdmissionRecoveryV1 \"id\" 1 1.0 \"fixture\" 0.0))"
+   },
+   {
+    "kind": "apply",
+    "mutations": "((add (ProviderAdmissionRecoveryV1 \"id\" 2 1.0 \"fixture\" 0.0)))",
+    "accepted": false
+   },
+   {
+    "kind": "apply",
+    "mutations": "((add (ProviderAdmissionRecoveryV1 JsonNull 3 1.0 \"fixture\" 0.0)) (add (ProviderAdmissionRecoveryV1 JsonNull 4 1.0 \"fixture\" 0.0)))",
+    "accepted": true,
+    "rows": "((ProviderRequestV1 \"id\" 1 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 JsonNull 3 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 JsonNull 4 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderCooldownV1 \"id\" 1 1.0) (ProviderCooldownV1 JsonNull 3 1.0) (ProviderCooldownV1 JsonNull 4 1.0) (ProviderCallV1 \"id\" 1 \"epoch\" 17 \"born\" 1.0 2.0 \"claimed\" JsonNull JsonNull 0 0 0 JsonNull JsonNull \"activity\" \"lane\" \"turn\" 0) (ProviderCallV1 JsonNull 3 \"epoch\" 17 \"born\" 1.0 2.0 \"claimed\" JsonNull JsonNull 0 0 0 JsonNull JsonNull \"activity\" \"lane\" \"turn\" 0) (ProviderCallV1 JsonNull 4 \"epoch\" 17 \"born\" 1.0 2.0 \"claimed\" JsonNull JsonNull 0 0 0 JsonNull JsonNull \"activity\" \"lane\" \"turn\" 0) (ProviderEventV1 \"id\" \"event\" 1 1.0 \"{}\") (ProviderAdmissionRecoveryV1 \"id\" 1 1.0 \"fixture\" 0.0) (ProviderAdmissionRecoveryV1 JsonNull 3 1.0 \"fixture\" 0.0) (ProviderAdmissionRecoveryV1 JsonNull 4 1.0 \"fixture\" 0.0))"
+   },
+   {
+    "kind": "apply",
+    "mutations": "((add (ProviderAdmissionRecoveryV1 \"fresh-recovered_at\" 10 JsonNull \"fixture\" 0.0)))",
+    "accepted": false
+   },
+   {
+    "kind": "apply",
+    "mutations": "((add (ProviderAdmissionRecoveryV1 \"fresh-reason\" 10 1.0 JsonNull 0.0)))",
+    "accepted": false
+   },
+   {
+    "kind": "apply",
+    "mutations": "((add (ProviderAdmissionRecoveryV1 \"fresh-cutoff\" 10 1.0 \"fixture\" JsonNull)))",
+    "accepted": false
+   }
+  ],
+  "shadow": [
+   {
+    "kind": "apply",
+    "mutations": "((add (ProviderRequestV1 \"a\" 1 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")) (add (ProviderRequestV1 \"b\" 2 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")))",
+    "accepted": true,
+    "rows": "((ProviderRequestV1 \"a\" 1 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 \"b\" 2 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\"))"
+   },
+   {
+    "kind": "apply",
+    "mutations": "((remove (ProviderRequestV1 \"a\" 1 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")) (add (ProviderRequestV1 \"a\" 3 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")))",
+    "accepted": true,
+    "rows": "((ProviderRequestV1 \"b\" 2 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 \"a\" 3 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\"))"
+   },
+   {
+    "kind": "apply",
+    "mutations": "((add (ProviderRequestV1 \"b\" 4 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")) (remove (ProviderRequestV1 \"b\" 2 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")))",
+    "accepted": false
+   },
+   {
+    "kind": "apply",
+    "mutations": "((put (ProviderRequestV1 \"c\" 2 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")) (put (ProviderRequestV1 \"d\" 2 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")) (add (ProviderRequestV1 \"c\" 4 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")))",
+    "accepted": true,
+    "rows": "((ProviderRequestV1 \"d\" 2 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 \"a\" 3 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 \"c\" 4 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\"))"
+   },
+   {
+    "kind": "apply",
+    "mutations": "((put (ProviderRequestV1 \"a\" 2 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")))",
+    "accepted": false
+   }
+  ],
+  "typed-keys": [
+   {
+    "kind": "apply",
+    "mutations": "((add (ProviderRequestV1 \"bytes\" 1 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")))",
+    "accepted": true,
+    "rows": "((ProviderRequestV1 \"bytes\" 1 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\"))"
+   },
+   {
+    "kind": "apply",
+    "mutations": "((add (ProviderRequestV1 (SqlBlobV1 \"bytes\") 2 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")))",
+    "accepted": true,
+    "rows": "((ProviderRequestV1 \"bytes\" 1 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 (SqlBlobV1 \"bytes\") 2 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\"))"
+   },
+   {
+    "kind": "apply",
+    "mutations": "((add (ProviderRequestV1 \"a\\x00b\" 3 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")))",
+    "accepted": true,
+    "rows": "((ProviderRequestV1 \"bytes\" 1 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 (SqlBlobV1 \"bytes\") 2 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 \"a\\x00b\" 3 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\"))"
+   },
+   {
+    "kind": "apply",
+    "mutations": "((add (ProviderRequestV1 \"a\\x00c\" 4 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")))",
+    "accepted": true,
+    "rows": "((ProviderRequestV1 \"bytes\" 1 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 (SqlBlobV1 \"bytes\") 2 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 \"a\\x00b\" 3 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 \"a\\x00c\" 4 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\"))"
+   },
+   {
+    "kind": "apply",
+    "mutations": "((add (ProviderRequestV1 (SqlBlobV1 \"\\x00\\xff\") 5 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")))",
+    "accepted": true,
+    "rows": "((ProviderRequestV1 \"bytes\" 1 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 (SqlBlobV1 \"bytes\") 2 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 \"a\\x00b\" 3 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 \"a\\x00c\" 4 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 (SqlBlobV1 \"\\x00\\xff\") 5 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\"))"
+   },
+   {
+    "kind": "apply",
+    "mutations": "((add (ProviderRequestV1 \"\\xff\" 6 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")))",
+    "accepted": true,
+    "rows": "((ProviderRequestV1 \"bytes\" 1 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 (SqlBlobV1 \"bytes\") 2 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 \"a\\x00b\" 3 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 \"a\\x00c\" 4 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 (SqlBlobV1 \"\\x00\\xff\") 5 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 \"\\xff\" 6 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\"))"
+   },
+   {
+    "kind": "apply",
+    "mutations": "((add (ProviderRequestV1 (SqlBlobV1 \"\\xff\") 7 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")))",
+    "accepted": true,
+    "rows": "((ProviderRequestV1 \"bytes\" 1 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 (SqlBlobV1 \"bytes\") 2 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 \"a\\x00b\" 3 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 \"a\\x00c\" 4 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 (SqlBlobV1 \"\\x00\\xff\") 5 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 \"\\xff\" 6 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 (SqlBlobV1 \"\\xff\") 7 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\"))"
+   },
+   {
+    "kind": "apply",
+    "mutations": "((add (ProviderRequestV1 \"\" 8 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")))",
+    "accepted": true,
+    "rows": "((ProviderRequestV1 \"bytes\" 1 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 (SqlBlobV1 \"bytes\") 2 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 \"a\\x00b\" 3 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 \"a\\x00c\" 4 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 (SqlBlobV1 \"\\x00\\xff\") 5 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 \"\\xff\" 6 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 (SqlBlobV1 \"\\xff\") 7 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 \"\" 8 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\"))"
+   },
+   {
+    "kind": "apply",
+    "mutations": "((add (ProviderRequestV1 \"JsonNull\" 9 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")))",
+    "accepted": true,
+    "rows": "((ProviderRequestV1 \"bytes\" 1 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 (SqlBlobV1 \"bytes\") 2 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 \"a\\x00b\" 3 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 \"a\\x00c\" 4 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 (SqlBlobV1 \"\\x00\\xff\") 5 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 \"\\xff\" 6 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 (SqlBlobV1 \"\\xff\") 7 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 \"\" 8 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 \"JsonNull\" 9 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\"))"
+   },
+   {
+    "kind": "apply",
+    "mutations": "((add (ProviderRequestV1 \"0\" 10 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")))",
+    "accepted": true,
+    "rows": "((ProviderRequestV1 \"bytes\" 1 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 (SqlBlobV1 \"bytes\") 2 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 \"a\\x00b\" 3 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 \"a\\x00c\" 4 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 (SqlBlobV1 \"\\x00\\xff\") 5 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 \"\\xff\" 6 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 (SqlBlobV1 \"\\xff\") 7 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 \"\" 8 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 \"JsonNull\" 9 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 \"0\" 10 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\"))"
+   },
+   {
+    "kind": "apply",
+    "mutations": "((add (ProviderRequestV1 \"1\" 11 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")))",
+    "accepted": true,
+    "rows": "((ProviderRequestV1 \"bytes\" 1 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 (SqlBlobV1 \"bytes\") 2 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 \"a\\x00b\" 3 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 \"a\\x00c\" 4 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 (SqlBlobV1 \"\\x00\\xff\") 5 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 \"\\xff\" 6 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 (SqlBlobV1 \"\\xff\") 7 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 \"\" 8 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 \"JsonNull\" 9 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 \"0\" 10 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 \"1\" 11 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\"))"
+   },
+   {
+    "kind": "apply",
+    "mutations": "((add (ProviderRequestV1 \"\\xc3\\xa9\" 12 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")))",
+    "accepted": true,
+    "rows": "((ProviderRequestV1 \"bytes\" 1 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 (SqlBlobV1 \"bytes\") 2 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 \"a\\x00b\" 3 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 \"a\\x00c\" 4 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 (SqlBlobV1 \"\\x00\\xff\") 5 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 \"\\xff\" 6 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 (SqlBlobV1 \"\\xff\") 7 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 \"\" 8 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 \"JsonNull\" 9 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 \"0\" 10 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 \"1\" 11 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 \"\\xc3\\xa9\" 12 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\"))"
+   },
+   {
+    "kind": "apply",
+    "mutations": "((add (ProviderRequestV1 \"e\\xcc\\x81\" 13 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")))",
+    "accepted": true,
+    "rows": "((ProviderRequestV1 \"bytes\" 1 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 (SqlBlobV1 \"bytes\") 2 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 \"a\\x00b\" 3 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 \"a\\x00c\" 4 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 (SqlBlobV1 \"\\x00\\xff\") 5 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 \"\\xff\" 6 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 (SqlBlobV1 \"\\xff\") 7 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 \"\" 8 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 \"JsonNull\" 9 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 \"0\" 10 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 \"1\" 11 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 \"\\xc3\\xa9\" 12 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 \"e\\xcc\\x81\" 13 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\"))"
+   },
+   {
+    "kind": "apply",
+    "mutations": "((add (ProviderRequestV1 \"\\xf0\\x9f\\x99\\x82\" 14 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")))",
+    "accepted": true,
+    "rows": "((ProviderRequestV1 \"bytes\" 1 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 (SqlBlobV1 \"bytes\") 2 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 \"a\\x00b\" 3 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 \"a\\x00c\" 4 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 (SqlBlobV1 \"\\x00\\xff\") 5 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 \"\\xff\" 6 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 (SqlBlobV1 \"\\xff\") 7 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 \"\" 8 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 \"JsonNull\" 9 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 \"0\" 10 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 \"1\" 11 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 \"\\xc3\\xa9\" 12 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 \"e\\xcc\\x81\" 13 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 \"\\xf0\\x9f\\x99\\x82\" 14 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\"))"
+   },
+   {
+    "kind": "apply",
+    "mutations": "((add (ProviderRequestV1 \"bytes\" 100 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")))",
+    "accepted": false
+   },
+   {
+    "kind": "apply",
+    "mutations": "((add (ProviderRequestV1 (SqlBlobV1 \"bytes\") 101 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")))",
+    "accepted": false
+   },
+   {
+    "kind": "apply",
+    "mutations": "((add (ProviderRequestV1 \"a\\x00b\" 102 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")))",
+    "accepted": false
+   },
+   {
+    "kind": "apply",
+    "mutations": "((add (ProviderRequestV1 \"a\\x00c\" 103 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")))",
+    "accepted": false
+   },
+   {
+    "kind": "apply",
+    "mutations": "((add (ProviderRequestV1 (SqlBlobV1 \"\\x00\\xff\") 104 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")))",
+    "accepted": false
+   },
+   {
+    "kind": "apply",
+    "mutations": "((add (ProviderRequestV1 \"\\xff\" 105 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")))",
+    "accepted": false
+   },
+   {
+    "kind": "apply",
+    "mutations": "((add (ProviderRequestV1 (SqlBlobV1 \"\\xff\") 106 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")))",
+    "accepted": false
+   },
+   {
+    "kind": "apply",
+    "mutations": "((add (ProviderRequestV1 \"\" 107 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")))",
+    "accepted": false
+   },
+   {
+    "kind": "apply",
+    "mutations": "((add (ProviderRequestV1 \"JsonNull\" 108 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")))",
+    "accepted": false
+   },
+   {
+    "kind": "apply",
+    "mutations": "((add (ProviderRequestV1 \"0\" 109 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")))",
+    "accepted": false
+   },
+   {
+    "kind": "apply",
+    "mutations": "((add (ProviderRequestV1 \"1\" 110 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")))",
+    "accepted": false
+   },
+   {
+    "kind": "apply",
+    "mutations": "((add (ProviderRequestV1 \"\\xc3\\xa9\" 111 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")))",
+    "accepted": false
+   },
+   {
+    "kind": "apply",
+    "mutations": "((add (ProviderRequestV1 \"e\\xcc\\x81\" 112 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")))",
+    "accepted": false
+   },
+   {
+    "kind": "apply",
+    "mutations": "((add (ProviderRequestV1 \"\\xf0\\x9f\\x99\\x82\" 113 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")))",
+    "accepted": false
+   }
+  ],
+  "empty-page": [
+   {
+    "kind": "apply",
+    "mutations": "((add (ProviderRequestV1 \"other\" 1 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")) (add (ProviderRequestV1 \"wanted\" 2 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")))",
+    "accepted": true,
+    "rows": "((ProviderRequestV1 \"other\" 1 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 \"wanted\" 2 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\"))"
+   },
+   {
+    "kind": "reference",
+    "mutations": "((add (ProviderRequestV1 \"wanted\" 3 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")))",
+    "accepted": false
+   }
+  ],
+  "candidate-body": [
+   {
+    "kind": "apply",
+    "mutations": "((add (ProviderRequestV1 \"other\" 1 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")))",
+    "accepted": true,
+    "rows": "((ProviderRequestV1 \"other\" 1 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\"))"
+   },
+   {
+    "kind": "reference",
+    "mutations": "((put (ProviderRequestV1 \"wanted\" 1 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")))",
+    "accepted": true,
+    "rows": "((ProviderRequestV1 \"wanted\" 1 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\"))"
+   },
+   {
+    "kind": "apply",
+    "mutations": "((put (ProviderRequestV1 \"other\" 1 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")))",
+    "accepted": true,
+    "rows": "((ProviderRequestV1 \"other\" 1 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\"))"
+   },
+   {
+    "kind": "reference",
+    "mutations": "((put (ProviderRequestV1 \"wanted\" 1 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")))",
+    "accepted": true,
+    "rows": "((ProviderRequestV1 \"wanted\" 1 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\"))"
+   },
+   {
+    "kind": "reference",
+    "mutations": "((add (ProviderRequestV1 \"wanted\" 2 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")))",
+    "accepted": false
+   }
+  ],
+  "same-snapshot": [
+   {
+    "kind": "reference",
+    "mutations": "((add (ProviderRequestV1 \"a\" 1 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")) (add (ProviderRequestV1 \"b\" 2 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")))",
+    "accepted": true,
+    "rows": "((ProviderRequestV1 \"a\" 1 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 \"b\" 2 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\"))"
+   },
+   {
+    "kind": "reference",
+    "mutations": "((add (ProviderRequestV1 \"c\" 3 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")))",
+    "accepted": true,
+    "rows": "((ProviderRequestV1 \"a\" 1 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 \"b\" 2 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 \"c\" 3 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\"))"
+   }
+  ],
+  "generated": [
+   {
+    "kind": "apply",
+    "mutations": "((put (ProviderRequestV1 \"c\" 15 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")) (add (ProviderRequestV1 \"b\" 12 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")))",
+    "accepted": true,
+    "rows": "((ProviderRequestV1 \"b\" 12 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 \"c\" 15 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\"))",
+    "page": 1
+   },
+   {
+    "kind": "apply",
+    "mutations": "((put (ProviderRequestV1 \"a\" 4 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")) (add (ProviderRequestV1 \"d\" -1 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")) (put (ProviderRequestV1 \"d\" -2 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")) (add (ProviderRequestV1 \"a\" 8 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")))",
+    "accepted": false,
+    "page": 1
+   },
+   {
+    "kind": "apply",
+    "mutations": "((put (ProviderRequestV1 \"c\" 14 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")) (put (ProviderRequestV1 JsonNull 0 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")) (add (ProviderRequestV1 JsonNull 3 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")))",
+    "accepted": false,
+    "page": 1
+   },
+   {
+    "kind": "apply",
+    "mutations": "((put (ProviderRequestV1 JsonNull 1 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")) (remove (ProviderRequestV1 JsonNull 1 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")) (put (ProviderRequestV1 \"c\" 10 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")) (remove (ProviderRequestV1 \"c\" 15 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")))",
+    "accepted": false,
+    "page": 1
+   },
+   {
+    "kind": "apply",
+    "mutations": "((add (ProviderRequestV1 JsonNull 15 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")) (put (ProviderRequestV1 \"c\" 5 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")) (add (ProviderRequestV1 JsonNull 17 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")) (add (ProviderRequestV1 \"a\" 0 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")))",
+    "accepted": false,
+    "page": 1
+   },
+   {
+    "kind": "apply",
+    "mutations": "((put (ProviderRequestV1 JsonNull 3 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")))",
+    "accepted": true,
+    "rows": "((ProviderRequestV1 JsonNull 3 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 \"b\" 12 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 \"c\" 15 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\"))",
+    "page": 1
+   },
+   {
+    "kind": "apply",
+    "mutations": "((put (ProviderRequestV1 \"d\" 8 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")) (add (ProviderRequestV1 \"c\" 11 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")) (add (ProviderRequestV1 \"d\" 16 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")) (add (ProviderRequestV1 \"a\" 7 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")))",
+    "accepted": false,
+    "page": 1
+   },
+   {
+    "kind": "apply",
+    "mutations": "((put (ProviderRequestV1 \"c\" 6 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")) (put (ProviderRequestV1 \"c\" 2 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")) (put (ProviderRequestV1 \"a\" 11 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")) (add (ProviderRequestV1 \"c\" 15 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")))",
+    "accepted": false,
+    "page": 1
+   },
+   {
+    "kind": "apply",
+    "mutations": "((add (ProviderRequestV1 JsonNull 13 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")) (remove (ProviderRequestV1 JsonNull 3 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")))",
+    "accepted": true,
+    "rows": "((ProviderRequestV1 \"b\" 12 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 JsonNull 13 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 \"c\" 15 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\"))",
+    "page": 1
+   },
+   {
+    "kind": "apply",
+    "mutations": "((put (ProviderRequestV1 \"c\" 17 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")) (put (ProviderRequestV1 \"a\" -3 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")) (add (ProviderRequestV1 \"a\" 3 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")))",
+    "accepted": false,
+    "page": 1
+   },
+   {
+    "kind": "apply",
+    "mutations": "((put (ProviderRequestV1 \"d\" 12 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")) (add (ProviderRequestV1 \"c\" 3 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")))",
+    "accepted": false,
+    "page": 1
+   },
+   {
+    "kind": "apply",
+    "mutations": "((remove (ProviderRequestV1 JsonNull 13 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")) (add (ProviderRequestV1 JsonNull 10 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")) (add (ProviderRequestV1 \"b\" 7 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")))",
+    "accepted": false,
+    "page": 1
+   },
+   {
+    "kind": "apply",
+    "mutations": "((put (ProviderRequestV1 \"d\" 7 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")) (add (ProviderRequestV1 JsonNull 14 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")) (add (ProviderRequestV1 \"b\" 6 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")))",
+    "accepted": false,
+    "page": 1
+   },
+   {
+    "kind": "apply",
+    "mutations": "((put (ProviderRequestV1 \"c\" 5 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")) (add (ProviderRequestV1 \"a\" 14 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")) (add (ProviderRequestV1 \"c\" 12 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")))",
+    "accepted": false,
+    "page": 1
+   },
+   {
+    "kind": "apply",
+    "mutations": "((put (ProviderRequestV1 \"a\" 17 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")))",
+    "accepted": true,
+    "rows": "((ProviderRequestV1 \"b\" 12 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 JsonNull 13 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 \"c\" 15 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 \"a\" 17 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\"))",
+    "page": 1
+   },
+   {
+    "kind": "apply",
+    "mutations": "((put (ProviderRequestV1 \"d\" 10 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")))",
+    "accepted": true,
+    "rows": "((ProviderRequestV1 \"d\" 10 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 \"b\" 12 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 JsonNull 13 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 \"c\" 15 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 \"a\" 17 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\"))",
+    "page": 1
+   },
+   {
+    "kind": "apply",
+    "mutations": "((add (ProviderRequestV1 JsonNull -2 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")) (put (ProviderRequestV1 \"d\" 3 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")) (put (ProviderRequestV1 \"b\" 6 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")) (put (ProviderRequestV1 \"b\" 9 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")))",
+    "accepted": false,
+    "page": 1
+   },
+   {
+    "kind": "apply",
+    "mutations": "((add (ProviderRequestV1 \"c\" 0 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")) (add (ProviderRequestV1 \"b\" 1 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")) (remove (ProviderRequestV1 \"a\" 17 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")) (put (ProviderRequestV1 \"a\" -3 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")))",
+    "accepted": false,
+    "page": 1
+   },
+   {
+    "kind": "apply",
+    "mutations": "((put (ProviderRequestV1 \"d\" 14 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")))",
+    "accepted": false,
+    "page": 1
+   },
+   {
+    "kind": "apply",
+    "mutations": "((add (ProviderRequestV1 \"d\" 13 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")) (add (ProviderRequestV1 \"c\" 8 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")) (add (ProviderRequestV1 \"c\" -1 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")))",
+    "accepted": false,
+    "page": 1
+   },
+   {
+    "kind": "apply",
+    "mutations": "((put (ProviderRequestV1 \"d\" 8 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")) (put (ProviderRequestV1 \"b\" 6 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")) (remove (ProviderRequestV1 \"d\" 8 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")))",
+    "accepted": false,
+    "page": 1
+   },
+   {
+    "kind": "apply",
+    "mutations": "((add (ProviderRequestV1 \"c\" 4 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")) (put (ProviderRequestV1 \"b\" 0 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")))",
+    "accepted": false,
+    "page": 1
+   },
+   {
+    "kind": "apply",
+    "mutations": "((put (ProviderRequestV1 JsonNull 9 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")))",
+    "accepted": true,
+    "rows": "((ProviderRequestV1 JsonNull 9 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 \"d\" 10 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 \"b\" 12 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 JsonNull 13 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 \"c\" 15 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 \"a\" 17 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\"))",
+    "page": 1
+   },
+   {
+    "kind": "apply",
+    "mutations": "((add (ProviderRequestV1 \"c\" 16 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")) (add (ProviderRequestV1 \"b\" 7 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")))",
+    "accepted": false,
+    "page": 1
+   },
+   {
+    "kind": "apply",
+    "mutations": "((remove (ProviderRequestV1 \"c\" 15 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")) (put (ProviderRequestV1 \"b\" 11 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")) (add (ProviderRequestV1 \"b\" -1 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")))",
+    "accepted": false,
+    "page": 1
+   },
+   {
+    "kind": "apply",
+    "mutations": "((put (ProviderRequestV1 \"b\" 11 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")))",
+    "accepted": false,
+    "page": 1
+   },
+   {
+    "kind": "apply",
+    "mutations": "((remove (ProviderRequestV1 JsonNull 9 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")))",
+    "accepted": true,
+    "rows": "((ProviderRequestV1 \"d\" 10 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 \"b\" 12 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 JsonNull 13 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 \"c\" 15 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 \"a\" 17 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\"))",
+    "page": 1
+   },
+   {
+    "kind": "apply",
+    "mutations": "((put (ProviderRequestV1 \"d\" 0 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")) (add (ProviderRequestV1 \"c\" 6 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")) (add (ProviderRequestV1 \"d\" -3 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")) (add (ProviderRequestV1 JsonNull -2 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")))",
+    "accepted": false,
+    "page": 1
+   },
+   {
+    "kind": "apply",
+    "mutations": "((add (ProviderRequestV1 \"b\" -1 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")) (add (ProviderRequestV1 \"d\" 17 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")))",
+    "accepted": false,
+    "page": 1
+   },
+   {
+    "kind": "apply",
+    "mutations": "((add (ProviderRequestV1 \"a\" -2 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")))",
+    "accepted": false,
+    "page": 1
+   },
+   {
+    "kind": "apply",
+    "mutations": "((put (ProviderRequestV1 \"b\" 7 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")))",
+    "accepted": false,
+    "page": 1
+   },
+   {
+    "kind": "apply",
+    "mutations": "((add (ProviderRequestV1 \"b\" 7 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")))",
+    "accepted": false,
+    "page": 1
+   },
+   {
+    "kind": "apply",
+    "mutations": "((add (ProviderRequestV1 \"a\" 8 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")) (remove (ProviderRequestV1 \"a\" 17 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")) (put (ProviderRequestV1 \"c\" -2 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")) (put (ProviderRequestV1 \"a\" 6 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")))",
+    "accepted": false,
+    "page": 1
+   },
+   {
+    "kind": "apply",
+    "mutations": "((put (ProviderRequestV1 \"d\" 9 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")) (add (ProviderRequestV1 \"a\" 0 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")) (put (ProviderRequestV1 JsonNull 14 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")) (add (ProviderRequestV1 \"c\" 10 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")))",
+    "accepted": false,
+    "page": 1
+   },
+   {
+    "kind": "apply",
+    "mutations": "((put (ProviderRequestV1 \"c\" 5 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")) (put (ProviderRequestV1 JsonNull 1 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")) (add (ProviderRequestV1 \"b\" 9 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")))",
+    "accepted": false,
+    "page": 1
+   },
+   {
+    "kind": "apply",
+    "mutations": "((add (ProviderRequestV1 \"b\" 5 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")) (put (ProviderRequestV1 \"c\" 0 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")))",
+    "accepted": false,
+    "page": 1
+   },
+   {
+    "kind": "apply",
+    "mutations": "((remove (ProviderRequestV1 \"a\" 17 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")))",
+    "accepted": true,
+    "rows": "((ProviderRequestV1 \"d\" 10 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 \"b\" 12 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 JsonNull 13 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 \"c\" 15 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\"))",
+    "page": 1
+   },
+   {
+    "kind": "apply",
+    "mutations": "((put (ProviderRequestV1 \"a\" -3 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")) (put (ProviderRequestV1 \"c\" 9 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")) (remove (ProviderRequestV1 \"a\" -3 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")))",
+    "accepted": false,
+    "page": 1
+   },
+   {
+    "kind": "apply",
+    "mutations": "((add (ProviderRequestV1 JsonNull 14 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")))",
+    "accepted": true,
+    "rows": "((ProviderRequestV1 \"d\" 10 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 \"b\" 12 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 JsonNull 13 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 JsonNull 14 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 \"c\" 15 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\"))",
+    "page": 1
+   },
+   {
+    "kind": "apply",
+    "mutations": "((add (ProviderRequestV1 \"c\" -1 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")) (put (ProviderRequestV1 \"c\" 5 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")) (put (ProviderRequestV1 \"a\" 5 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")) (put (ProviderRequestV1 \"b\" 8 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")))",
+    "accepted": false,
+    "page": 1
+   },
+   {
+    "kind": "apply",
+    "mutations": "((add (ProviderRequestV1 \"c\" 8 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")) (put (ProviderRequestV1 \"b\" 6 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")))",
+    "accepted": false,
+    "page": 1
+   },
+   {
+    "kind": "apply",
+    "mutations": "((put (ProviderRequestV1 \"d\" -3 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")) (put (ProviderRequestV1 \"d\" 12 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")))",
+    "accepted": false,
+    "page": 1
+   },
+   {
+    "kind": "apply",
+    "mutations": "((add (ProviderRequestV1 \"b\" 11 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")) (add (ProviderRequestV1 \"b\" -1 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")))",
+    "accepted": false,
+    "page": 1
+   },
+   {
+    "kind": "apply",
+    "mutations": "((put (ProviderRequestV1 \"c\" 14 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")))",
+    "accepted": false,
+    "page": 1
+   },
+   {
+    "kind": "apply",
+    "mutations": "((add (ProviderRequestV1 \"d\" 2 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")) (put (ProviderRequestV1 \"b\" 8 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")) (put (ProviderRequestV1 \"d\" 15 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")) (add (ProviderRequestV1 \"a\" 15 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")))",
+    "accepted": false,
+    "page": 1
+   },
+   {
+    "kind": "apply",
+    "mutations": "((add (ProviderRequestV1 JsonNull -2 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")) (put (ProviderRequestV1 JsonNull 0 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")) (remove (ProviderRequestV1 JsonNull -2 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")))",
+    "accepted": true,
+    "rows": "((ProviderRequestV1 JsonNull 0 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 \"d\" 10 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 \"b\" 12 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 JsonNull 13 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 JsonNull 14 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 \"c\" 15 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\"))",
+    "page": 1
+   },
+   {
+    "kind": "apply",
+    "mutations": "((add (ProviderRequestV1 \"a\" 16 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")) (put (ProviderRequestV1 JsonNull 16 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")) (add (ProviderRequestV1 \"a\" 12 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")))",
+    "accepted": false,
+    "page": 1
+   },
+   {
+    "kind": "apply",
+    "mutations": "((add (ProviderRequestV1 JsonNull -1 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")) (add (ProviderRequestV1 \"a\" 14 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")))",
+    "accepted": false,
+    "page": 1
+   },
+   {
+    "kind": "apply",
+    "mutations": "((put (ProviderRequestV1 \"d\" 6 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")) (put (ProviderRequestV1 JsonNull -1 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")) (add (ProviderRequestV1 \"d\" 7 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")))",
+    "accepted": false,
+    "page": 1
+   },
+   {
+    "kind": "apply",
+    "mutations": "((add (ProviderRequestV1 \"d\" 6 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")) (put (ProviderRequestV1 \"d\" 5 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")) (remove (ProviderRequestV1 JsonNull 0 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")))",
+    "accepted": false,
+    "page": 1
+   },
+   {
+    "kind": "apply",
+    "mutations": "((add (ProviderRequestV1 \"b\" 8 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")) (put (ProviderRequestV1 \"c\" 5 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")) (put (ProviderRequestV1 \"a\" 11 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")) (remove (ProviderRequestV1 \"d\" 10 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")))",
+    "accepted": false,
+    "page": 1
+   },
+   {
+    "kind": "apply",
+    "mutations": "((put (ProviderRequestV1 \"a\" 8 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")) (put (ProviderRequestV1 \"c\" 10 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")) (put (ProviderRequestV1 \"a\" 9 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")))",
+    "accepted": false,
+    "page": 1
+   },
+   {
+    "kind": "apply",
+    "mutations": "((put (ProviderRequestV1 JsonNull -1 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")))",
+    "accepted": true,
+    "rows": "((ProviderRequestV1 JsonNull -1 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 JsonNull 0 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 \"d\" 10 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 \"b\" 12 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 JsonNull 13 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 JsonNull 14 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 \"c\" 15 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\"))",
+    "page": 1
+   },
+   {
+    "kind": "apply",
+    "mutations": "((add (ProviderRequestV1 \"b\" 9 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")) (add (ProviderRequestV1 \"d\" 14 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")) (remove (ProviderRequestV1 JsonNull -1 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")))",
+    "accepted": false,
+    "page": 1
+   },
+   {
+    "kind": "apply",
+    "mutations": "((remove (ProviderRequestV1 JsonNull 0 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")) (add (ProviderRequestV1 \"a\" -1 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")) (put (ProviderRequestV1 \"b\" 0 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")))",
+    "accepted": false,
+    "page": 1
+   },
+   {
+    "kind": "apply",
+    "mutations": "((remove (ProviderRequestV1 JsonNull 13 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")) (put (ProviderRequestV1 JsonNull 11 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")) (put (ProviderRequestV1 JsonNull 12 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")))",
+    "accepted": true,
+    "rows": "((ProviderRequestV1 JsonNull -1 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 JsonNull 0 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 \"d\" 10 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 JsonNull 11 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 JsonNull 12 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 JsonNull 14 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 \"c\" 15 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\"))",
+    "page": 1
+   },
+   {
+    "kind": "apply",
+    "mutations": "((add (ProviderRequestV1 \"b\" 3 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")) (put (ProviderRequestV1 \"d\" 2 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")))",
+    "accepted": false,
+    "page": 1
+   },
+   {
+    "kind": "apply",
+    "mutations": "((put (ProviderRequestV1 \"b\" -1 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")) (put (ProviderRequestV1 JsonNull -2 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")) (add (ProviderRequestV1 \"d\" 14 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")) (put (ProviderRequestV1 \"a\" 1 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")))",
+    "accepted": false,
+    "page": 1
+   },
+   {
+    "kind": "apply",
+    "mutations": "((add (ProviderRequestV1 JsonNull 1 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")))",
+    "accepted": true,
+    "rows": "((ProviderRequestV1 JsonNull -1 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 JsonNull 0 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 JsonNull 1 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 \"d\" 10 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 JsonNull 11 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 JsonNull 12 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 JsonNull 14 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 \"c\" 15 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\"))",
+    "page": 1
+   },
+   {
+    "kind": "apply",
+    "mutations": "((remove (ProviderRequestV1 JsonNull 14 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")) (add (ProviderRequestV1 \"b\" -2 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")) (put (ProviderRequestV1 JsonNull 17 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")))",
+    "accepted": true,
+    "rows": "((ProviderRequestV1 \"b\" -2 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 JsonNull -1 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 JsonNull 0 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 JsonNull 1 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 \"d\" 10 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 JsonNull 11 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 JsonNull 12 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 \"c\" 15 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 JsonNull 17 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\"))",
+    "page": 1
+   },
+   {
+    "kind": "apply",
+    "mutations": "((remove (ProviderRequestV1 \"b\" -2 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")) (add (ProviderRequestV1 \"d\" -3 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")) (add (ProviderRequestV1 \"a\" 16 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")) (add (ProviderRequestV1 JsonNull 6 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")))",
+    "accepted": false,
+    "page": 1
+   },
+   {
+    "kind": "apply",
+    "mutations": "((put (ProviderRequestV1 JsonNull 5 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")) (put (ProviderRequestV1 \"d\" -2 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")) (add (ProviderRequestV1 \"c\" 16 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")) (put (ProviderRequestV1 \"c\" 14 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")))",
+    "accepted": false,
+    "page": 1
+   },
+   {
+    "kind": "apply",
+    "mutations": "((put (ProviderRequestV1 \"b\" 11 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")) (put (ProviderRequestV1 \"a\" 4 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")) (put (ProviderRequestV1 JsonNull 9 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")))",
+    "accepted": false,
+    "page": 1
+   },
+   {
+    "kind": "apply",
+    "mutations": "((add (ProviderRequestV1 \"d\" 4 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")) (remove (ProviderRequestV1 JsonNull -1 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")) (remove (ProviderRequestV1 \"d\" 10 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")))",
+    "accepted": false,
+    "page": 1
+   },
+   {
+    "kind": "apply",
+    "mutations": "((add (ProviderRequestV1 \"b\" 13 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")))",
+    "accepted": false,
+    "page": 1
+   },
+   {
+    "kind": "apply",
+    "mutations": "((add (ProviderRequestV1 \"b\" 14 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")) (add (ProviderRequestV1 \"b\" 6 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")) (add (ProviderRequestV1 \"b\" 2 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")) (put (ProviderRequestV1 \"d\" 14 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")))",
+    "accepted": false,
+    "page": 1
+   },
+   {
+    "kind": "apply",
+    "mutations": "((add (ProviderRequestV1 \"a\" 16 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")))",
+    "accepted": true,
+    "rows": "((ProviderRequestV1 \"b\" -2 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 JsonNull -1 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 JsonNull 0 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 JsonNull 1 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 \"d\" 10 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 JsonNull 11 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 JsonNull 12 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 \"c\" 15 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 \"a\" 16 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 JsonNull 17 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\"))",
+    "page": 1
+   },
+   {
+    "kind": "apply",
+    "mutations": "((put (ProviderRequestV1 JsonNull 14 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")) (remove (ProviderRequestV1 JsonNull 1 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")))",
+    "accepted": true,
+    "rows": "((ProviderRequestV1 \"b\" -2 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 JsonNull -1 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 JsonNull 0 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 \"d\" 10 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 JsonNull 11 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 JsonNull 12 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 JsonNull 14 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 \"c\" 15 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 \"a\" 16 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 JsonNull 17 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\"))",
+    "page": 1
+   },
+   {
+    "kind": "apply",
+    "mutations": "((add (ProviderRequestV1 \"b\" 3 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")))",
+    "accepted": false,
+    "page": 1
+   },
+   {
+    "kind": "apply",
+    "mutations": "((add (ProviderRequestV1 \"a\" 7 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")) (add (ProviderRequestV1 \"c\" 12 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")))",
+    "accepted": false,
+    "page": 1
+   },
+   {
+    "kind": "apply",
+    "mutations": "((remove (ProviderRequestV1 JsonNull 14 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")) (put (ProviderRequestV1 \"b\" 0 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")) (put (ProviderRequestV1 \"d\" 0 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")))",
+    "accepted": false,
+    "page": 1
+   },
+   {
+    "kind": "apply",
+    "mutations": "((put (ProviderRequestV1 \"d\" 7 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")))",
+    "accepted": false,
+    "page": 1
+   },
+   {
+    "kind": "apply",
+    "mutations": "((add (ProviderRequestV1 \"d\" 7 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")) (add (ProviderRequestV1 \"b\" 13 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")))",
+    "accepted": false,
+    "page": 1
+   },
+   {
+    "kind": "apply",
+    "mutations": "((put (ProviderRequestV1 \"d\" 6 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")))",
+    "accepted": false,
+    "page": 1
+   },
+   {
+    "kind": "apply",
+    "mutations": "((remove (ProviderRequestV1 JsonNull 14 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")) (put (ProviderRequestV1 \"c\" 9 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")) (add (ProviderRequestV1 JsonNull 8 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")) (put (ProviderRequestV1 \"c\" -1 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")))",
+    "accepted": false,
+    "page": 1
+   },
+   {
+    "kind": "apply",
+    "mutations": "((add (ProviderRequestV1 \"c\" 13 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")) (put (ProviderRequestV1 JsonNull 6 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")) (put (ProviderRequestV1 JsonNull -3 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")) (add (ProviderRequestV1 JsonNull 1 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")))",
+    "accepted": false,
+    "page": 1
+   },
+   {
+    "kind": "apply",
+    "mutations": "((add (ProviderRequestV1 \"c\" 8 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")) (add (ProviderRequestV1 \"d\" 7 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")))",
+    "accepted": false,
+    "page": 1
+   },
+   {
+    "kind": "apply",
+    "mutations": "((remove (ProviderRequestV1 \"c\" 15 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")))",
+    "accepted": true,
+    "rows": "((ProviderRequestV1 \"b\" -2 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 JsonNull -1 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 JsonNull 0 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 \"d\" 10 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 JsonNull 11 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 JsonNull 12 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 JsonNull 14 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 \"a\" 16 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 JsonNull 17 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\"))",
+    "page": 1
+   },
+   {
+    "kind": "apply",
+    "mutations": "((put (ProviderRequestV1 \"c\" 8 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")))",
+    "accepted": true,
+    "rows": "((ProviderRequestV1 \"b\" -2 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 JsonNull -1 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 JsonNull 0 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 \"c\" 8 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 \"d\" 10 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 JsonNull 11 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 JsonNull 12 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 JsonNull 14 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 \"a\" 16 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 JsonNull 17 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\"))",
+    "page": 1
+   },
+   {
+    "kind": "apply",
+    "mutations": "((put (ProviderRequestV1 JsonNull 17 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")) (add (ProviderRequestV1 JsonNull 13 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")) (add (ProviderRequestV1 \"b\" 4 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")))",
+    "accepted": false,
+    "page": 1
+   },
+   {
+    "kind": "apply",
+    "mutations": "((put (ProviderRequestV1 \"c\" 8 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")))",
+    "accepted": true,
+    "rows": "((ProviderRequestV1 \"b\" -2 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 JsonNull -1 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 JsonNull 0 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 \"c\" 8 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 \"d\" 10 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 JsonNull 11 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 JsonNull 12 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 JsonNull 14 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 \"a\" 16 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 JsonNull 17 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\"))",
+    "page": 1
+   },
+   {
+    "kind": "apply",
+    "mutations": "((put (ProviderRequestV1 JsonNull 4 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")) (put (ProviderRequestV1 \"a\" 1 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")))",
+    "accepted": false,
+    "page": 1
+   },
+   {
+    "kind": "apply",
+    "mutations": "((put (ProviderRequestV1 JsonNull 15 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")) (add (ProviderRequestV1 \"b\" 0 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")) (add (ProviderRequestV1 \"c\" -1 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")))",
+    "accepted": false,
+    "page": 1
+   },
+   {
+    "kind": "apply",
+    "mutations": "((add (ProviderRequestV1 \"d\" 16 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")) (put (ProviderRequestV1 \"a\" 12 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")) (put (ProviderRequestV1 \"a\" 6 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")))",
+    "accepted": false,
+    "page": 1
+   },
+   {
+    "kind": "apply",
+    "mutations": "((add (ProviderRequestV1 JsonNull 4 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")) (add (ProviderRequestV1 JsonNull 0 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")) (put (ProviderRequestV1 \"c\" 17 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")))",
+    "accepted": false,
+    "page": 1
+   },
+   {
+    "kind": "apply",
+    "mutations": "((remove (ProviderRequestV1 JsonNull 17 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")) (add (ProviderRequestV1 \"c\" 2 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")) (remove (ProviderRequestV1 \"c\" 2 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")))",
+    "accepted": false,
+    "page": 1
+   },
+   {
+    "kind": "apply",
+    "mutations": "((put (ProviderRequestV1 JsonNull 9 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")) (add (ProviderRequestV1 \"b\" 5 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")) (put (ProviderRequestV1 \"b\" 10 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")) (add (ProviderRequestV1 \"c\" 15 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")))",
+    "accepted": false,
+    "page": 1
+   },
+   {
+    "kind": "apply",
+    "mutations": "((put (ProviderRequestV1 \"d\" -2 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")) (put (ProviderRequestV1 \"b\" 10 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")) (add (ProviderRequestV1 JsonNull 3 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")))",
+    "accepted": false,
+    "page": 1
+   },
+   {
+    "kind": "apply",
+    "mutations": "((put (ProviderRequestV1 \"b\" 16 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")) (add (ProviderRequestV1 JsonNull 16 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")))",
+    "accepted": false,
+    "page": 1
+   },
+   {
+    "kind": "apply",
+    "mutations": "((add (ProviderRequestV1 \"c\" 13 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")) (remove (ProviderRequestV1 \"d\" 10 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")) (add (ProviderRequestV1 \"a\" 8 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")) (add (ProviderRequestV1 \"b\" -3 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")))",
+    "accepted": false,
+    "page": 1
+   },
+   {
+    "kind": "apply",
+    "mutations": "((add (ProviderRequestV1 \"c\" 0 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")) (remove (ProviderRequestV1 JsonNull 12 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")) (remove (ProviderRequestV1 \"c\" 8 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")))",
+    "accepted": false,
+    "page": 1
+   },
+   {
+    "kind": "apply",
+    "mutations": "((put (ProviderRequestV1 \"d\" 3 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")))",
+    "accepted": false,
+    "page": 1
+   },
+   {
+    "kind": "apply",
+    "mutations": "((remove (ProviderRequestV1 \"c\" 8 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")) (add (ProviderRequestV1 \"a\" 0 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")) (add (ProviderRequestV1 \"b\" -2 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")))",
+    "accepted": false,
+    "page": 1
+   },
+   {
+    "kind": "apply",
+    "mutations": "((remove (ProviderRequestV1 JsonNull 11 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")) (put (ProviderRequestV1 \"c\" 16 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")) (remove (ProviderRequestV1 \"d\" 10 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")))",
+    "accepted": false,
+    "page": 1
+   },
+   {
+    "kind": "apply",
+    "mutations": "((add (ProviderRequestV1 JsonNull 7 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")) (add (ProviderRequestV1 \"a\" 9 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")) (add (ProviderRequestV1 JsonNull 13 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")) (put (ProviderRequestV1 \"d\" -3 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")))",
+    "accepted": false,
+    "page": 1
+   },
+   {
+    "kind": "apply",
+    "mutations": "((add (ProviderRequestV1 \"a\" 8 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")) (add (ProviderRequestV1 \"c\" 2 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")) (put (ProviderRequestV1 \"c\" -3 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")))",
+    "accepted": false,
+    "page": 1
+   },
+   {
+    "kind": "apply",
+    "mutations": "((add (ProviderRequestV1 \"d\" 17 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")) (put (ProviderRequestV1 \"c\" 4 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")) (put (ProviderRequestV1 \"d\" -1 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")))",
+    "accepted": false,
+    "page": 1
+   },
+   {
+    "kind": "apply",
+    "mutations": "((remove (ProviderRequestV1 \"b\" -2 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")) (add (ProviderRequestV1 \"c\" -2 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")) (add (ProviderRequestV1 \"c\" -3 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")))",
+    "accepted": false,
+    "page": 1
+   },
+   {
+    "kind": "apply",
+    "mutations": "((put (ProviderRequestV1 \"c\" -3 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")))",
+    "accepted": false,
+    "page": 1
+   },
+   {
+    "kind": "apply",
+    "mutations": "((remove (ProviderRequestV1 JsonNull 12 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")) (add (ProviderRequestV1 \"a\" 8 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")) (remove (ProviderRequestV1 JsonNull -1 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")))",
+    "accepted": false,
+    "page": 1
+   }
+  ],
+  "transition-reads": [
+   {
+    "kind": "apply",
+    "mutations": "((add (ProviderRequestV1 \"a\" 1 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")))",
+    "accepted": true,
+    "rows": "((ProviderRequestV1 \"a\" 1 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\"))"
+   },
+   {
+    "kind": "reference",
+    "mutations": "((put (ProviderRequestV1 \"a\" 1 1.0 20 \"completed\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")))",
+    "accepted": true,
+    "rows": "((ProviderRequestV1 \"a\" 1 1.0 20 \"completed\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\"))"
+   },
+   {
+    "kind": "reference",
+    "mutations": "((put (ProviderRequestV1 \"a\" 1 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")) (add (ProviderRequestV1 \"b\" 2 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")))",
+    "accepted": true,
+    "rows": "((ProviderRequestV1 \"a\" 1 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 \"b\" 2 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\"))"
+   }
+  ],
+  "negative-reads": [
+   {
+    "kind": "reference",
+    "mutations": "((add (ProviderRequestV1 \"same\" 1 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")) (add (ProviderRequestV1 \"same\" 2 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")))",
+    "accepted": false
+   }
+  ],
+  "production-import": [
+   {
+    "kind": "reference",
+    "mutations": "((add (ProviderRequestV1 \"production-import\" 1 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\")))",
+    "accepted": true,
+    "rows": "((ProviderRequestV1 \"production-import\" 1 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\"))"
+   }
+  ]
+ },
+ "contract": {
+  "b": {
+   "sql": [
+    "accepted",
+    "accepted"
+   ],
+   "rows": "((ProviderRequestV1 \"a\" 1 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 \"b\" 2 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\"))"
+  },
+  "a": {
+   "sql": [
+    "conflict",
+    "duplicate"
+   ],
+   "rows": "((ProviderRequestV1 \"a\" 1 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\"))"
+  },
+  "null": {
+   "sql": [
+    "accepted"
+   ],
+   "rows": "((ProviderRequestV1 JsonNull 1 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\") (ProviderRequestV1 JsonNull 2 1.0 20 \"pending\" JsonNull \"provider\" \"mode\" JsonNull \"owner\" \"fingerprint\"))"
+  }
+ }
+}

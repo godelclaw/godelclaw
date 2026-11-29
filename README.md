@@ -1395,8 +1395,8 @@ It does not apply input affinity, implement SQL conflict clauses such as
 `OR IGNORE`, or supply missing caller observations. Derived sequence metadata
 does not replace a captured table-maximum observation. This remains an inactive
 building block; complete kernel, receipt and migration qualification is pending.
-`tests/check_provider_constraint_contract.py` compares an audited Lean model's
-constraint witness with actual MeTTa commits and SQLite observations. Separate
+`tests/check_provider_constraint_contract.metta` compares an audited Lean model's
+constraint witness with actual MeTTa commits and SQLite's recorded observations. Separate
 negative controls remove absence or primary-body dependencies and expose the
 duplicates those weaker checks permit.
 
@@ -1413,13 +1413,16 @@ backward range seek, without loading its record body. Its read scope includes
 that key and all possible later keys. Changes below the maximum can therefore
 proceed independently; inserting a higher key or deleting the retained maximum
 invalidates the observation. An empty table records the whole negative range.
-`tests/check_provider_order_contract.py` compares the actual commit witness
+`tests/check_provider_order_contract.metta` compares the actual commit witness
 with the corresponding Lean maximum model.
 
-The provider store/index/view tests use `CETTA_VALUE_WORKER` and, optionally,
-`CETTA_CHANNEL_ROOT` to select a SQLite-free CeTTa build with the native store
-library and value-worker import-mode support. The Lean correspondence check in
-`tests/check_provider_index_contract.py` replays the actual collision/conflict
+The provider store, index-store, order, constraint and knowledge-store claims
+are native units (`tests/unit/provider_{store,views,index_store,order,constraint_store}.metta`
+and `tests/unit/knowledge_store.metta`). The constraint claims replay SQLite's
+verdicts and resulting rows on the frozen schema, recorded once in
+`tests/fixtures/provider_constraint_reference.json`; every layout is computed
+from rows with the store library's own encoder. The Lean correspondence check in
+`tests/check_provider_index_contract.metta` replays the actual collision/conflict
 witness. It establishes finite conformance to a checked model, not a proof of
 the C implementation or filesystem. Complete transition/read-path migration,
 large-record streaming beyond the CAV1 convenience frame and live cutover
@@ -1432,7 +1435,7 @@ Python. The conversion preserves signed infinities, binds NaN as null and
 renders either sign of zero as `0.0`. This is an inactive compatibility helper,
 not a requirement for the new provider application or a selected runtime path.
 `tests/test_sql_value_cetta.py` compares real MeTTa results against the SQLite
-oracle. `tests/check_sql_value_contract.py` replays the checked Lean integer
+oracle. `tests/check_sql_value_contract.metta` replays the checked Lean integer
 power trace; full binary64/parser/C refinement remains a separate obligation.
 
 ## Illustrations
