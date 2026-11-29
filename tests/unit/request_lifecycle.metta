@@ -89,11 +89,16 @@
 
 ; Two hundred long tasks: the protected view lists eight and counts the rest,
 ; within its bound; the request index pages through all of them.
+; A page that names no next offset (a failed read) ends the walk, so the
+; count below fails instead of the walk starting over.
 (= (rl:pages $offset $seen)
-   (if (== $offset JsonNull) $seen
-     (let* (($page (json-parse (turn:request-page (case $offset (((JsonNumber $n) (str:string->number $n)) ($o 0))) 50)))
-            ($ids (map-atom (case (json-object-get $page "records") (((JsonArray $rows) $rows) ($none ()))) $row (json-object-get $row "id"))))
-       (rl:pages (json-object-get $page "next_offset") (list:append $seen $ids)))))
+   (case $offset
+     ((JsonNull $seen)
+      ((JsonNumber $n)
+       (let* (($page (json-parse (turn:request-page (str:string->number $n) 50)))
+              ($ids (map-atom (case (json-object-get $page "records") (((JsonArray $rows) $rows) ($none ()))) $row (json-object-get $row "id"))))
+         (rl:pages (json-object-get $page "next_offset") (list:append $seen $ids))))
+      ($unreadable (let $_ (println! (RL_PAGE_UNREADABLE $unreadable)) $seen)))))
 !(let* (($_ (tcf:start "bounded"))
         ($_ (map-atom (list:range 0 200) $n (let $id (str:concat "task:" (repr $n)) (tcf:accept $id (str:concat "unique:" (str:concat (repr $n) (tcf:repeat "x" 2000)))))))
         ($_ (turn:put "focus" "task:0"))

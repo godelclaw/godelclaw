@@ -15,7 +15,10 @@
 ;                    it as <socket>.lock
 ; Either one missing or empty, or a store that cannot be opened, ends the
 ; service at once (exit 1, "invalid configuration"): the engine alone would
-; serve the socket without a usable store.
+; serve the socket without a usable store. The service first prints why, as
+; (InputLedgerRefusedV1 (missing NAME)) or
+; (InputLedgerRefusedV1 (unusable-store PATH FAILURE)), to its output (the
+; journal under systemd).
 ;
 ; Adapted from the engine example examples/native_db_server.metta (cetta-ours
 ; 700637af): db-server:configuration is split into the guard below,
@@ -32,15 +35,17 @@
 (= (db-server:configuration)
   (let* (($path (system:getenv-or-default "CETTA_DB_SOURCE" ""))
          ($socket (system:getenv-or-default "CETTA_DB_SOCKET" "")))
-    (if (or (== $path "") (== $socket ""))
-        (Error db-server:configuration missing-source-or-socket)
-        (db-server:serve $path $socket))))
+    (if (== $path "") (db-server:refused (missing CETTA_DB_SOURCE))
+      (if (== $socket "") (db-server:refused (missing CETTA_DB_SOCKET))
+        (db-server:serve $path $socket)))))
+(= (db-server:refused $why)
+  (let $_ (println! (InputLedgerRefusedV1 $why)) (Error db-server:configuration $why)))
 (= (db-server:serve $path $socket)
   (case (db:open $path)
-    (((Error $where $why) (Error $where $why))
+    (((Error $where $why) (db-server:refused (unusable-store $path (Error $where $why))))
      ($owner (case (input-ledger:ensure $owner)
                ((True (db-server:service $owner $socket))
-                ($failure $failure)))))))
+                ($failure (db-server:refused (unusable-store $path $failure)))))))))
 
 ; One ledger verb on this store. A write's request id makes a repeated call (after a
 ; lost reply) replay the first answer.

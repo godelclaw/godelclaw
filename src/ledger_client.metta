@@ -63,6 +63,7 @@
           ((Error $where unavailable) True)
           ((Error $where uncertain) True)
           ((Error ledger-client:call (unanswered $why)) True)
+          ((Error db:connect (socket-path-too-long $bytes $limit)) False)
           ((Error db:connect $why) True)
           ($other False)))))
 
@@ -87,7 +88,14 @@
 (: ledger-client:connect (-> String %Undefined%))
 ; Keep the existing public failure tag even though the unused local-DB
 ; facade is no longer imported. Readers already classify db:connect failures.
+; A Unix socket address holds 107 bytes of path; a longer one is refused by
+; its length before any connection, and never retried.
 (= (ledger-client:connect $socket)
+   (let $bytes (str:byte-length $socket)
+     (if (> $bytes 107) (Error db:connect (socket-path-too-long $bytes 107))
+       (ledger-client:connect-to $socket))))
+(: ledger-client:connect-to (-> String %Undefined%))
+(= (ledger-client:connect-to $socket)
    (case (space:connect $socket 30000)
      (((SpaceConnected $connection)
        (let* (($opened (store:remote-adopt $connection 30000))
