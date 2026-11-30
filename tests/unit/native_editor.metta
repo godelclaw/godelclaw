@@ -51,4 +51,19 @@
    (== (sf:get (cc:option-args ("--submit=(system:exit 91)=data")) "--submit" "") "(system:exit 91)=data"))
 !(nt:require missing-console-value-refused
    (case (cc:option-args ("--root")) (((CliFailureV1 $_) True) ($bad False))))
+!(nt:require unknown-console-option-refused
+   (== (cc:option-args ("--sumbit" "must not send")) (CliFailureV1 "unknown option --sumbit")))
+!(nt:require declared-options-take-both-value-forms
+   (== (cli:options ("--prefix" "/opt/x" "--chatgpt" "--sqlite-cflags=-I/a=b") ("--chatgpt") ("--prefix" "--sqlite-cflags"))
+       (JsonObject ((JsonPair "--prefix" "/opt/x") (JsonPair "--chatgpt" True) (JsonPair "--sqlite-cflags" "-I/a=b")))))
+!(nt:require undeclared-option-refused
+   (== (cli:options ("--prefx" "/opt/x") ("--chatgpt") ("--prefix")) (CliFailureV1 "unknown option --prefx")))
+!(nt:require switch-value-refused
+   (== (cli:options ("--chatgpt=1") ("--chatgpt") ("--prefix")) (CliFailureV1 "--chatgpt takes no value")))
+!(nt:require option-word-is-not-a-value
+   (== (cli:options ("--prefix" "--chatgpt") ("--chatgpt") ("--prefix")) (CliFailureV1 "--prefix needs a value")))
+!(nt:require last-option-needs-its-value
+   (== (cli:options ("--prefix") () ("--prefix")) (CliFailureV1 "--prefix needs a value")))
+!(nt:require stray-word-refused
+   (== (cli:options ("--prefix" "/opt/x" "stray") () ("--prefix")) (CliFailureV1 "unexpected argument")))
 !(println! UNIT_NATIVE_EDITOR_OK)

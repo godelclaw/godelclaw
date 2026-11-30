@@ -13,5 +13,11 @@
         (($again $same $same-file) (housekeeping:review-intent "daily" 1700000001))
         ($_ (nt:require repeated-daily-firing-keeps-occurrence-id (== $id $again)))
         ($_ (nt:require daily-body-keeps-coalescing-rule (nt:contains $body "Missed firings coalesce into one review")))
-        ($_ (nt:require daily-receipt-format (== $receipt "daily-last-mail.json"))))
+        ($_ (nt:require daily-receipt-format (== $receipt "daily-last-mail.json")))
+        ($flag (path:join $root "recycle.requested"))
+        ($_ (nt:require declared-recycle-options-reach-recycling
+              (and (== (housekeeping:main ("recycle" "--unit" "absent-test-unit.service" "--jobs" $jobs "--flag" $flag)) 0)
+                   (not (fs:exists $flag)))))
+        ($_ (nt:require misspelled-recycle-option-refused (== (housekeeping:main ("recycle" "--unti" "x")) 78)))
+        ($_ (nt:require review-refuses-a-recycling-option (== (housekeeping:main ("review" "--unit" "x")) 78))))
    (println! UNIT_NATIVE_HOUSEKEEPING_OK))

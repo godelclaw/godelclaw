@@ -304,4 +304,6 @@
 !(let $argv (cli:strings (system:args))
    (system:exit (if (or (== $argv ("--help")) (== $argv ("-h")))
      (let $_ (system:write stdout (cb:usage)) 0)
-     (cb:main (cli:pair-args $argv ("--chatgpt") (JsonObject ()))))))
+     (cb:main (cli:options $argv ("--chatgpt")
+       ("--profile" "--source" "--source-snapshot" "--prefix" "--ref" "--repository" "--jobs"
+        "--prolog" "--python-config" "--sqlite-cflags" "--sqlite-libs"))))))

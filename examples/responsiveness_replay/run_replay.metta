@@ -187,4 +187,5 @@
 !(let $args (cli:strings (system:args))
    (system:exit (if (or (== $args ("--help")) (== $args ("-h")))
                    (let $_ (system:write stdout (rr:usage)) 0)
-                   (rr:main (cli:pair-args $args () (JsonObject ()))))))
+                   (case (cli:options $args () ("--binary" "--output" "--slow-ms" "--period-ms" "--input-ms" "--fast-ms"))
+                     (((CliFailureV1 $why) (cli:refuse $why 2)) ($opts (rr:main $opts)))))))

@@ -228,8 +228,10 @@
       ($handle (progn (host:close $handle) True)))))
 
 (= (cv:main)
-   (let* (($options (cli:pair-args (cli:strings (system:args)) ("--once" "--json" "--full") (JsonObject ())))
-          ($directory (sf:get $options "--dir" (system:getenv-or-default "METTACLAW_STREAM_DIR"
+   (case (cli:options (cli:strings (system:args)) ("--once" "--json" "--full") ("--dir" "--session" "--interval" "--limit"))
+     (((CliFailureV1 $why) (cli:refuse $why 2)) ($options (cv:view $options)))))
+(= (cv:view $options)
+   (let* (($directory (sf:get $options "--dir" (system:getenv-or-default "METTACLAW_STREAM_DIR"
                         (system:expanduser "~/.local/state/godelclaw/display"))))
           ($session (sf:get $options "--session" ""))
           ($once (sf:get $options "--once" False))

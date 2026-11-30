@@ -93,5 +93,12 @@
         ($tamper (cbt:run $revision "native-agent" "tamper" "inputs" "native" ()))
         ($_ (nt:require input-changed-during-build-refuses-before-modifying-an-existing-bundle
               (and (cbt:failure? $tamper 2 "source changed during build") (== (cbt:manifest "native") $manifest))))
-        ($_ (nt:all-ran 10)))
+        ($misspelled (cbt:run $revision "native-agent" "healthy" "inputs" "misspelled" ("--sqlite-cflag" "-I/x")))
+        ($_ (nt:require misspelled-option-is-refused-before-building
+              (and (cbt:failure? $misspelled 2 "unknown option --sqlite-cflag") (not (fs:exists (cbt:file "misspelled"))))))
+        ($_ (nt:exit-ok (cbt:run $revision "native-agent" "healthy" "equals-inputs" "equals-form"
+                         ((str:concat "--sqlite-cflags=-I" (cbt:file "sqlite-headers")) "--sqlite-libs=-lsqlite3"))))
+        ($_ (nt:require value-after-equals-reaches-the-build
+              (nt:contains (fs:read-text (cbt:file "calls")) (str:concat "SQLITE_CFLAGS=-I" (cbt:file "sqlite-headers")))))
+        ($_ (nt:all-ran 12)))
    (println! UNIT_CETTA_ENGINE_BUILDER_OK))

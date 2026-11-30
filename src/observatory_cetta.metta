@@ -416,9 +416,9 @@
           (let* (($sample (obs:sample)) ($effects (obs:receipts)) ($journal (obs:journal)))
             (obs:finish-collection $sample $effects $journal)))))))
 (= (obs:main-report $rest)
-   (let $options (cli:pair-args $rest ("--best-effort") (JsonObject ()))
+   (let $options (cli:options $rest ("--best-effort") ("--data" "--days" "--now"))
      (case $options
-       (((CliFailureV1 $_) 78)
+       (((CliFailureV1 $why) (cli:refuse $why 78))
         ($ok
          (let $data (sf:get $ok "--data" "")
            (if (== $data "") 78
@@ -428,9 +428,9 @@
                     ($best-effort (sf:get $ok "--best-effort" False)))
                (orep:run $data $days $now $best-effort)))))))))
 (= (obs:main-collect $rest)
-   (let $options (cli:pair-args $rest () (JsonObject ()))
+   (let $options (cli:options $rest () ("--unit" "--root" "--state" "--persistent-state" "--data"))
      (case $options
-       (((CliFailureV1 $_) 78)
+       (((CliFailureV1 $why) (cli:refuse $why 78))
         ($ok
          (let* (($opt1 (change-state! &obs-options $ok)) ($data (obs:option "--data" "")))
            (if (or (== $data "") (== (obs:option "--unit" "") "")) 78

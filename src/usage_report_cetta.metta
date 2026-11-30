@@ -282,7 +282,7 @@
        (if (!= $num UrNotNum) (UrOk $num) (ur:parse-iso $raw)))))
 
 (= (ur:main $args)
-   (let $options (cli:pair-args (cli:strings $args) () (JsonObject ()))
+   (let $options (cli:options (cli:strings $args) () ("--socket" "--since" "--until" "--timezone"))
      (case $options
        (((CliFailureV1 $why) (progn (system:write stderr (str:concat $why "\n")) 2))
         ($opts

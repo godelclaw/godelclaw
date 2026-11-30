@@ -375,7 +375,9 @@
 (= (rw:usage $text) (progn (system:write stdout $text) 0))
 
 (= (rw:watch-args $argv)
-   (case (cli:pair-args $argv () (JsonObject ()))
+   (case (cli:options $argv ()
+           ("--root" "--service" "--health" "--working-set" "--cognitive-health" "--canonical-memory"
+            "--deployment" "--log" "--failures" "--now"))
      (((CliFailureV1 $why) (progn (system:write stderr (str:concat $why "\n")) 2))
       ($opts
        (let $required ("--root" "--service" "--health" "--working-set" "--canonical-memory" "--deployment" "--log")

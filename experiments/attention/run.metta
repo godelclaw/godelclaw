@@ -130,4 +130,5 @@
 !(let $argv (cli:strings (system:args))
    (system:exit (if (or (== $argv ("--help")) (== $argv ("-h")))
      (let $_ (system:write stdout "attention run [--output FILE] [--baseline-root DIR] [--repetitions 25]\n") 0)
-     (ar:main (cli:pair-args $argv () (JsonObject ()))))))
+     (case (cli:options $argv () ("--output" "--baseline-root" "--repetitions"))
+       (((CliFailureV1 $why) (cli:refuse $why 2)) ($opts (ar:main $opts)))))))

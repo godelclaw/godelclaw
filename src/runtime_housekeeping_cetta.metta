@@ -60,6 +60,12 @@
         ($unconfirmed (progn (system:write stderr "scheduled input acceptance unconfirmed; retain its daily occurrence ID\n") 1))))))
 (= (housekeeping:main $args)
    (if (== $args ()) 78
-     (let* (($words (cli:strings $args)) ($operation (car-atom $words))
-            ($options (cli:pair-args (cdr-atom $words) () (JsonObject ()))))
-       (case $operation (("review" (housekeeping:review $options)) ("recycle" (housekeeping:recycle $options)) ($bad 78))))))
+     (let* (($words (cli:strings $args)) ($operation (car-atom $words)))
+       (case $operation
+         (("review" (housekeeping:with-options (cdr-atom $words) ("--mode" "--from" "--to" "--state-dir" "--mail-script")
+                      housekeeping:review))
+          ("recycle" (housekeeping:with-options (cdr-atom $words) ("--unit" "--jobs" "--flag") housekeeping:recycle))
+          ($bad 78))))))
+(= (housekeeping:with-options $words $values $operation)
+   (case (cli:options $words () $values)
+     (((CliFailureV1 $why) (cli:refuse $why 78)) ($options ($operation $options)))))

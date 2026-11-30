@@ -57,5 +57,6 @@
 !(let* (($args (cli:strings (system:args)))
         ($status (if (or (== $args ("--help")) (== $args ("-h")))
                    (let $_ (system:write stdout (crm:usage)) 0)
-                   (crm:run (cli:pair-args $args ("--update") (JsonObject ()))))))
+                   (case (cli:options $args ("--update") ("--model" "--lean" "--toolchain"))
+                     (((CliFailureV1 $why) (cli:refuse $why 2)) ($opts (crm:run $opts)))))))
    (system:exit $status))
