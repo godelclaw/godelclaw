@@ -225,6 +225,8 @@
     ("tests/unit/native_gateway_growth.metta" "UNIT_NATIVE_GATEWAY_GROWTH_OK")
     ("tests/unit/memory_monitor.metta" "UNIT_NATIVE_MEMORY_MONITOR_OK")
     ("tests/unit/runtime_watch.metta" "UNIT_RUNTIME_WATCH_OK")
+    ("tests/unit/native_examples.metta" "UNIT_NATIVE_EXAMPLES_OK")
+    ("tests/unit/completion_recovery_checker.metta" "UNIT_COMPLETION_RECOVERY_CHECKER_OK")
     ("tests/unit/semantic_memory_incremental.metta" "UNIT_SEMANTIC_MEMORY_INCREMENTAL_OK"
      (("METTACLAW_MEMORY_BACKEND_CONFIG" "{home}/backend.json")
       ("METTACLAW_ATTENTION_PATH" "{home}/attention.metta")

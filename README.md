@@ -1231,7 +1231,8 @@ checks the ledger's receipt query against the cases compiled from MeTTapedia's
 fixture, set `RECOVERY_MODEL` to that file and run:
 
 ```sh
-python3 scripts/check_completion_recovery_model.py --model "$RECOVERY_MODEL"
+cetta --no-results --lang petta --profile extended --import-mode ancestor-walk \
+  scripts/check_completion_recovery_model.metta --model "$RECOVERY_MODEL"
 ```
 
 Claim identities remain in the history after terminal receipt pruning, allowing

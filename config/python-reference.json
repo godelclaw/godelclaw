@@ -42,25 +42,6 @@
    ],
    "used_by": 6
   },
-  "examples/execution_gateway_demo.py": {
-   "fate": "port-tool",
-   "phase": 5
-  },
-  "examples/responsiveness_replay/probe_host.py": {
-   "fate": "port-tool",
-   "phase": 5
-  },
-  "examples/responsiveness_replay/run_replay.py": {
-   "fate": "port-tool",
-   "phase": 5
-  },
-  "experiments/attention/run.py": {
-   "fate": "port-tool",
-   "phase": 5,
-   "native": [
-    "run.metta"
-   ]
-  },
   "modes/conformance/fixtures.py": {
    "fate": "port-tool",
    "phase": 6,
@@ -405,10 +386,6 @@
    "fate": "port-tool",
    "phase": 5
   },
-  "scripts/check_completion_recovery_model.py": {
-   "fate": "port-tool",
-   "phase": 5
-  },
   "scripts/check_retry_wake.py": {
    "fate": "port-tool",
    "phase": 5
@@ -448,10 +425,6 @@
    "native": [
     "scripts/probe_runtime_services_cetta.metta"
    ]
-  },
-  "scripts/render_channel_config.py": {
-   "fate": "port-tool",
-   "phase": 5
   },
   "scripts/retry_wake_compiler.py": {
    "fate": "port-tool",
@@ -959,14 +932,6 @@
     "scripts/cetta_source_snapshot.py"
    ],
    "sweep": "pass"
-  },
-  "tests/test_channel_config.py": {
-   "fate": "port-test",
-   "phase": 5,
-   "covers": [
-    "scripts/render_channel_config.py"
-   ],
-   "sweep": "fail"
   },
   "tests/test_cognitive_health.py": {
    "fate": "delete-with-native-coverage",

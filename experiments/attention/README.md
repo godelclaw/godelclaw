@@ -95,17 +95,16 @@ claim.
 
 ## Reproduce
 
-Set `CETTA_BIN`, `CETTA_SPACE_SERVICE`, `CETTA_VALUE_WORKER` and
-`CETTA_CHANNEL_ROOT` as for the native memory tests, then run:
+Run with a native CeTTa bundle that includes `cetta-space-service`.
 
 ```sh
-PYTHONPATH=tests python3 -m unittest test_attention_studies_engine -v
-python3 experiments/attention/run.py --output attention-results.json
+cetta --no-results --lang petta --profile extended --import-mode ancestor-walk \
+  experiments/attention/run.metta --output attention-results.json
 ```
 
-The developer runner creates a synthetic store; every selector and reference
-operator runs in MeTTa. Python provides fixtures and writes measurements. An
-optional `--baseline-root` compares against another source checkout using the same
+The runner creates a private synthetic store and records the results in JSON.
+`CETTA_SPACE_SERVICE` can select a service binary from a separate installation.
+An optional `--baseline-root` compares against another source checkout using the same
 engine and synthetic store. Warm-selector timing includes snapshot persistence,
 and excludes embedding requests and model time.
 

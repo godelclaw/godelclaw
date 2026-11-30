@@ -42,6 +42,13 @@ static char *read_file(const char *root,const char *name,size_t *length) {
 static int send_all(int fd,const char *data,size_t length) {
     while(length){ssize_t n=send(fd,data,length,MSG_NOSIGNAL);if(n<0){if(errno==EINTR)continue;return 0;}if(n==0)return 0;data+=n;length-=(size_t)n;}return 1;
 }
+static void write_stamp(const char *root, unsigned long request, const char *phase) {
+    struct timespec now;
+    char name[64];
+    if (clock_gettime(CLOCK_MONOTONIC, &now)) fail("clock");
+    snprintf(name, sizeof(name), "request-%lu.%s-ns", request, phase);
+    write_number(root, name, (unsigned long)now.tv_sec * 1000000000ul + (unsigned long)now.tv_nsec);
+}
 static int measure(int argc,char **argv) {
     if(argc<5 || strcmp(argv[3],"--")){fprintf(stderr,"--measure REPORT -- PROGRAM ARGS...\n");return 2;}
     struct timespec start,end;
@@ -66,6 +73,8 @@ int main(int argc,char **argv) {
     }
     if(argc!=2){fprintf(stderr,"native-http-peer PRIVATE_DIRECTORY\n");return 2;}
     signal(SIGPIPE,SIG_IGN);const char *root=argv[1];
+    const char *trace = getenv("CETTA_HTTP_PEER_TIMESTAMPS");
+    int timestamps = trace && !strcmp(trace, "1");
     int server=socket(AF_INET,SOCK_STREAM,0);if(server<0)fail("socket");
     struct sockaddr_in address={.sin_family=AF_INET,.sin_addr.s_addr=htonl(INADDR_LOOPBACK),.sin_port=0};
     if(bind(server,(struct sockaddr *)&address,sizeof(address))||listen(server,16))fail("listen");
@@ -85,6 +94,7 @@ int main(int argc,char **argv) {
         if(length>16777216u){free(request);close(client);count--;continue;}
         while(used<header+length){ssize_t n=recv(client,request+used,header+length-used,0);if(n<=0)break;used+=(size_t)n;}
         if(used!=header+length){free(request);close(client);count--;continue;}
+        if(timestamps) write_stamp(root,count,"started");
         char name[64];snprintf(name,sizeof(name),"request-%lu.headers",count);FILE *out=file(root,name,"wb");fwrite(request,1,header,out);fclose(out);
         snprintf(name,sizeof(name),"request-%lu.body",count);out=file(root,name,"wb");fwrite(request+header,1,length,out);fclose(out);free(request);write_number(root,"count",count);
         /* An optional first-response barrier lets the native controller
@@ -138,7 +148,8 @@ int main(int argc,char **argv) {
         }
         char truncate_path[4096];
         if(snprintf(truncate_path,sizeof(truncate_path),"%s/truncate",root)>=(int)sizeof(truncate_path)) fail("truncate path");
-        if(head>0 && send_all(client,response,(size_t)head) && send_all(client,body,prefix) && prefix<n){
+        int sent_body = head>0 && send_all(client,response,(size_t)head) && send_all(client,body,prefix);
+        if(sent_body && prefix<n){
             FILE *sent=file(root,"prefix-sent","wb");fclose(sent);
             /* With truncate present the connection closes here: a reply
              * shorter than its Content-Length. */
@@ -146,9 +157,10 @@ int main(int argc,char **argv) {
                 char gate[4096];
                 if(snprintf(gate,sizeof(gate),"%s/release-prefix",root)>=(int)sizeof(gate)) fail("prefix path");
                 while(access(gate,F_OK)!=0){struct timespec pause={.tv_nsec=10000000L};while(nanosleep(&pause,&pause)&&errno==EINTR){}}
-                send_all(client,body+prefix,n-prefix);
-            }
+                sent_body = send_all(client,body+prefix,n-prefix);
+            } else sent_body = 0;
         }
+        if(timestamps && sent_body) write_stamp(root,count,"finished");
         free(body);close(client);
     }
 }

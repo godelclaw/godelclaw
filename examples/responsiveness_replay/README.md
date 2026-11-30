@@ -13,16 +13,13 @@ There are no model credentials, Telegram sends or changes to live services.
 
 ## Run
 
-An HTTP-enabled CeTTa build with its Python bridge is required. Its library
-directory must be available as in a normal installed bundle.
+Use an HTTP-enabled CeTTa bundle and a C compiler for the loopback fixture.
 
 ```sh
-python3 examples/responsiveness_replay/run_replay.py \
+cetta --no-results --lang petta --profile extended --import-mode ancestor-walk \
+  examples/responsiveness_replay/run_replay.metta \
   --binary /path/to/cetta --output /path/to/replay-results
 ```
-
-If the binary embeds Python from a separate environment, also pass
-`--python-prefix /path/to/python/environment`.
 
 Defaults: a 16-second request, input arriving at one second, a 100-ms short
 request, and absolute alphabet timer releases every five seconds. The runner
@@ -36,8 +33,8 @@ For a shorter experiment, pass `--slow-ms 1600 --period-ms 500 --input-ms 100
 production deadlines. Timing varies with the host and does not establish a
 worst-case execution time.
 
-`scheduler.metta` owns task selection and continuation state. `probe_host.py`
-supplies only a clock, trace and loopback peer. Its short sampling pause avoids
+`scheduler.metta` owns task selection, the clock, and continuation state.
+The native loopback peers record request arrival and send times. The short sampling pause avoids
 busy spinning in the experiment. A production driver should arm an event wake
 and the next absolute timer instead. The prototype has no durable task journal
 or crash recovery and does not integrate the application's model-call ledger.
