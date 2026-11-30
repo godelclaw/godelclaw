@@ -1,0 +1,62 @@
+; Operator CLI for the read-only runtime protocol probe.
+!(import! &self ./probe_runtime_services_cetta.metta)
+!(import! &self ../src/cli_values_cetta.metta)
+
+(= (rp:usage) "runtime_protocol_probe [--telegram SOCKET]... [--gateway SOCKET AGENT]...\n")
+(= (rp:options $args $telegrams $gateways)
+   (if (== $args ()) (RpOptions (list:reverse $telegrams) (list:reverse $gateways))
+     (let ($flag $tail) (decons-atom $args)
+       (case $flag
+         (("--help" RpHelp) ("-h" RpHelp)
+          ("--telegram"
+            (if (== $tail ()) RpInvalid
+              (let ($socket $rest) (decons-atom $tail)
+                (rp:options $rest (cons-atom $socket $telegrams) $gateways))))
+          ("--gateway"
+            (if (< (size-atom $tail) 2) RpInvalid
+              (let* ((($socket $after) (decons-atom $tail)) (($agent $rest) (decons-atom $after)))
+                (rp:options $rest $telegrams (cons-atom ($socket $agent) $gateways)))))
+          ($bad RpInvalid))))))
+
+(= (rp:exec $argv $timeout)
+   (proc:run $argv (system:cwd) inherit $timeout 65536))
+(= (rp:build-and-probe $transports $gateways)
+   (case (rp:exec ("mktemp" "-d") 5000)
+     (((proc:exited 0 $output $_)
+       (let* (($directory (str:trim $output))
+              ($helper (path:join $directory "probe-io"))
+              ($source (path:join (system:entry-directory) "native_probe_io.c"))
+              ($build (rp:exec ("cc" "-std=c11" "-O2" $source "-o" $helper) 30000))
+              ($result (case $build
+                 (((proc:exited 0 $_ $_) (protocol-probe:runtime $helper $transports $gateways))
+                  ($failure (NativeRuntimeProtocolsUnavailableV1 io "could not build the byte transport helper")))))
+              ($_ (if (fs:exists $helper) (fs:remove $helper) ()))
+              ($_ (rp:exec ("rmdir" $directory) 5000)))
+         $result))
+      ($failure (NativeRuntimeProtocolsUnavailableV1 io "could not allocate a private helper directory")))))
+(= (rp:observe $transports $gateways)
+   (if (and (== $transports ()) (== $gateways ())) (NativeRuntimeProtocolsReadyV1 () ())
+     (let $helper (system:getenv-or-default "GODELCLAW_NATIVE_PROBE_IO" "")
+       (if (== $helper "") (rp:build-and-probe $transports $gateways)
+         (protocol-probe:runtime $helper $transports $gateways)))))
+
+(= (rp:telegram-json (TelegramProtocolReadyV1 $pending))
+   (JsonObject ((JsonPair "ready" True) (JsonPair "pending" $pending))))
+(= (rp:gateway-json (GatewayProtocolReadyV1 $_ $tools))
+   (JsonObject ((JsonPair "ready" True) (JsonPair "tools" $tools))))
+(= (rp:finish (NativeRuntimeProtocolsReadyV1 $transports $gateways))
+   (let* (($report (JsonObject ((JsonPair "telegram" (JsonArray (map-atom $transports $item (rp:telegram-json $item))))
+                                (JsonPair "gateways" (JsonArray (map-atom $gateways $item (rp:gateway-json $item)))))))
+          ($_ (system:write stdout (str:concat (json:stringify-python $report) "\n"))))
+     0))
+(= (rp:finish (NativeRuntimeProtocolsUnavailableV1 $_ $reason))
+   (let $_ (system:write stderr (str:join "" ("runtime protocol probe failed: " $reason "\n"))) 1))
+(= (rp:main (RpOptions $transports $gateways))
+   (let $result (rp:observe $transports $gateways) (rp:finish $result)))
+(= (rp:main RpHelp) (let $_ (system:write stdout (rp:usage)) 0))
+(= (rp:main RpInvalid) (let $_ (system:write stderr (rp:usage)) 2))
+
+!(let* (($args (cli:strings (system:args)))
+        ($options (rp:options $args () ()))
+        ($status (rp:main $options)))
+   (system:exit $status))

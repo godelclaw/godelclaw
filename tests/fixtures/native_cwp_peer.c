@@ -1,7 +1,7 @@
 /* A scripted CWP1 peer on a private Unix seqpacket socket, for native tests
  * of clients of the channel service. CeTTa owns orchestration and assertions.
  *
- *   native_cwp_peer SOCKET DIRECTORY
+ *   native_cwp_peer SOCKET DIRECTORY [raw]
  *
  * One request per connection, served in order. Each request is logged as one
  * line of DIRECTORY/requests: CODE, a tab, the ID, a tab, the body. The reply
@@ -11,7 +11,9 @@
  * DIRECTORY/delay-N, a number of milliseconds, holds the reply that long. The
  * socket is ready once DIRECTORY/ready exists. Optional second.json exposes a
  * second queued delivery (fixture-second), acknowledged in second-acked. The
- * peer never reads agent lifecycle state; CeTTa decides when to consume it. */
+ * peer never reads agent lifecycle state; CeTTa decides when to consume it.
+ * In raw mode, send DIRECTORY/raw-reply as one packet, then record whether
+ * the observer closed the connection without issuing a second request. */
 #define _POSIX_C_SOURCE 200809L
 #define _DEFAULT_SOURCE
 #include <errno.h>
@@ -20,6 +22,7 @@
 #include <string.h>
 #include <sys/socket.h>
 #include <sys/stat.h>
+#include <sys/time.h>
 #include <sys/un.h>
 #include <time.h>
 #include <unistd.h>
@@ -46,8 +49,31 @@ static void pause_ms(long milliseconds) {
     while (nanosleep(&t, &t) && errno == EINTR) {}
 }
 
+static void raw_reply(int peer, const char *directory) {
+    char path[4096];
+    snprintf(path, sizeof(path), "%s/raw-reply", directory);
+    FILE *in = fopen(path, "rb");
+    if (!in) fail("raw reply");
+    unsigned char bytes[262144];
+    size_t count = fread(bytes, 1, sizeof(bytes), in);
+    if (ferror(in) || fclose(in) || count == sizeof(bytes)) fail("raw reply length");
+    if (send(peer, bytes, count, MSG_NOSIGNAL) != (ssize_t)count) fail("send raw reply");
+    struct timeval timeout = {.tv_sec = 2};
+    if (setsockopt(peer, SOL_SOCKET, SO_RCVTIMEO, &timeout, sizeof(timeout))) fail("raw reply timeout");
+    unsigned char extra;
+    ssize_t tail = recv(peer, &extra, 1, 0);
+    snprintf(path, sizeof(path), "%s/observations", directory);
+    FILE *observed = fopen(path, "a");
+    if (!observed) fail("observation log");
+    fprintf(observed, "%zu\t%s\n", count, tail == 0 ? "closed" : "unexpected");
+    if (fclose(observed)) fail("observation log");
+}
+
 int main(int argc, char **argv) {
-    if (argc != 3) { fprintf(stderr, "usage: native_cwp_peer SOCKET DIRECTORY\n"); return 2; }
+    if (argc != 3 && !(argc == 4 && !strcmp(argv[3], "raw"))) {
+        fprintf(stderr, "usage: native_cwp_peer SOCKET DIRECTORY [raw]\n");
+        return 2;
+    }
     const char *directory = argv[2];
     struct sockaddr_un address = {.sun_family = AF_UNIX};
     if (strlen(argv[1]) >= sizeof(address.sun_path)) { errno = ENAMETOOLONG; fail("socket"); }
@@ -67,7 +93,7 @@ int main(int argc, char **argv) {
         int peer = accept(listener, NULL, NULL);
         if (peer < 0) { if (errno == EINTR) continue; fail("accept"); }
         ssize_t n = recv(peer, packet, sizeof(packet), 0);
-        if (n < 6 || memcmp(packet, "CWP1", 4) || 6u + packet[5] > (size_t)n) { close(peer); continue; }
+        if (n < 6 || memcmp(packet, "CWP1", 4) || packet[5] > 64 || 6u + packet[5] > (size_t)n) { close(peer); continue; }
         unsigned code = packet[4], length = packet[5];
         char id[65] = {0};
         memcpy(id, packet + 6, length);
@@ -76,6 +102,7 @@ int main(int argc, char **argv) {
         if (!log) fail("requests");
         fprintf(log, "%u\t%s\t%.*s\n", code, id, (int)((size_t)n - 6u - length), (const char *)packet + 6 + length);
         if (fclose(log)) fail("requests");
+        if (argc == 4) { raw_reply(peer, directory); close(peer); continue; }
         char name[64], text[256] = {0};
         snprintf(name, sizeof(name), "delay-%u", code);
         if (read_text(directory, name, text, sizeof(text))) pause_ms(atol(text));

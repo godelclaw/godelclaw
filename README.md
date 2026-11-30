@@ -1140,7 +1140,7 @@ Before publishing from an authoring clone, enable the existing audit hook:
 
 ```sh
 git config core.hooksPath .githooks
-python3 scripts/audit_public_tree.py --history
+cetta --no-results --lang petta --profile extended --import-mode ancestor-walk scripts/audit_public_tree.metta --history
 ```
 
 The audit checks tracked runtime paths and locally configured private values.

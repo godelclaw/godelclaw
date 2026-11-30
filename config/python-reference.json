@@ -351,10 +351,6 @@
     "scripts/agent_console_cetta.metta"
    ]
   },
-  "scripts/audit_public_tree.py": {
-   "fate": "port-tool",
-   "phase": 5
-  },
   "scripts/benchmark_streaming.py": {
    "fate": "port-tool",
    "phase": 5
@@ -418,13 +414,6 @@
   "scripts/migrate_durable_journal.py": {
    "fate": "port-tool",
    "phase": 5
-  },
-  "scripts/probe_runtime_services.py": {
-   "fate": "port-tool",
-   "phase": 5,
-   "native": [
-    "scripts/probe_runtime_services_cetta.metta"
-   ]
   },
   "scripts/retry_wake_compiler.py": {
    "fate": "port-tool",
@@ -1170,14 +1159,6 @@
    ],
    "sweep": "pass"
   },
-  "tests/test_public_tree_audit.py": {
-   "fate": "port-test",
-   "phase": 5,
-   "covers": [
-    "scripts/audit_public_tree.py"
-   ],
-   "sweep": "fail"
-  },
   "tests/test_public_work_projector.py": {
    "fate": "delete-with-native-coverage",
    "phase": 5,
@@ -1236,14 +1217,6 @@
     "scripts/check_retry_wake.py",
     "scripts/generate_retry_wake.py",
     "scripts/retry_wake_compiler.py"
-   ],
-   "sweep": "pass"
-  },
-  "tests/test_runtime_service_probe.py": {
-   "fate": "port-test",
-   "phase": 5,
-   "covers": [
-    "scripts/probe_runtime_services.py"
    ],
    "sweep": "pass"
   },

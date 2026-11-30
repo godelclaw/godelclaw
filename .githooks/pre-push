@@ -2,5 +2,20 @@
 set -eu
 
 root=$(git rev-parse --show-toplevel)
-exec python3 "$root/scripts/audit_public_tree.py" \
-    --history --revision HEAD --repo "$root"
+engine=${CETTA_BIN:-}
+if [ -z "$engine" ]; then
+    if [ -n "${CETTA_ROOT:-}" ] && [ -x "$CETTA_ROOT/cetta" ]; then
+        engine=$CETTA_ROOT/cetta
+    elif [ -x "$root/.runtime/cetta/cetta" ]; then
+        engine=$root/.runtime/cetta/cetta
+    else
+        engine=cetta
+    fi
+fi
+
+while read -r local_ref local_object remote_ref remote_object; do
+    [ "$local_ref" != '(delete)' ] || continue
+    "$engine" --no-results --lang petta --profile extended --import-mode ancestor-walk \
+        "$root/scripts/audit_public_tree.metta" --history --revision "$local_object" \
+        --repo "$root" </dev/null
+done
