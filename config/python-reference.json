@@ -462,15 +462,6 @@
    "fate": "port-tool",
    "phase": 5
   },
-  "scripts/runtime_watch.py": {
-   "fate": "port-tool",
-   "phase": 5,
-   "package": "process-runtime",
-   "native": [
-    "scripts/runtime_watch_cetta.metta",
-    "src/runtime_watch_cetta.metta"
-   ]
-  },
   "scripts/sync_instances.py": {
    "fate": "port-tool",
    "phase": 5
@@ -1290,15 +1281,6 @@
     "scripts/probe_runtime_services.py"
    ],
    "sweep": "pass"
-  },
-  "tests/test_runtime_watch.py": {
-   "fate": "delete-with-native-coverage",
-   "phase": 5,
-   "covers": [
-    "channels/telegram.py",
-    "scripts/runtime_watch.py"
-   ],
-   "sweep": "fail"
   },
   "tests/test_skills_help_native.py": {
    "fate": "port-test",

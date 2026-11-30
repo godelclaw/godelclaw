@@ -1,4 +1,4 @@
-; Durable operator latch only. Watcher observation remains Python-owned.
+; Durable operator latch used by cognition and native health observation.
 !(import! &self (library fs))
 !(import! &self (library str))
 !(import! &self (library system))

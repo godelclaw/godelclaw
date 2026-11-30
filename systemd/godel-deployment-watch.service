@@ -5,5 +5,6 @@ After=pettaclaw-godel.service
 [Service]
 Type=oneshot
 Environment=HOME=%h
-ExecStart=%h/pettaclaw-godel/scripts/runtime_watch.py --root %h/pettaclaw-godel --service pettaclaw-godel.service --health %h/.local/state/pettaclaw-godel/telegram-health.json --working-set %h/pettaclaw-godel/memory/working_set.json --cognitive-health %h/.local/state/godel/cognitive-health.json --canonical-memory %h/pettaclaw-godel/memory/remembered/cettaclaw_memory.jsonl --deployment %h/.local/state/pettaclaw-godel/deployment.json --log %h/archive/godel-deployment-watch.jsonl --failures 3
+EnvironmentFile=%h/.config/godelclaw/runtime.env
+ExecStart=/usr/bin/env ${CETTA_BIN} --no-results --lang petta --profile extended --import-mode ancestor-walk %h/pettaclaw-godel/scripts/runtime_watch_cetta.metta --root %h/pettaclaw-godel --service pettaclaw-godel.service --health %h/.local/state/pettaclaw-godel/telegram-health.json --working-set %h/pettaclaw-godel/memory/working_set.json --cognitive-health %h/.local/state/godel/cognitive-health.json --canonical-memory %h/pettaclaw-godel/memory/remembered/cettaclaw_memory.jsonl --deployment %h/.local/state/pettaclaw-godel/deployment.json --log %h/archive/godel-deployment-watch.jsonl --failures 3
 SuccessExitStatus=1

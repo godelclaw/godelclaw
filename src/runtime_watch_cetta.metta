@@ -1,5 +1,4 @@
 ; Native deployment probation watcher and lifecycle-authority fence.
-; Replaces scripts/runtime_watch.py (the last Python file in runtime-files.json).
 ; Delegates `memory ...` directly to src/memory_monitor_cetta.metta and runs
 ; native health observation, rollback-fence verification, and probation tracking
 ; without invoking Python.
@@ -372,20 +371,25 @@
            (((RwOk $obs) (rw:manage-step $opts $deployment $obs $now))
             ((RwError $msg) (progn (system:write stderr (str:concat $msg "\n")) 1))))))))
 
+(= (rw:help? $args) (or (== $args ("-h")) (== $args ("--help"))))
+(= (rw:usage $text) (progn (system:write stdout $text) 0))
+
+(= (rw:watch-args $argv)
+   (case (cli:pair-args $argv () (JsonObject ()))
+     (((CliFailureV1 $why) (progn (system:write stderr (str:concat $why "\n")) 2))
+      ($opts
+       (let $required ("--root" "--service" "--health" "--working-set" "--canonical-memory" "--deployment" "--log")
+         (if (== (filter-atom $required $flag (== (sf:get $opts $flag "") "")) ())
+           (rw:manage $opts)
+           (progn (system:write stderr "runtime_watch: missing required arguments\n") 2)))))))
+
 (= (rw:main $args)
    (let $argv (cli:strings $args)
-     (if (and (!= $argv ()) (== (car-atom $argv) "memory"))
-       (mm:main (cdr-atom $argv))
-       (let $opts (cli:pair-args $argv () (JsonObject ()))
-         (case $opts
-           (((CliFailureV1 $why) (progn (system:write stderr (str:concat $why "\n")) 2))
-            ($ok
-             (if (or (== (sf:get $ok "--root" "") "")
-                 (or (== (sf:get $ok "--service" "") "")
-                 (or (== (sf:get $ok "--health" "") "")
-                 (or (== (sf:get $ok "--working-set" "") "")
-                 (or (== (sf:get $ok "--canonical-memory" "") "")
-                 (or (== (sf:get $ok "--deployment" "") "")
-                     (== (sf:get $ok "--log" "") "")))))))
-               (progn (system:write stderr "runtime_watch: missing required arguments\n") 2)
-               (rw:manage $ok)))))))))
+     (if (rw:help? $argv)
+       (rw:usage "runtime_watch --root DIR --service UNIT --health FILE --working-set FILE\n  --canonical-memory FILE --deployment FILE --log FILE\n  [--cognitive-health FILE] [--failures N]\nruntime_watch memory --help\n")
+       (if (and (!= $argv ()) (== (car-atom $argv) "memory"))
+         (let $memory-args (cdr-atom $argv)
+           (if (rw:help? $memory-args)
+             (rw:usage "runtime_watch memory --units UNIT [UNIT ...] --state FILE\n  [--window SECONDS] [--growth-mib-per-minute RATE] [--minimum-growth-mib MIB]\nReports RAM plus swap without restarting services. A zero rate disables growth warnings.\n")
+             (mm:main $memory-args)))
+         (rw:watch-args $argv)))))

@@ -291,7 +291,7 @@
                  (and (rw:has-lifecycle-authority-sources (ot:rev-native))
                  (and (rw:has-lifecycle-authority-sources (ot:rev-legacy))
                       (rw:has-lifecycle-authority-sources (ot:rev-responder))))))
-          ; 14 negative controls matching tests/test_runtime_watch.py
+          ; Missing or inert authority must be refused on both source layouts.
           ($stop "(\"/stop\" (tc:lifecycle-stop (lifecycle:stop)))")
           ($n1 (sf:put (ot:rev-responder) "channels/telegram_control.metta" (rw:replace (ot:nat-cmds) $stop (str:concat "; " (str:concat $stop "\n")))))
           ($n2 (sf:put (ot:rev-responder) "channels/telegram_control.metta" (rw:replace (ot:nat-cmds) $stop "")))

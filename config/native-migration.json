@@ -1184,7 +1184,7 @@
       "status": "qualified-and-deployed",
       "native_modules": [
         "channels/telegram.metta (whether a message carries a file: tg:attachment?)",
-        "scripts/runtime_watch.py (a rollback target qualifies when either the Python client or the native responder carries /start and /stop to the lifecycle)"
+        "scripts/runtime_watch_cetta.metta (a rollback target qualifies when either the historical client or the native responder carries /start and /stop to the lifecycle)"
       ],
       "python_removed": [
         "telegram.metta_has_attachment",
