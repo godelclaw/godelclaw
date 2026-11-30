@@ -6,18 +6,38 @@
       "cmd": {"type": "string", "description": "The command line."},
       "workdir": {"type": "string", "description": "Directory to run in; the workspace by default."},
       "timeout_ms": {"type": "integer", "minimum": 0, "description": "Deadline in milliseconds; 600000 by default."},
-      "yield_time_ms": {"type": "integer", "minimum": 0, "description": "Return an execution_id after this initial wait if still running. Omit to wait for completion. Output continues to stream locally."}},
+      "yield_time_ms": {"type": "integer", "minimum": 0, "description": "Return an execution_id after this initial wait if still running. Omit to wait for completion. Output continues to stream locally."},
+      "output": {"type": "string", "enum": ["summary", "excerpt"], "description": "Choose summary for a short preview and the full output artifact. The default is excerpt."}},
       "required": ["cmd"]}}},
   {"type": "function", "function": {
     "name": "exec_poll", "description": "Observe an existing execution without restarting it. Finished results and full output artifacts remain available.",
     "parameters": {"type": "object", "properties": {
       "execution_id": {"type": "string"},
-      "yield_time_ms": {"type": "integer", "minimum": 0, "description": "Wait duration; 30000 ms by default. Prefer a substantial wait for a build or test instead of repeated short polls. Explicit zero returns immediately; a session stop interrupts waiting."}},
+      "yield_time_ms": {"type": "integer", "minimum": 0, "description": "Wait up to 30000 ms by default. Zero samples immediately. Use exec_await when the result is needed before proceeding."},
+      "output": {"type": "string", "enum": ["summary", "excerpt"]}},
+      "required": ["execution_id"]}}},
+  {"type": "function", "function": {
+    "name": "exec_await", "description": "Wait for an owned execution's result. Session stop or new requester steering can return control earlier. The execution identity and full output artifact stay available.",
+    "parameters": {"type": "object", "properties": {
+      "execution_id": {"type": "string"}},
       "required": ["execution_id"]}}},
   {"type": "function", "function": {
     "name": "exec_cancel", "description": "Send SIGTERM to an execution owned by this session and inspect its outcome. This never starts another process.",
     "parameters": {"type": "object", "properties": {"execution_id": {"type": "string"}},
       "required": ["execution_id"]}}},
+  {"type": "function", "function": {
+    "name": "read_batch", "description": "Read independent file windows, search pages or execution output in one tool round. Results retain request order and include a cursor when more is available.",
+    "parameters": {"type": "object", "properties": {
+      "requests": {"type": "array", "items": {"type": "object", "properties": {
+        "kind": {"type": "string", "enum": ["lines", "grep", "output"]},
+        "path": {"type": "string", "description": "File or search root, relative to the workspace or absolute."},
+        "pattern": {"type": "string", "description": "Search pattern for grep."},
+        "execution_id": {"type": "string", "description": "Owned execution identity for output."},
+        "start": {"type": "integer", "minimum": 1, "description": "First line for lines or output; default 1."},
+        "offset": {"type": "integer", "minimum": 0, "description": "First match index for grep; default 0."},
+        "count": {"type": "integer", "minimum": 1, "description": "Page size; default 60."}},
+        "required": ["kind"]}}},
+      "required": ["requests"]}}},
   {"type": "function", "function": {
     "name": "apply_patch",
     "description": "Edit files with a patch: *** Begin Patch, then *** Add File: path (lines starting with +), *** Delete File: path, or *** Update File: path (optionally *** Move to: path) followed by hunks of context lines (starting with a space), removed lines (-) and added lines (+), each hunk optionally headed by @@ and a nearby line, then *** End Patch. Paths are relative to the workspace. The patch applies whole or not at all.",

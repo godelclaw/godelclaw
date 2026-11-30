@@ -161,6 +161,7 @@
     ("tests/unit/growth_statistics.metta" "UNIT_GROWTH_STATISTICS_OK")
     ("tests/unit/progress_receipt.metta" "UNIT_PROGRESS_RECEIPT_OK"
      (("METTACLAW_PROGRESS_PATH" "{home}/state/progress.json") ("WATCHDOG_USEC" "1000000")))
+    ("tests/unit/coding_performance.metta" "UNIT_CODING_PERFORMANCE_OK")
     ("tests/unit/call_gate.metta" "UNIT_CALL_GATE_OK")
     ("tests/unit/call_gate.metta" "UNIT_CALL_GATE_RECYCLING_OK" (("METTACLAW_ACTIVE_LOOP_MODE" "coding")))
     ("tests/unit/strategy_broker.metta" "UNIT_STRATEGY_BROKER_OK")

@@ -259,6 +259,8 @@
 
 ; Record how a command ended, then answer its result.
 (= (cio:execution-finish $dir $id $status $code $seconds)
+   (cio:execution-finish $dir $id $status $code $seconds "excerpt"))
+(= (cio:execution-finish $dir $id $status $code $seconds $view)
    (let* (($path (cio:execution-path $dir $id ".json"))
           ($record (sf:object $path))
           ($_ (if (== $record (JsonObject ())) ()
@@ -266,13 +268,14 @@
                   (sf:put (sf:put (sf:put (sf:put $record
                     "status" (JsonString $status)) "code" (JsonNumber (repr $code)))
                     "seconds" (JsonNumber (repr $seconds))) "ended" (cio:now-json))))))
-     (cio:execution-result $dir $id)))
+     (cio:execution-result $dir $id $view)))
 
 ; A command's result as the model reads it: exit code, wall time, where the
 ; whole output is, and the output, keeping its first and last 20000 bytes
 ; when it is longer than 40000. A record with no recorded ending was not run
 ; to its end by this runtime, and is said to be uncertain.
-(= (cio:execution-result $dir $id)
+(= (cio:execution-result $dir $id) (cio:execution-result $dir $id "excerpt"))
+(= (cio:execution-result $dir $id $view)
    (let $record (if (cio:execution-id? $id) (sf:object (cio:execution-path $dir $id ".json")) (JsonObject ()))
      (case (coding:field $record "status")
        (((JsonString $status)
@@ -281,7 +284,8 @@
                             (if (or (== $status "dispatching") (== $status "running"))
                               "uncertain: this runtime does not own the execution; it was not replayed" $status))))
            (str:join "" ("Exit code: " $outcome "\nWall time: " (cio:shown-or (coding:field $record "seconds") "?")
-                         " seconds\nExecution ID: " $id "\nOutput artifact: " $log "\nOutput:\n" (cio:log-excerpt $log)))))
+                         " seconds\nExecution ID: " $id "\nOutput artifact: " $log "\nOutput:\n"
+                         (if (== $view "summary") (cio:log-preview $log 2048) (cio:log-excerpt $log))))))
         ($missing "Unknown execution ID; nothing was started.")))))
 (= (cio:shown-or $value $default)
    (case $value (((JsonNumber $text) $text) ((JsonString $text) $text) ($other $default))))
@@ -290,12 +294,14 @@
 ; 20000 bytes. Only the bytes shown are read, whatever the log's size.
 ; Malformed bytes read as U+FFFD, one per maximal subpart, in all parts.
 (= (cio:log-excerpt $log)
+   (cio:log-preview $log 20000))
+(= (cio:log-preview $log $head-bytes)
    (case (fs:metadata $log follow)
      (((fs:info regular $size $identity)
-       (if (<= $size 40000)
+       (if (<= $size (* 2 $head-bytes))
          (case (fs:read-text-result $log 0 "replace") ((("ok" $text) $text) ($other "")))
-         (str:join "" ((cio:head-text $log 20000) "\n... tokens truncated; full output in artifact ...\n"
-                       (case (fs:tail-text $log 20000) (((fs:tail $total $cut $text) $text) ($other "")))))))
+         (str:join "" ((cio:head-text $log $head-bytes) "\n... tokens truncated; full output in artifact ...\n"
+                       (case (fs:tail-text $log $head-bytes) (((fs:tail $total $cut $text) $text) ($other "")))))))
       ($other ""))))
 (= (cio:head-text $path $limit)
    (let $reader (fs:open-read $path)
