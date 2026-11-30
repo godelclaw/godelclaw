@@ -10,6 +10,13 @@
 (= (rwt:engine) (path:join (nt:required-env "NATIVE_TEST_CORE") "cetta"))
 (= (rwt:source) (fs:read-text (path:join (rwt:root) "verification/RetryWake.module")))
 (= (rwt:replace $text $old $new) (str:join $new (str:split $old $text)))
+(= (rwt:occurrences $needle $text) (- (size-atom (str:split $needle $text)) 1))
+(= (rwt:single-read-source? $text)
+   (and (== (rwt:occurrences "(fs:read-text-result $path 0 \"raw\")" $text) 1)
+     (and (== (rwt:occurrences "(module:read-text $reader \"retry-wake\" $raw)" $text) 1)
+       (and (== (rwt:occurrences "(str:sha256 $raw)" $text) 1)
+         (and (== (rwt:occurrences "module:read-file" $text) 0)
+             (== (rwt:occurrences "fs:sha256-file" $text) 0))))))
 (= (rwt:module $name $text)
    (let $path (path:join (rwt:home) (str:concat $name ".module"))
      (let $_ (fs:write $path $text) $path)))
@@ -89,9 +96,23 @@
    (case $run (((proc:exited $status $stdout $stderr) $stderr) ($other ""))))
 
 !(let* (($source (rwt:source))
+        ($compiler-source (fs:read-text (path:join (rwt:root) "scripts/retry_wake_compiler.metta")))
         ($module (path:join (rwt:root) "verification/RetryWake.module"))
         ($model (rwc:read-module $module))
         ((RetryWakeModelV1 $digest $requests $calls $transitions $active $terminal) $model)
+        ($_ (nt:require compiler-parses-and-hashes-one-raw-snapshot
+              (rwt:single-read-source? $compiler-source)))
+        ($second-read-fallback
+          (rwt:replace
+            (rwt:replace $compiler-source
+              "(module:read-text $reader \"retry-wake\" $raw)"
+              "(module:read-file $reader \"retry-wake\" $path)")
+            "(str:sha256 $raw)" "(fs:sha256-file $path)"))
+        ($_ (nt:require second-read-fallback-negative-control-is-rejected
+              (and (!= $second-read-fallback $compiler-source)
+                (and (== (rwt:occurrences "module:read-file" $second-read-fallback) 1)
+                  (and (== (rwt:occurrences "fs:sha256-file" $second-read-fallback) 1)
+                       (not (rwt:single-read-source? $second-read-fallback)))))))
         ($_ (nt:require model-has-exact-vocabularies-and-counts
               (and (== $requests (rwc:requests))
                 (and (== $calls (rwc:calls))
@@ -219,9 +240,8 @@
         ($whitespace (rwc:read-module $whitespace-path))
         ((RetryWakeModelV1 $whitespace-digest $whitespace-requests $whitespace-calls
                            $whitespace-transitions $whitespace-active $whitespace-terminal) $whitespace)
-        ((fs:hashed-v1 $whitespace-file-digest $whitespace-info) (fs:sha256-file $whitespace-path))
         ($_ (nt:require digest-covers-exact-source-bytes
-              (and (== $whitespace-digest $whitespace-file-digest)
+              (and (== $whitespace-digest (str:sha256 (str:concat $source "\n")))
                 (and (!= $whitespace-digest $digest)
                   (and (not (== (rwc:model-metta $whitespace) (rwc:model-metta $model)))
                        (not (== (rwc:model-json $whitespace) (rwc:model-json $model))))))))

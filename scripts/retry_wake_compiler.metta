@@ -1,9 +1,10 @@
 ; Native RetryWake .module reader and artifact renderer.
 ;
-; (rwc:read-module PATH) elaborates PATH with CeTTa's module-core-reader and
-; returns either RetryWakeModelV1 or RetryWakeRefusedV1. A model contains the
-; raw-source SHA-256, constructor-order request/call vocabularies, transitions,
-; active classifiers and terminal classifiers. Each transition is
+; (rwc:read-module PATH) reads PATH once as raw text, then parses and hashes
+; that identical snapshot with CeTTa's module-core-reader. It returns either
+; RetryWakeModelV1 or RetryWakeRefusedV1. A model contains the raw-source
+; SHA-256, constructor-order request/call vocabularies, transitions, active
+; classifiers and terminal classifiers. Each transition is
 ;   (RetryWakeTransitionV1 REQUEST CALL RESULT ORIGINATING-RULE-ID)
 ; and each classifier is (RetryWakeClassifierV1 STATE BOOL). All names are
 ; strings; transitions and classifiers retain source rule order.
@@ -198,19 +199,20 @@
       ($other (rwc:refused expected-one-elaborated-rule-bundle)))))
 
 (= (rwc:read-module $path)
-   (let* (($reader (langdef:load-baked-parser "module-core-reader"))
-          ($document (module:read-file $reader "retry-wake" $path))
-          ($closed (langdef:close-parser $reader)))
-     (case $document
-       (((Error $call $reason) (rwc:refused module-read-failed))
-        ($source
-          (case (fs:sha256-file $path)
-            (((fs:hashed-v1 $digest $info)
+   (case (fs:read-text-result $path 0 "raw")
+     ((("ok" $raw)
+       (let* (($reader (langdef:load-baked-parser "module-core-reader"))
+              ($document (module:read-text $reader "retry-wake" $raw))
+              ($digest (str:sha256 $raw))
+              ($closed (langdef:close-parser $reader)))
+         (case $document
+           (((Error $call $reason) (rwc:refused module-read-failed))
+            ($source
               (let* (($theory (module:assemble $source "RetryWake" LNil LNil
                                                OriginViewV1 "godelclaw-retry-wake:v2"))
                      ($view (module:rewrite-rules $theory "RetryWake")))
-                (rwc:compile-view $digest $view)))
-             ($failure (rwc:refused module-digest-failed)))))))))
+                (rwc:compile-view $digest $view)))))))
+      ($failure (rwc:refused module-read-failed)))))
 
 ; Python's short(): remove Request, then Call, and lowercase the remainder.
 (= (rwc:short $name)
