@@ -19,20 +19,22 @@
 (= (ux:engine) (path:join (nt:required-env "NATIVE_TEST_CORE") "cetta"))
 (= (ux:home) (nt:required-env "HOME"))
 
-; The scalars of $ranges that $filter keeps, 4096 per text.
-(= (ux:kept $filter $ranges)
+; Enumerate scalar text in 4,096-codepoint pieces.
+(= (ux:chunks $ranges)
    (if (== $ranges ()) ()
      (let* ((($lo $hi) (car-atom $ranges))
             ($end (if (> $hi (+ $lo 4095)) (+ $lo 4095) $hi))
-            ($here (str:python-codepoints
-                     (re:replace-literal $filter (str:from-codepoints (list:range $lo (+ $end 1))) "")))
+            ($here (str:from-codepoints (list:range $lo (+ $end 1))))
             ($more (if (< $end $hi) (cons-atom ((+ $end 1) $hi) (cdr-atom $ranges)) (cdr-atom $ranges))))
-       (list:append $here (ux:kept $filter $more)))))
+       (cons-atom $here (ux:chunks $more)))))
+(= (ux:retained $regex $chunks)
+   (let* (($filter (re:compile $regex))
+          ($text (str:join "" (map-atom $chunks $chunk (re:replace-literal $filter $chunk "")))))
+     ((str:codepoint-count $text) (str:sha256 $text))))
 ; The members of a class among all scalars: their count and the SHA-256 of
 ; their UTF-8 text in ascending order.
-(= (ux:members $class)
-   (let $cps (ux:kept (re:compile (str:concat "[^" (str:concat $class "]+"))) ((0 55295) (57344 1114111)))
-     ((size-atom $cps) (str:sha256 (str:from-codepoints $cps)))))
+(= (ux:members $class $chunks)
+   (ux:retained (str:concat "[^" (str:concat $class "]+")) $chunks))
 (= (ux:matches $class $text) (re:is-match (re:compile $class) $text))
 
 ; The generator, copied with its source list into a scratch repository whose
@@ -63,15 +65,31 @@
       ($other (let $_ (println! (UNEXPECTED_GENERATION $reason $other)) False)))))
 
 !(let* (($revision (str:trim (fs:read-text (path:join (ux:root) "CETTA_REF"))))
+        ($scalars (ux:chunks ((1 55295) (57344 1114111))))
+        ($with-nul (cons-atom (str:from-codepoints (0)) $scalars))
         ($_ (nt:require corrected-alnum-is-python-3-12-isalnum
-              (nt:equal (ux:members (prose:pattern alnum))
+              (nt:equal (ux:members (prose:pattern alnum) $with-nul)
                         (137935 "1913bb6554c1c163c7425aa0034d832aa0e071ce071394143945cd762a13ecb0"))))
         ($_ (nt:require corrected-nonprintable-is-python-3-12-not-isprintable
-              (nt:equal (ux:members (sv:nonprintable-pattern))
+              (nt:equal (ux:members (sv:nonprintable-pattern) $with-nul)
                         (963066 "d7d3546c584238755a82b5ba0da1761abd35561f36ab3eafbec28a9b88c6d390"))))
         ($_ (nt:require future-alnum-is-what-the-engine-adds
-              (nt:equal (ux:members (aw:future-alnum))
+              (nt:equal (ux:members (aw:future-alnum) $with-nul)
                         (5004 "d41fcfbc15cf4a5125c9bed4b8e2938e47df30f4019696a72f55484405ae1116"))))
+        ($_ (nt:require whitespace-and-line-splits-over-all-scalars
+              (and (nt:equal (ux:retained (prose:pattern space) $scalars)
+                        (1112034 "5ea9a4a34ae618a1f9939418499a3e2e45f18750a85903e4cc305731803efa70"))
+              (and (nt:equal (ux:retained (prose:pattern line-break) $scalars)
+                        (1112053 "00c396f070dad4cce73619168c6cd91534a1833284e4a2762325b3f7ff317951"))
+              (and (nt:equal (ux:retained (prose:pattern blank-run) $scalars)
+                        (1112044 "9bd9dee976e75a6d1eb78fb97b41c5f1e098de1bc26c7997466021565f7932a5"))
+                   (nt:equal (ux:retained (prose:pattern word) $scalars)
+                        (29 "690d49e0bc6f7872ec9959b204e4151fce07372caa0194857fd3d2b71d06a2df")))))))
+        ($_ (nt:require nul-character-classification
+              (let* (($nul (str:from-codepoints (0)))
+                     ($classified (map-atom (space word line-break blank-run alnum) $kind
+                                    (ux:matches (prose:pattern $kind) $nul))))
+                (== $classified (False True False False False)))))
         ($_ (nt:require the-plain-classes-need-the-corrections
               (and (and (ux:matches "[\\p{L}\\p{N}]" "Ᲊ") (not (ux:matches (prose:pattern alnum) "Ᲊ")))
                    (and (and (not (ux:matches "[\\p{C}\\p{Z}]" "Ᲊ")) (ux:matches (sv:nonprintable-pattern) "Ᲊ"))
@@ -98,5 +116,6 @@
               (ux:refused $repo (ux:generate $repo ($ucd)) "unqualified Unicode data file (size) UnicodeData.txt")))
         ($_ (nt:require generator-refuses-arguments-it-does-not-take
               (and (ux:refused $repo (ux:generate $repo ()) "usage:")
-                   (ux:refused $repo (ux:generate $repo ($ucd "--chek")) "usage:")))))
+                   (ux:refused $repo (ux:generate $repo ($ucd "--chek")) "usage:"))))
+        ($_ (nt:all-ran 11)))
    (println! UNIT_UNICODE_TABLES_OK))

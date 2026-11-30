@@ -150,6 +150,9 @@
      (("METTACLAW_INPUT_LEDGER_SOCKET" "{home}/l.sock")))
     ("tests/unit/input_ledger_verbs.metta" "UNIT_INPUT_LEDGER_VERBS_OK")
     ("tests/unit/effect_receipt_replay.metta" "UNIT_EFFECT_RECEIPT_REPLAY_OK")
+    ("tests/unit/effect_receipt_contract.metta" "UNIT_EFFECT_RECEIPT_CONTRACT_OK"
+     (("METTACLAW_EFFECT_RECEIPT_PATH" "{home}/receipts.jsonl") ("METTACLAW_PUBLIC_WORK_DIR" "{home}/public-work")))
+    ("tests/unit/effect_receipt_contract.metta" "UNIT_EFFECT_RECEIPT_NO_PATH_OK")
     ("tests/unit/receipt_dispatch.metta" "UNIT_RECEIPT_DISPATCH_OK")
     ("tests/unit/receipt_writers.metta" "UNIT_RECEIPT_WRITERS_OK")
     ("tests/unit/long_cwd.metta" "UNIT_LONG_CWD_OK")
@@ -310,6 +313,8 @@
     ("tests/unit/file_read.metta" "UNIT_FILE_READ_OK")
     ("tests/unit/small_views.metta" "UNIT_SMALL_VIEWS_OK")
     ("tests/unit/command_arity.metta" "UNIT_COMMAND_ARITY_OK")
+    ("tests/unit/response_balance_bytes.metta" "UNIT_RESPONSE_BALANCE_BYTES_OK")
+    ("tests/unit/response_parser_oracle.metta" "UNIT_RESPONSE_PARSER_ORACLE_OK")
     ("tests/unit/memory_health.metta" "UNIT_MEMORY_HEALTH_OK" (("METTACLAW_MEMORY_BACKEND_CONFIG" "{home}/cfg.json")))
     ("tests/unit/rest_timer.metta" "UNIT_REST_TIMER_OK")
     ("tests/unit/rest_commands.metta" "UNIT_REST_COMMANDS_OK"

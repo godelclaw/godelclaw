@@ -51,4 +51,22 @@
               "!(println! (SENT (tg:clock \"1790000000\")))"))
    (nt:require a-message-carries-its-send-time (nt:contains $out "(SENT \"2026-09-21 16:13:20\")")))
 
+; The same cgroup reader used by the loop, with its inputs supplied by files.
+!(let $out (wv:guest "pressure" "Europe/Prague"
+             ("!(let $folder (system:getenv-or-default \"HOME\" \"\") (progn"
+              "  (fs:write (path:join $folder \"memory.current\") \"70\\n\")"
+              "  (fs:write (path:join $folder \"memory.high\") \"100\\n\")"
+              "  (fs:write (path:join $folder \"memory.max\") \"120\\n\")"
+              "  (let $read (map-atom (\"\" \"80\" \"0\") $limit (runtime-support:recycle-in $folder $limit)) (println! (MEMORY $read)))"
+              "  (fs:write (path:join $folder \"memory.high\") \"max\\n\")"
+              "  (println! (FALLBACK (runtime-support:recycle-in $folder \"\")))))"))
+   (nt:require memory-pressure-uses-the-effective-bound
+     (and (nt:contains $out "(MEMORY (true false false))") (nt:contains $out "(FALLBACK false)"))))
+
+!(let $out (wv:guest "vitals" "Europe/Prague"
+             ("!(let $text (runtime-support:vitals) (println! (VITALS"
+              "   (== (get-type (str:find $text \"memory \")) Number)"
+              "   (== (get-type (str:find $text \"load \")) Number))))"))
+   (nt:require live-vitals-report-memory-and-load (nt:contains $out "(VITALS true true)")))
+
 !(println! UNIT_WAKE_VITALS_OK)

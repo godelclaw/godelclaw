@@ -29,13 +29,21 @@
 (= (nj:dir $home $tag) (let $d (path:join $home $tag) (progn (fs:make-directories $d 448) $d)))
 
 !(let* (($repo (nt:required-env "TEST_REPOSITORY")) ($home (nt:required-env "HOME"))
+         ($empty (nj:dir $home "empty"))
+         ($_ (nt:require empty-command-leaves-no-job-or-output
+               (and (nj:guest $repo $home $empty
+                     "!(assert (== (background \"  \") \"background: empty command, nothing started\"))\n!(println! JOBS_OK)\n")
+                    (== (fs:entries $empty) ()))))
          ; A completion wakes the agent; the committed acknowledgement survives a restart.
          ($done (nj:dir $home "done"))
          ($_ (nt:require a-completion-wakes-the-agent-and-is-acknowledged
                (nj:guest $repo $home $done (str:join "\n" (
                  "!(println! (background \"printf native-body; sleep .07; exit 7\"))"
                  "!(assert (== (tg:sleep-until-message 30 True) \"woken by job\"))"
-                 "!(println! (jobs:receive))"
+                 "!(let $notice (jobs:receive) (progn"
+                 "   (assert (== (get-type (str:find $notice \"finished exit 7 after \")) Number))"
+                 "   (assert (== (get-type (str:find $notice \"native-body\")) Number))))"
+                 "!(assert (== (get-type (str:find (jobs) \"finished exit 7 after \")) Number))"
                  "!(assert (jobs:active?))"
                  "!(assert (jobs:pending?))"
                  "!(assert (== (jobs:ack) 1))"
@@ -48,6 +56,11 @@
                       (and (== (json:get $record "exit") 7)
                            (and (== (json:get $record "notified") True)
                                 (== (fs:read-text (json:get $record "log")) "native-body")))))))
+         ($_ (nt:require known-job-times-render-a-duration
+               (nj:guest $repo $home $done (str:join "\n" (
+                 "!(let $r (json-parse \"{\\\"id\\\":\\\"7\\\",\\\"state\\\":\\\"done\\\",\\\"started\\\":120,\\\"ended\\\":3810,\\\"exit\\\":3,\\\"command\\\":\\\"fixture\\\"}\")"
+                 "   (assert (== (jobs:line $r 9000) \"job 7 done exit 3 after 1h01m: fixture\")))"
+                 "!(println! JOBS_OK)" "")))))
          ($_ (nt:require the-acknowledgement-survives-a-restart
                (nj:guest $repo $home $done "!(jobs:reset)\n!(assert (not (jobs:pending?)))\n!(println! (jobs 0))\n!(println! JOBS_OK)\n")))
          ; A signal is the agent's choice; the result stays observable.
@@ -56,13 +69,21 @@
                (nj:guest $repo $home $stopped (str:join "\n" (
                  "!(background \"sleep 30\")"
                  "!(let $ids (collapse (match &self (job:live $id $_) $id))"
-                 "   (println! (job-stop (car-atom $ids) 9)))"
+                 "   (let $id (car-atom $ids) (progn"
+                 "      (assert (str:starts-with (job-stop $id -1) \"job-stop: signal failed\"))"
+                 "      (assert (not (jobs:stop-requested? $id)))"
+                 "      (assert (str:starts-with (job-stop $id 9) \"job stopping\")))))"
                  "!(assert (== (tg:sleep-until-message 30 True) \"woken by job\"))"
-                 "!(println! (jobs:receive))"
+                 "!(assert (== (get-type (str:find (jobs:receive) \"was stopped exit 9 after \")) Number))"
                  "!(println! JOBS_OK)" "")))))
          ($_ (nt:require the-signal-is-recorded
                (let $record (car-atom (nj:records $stopped))
-                 (and (== (json:get $record "state") "signaled") (== (json:get $record "exit") 9)))))
+                 (and (== (json:get $record "state") "signaled")
+                      (and (== (json:get $record "exit") 9)
+                           (== (json:get $record "stop_requested") True))))))
+         ($_ (nt:require stop-attribution-survives-restart
+               (nj:guest $repo $home $stopped
+                 "!(jobs:reset)\n!(assert (== (get-type (str:find (jobs) \"was stopped exit 9 after \")) Number))\n!(println! JOBS_OK)\n")))
          ; With job wake off, the selected rest is kept.
          ($rest (nj:dir $home "rest"))
          ($_ (nt:require a-disabled-job-wake-keeps-the-rest
@@ -80,9 +101,11 @@
                                             (JsonPair "state" (JsonString "running")) (JsonPair "pid" (JsonNumber "0"))
                                             (JsonPair "started" (JsonNumber "1")) (JsonPair "log" (JsonString $log)))))))
          ($_ (nt:require a-restart-reports-the-old-job
-               (nj:guest $repo $home $old "!(jobs:reset)\n!(assert (jobs:pending?))\n!(println! (jobs:receive))\n!(println! (job-output 12 0))\n!(println! JOBS_OK)\n")))
+               (nj:guest $repo $home $old
+                 "!(jobs:reset)\n!(assert (jobs:pending?))\n!(assert (== (get-type (str:find (jobs:receive) \"interrupted exit unknown\")) Number))\n!(assert (== (get-type (str:find (job-output 12 0) \"retained evidence\")) Number))\n!(println! JOBS_OK)\n")))
          ($recovered (json:parse (fs:read-text (path:join $old "12.json"))))
          ($_ (nt:require the-exit-is-unknown-and-the-evidence-kept
                (and (nt:contains (json:get $recovered "state") "exit unknown")
-                    (and (not (nj:has? $recovered "exit")) (== (fs:read-text $log) "retained evidence"))))))
+                    (and (not (nj:has? $recovered "exit")) (== (fs:read-text $log) "retained evidence")))))
+         ($_ (nt:all-ran 11)))
    (println! UNIT_NATIVE_JOBS_OK))

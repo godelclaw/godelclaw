@@ -810,37 +810,6 @@
    ],
    "sweep": "pass"
   },
-  "tests/test_background_jobs.py": {
-   "fate": "delete-with-native-coverage",
-   "phase": 5,
-   "covers": [
-    "channels/telegram.py",
-    "modes/omega/upstream/src/helper.py",
-    "src/helper.py",
-    "src/jobs.py"
-   ],
-   "sweep": "pass"
-  },
-  "tests/test_balance_parentheses.py": {
-   "fate": "delete-with-native-coverage",
-   "phase": 5,
-   "covers": [
-    "modes/omega/upstream/src/helper.py",
-    "src/command_arity.py",
-    "src/helper.py",
-    "src/skills_help.py"
-   ],
-   "sweep": "fail"
-  },
-  "tests/test_command_batches_native.py": {
-   "fate": "delete-with-native-coverage",
-   "phase": 5,
-   "covers": [
-    "modes/omega/upstream/src/helper.py",
-    "src/helper.py"
-   ],
-   "sweep": "fail"
-  },
   "tests/test_command_dispatch_engine.py": {
    "fate": "port-test",
    "phase": 7,
@@ -891,14 +860,6 @@
    ],
    "sweep": "pass",
    "support_for": 1
-  },
-  "tests/test_effect_receipts.py": {
-   "fate": "delete-with-native-coverage",
-   "phase": 5,
-   "covers": [
-    "src/effect_receipts.py"
-   ],
-   "sweep": "pass"
   },
   "tests/test_gateway_installation.py": {
    "fate": "port-test",
@@ -959,15 +920,6 @@
    ],
    "sweep": "pass"
   },
-  "tests/test_process_supervision.py": {
-   "fate": "delete-with-native-coverage",
-   "phase": 5,
-   "covers": [
-    "src/durable_telegram.py",
-    "src/process_supervision.py"
-   ],
-   "sweep": "pass"
-  },
   "tests/test_provider_protocol.py": {
    "fate": "delete-with-native-coverage",
    "phase": 5,
@@ -1008,16 +960,6 @@
     "scripts/update_instances.py"
    ],
    "sweep": "pass"
-  },
-  "tests/test_response_recovery.py": {
-   "fate": "delete-with-native-coverage",
-   "phase": 5,
-   "covers": [
-    "modes/omega/upstream/src/helper.py",
-    "src/helper.py"
-   ],
-   "sweep": "pass",
-   "support_for": 2
   },
   "tests/test_retry_wake_kernels.py": {
    "fate": "port-test",
@@ -1149,17 +1091,6 @@
     "src/provider_protocol.py"
    ],
    "sweep": "pass"
-  },
-  "tests/test_undelivered_prose.py": {
-   "fate": "delete-with-native-coverage",
-   "phase": 5,
-   "covers": [
-    "modes/omega/upstream/src/helper.py",
-    "src/command_arity.py",
-    "src/helper.py"
-   ],
-   "sweep": "fail",
-   "support_for": 2
   },
   "tests/test_update_instances.py": {
    "fate": "port-test",

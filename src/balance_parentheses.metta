@@ -1,8 +1,5 @@
-; helper.balance_parentheses, native on CeTTa.
-;
-; src/command_pipeline.metta imports this module only on the CeTTa engine.
-; The Python original in src/helper.py stays the SWI-PeTTa path and the
-; oracle tests/test_balance_parentheses.py compares this against.
+; Recover complete commands from model response text. The retained oracle
+; covers the historical parser in tests/unit/response_parser_oracle.metta.
 ;
 ; The model's raw response becomes the command batch a turn reads:
 ;   - text with no (form) whose first word names no skill is prose: ();
@@ -37,51 +34,35 @@
 !(bind! &balance-open (new-state (re:compile "\\A\\x{28}*")))
 !(bind! &balance-close (new-state (re:compile "\\x{29}*\\z")))
 
-; What helper.balance_parentheses is handed decides what it reads, as for
-; prose:undelivered: a string, or a symbol's spelling (a Python str comes back
-; from py-call as a symbol). Booleans reach Python as bool and have no strip;
-; preserve that error through the Python compatibility path. A Python str naming
-; a function the program defines (a lone "rest", say) comes back as that
-; function's grounded atom, which Python is handed as its name. Anything else,
-; and text that is not UTF-8, goes to helper.balance_parentheses itself, so it
-; answers or raises exactly as before.
+; Read strings and the names of symbols or grounded functions. Nontext input
+; and malformed UTF-8 produce the same explicit text error.
 (= (balance:parentheses $raw)
    (case (get-metatype $raw)
-     ((Symbol (if (== (get-type $raw) Bool) (balance:python $raw)
+     ((Symbol (if (== (get-type $raw) Bool) (balance:expected-text $raw)
                 (balance:text (str:symbol->string $raw) $raw)))
       (Grounded
         (case (get-type $raw)
           ((String (balance:text $raw $raw))
-           (Bool (balance:python $raw))
-           (Number (balance:python $raw))
+           (Bool (balance:expected-text $raw))
+           (Number (balance:expected-text $raw))
            ($other (case (str:symbol->string $raw)
-                     (((Error $call $why) (balance:python $raw))
+                     (((Error $call $why) (balance:expected-text $raw))
                       ($name (balance:text $name $raw))))))))
-      ($other (balance:python $raw)))))
+      ($other (balance:expected-text $raw)))))
 
-(= (balance:python $raw) (Error balance:parentheses (Unsolvable (ExpectedText (get-type $raw)))))
+(= (balance:expected-text $raw) (Error balance:parentheses (Unsolvable (ExpectedText (get-type $raw)))))
 
-; The loop reads the balanced response as the symbol the earlier bridge made
-; of Python's str (history and the action window read it unquoted). Since
-; CeTTa b8d3580b py-call hands that text back as a String; keep the symbol.
-(= (balance:loop-value $value)
-   (if (== (get-type $value) String)
-     (case (str:string->symbol $value)
-       (((Error $call $why) $value)
-        ($symbol $symbol)))
-     $value))
+; History and the action window read the balanced response unquoted. Use a
+; symbol when it can represent all the bytes and a string for text with NUL.
+(= (balance:loop-value $text)
+   (case (str:string->symbol $text)
+     (((Error $call $why) $text)
+      ($symbol $symbol))))
 
 (= (balance:text $text $raw)
    (case (str:codepoint-count $text)
-     (((Error $call $why) (balance:python $raw))
-      ($count (balance:returned (balance:of-text $text) $raw)))))
-
-; What py-call makes of the returned str: its symbol. Text holding NUL makes
-; no symbol, and py-call hands back what precedes the NUL; Python answers it.
-(= (balance:returned $text $raw)
-   (case (str:string->symbol $text)
-     (((Error $call $why) (balance:python $raw))
-      ($symbol $symbol))))
+     (((Error $call $why) (balance:expected-text $raw))
+      ($count (balance:loop-value (balance:of-text $text))))))
 
 ; Python's s.strip(): the text between its first and last non-space character.
 (= (balance:strip $text)

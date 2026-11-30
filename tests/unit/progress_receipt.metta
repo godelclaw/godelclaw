@@ -1,7 +1,8 @@
-; Unit tests of src/progress_receipt_cetta.metta. The driver sets
-; METTACLAW_PROGRESS_PATH and WATCHDOG_USEC=1000000; no service manager listens.
+; Unit tests of src/progress_receipt_cetta.metta. A private datagram peer
+; observes the notifications from the child after the receipt checks.
 !(import! &self ../native_test_support.metta)
 !(import! &self ../../src/progress_receipt_cetta.metta)
+!(import! &self (library list))
 
 (= (pr:receipt) (json:parse-python (fs:read-text (progress:path))))
 (= (pr:field $key) (json:get (pr:receipt) $key))
@@ -41,4 +42,64 @@
         ($_ (progress:provider-wait 1000))
         ($_ (progress:provider-data 5))
         ($_ (nt:require bytes-count-again (nt:equal ((pr:field "phase") (pr:field "sequence")) ("provider-data" 7)))))
+   (println! PROGRESS_RECEIPT_STATE_CHECKED))
+
+(= (pr:wait-socket $peer $socket $attempts)
+   (if (fs:exists $socket) True
+     (if (<= $attempts 0) False
+       (progn (proc:wait $peer 10) (pr:wait-socket $peer $socket (- $attempts 1))))))
+
+(= (pr:sink-completed? $result)
+   (case $result
+     (((proc:exited 0 $_ $_) True)
+      ((proc:result (proc:exited 0) proc:normal $_ $_ $_) True)
+      ($other False))))
+
+(= (pr:wire-correct? $lines)
+   (case $lines
+     ((($extended "WATCHDOG=1" "WATCHDOG_USEC=1000000" "WATCHDOG=1" "WATCHDOG_USEC=1000000" "WATCHDOG=1" "")
+       (let $prefix "WATCHDOG_USEC="
+         (if (str:starts-with $extended $prefix)
+           (let $value (str:string->number (str:byte-slice $extended (str:byte-length $prefix) (str:byte-length $extended)))
+             (and (> $value 20000000) (<= $value 21000000)))
+           False)))
+      ($other False))))
+
+!(let* (($root (nt:required-env "TEST_REPOSITORY"))
+        ($home (nt:required-env "HOME"))
+        ($sink (path:join $home "sink"))
+        ($socket (path:join $home "notify.sock"))
+        ($messages (path:join $home "notifications"))
+        ($state (path:join $home "child-state"))
+        ($saved (path:join $home "saved"))
+        ($source (path:join $home "notify-child.metta"))
+        ($receipt (path:join $state "progress.json"))
+        ($_ (nt:exit-ok (proc:run ("cc" "-std=c11" "-O2" "-Wall" "-Wextra" "-Werror"
+                                   (path:join $root "tests/fixtures/notify_sink.c") "-o" $sink)
+                         $root (nt:environment $home) 15000 65536)))
+        ($_ (fs:write $source (str:join "\n"
+             ((str:join "" ("!(import! &self " (repr (path:join $root "tests/native_test_support.metta")) ")"))
+              (str:join "" ("!(import! &self " (repr (path:join $root "src/progress_receipt_cetta.metta")) ")"))
+              "!(nt:require submitted-wait (== (progress:provider-wait 20000) 1))"
+              "!(nt:require back-to-computation (== (progress:phase \"command-receipt\") 1))"
+              (str:join "" ("!(fs:rename " (repr $state) " " (repr $saved) ")"))
+              (str:join "" ("!(fs:write " (repr $state) " \"write blocker\")"))
+              "!(nt:require progress-survives-write-refusal (== (progress:phase \"turn-checkpoint\") 1))"
+              "!(nt:all-ran 3)" "!(println! WATCHDOG_TRANSITIONS_OK)" ""))))
+        ($peer (proc:spawn ($sink $socket $messages "3" "5000")
+                 ((env (nt:environment $home)) (max-bytes 4096) (lifetime owner))))
+        ($_ (nt:require private-watchdog-socket-listens (pr:wait-socket $peer $socket 200)))
+        ($environment (list:append (("METTACLAW_PROGRESS_PATH" $receipt) ("NOTIFY_SOCKET" $socket)
+                                    ("WATCHDOG_USEC" "1000000")) (nt:environment $home)))
+        ($out (nt:exit-ok (proc:run ((system:executable) "--lang" "petta" "--profile" "extended"
+                                      "--import-mode" "ancestor-walk" "--quiet" $source)
+                           $root $environment 12000 65536)))
+        ($observed (proc:await $peer))
+        ($_ (proc:close $peer))
+        ($last (json:parse (fs:read-text (path:join $saved "progress.json"))))
+        ($_ (nt:require watchdog-renews-after-a-refused-receipt-write
+              (and (and (pr:sink-completed? $observed) (nt:contains $out "WATCHDOG_TRANSITIONS_OK"))
+                   (and (== (json:get $last "phase") "command-receipt")
+                        (and (== (fs:read-text $state) "write blocker")
+                             (pr:wire-correct? (str:split "\n" (fs:read-text $messages)))))))))
    (println! UNIT_PROGRESS_RECEIPT_OK))

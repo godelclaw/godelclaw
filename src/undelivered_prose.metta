@@ -1,8 +1,5 @@
-; helper.undelivered_prose, native on CeTTa.
-;
-; src/command_pipeline.metta imports this module only on the CeTTa engine.
-; The Python original in src/helper.py stays the SWI-PeTTa path and the
-; oracle tests/test_undelivered_prose.py compares this against.
+; Identify the text the response left outside its commands. The retained
+; oracle covers the historical reader in tests/unit/response_parser_oracle.metta.
 ;
 ; The text no command carries is what is left of the response once each
 ; complete top-level (form) is replaced by a space, in order and at its first
@@ -37,55 +34,27 @@
      (if (!= $cached ProseSkillsUnloadedV1) $cached
        (let $loaded (str:set (str:split "\n" (arity:names-text)))
          (progn (change-state! &prose-skills $loaded) $loaded)))))
-; A Python str comes back from py-call as the symbol it spells, so the loop's
-; (repr (UNDELIVERED: $prose ...)) writes the prose unquoted. Prose is
-; returned the same way; "" is the empty symbol py-call returns for it, which
-; str:string->symbol does not make.
-!(bind! &prose-none (new-state ""))
-
-; What Python is handed for the response decides what it reads: a string,
-; or a symbol's spelling (a Python str comes back from py-call as a symbol),
-; while a Bool and a number are not Python text. Anything else, and text
-; that is not UTF-8, goes to helper.undelivered_prose itself, so it answers
-; or raises exactly as before.
+; Inspect strings and symbol spellings. Other input kinds carry no prose.
 (= (prose:undelivered $response)
    (case (get-metatype $response)
-     ((Symbol (if (== (get-type $response) Bool) (get-state &prose-none)
-                (prose:text (str:symbol->string $response) $response)))
+     ((Symbol (if (== (get-type $response) Bool) ""
+                (prose:text (str:symbol->string $response))))
       (Grounded
-        (case (get-type $response)
-          ((String (prose:text $response $response))
-           (Number "")
-           (Bool (get-state &prose-none))
-           ($other (prose:python $response)))))
-      ($other (prose:python $response)))))
+        (if (== (get-type $response) String) (prose:text $response) ""))
+      ($other ""))))
 
-(= (prose:python $response)
-   (if (== (get-type $response) String) (Error prose:undelivered (Unsolvable invalid-utf8)) ""))
-
-; The loop's (repr (UNDELIVERED: $prose ...)) writes the symbol the earlier
-; bridge made of Python's str. Since CeTTa b8d3580b py-call hands that text
-; back as a String; keep the symbol, and &prose-none for "".
-(= (prose:loop-value $value)
-   (if (== (get-type $value) String)
-     (if (== $value "") (get-state &prose-none)
-       (case (str:string->symbol $value)
-         (((Error $call $why) $value)
-          ($symbol $symbol))))
-     $value))
-
-(= (prose:text $text $response)
-   (case (str:codepoint-count $text)
-     (((Error $call $why) (prose:python $response))
-      ($count (prose:returned (prose:of-text $text) $response)))))
-
-; What py-call makes of the prose: its symbol (True and False read as Bool,
-; as from Python). Prose holding NUL makes no symbol; Python answers that.
-(= (prose:returned $prose $response)
-   (if (== $prose "") (get-state &prose-none)
-     (case (str:string->symbol $prose)
-       (((Error $call $why) $prose)
+; The history representation uses an unquoted symbol for ordinary prose,
+; an empty string for absent prose and a string for prose containing NUL.
+(= (prose:loop-value $text)
+   (if (== $text "") ""
+     (case (str:string->symbol $text)
+       (((Error $call $why) $text)
         ($symbol $symbol)))))
+
+(= (prose:text $text)
+   (case (str:codepoint-count $text)
+     (((Error $call $why) (Error prose:undelivered (Unsolvable invalid-utf8)))
+      ($count (prose:loop-value (prose:of-text $text))))))
 
 ; No form and a first word that names a skill: a command written without
 ; its parentheses, which runs, so nothing is undelivered.

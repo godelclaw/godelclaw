@@ -1,5 +1,6 @@
 ; Small, effect-free text helpers shared by native agent adapters.
 !(import! &self (library str))
+!(import! &self (library math))
 
 (= (claw-text:replace $text $old $new)
    (str:join $new (str:split $old $text)))
@@ -16,3 +17,11 @@
      (let* (($head (car-atom $lines))
             ($tail (claw-text:nonempty-lines (cdr-atom $lines))))
        (if (== (str:trim $head) "") $tail (cons-atom $head $tail)))))
+
+(= (claw-text:duration $seconds)
+   (let $n (max 0 (math:trunc $seconds))
+     (if (< $n 60) (str:concat (repr $n) "s")
+       (if (< $n 3600)
+         (str:join "" ((repr (math:floor (/ $n 60))) "m" (claw-text:pad2 (% $n 60)) "s"))
+         (str:join "" ((repr (math:floor (/ $n 3600))) "h" (claw-text:pad2 (math:floor (/ (% $n 3600) 60))) "m"))))))
+(= (claw-text:pad2 $n) (str:concat (if (< $n 10) "0" "") (repr $n)))
