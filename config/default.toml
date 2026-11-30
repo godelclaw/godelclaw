@@ -3,7 +3,7 @@
 [paths]
 # These are expanded by initialize.sh when it generates .env.
 petta_root = "$ROOT/.runtime/PeTTa"
-# Matches scripts/build_cetta.py's bundle; it must provide `--lang petta`.
+# Matches scripts/build_cetta.sh's bundle; it must provide `--lang petta`.
 cetta_root = "$ROOT/.runtime/cetta"
 # Python env PeTTa/swipl links against; install requirements.txt into it.
 # Create a matching venv here or select your existing environment locally.

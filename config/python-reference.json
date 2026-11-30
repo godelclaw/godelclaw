@@ -355,10 +355,6 @@
    "fate": "port-tool",
    "phase": 5
   },
-  "scripts/build_cetta.py": {
-   "fate": "port-tool",
-   "phase": 5
-  },
   "scripts/build_console_release.py": {
    "fate": "port-tool",
    "phase": 5,
@@ -367,11 +363,6 @@
   "scripts/build_runtime_release.py": {
    "fate": "port-tool",
    "phase": 5
-  },
-  "scripts/cetta_profile.py": {
-   "fate": "port-tool",
-   "phase": 5,
-   "used_by": 2
   },
   "scripts/cetta_source_snapshot.py": {
    "fate": "port-tool",
@@ -896,32 +887,6 @@
    ],
    "sweep": "fail"
   },
-  "tests/test_boot_state_native.py": {
-   "fate": "delete-with-native-coverage",
-   "phase": 5,
-   "covers": [
-    "src/engine_modes.py",
-    "src/loop_modes.py"
-   ],
-   "sweep": "pass"
-  },
-  "tests/test_build_cetta.py": {
-   "fate": "port-test",
-   "phase": 5,
-   "covers": [
-    "scripts/build_cetta.py"
-   ],
-   "sweep": "pass"
-  },
-  "tests/test_cetta_source_snapshot.py": {
-   "fate": "port-test",
-   "phase": 5,
-   "covers": [
-    "scripts/build_cetta.py",
-    "scripts/cetta_source_snapshot.py"
-   ],
-   "sweep": "pass"
-  },
   "tests/test_cognitive_health.py": {
    "fate": "delete-with-native-coverage",
    "phase": 5,
@@ -1119,15 +1084,6 @@
     "src/effect_receipts.py",
     "src/model_commentary.py",
     "src/public_worklog.py"
-   ],
-   "sweep": "pass"
-  },
-  "tests/test_native_bundle_profile.py": {
-   "fate": "port-test",
-   "phase": 5,
-   "covers": [
-    "scripts/build_cetta.py",
-    "scripts/cetta_profile.py"
    ],
    "sweep": "pass"
   },

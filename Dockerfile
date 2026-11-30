@@ -7,7 +7,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 
 WORKDIR /opt/godelclaw
 COPY . .
-RUN python3 scripts/build_cetta.py --prefix /opt/cetta \
+RUN ./scripts/build_cetta.sh --prefix /opt/cetta \
     && python3 -m venv /opt/venv \
     && /opt/venv/bin/pip install --no-cache-dir \
        -r modes/iter/requirements.txt -r modes/omega/requirements.txt \

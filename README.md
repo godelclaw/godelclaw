@@ -125,7 +125,7 @@ identity. Instance paths and credentials belong in private configuration.
 ## Run ITER or Omega at a terminal
 
 The bundled engine detects the optional SWI-Prolog provider at build time.
-`scripts/build_cetta.py --prolog 1` requires it, `--prolog auto` detects it
+`./scripts/build_cetta.sh --prolog 1` requires it, `--prolog auto` detects it
 (the default), and `--prolog 0` builds without it. Prolog-enabled CeTTa can call
 Prolog through `lib_prolog` while ordinary agent tools use the native path.
 Core upstream modes remain available through the separate SWI-PeTTa backend;
@@ -139,7 +139,7 @@ requested Python coding tool still runs Python as an external program.
 ```sh
 git clone https://github.com/godelclaw/godelclaw.git
 cd godelclaw
-python3 scripts/build_cetta.py --profile native-agent --prolog 0
+./scripts/build_cetta.sh --profile native-agent --prolog 0
 export CETTA_BIN="$PWD/.runtime/cetta/cetta"
 ./run.sh --mode iter
 ```
@@ -493,7 +493,7 @@ sudo apt install build-essential git pkg-config python3 \
   libgmp-dev libcurl4-openssl-dev libpcre2-dev libjansson-dev libssl-dev
 ```
 
-`python3 scripts/build_cetta.py --profile native-agent --prolog 0` fetches the
+`./scripts/build_cetta.sh --profile native-agent --prolog 0` fetches the
 exact [CETTA_REF](CETTA_REF), builds the Python-disabled engine and native services,
 and installs their libraries/tools together under `.runtime/cetta`. It also
 writes a revision and artifact manifest. `--source PATH` uses an existing
@@ -509,7 +509,7 @@ upstream pins.
 ```sh
 git clone https://github.com/godelclaw/godelclaw.git
 cd godelclaw
-python3 scripts/build_cetta.py --profile native-agent --prolog 0
+./scripts/build_cetta.sh --profile native-agent --prolog 0
 ./initialize.sh
 ```
 
@@ -842,7 +842,7 @@ structured-tool profiles retain their existing providers.
 Build CeTTa with `ENABLE_HTTP=1 ENABLE_SIWC=1` and cJOSE 0.8.1 or newer; see
 CeTTa's `docs/siwc/README.md` for dependencies and the standalone MeTTa sign-in
 command. The pinned-engine builder exposes this as
-`python3 scripts/build_cetta.py --chatgpt`. From a running native command loop:
+`./scripts/build_cetta.sh --chatgpt`. From a running native command loop:
 
 ```metta
 (chatgpt-login)                         ; owned pending handle

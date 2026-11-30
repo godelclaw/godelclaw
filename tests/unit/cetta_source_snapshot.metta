@@ -1,0 +1,86 @@
+!(import! &self ../native_test_support.metta)
+!(import! &self ../../scripts/cetta_source_snapshot.metta)
+
+(= (css:home) (nt:required-env "HOME"))
+(= (css:path $name) (path:join (css:home) $name))
+(= (css:repo) (css:path "repo"))
+(= (css:run $argv)
+   (str:trim (nt:exit-ok (proc:run $argv (css:repo) (nt:environment (css:home)) 10000 65536))))
+(= (css:git $args)
+   (css:run (list:append ("git" "-c" "core.hooksPath=/dev/null" "-c" "user.name=Fixture"
+                         "-c" "user.email=fixture@example.invalid") $args)))
+(= (css:commit)
+   (let* (($_ (css:git ("add" "--all"))) ($_ (css:git ("commit" "-qm" "Build input fixture"))))
+     (css:git ("rev-parse" "HEAD"))))
+(= (css:snapshot $rev $directory) (csrc:snapshot (css:repo) $rev $directory))
+(= (css:fails? $result $reason)
+   (case $result (((SourceSnapshotFailed $why) (nt:contains $why $reason)) ($other False))))
+
+!(let* (($_ (fs:make-directories (css:path "repo/src") 448))
+        ($_ (css:git ("init" "-qb" "main")))
+        ($_ (fs:write (css:path "repo/src/input.c") "committed source\n"))
+        ($_ (fs:write (css:path "repo/tool") "#!/bin/sh\nexit 0\n"))
+        ($_ (fs:set-mode (css:path "repo/tool") 493))
+        ($first (css:commit))
+        ($_ (fs:write (css:path "repo/src/input.c") "later commit\n"))
+        ($_ (css:commit))
+        ($_ (fs:write (css:path "repo/src/input.c") "live unfinished edit\n"))
+        ($_ (fs:write (css:path "repo/untracked") "untracked fixture\n"))
+        ($before (css:git ("status" "--porcelain")))
+        ($snapshot (css:path "snapshot"))
+        ($initial (css:snapshot $first $snapshot))
+        ($_ (nt:require named-source-snapshot-preserves-old-commit
+              (and (== $initial (CettaSourceSnapshotV1 $snapshot $first))
+                   (== (fs:read-text (css:path "snapshot/src/input.c")) "committed source\n"))))
+        ($_ (nt:require source-snapshot-excludes-git-and-untracked-files
+              (and (not (fs:exists (css:path "snapshot/.git"))) (not (fs:exists (css:path "snapshot/untracked"))))))
+        ($_ (nt:require source-checkout-is-unchanged
+              (and (== (css:git ("status" "--porcelain")) $before)
+                   (== (fs:read-text (css:path "repo/src/input.c")) "live unfinished edit\n"))))
+        ($_ (fs:write (css:path "snapshot/artifact") "generated object"))
+        ($_ (nt:require existing-snapshot-accepts-generated-build-output
+              (== (css:snapshot $first $snapshot) $initial)))
+        ($_ (fs:write (css:path "snapshot/src/input.c") "changed\n"))
+        ($_ (nt:require existing-snapshot-checks-all-committed-bytes
+              (css:fails? (css:snapshot $first $snapshot) "source input changed")))
+        ($_ (fs:write (css:path "snapshot/src/input.c") "committed source\n"))
+        ($_ (fs:set-mode (css:path "snapshot/tool") 420))
+        ($_ (nt:require executable-mode-is-part-of-source-provenance
+              (css:fails? (csrc:verify (css:repo) $first $snapshot) "executable mode changed")))
+        ($_ (fs:set-mode (css:path "snapshot/tool") 493))
+        ($_ (fs:remove (css:path "snapshot/src/input.c")))
+        ($_ (css:run ("rmdir" (css:path "snapshot/src"))))
+        ($_ (fs:make-directories (css:path "mirror") 448))
+        ($_ (fs:write (css:path "mirror/input.c") "committed source\n"))
+        ($_ (css:run ("ln" "-s" (css:path "mirror") (css:path "snapshot/src"))))
+        ($_ (nt:require parent-symlink-is-refused-before-checking-files
+              (css:fails? (csrc:verify (css:repo) $first $snapshot) "redirected")))
+        ($_ (fs:make-directories (css:path "foreign") 448))
+        ($_ (fs:write (css:path "foreign/marker") "keep"))
+        ($_ (nt:require existing-foreign-directory-stays-intact
+              (and (css:fails? (css:snapshot $first (css:path "foreign")) "missing")
+                   (== (fs:read-text (css:path "foreign/marker")) "keep"))))
+        ($_ (nt:require source-snapshot-cannot-reside-in-checkout
+              (css:fails? (css:snapshot $first (css:path "repo/inputs")) "separate")))
+        ($_ (css:run ("ln" "-s" (css:path "repo") (css:path "destination-link"))))
+        ($_ (nt:require destination-symlink-is-not-replaced
+              (css:fails? (css:snapshot $first (css:path "destination-link")) "symlink")))
+        ($_ (css:run ("ln" "-s" "src/input.c" "link")))
+        ($internals (css:commit))
+        ($linked (css:path "linked"))
+        ($_ (nt:require internal-link-has-its-exact-target
+              (and (== (css:snapshot $internals $linked) (CettaSourceSnapshotV1 $linked $internals))
+                (and (== (css:run ("readlink" (css:path "linked/link"))) "src/input.c")
+                     (== (fs:read-text (css:path "linked/link")) "live unfinished edit\n")))))
+        ($_ (css:run ("ln" "-s" "../snapshot/elsewhere" "escaping")))
+        ($escapes (css:commit))
+        ($_ (nt:require lexical-escape-cannot-reenter-a-staged-path
+              (css:fails? (css:snapshot $escapes (css:path "outside")) "escapes the source")))
+        ($_ (fs:remove (css:path "repo/escaping")))
+        ($_ (fs:write (css:path "repo/.gitattributes") "src/input.c export-ignore\n"))
+        ($ignored (css:commit))
+        ($_ (nt:require export-ignore-cannot-publish-an-incomplete-input
+              (and (css:fails? (css:snapshot $ignored (css:path "ignored")) "missing")
+                   (not (fs:exists (css:path "ignored"))))))
+        ($_ (nt:all-ran 13)))
+   (println! UNIT_CETTA_SOURCE_SNAPSHOT_OK))

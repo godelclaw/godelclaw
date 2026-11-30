@@ -229,6 +229,10 @@
     ("tests/unit/completion_recovery_checker.metta" "UNIT_COMPLETION_RECOVERY_CHECKER_OK")
     ("tests/unit/public_tree_audit.metta" "UNIT_PUBLIC_TREE_AUDIT_OK")
     ("tests/unit/runtime_protocol_probe.metta" "UNIT_RUNTIME_PROTOCOL_PROBE_OK")
+    ("tests/unit/boot_state_contract.metta" "UNIT_BOOT_STATE_CONTRACT_OK")
+    ("tests/unit/cetta_build_profile.metta" "UNIT_CETTA_BUILD_PROFILE_OK")
+    ("tests/unit/cetta_source_snapshot.metta" "UNIT_CETTA_SOURCE_SNAPSHOT_OK")
+    ("tests/unit/cetta_engine_builder.metta" "UNIT_CETTA_ENGINE_BUILDER_OK")
     ("tests/unit/semantic_memory_incremental.metta" "UNIT_SEMANTIC_MEMORY_INCREMENTAL_OK"
      (("METTACLAW_MEMORY_BACKEND_CONFIG" "{home}/backend.json")
       ("METTACLAW_ATTENTION_PATH" "{home}/attention.metta")

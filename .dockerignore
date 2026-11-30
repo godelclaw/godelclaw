@@ -6,7 +6,10 @@
 !modes/
 !modes/**
 !scripts/
-!scripts/build_cetta.py
+!scripts/build_cetta.sh
+!scripts/build_cetta.metta
+!scripts/cetta_build_profile.metta
+!scripts/cetta_source_snapshot.metta
 !src/
 !src/**
 !channels/
