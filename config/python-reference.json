@@ -367,6 +367,10 @@
   "scripts/generate_retry_wake.py": {
    "fate": "port-tool",
    "phase": 5,
+   "native": [
+    "scripts/generate_retry_wake.metta",
+    "scripts/retry_wake_compiler.metta"
+   ],
    "used_by": 1
   },
   "scripts/generate_stream_events.py": {
@@ -384,6 +388,9 @@
   "scripts/retry_wake_compiler.py": {
    "fate": "port-tool",
    "phase": 5,
+   "native": [
+    "scripts/retry_wake_compiler.metta"
+   ],
    "used_by": 3
   },
   "scripts/sync_instances.py": {

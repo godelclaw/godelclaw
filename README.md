@@ -1157,20 +1157,43 @@ story is appropriate public documentation.
 
 `verification/RetryWake.module` owns the 24 reconciliation transitions and
 10 state classifiers. The native module reader supplies the typed rules and
-origins; `scripts/generate_retry_wake.py` derives the disjoint MeTTa equations,
-the small Python model, and their manifest. The MeTTa entry
+origins; `scripts/generate_retry_wake.metta` derives the disjoint MeTTa equations
+and JSON manifest natively. `scripts/generate_retry_wake.py` and the small Python
+model remain references. The MeTTa entry
 `(gc:decide failed submitted)` returns
 `(GcModelDecisionV2 failed submitted uncertain)`; unknown states are explicitly
 inapplicable. Load this pure view with
 `(import! &self "./verification/RetryWakeModel.metta")`.
 
 ```sh
+"$CETTA_BIN" --lang petta --profile extended --import-mode ancestor-walk --quiet \
+  scripts/generate_retry_wake.metta --check
 python3 scripts/generate_retry_wake.py --cetta "$CETTA_BIN" --output .runtime/retry-wake --check
 python3 scripts/check_retry_wake.py --cetta "$CETTA_BIN" --output .runtime/retry-wake \
   --models "$METTAPEDIA_ROOT/lean/pettaclaw" --toolchain v4.33.1
 ```
 
-The second command checks the actual encoded transition function in HOL,
+The native compiler interface is `rwc:read-module` in
+`scripts/retry_wake_compiler.metta`. It returns `RetryWakeModelV1` with the
+raw-module SHA-256, ordered request/call vocabularies, 24 transitions and 10
+classifiers, or `RetryWakeRefusedV1`. Its exact shape is
+`(RetryWakeModelV1 DIGEST REQUESTS CALLS TRANSITIONS ACTIVE TERMINAL)`;
+transitions are `(RetryWakeTransitionV1 REQUEST CALL RESULT ORIGIN-ID)` and
+classifiers are `(RetryWakeClassifierV1 STATE BOOL)`. Each transition retains
+its originating rule ID. `rwc:model-metta`, `rwc:model-json` and `rwc:artifacts`
+render the two native artifacts without writing; the CLI verifies the running
+bundle against `CETTA_REF`, then writes them or checks them without writing.
+Unknown states remain `GcModelInapplicableV2`; no catch-all transition is
+generated. As in the Python reference, output files are written separately,
+not as a multi-file transaction.
+
+Codex's next slice should review the deliberate CLI difference: the native
+entrypoint takes only optional `--check`, because the current process is already
+the selected engine and no temporary export directory is needed. It does not
+regenerate `src/retry_wake_model.py`. The Python checker, its callers and the
+stream-event generator are unchanged by this compiler slice.
+
+The Python checker command checks the actual encoded transition function in HOL,
 checks Megalodon conversion where supported, and compares all module rows with
 the Lean model. It also
 requires exact conclusions and empty proof contexts, tests changed answers,

@@ -269,6 +269,7 @@
     ("tests/unit/iter_process.metta" "UNIT_ITER_PROCESS_OK")
     ("tests/unit/energy_settings.metta" "UNIT_ENERGY_SETTINGS_OK")
     ("tests/unit/api_module.metta" "UNIT_API_MODULE_OK")
+    ("tests/unit/retry_wake_compiler_native.metta" "UNIT_RETRY_WAKE_COMPILER_OK" () (no-error-values))
     ("tests/unit/native_state.metta" "UNIT_NATIVE_STATE_OK")
     ("tests/unit/recall_copies_model.metta" "UNIT_RECALL_COPIES_MODEL_OK")
     ("tests/unit/shell_engine.metta" "UNIT_SHELL_ENGINE_OK")
