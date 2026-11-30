@@ -1,107 +1,82 @@
 # Attaching a terminal to an agent
 
-The initial console attaches to an existing agent through authenticated mail
-backed by the Space service. Controls reuse Telegram's MeTTa handlers, and work
-output follows the existing observational display. It starts no cognitive loop
-and never uses the display cache as an input queue.
+The console attaches to an existing agent through authenticated mail backed
+by the Space service. It uses the shared MeTTa control and worklog interfaces.
 
 ```sh
-python scripts/agent_console.py --agent NAME
-python scripts/agent_console.py --agent NAME --status --json
-python scripts/agent_console.py --agent NAME --command /models --json
-python scripts/agent_console.py --agent NAME --submit-file INPUT_FILE --json
+agent-console --agent NAME
+agent-console --agent NAME --status --json
+agent-console --agent NAME --command /models --json
+agent-console --agent NAME --submit-file INPUT_FILE --json
 ```
 
-A configured instance supplies its existing root, state and qualified interpreter.
-`--root`, `--state` and `--mail-script` support other local installations. Standard
-input is accepted with `--submit -`, avoiding command-line size limits. Install
-the declared Python dependencies for the interactive composer.
+A configured instance supplies its root, state and transport. The `--root`,
+`--state` and `--mail-script` options support other local installations.
+`--submit -` reads a message from standard input.
 
 ## Versioned console installation
 
-The console has a separate offline build/install path. It does not deploy a
-cognitive runtime, start a service, or change an instance. Use Python 3.11 or
-newer with the exact distributions in `config/console-dependencies.json` already
-installed (the builder never downloads anything):
+Build and inspect a console from the application checkout with the Python-disabled
+CeTTa executable matching `CETTA_REF`. Set `CETTA_BIN` to that executable.
 
 ```sh
-python3 scripts/build_console_release.py --output "$BUILD/console-release"
-python3 scripts/install_console.py --release "$BUILD/console-release" \
-  --prefix "$PREFIX" --python "$PYTHON" --dry-run
-python3 scripts/install_console.py --release "$BUILD/console-release" \
-  --prefix "$PREFIX" --python "$PYTHON" --apply --backup-dir "$BACKUPS/console-before"
+console_metta() {
+  "$CETTA_BIN" --no-results --lang petta --profile extended --import-mode ancestor-walk "$@"
+}
+
+console_metta scripts/build_console_release.metta --output "$BUILD/console-release"
+console_metta scripts/install_console.metta --release "$BUILD/console-release" \
+  --prefix "$PREFIX" --engine "$CETTA_BIN" --dry-run
+console_metta scripts/install_console.metta --release "$BUILD/console-release" \
+  --prefix "$PREFIX" --engine "$CETTA_BIN" --apply --backup-dir "$BACKUPS/console-before"
 ```
 
-`BUILD`, `PREFIX`, `PYTHON` (an executable file, not a shell command), and `BACKUPS`
-are operator-selected paths. The default prefix is `~/.local`. Build outside the
-prefix; use a new backup directory outside both the prefix and build input.
-Omitting `--apply` is non-mutating inspection, including isolated import checks.
-An existing launcher or selection that differs requires `--replace-existing`
-explicitly, even if it is a symlink. Inspection reports prior content as base64,
-its hash, file mode or exact link target; keep this output private if a custom
-launcher contains sensitive settings. No custom shell is parsed or discarded
-without that consent and a durable backup.
+The default prefix is `~/.local`. Build outside the installation prefix and
+use a fresh backup directory outside both the prefix and release input.
+Inspection checks isolated imports and reports each prior launcher as exact
+bytes, mode or link target. Keep that output private if a custom launcher
+contains sensitive settings. A different existing launcher or selector
+requires explicit `--replace-existing` and a durable backup on apply.
 
-For migration, carry any embedded `--mail-script` binding forward explicitly:
-add `--mail-script "$MAIL_SCRIPT"` to both inspect and apply. Otherwise the
-unchanged frontend discovers the installed `claw-mail` as before. Other custom
-launcher flags must be supplied explicitly when launching; arbitrary shell
-configuration is not automatically translated. Instance profiles, transport
-configuration, display paths, client state, history and retry identities are
-not copied, moved or rewritten.
+Use `--attach-only` to replace the editor launchers while keeping the worklog
+selector. Pass any existing `--mail-script "$MAIL_SCRIPT"` binding to both
+inspection and apply. Client state, history, drafts, pending inputs and reply
+archives use the same paths after a launcher change.
 
-Both `bin/agent-console` and `bin/godel-cli` delegate through one
-`share/godelclaw/console-current` selection. `agent-console` passes generic
-frontend flags unchanged; `godel-cli` prepends `--agent godel`. Explicit arguments
-come last, so `godel-cli --agent other` and `godel-cli --agent=other` override that
-default. A bound mail script can likewise be overridden with `--mail-script`.
-All argument boundaries, including spaces and multiline input, are preserved.
+The shared `console-current` selector supports the command names in
+`config/console-entrypoints.json`. The `godel-cli` wrapper supplies
+`--agent godel`. Arguments supplied when invoking the wrapper come last and
+can override its defaults. Spaces, quotes and multiline values retain their
+original argument boundaries.
 
-The release contains the reviewed files in `config/console-files.json` and the
-import closure of Rich and prompt_toolkit: Pygments, markdown-it-py, mdurl and
-wcwidth. Installed distribution RECORD hashes are checked before copying;
-package metadata and licenses are retained, while bytecode, console scripts and
-installation-local metadata are omitted. No symlinks into a checkout, environment
-or qualification run are used. Local client helpers also need `mode_channel`,
-`durable_telegram`, `stream_sink` and `stream_lifecycle`; the frontend uses only
-their storage/display interfaces, not their service entry points.
+The release uses the reviewed files in `config/console-native-files.json`.
+Its manifest records file hashes, modes, entrypoints and the required CeTTa
+revision. Installation checks the engine inventory and the complete snapshot.
+A separate binding identity covers the engine hash and exact launcher text.
+The installer refuses to alter an existing immutable snapshot with different
+content.
 
-The SHA-256 manifest identifies every bundled file and its mode. Identical source
-and installed distribution bytes produce the same release identity. Installation
-verifies the manifest, stages a complete copy, and refuses to repair, merge or
-overwrite changed content at an existing release identity. Launcher bindings
-have a separate identity covering the release, interpreter bytes and shell
-content. The external interpreter must match the builder's Python major/minor;
-it is not bundled. Launch uses `-I -S -B` so imports cannot silently fall back to
-user sites, environment sites, mutable source or bytecode caches. The interpreter,
-standard library and existing mail/runtime deployment remain prerequisites;
-this is not a Python or cognitive runtime updater.
-
-Rollback uses the exact prior launcher bytes/modes or symlink targets, including
-dangling links and previously absent paths:
+The receipt preserves original files, including binary bytes, executable
+modes, dangling links and absent launchers.
 
 ```sh
-python3 scripts/install_console.py --rollback "$BACKUPS/console-before"
-python3 scripts/install_console.py --rollback "$BACKUPS/console-before" --apply
+console_metta scripts/install_console.metta --rollback "$BACKUPS/console-before"
+console_metta scripts/install_console.metta --rollback "$BACKUPS/console-before" --apply
 ```
 
-The backup receipt is durable before any selection or launcher replacement.
-Each replacement is atomic; subsequent installs switch the shared selection in
-one operation. First migration from unrelated launchers necessarily replaces
-two separate entry points, so do not invoke them during that short migration.
-A failed/interrupted apply can be rolled back with the same receipt; it is not
-automatically retried. Rollback preflights all destinations and refuses later
-manual edits rather than destroying them. Cooperating installs/rollbacks use a
-prefix-local lock. Trusted local directories/receipts and no concurrent manual
-filesystem edits are assumed; manifests provide byte integrity, not signatures
-against a malicious local writer. Published snapshots and old releases remain
-after rollback for inspection; no garbage collection or live-session restart is
-performed. A running frontend is unaffected by switching launchers.
+The installer records a durable backup before switching the selector.
+Cooperating installs and rollbacks take a prefix-local lock. Rollback
+preflights every destination, accepts an interrupted apply and refuses later
+manual edits. Older backup receipts can restore their recorded launchers.
+Use trusted local receipts and paths. Published snapshots are retained, and
+running frontend processes keep their existing sessions.
 
-Packaging regression checks (no live attachment):
+To exercise the packaging and recovery fixtures against the selected engine,
+run the native console release policy driver from the checkout.
 
 ```sh
-python3 -B -m unittest discover -s tests -p test_console_installation.py -v
+NATIVE_TEST_CORE="$(dirname "$CETTA_BIN")" NATIVE_TEST_ARTIFACTS="$BUILD/console-test" \
+  console_metta scripts/test_console_release_policy.metta
 ```
 
 ## Session behavior

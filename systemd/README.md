@@ -206,4 +206,4 @@ require peer control. Adapt that optional integration separately if you need it.
 For expected request, checkpoint and restart behavior, see the
 [mode guide](../modes/README.md). For fixture-based checks of the service boundary,
 see `tests/test_telegram_metta_client.py` and
-`tests/test_mode_control_boundary.py`.
+`tests/unit/mode_channel_boundary.metta`.

@@ -51,14 +51,6 @@
    "fate": "port-tool",
    "phase": 6
   },
-  "modes/conformance/replay.py": {
-   "fate": "port-tool",
-   "phase": 6,
-   "native": [
-    "scripts/replay_evaluation_cetta.metta",
-    "src/replay_evaluation_cetta.metta"
-   ]
-  },
   "modes/conformance/upstream_tests.py": {
    "fate": "port-tool",
    "phase": 6
@@ -351,15 +343,6 @@
     "scripts/agent_console_cetta.metta"
    ]
   },
-  "scripts/benchmark_streaming.py": {
-   "fate": "port-tool",
-   "phase": 5
-  },
-  "scripts/build_console_release.py": {
-   "fate": "port-tool",
-   "phase": 5,
-   "used_by": 1
-  },
   "scripts/build_runtime_release.py": {
    "fate": "port-tool",
    "phase": 5
@@ -386,15 +369,7 @@
    "phase": 5,
    "used_by": 1
   },
-  "scripts/generate_skills_help_pages.py": {
-   "fate": "port-tool",
-   "phase": 5
-  },
   "scripts/generate_stream_events.py": {
-   "fate": "port-tool",
-   "phase": 5
-  },
-  "scripts/install_console.py": {
    "fate": "port-tool",
    "phase": 5
   },
@@ -410,10 +385,6 @@
    "fate": "port-tool",
    "phase": 5,
    "used_by": 3
-  },
-  "scripts/run_tmux_qualification.py": {
-   "fate": "port-tool",
-   "phase": 5
   },
   "scripts/sync_instances.py": {
    "fate": "port-tool",
@@ -744,12 +715,6 @@
    "package": "channels",
    "used_by": 1
   },
-  "src/tmux_qualification.py": {
-   "fate": "delete-with-native-coverage",
-   "phase": 5,
-   "package": "host-tools",
-   "used_by": 1
-  },
   "src/tool_output.py": {
    "fate": "delete-with-native-coverage",
    "phase": 5,
@@ -784,17 +749,6 @@
    "fate": "delete-with-native-coverage",
    "phase": 5,
    "used_by": 1
-  },
-  "tests/help_arity_baseline.py": {
-   "fate": "delete-with-native-coverage",
-   "phase": 5,
-   "covers": [
-    "modes/omega/upstream/src/helper.py",
-    "src/command_arity.py",
-    "src/helper.py",
-    "src/skills_help.py"
-   ],
-   "sweep": "pass"
   },
   "tests/helper_port_probe.py": {
    "fate": "delete-with-native-coverage",
@@ -848,15 +802,6 @@
    "fate": "dead",
    "phase": 8
   },
-  "tests/test_action_window.py": {
-   "fate": "delete-with-native-coverage",
-   "phase": 5,
-   "covers": [
-    "modes/omega/upstream/src/helper.py",
-    "src/helper.py"
-   ],
-   "sweep": "pass"
-  },
   "tests/test_activity_batch.py": {
    "fate": "delete-with-native-coverage",
    "phase": 5,
@@ -887,14 +832,6 @@
    ],
    "sweep": "fail"
   },
-  "tests/test_cognitive_health.py": {
-   "fate": "delete-with-native-coverage",
-   "phase": 5,
-   "covers": [
-    "src/cognitive_health.py"
-   ],
-   "sweep": "pass"
-  },
   "tests/test_command_batches_native.py": {
    "fate": "delete-with-native-coverage",
    "phase": 5,
@@ -918,15 +855,6 @@
    ],
    "sweep": "pass"
   },
-  "tests/test_console_installation.py": {
-   "fate": "port-test",
-   "phase": 5,
-   "covers": [
-    "scripts/build_console_release.py",
-    "scripts/install_console.py"
-   ],
-   "sweep": "fail"
-  },
   "tests/test_console_view.py": {
    "fate": "delete-with-native-coverage",
    "phase": 7,
@@ -943,14 +871,6 @@
    "phase": 5,
    "covers": [
     "src/fuel_modes.py"
-   ],
-   "sweep": "pass"
-  },
-  "tests/test_context_budget.py": {
-   "fate": "delete-with-native-coverage",
-   "phase": 5,
-   "covers": [
-    "src/context_budget.py"
    ],
    "sweep": "pass"
   },
@@ -972,35 +892,11 @@
    "sweep": "pass",
    "support_for": 1
   },
-  "tests/test_durable_wake.py": {
-   "fate": "delete-with-native-coverage",
-   "phase": 7,
-   "covers": [
-    "src/durable_telegram.py"
-   ],
-   "sweep": "pass"
-  },
   "tests/test_effect_receipts.py": {
    "fate": "delete-with-native-coverage",
    "phase": 5,
    "covers": [
     "src/effect_receipts.py"
-   ],
-   "sweep": "pass"
-  },
-  "tests/test_fuel_cetta.py": {
-   "fate": "delete-with-native-coverage",
-   "phase": 5,
-   "covers": [
-    "src/fuel_modes.py"
-   ],
-   "sweep": "pass"
-  },
-  "tests/test_fuel_modes.py": {
-   "fate": "delete-with-native-coverage",
-   "phase": 5,
-   "covers": [
-    "src/fuel_modes.py"
    ],
    "sweep": "pass"
   },
@@ -1034,46 +930,11 @@
    "sweep": "pass",
    "support_for": 1
   },
-  "tests/test_handover_ids.py": {
-   "fate": "delete-with-native-coverage",
-   "phase": 5,
-   "covers": [
-    "channels/telegram.py",
-    "src/durable_telegram.py"
-   ],
-   "sweep": "pass"
-  },
   "tests/test_hierarchical_memory_engine.py": {
    "fate": "delete-with-native-coverage",
    "phase": 5,
    "covers": [
     "src/skills_help.py"
-   ],
-   "sweep": "pass"
-  },
-  "tests/test_lifecycle.py": {
-   "fate": "delete-with-native-coverage",
-   "phase": 5,
-   "covers": [
-    "src/lifecycle.py"
-   ],
-   "sweep": "pass"
-  },
-  "tests/test_loop_modes.py": {
-   "fate": "delete-with-native-coverage",
-   "phase": 5,
-   "covers": [
-    "src/loop_modes.py"
-   ],
-   "sweep": "pass"
-  },
-  "tests/test_mode_control_boundary.py": {
-   "fate": "delete-with-native-coverage",
-   "phase": 5,
-   "covers": [
-    "src/durable_telegram.py",
-    "src/mode_channel.py",
-    "src/synthetic_llm.py"
    ],
    "sweep": "pass"
   },
@@ -1158,14 +1019,6 @@
    "sweep": "pass",
    "support_for": 2
   },
-  "tests/test_rest_control.py": {
-   "fate": "delete-with-native-coverage",
-   "phase": 5,
-   "covers": [
-    "channels/telegram.py"
-   ],
-   "sweep": "pass"
-  },
   "tests/test_retry_wake_kernels.py": {
    "fate": "port-test",
    "phase": 5,
@@ -1175,18 +1028,6 @@
     "scripts/retry_wake_compiler.py"
    ],
    "sweep": "pass"
-  },
-  "tests/test_skills_help_native.py": {
-   "fate": "port-test",
-   "phase": 5,
-   "covers": [
-    "modes/omega/upstream/src/helper.py",
-    "scripts/generate_skills_help_pages.py",
-    "src/command_arity.py",
-    "src/helper.py",
-    "src/skills_help.py"
-   ],
-   "sweep": "fail"
   },
   "tests/test_stimulus_frontier.py": {
    "fate": "delete-with-native-coverage",
@@ -1292,15 +1133,6 @@
     "src/helper.py"
    ],
    "sweep": "fail"
-  },
-  "tests/test_tmux_qualification.py": {
-   "fate": "port-test",
-   "phase": 5,
-   "covers": [
-    "scripts/run_tmux_qualification.py",
-    "src/tmux_qualification.py"
-   ],
-   "sweep": "pass"
   },
   "tests/test_tool_output.py": {
    "fate": "delete-with-native-coverage",

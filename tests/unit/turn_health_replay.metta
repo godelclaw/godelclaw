@@ -139,4 +139,24 @@
                              (and (== (fs:read-text $path) (sf:python-json $record)) (== $mode 384))))))))
       ($bad (nt:require a-paced-failure-is-recorded-and-reported-in-a-private-canonical-file False)))))
 
+; A real publication failure at the final rename. The original directory
+; remains and an in-memory turn can still complete.
+!(let* (($repo (nt:required-env "TEST_REPOSITORY"))
+        ($dir (path:join (nt:required-env "HOME") "health-write-refused"))
+        ($obstruction (path:join $dir "cognitive-health.json"))
+        ($_ (fs:make-directories $obstruction 448))
+        ($ran (thr:guest $repo $dir
+                ((thr:import $repo "src/turn_health_cetta.metta")
+                 "!(health:begin-turn)"
+                 "!(println! (REFUSED (health:expect generic 50) (health:start \"synthetic\" \"fixture\") (health:complete 37) (health:fail \"readtimeout\" 3)))"
+                 "!(health:turn-completed)"
+                 "!(println! (TURN_SUCCEEDED (health:turn-succeeded)))") ())))
+   (nt:require observation-write-refusal-does-not-end-cognition
+     (case $ran
+       (((proc:exited 0 $out $_)
+         (and (and (fs:exists $obstruction) (not (fs:is-file $obstruction)))
+           (and (nt:contains $out "(REFUSED 0 0 0 0)")
+                (nt:contains $out "(TURN_SUCCEEDED 1)"))))
+        ($bad False)))))
+
 !(println! UNIT_TURN_HEALTH_REPLAY_OK)

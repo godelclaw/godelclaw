@@ -1121,9 +1121,10 @@ revision-consistent capture remain separate from this policy.
 Small checks that use fixtures instead of a live provider:
 
 ```sh
-python3 -m unittest discover -s tests -p test_loop_modes.py
-python3 -m unittest discover -s tests -p test_mode_control_boundary.py
-python3 -m unittest discover -s tests -p test_public_tree_audit.py
+for unit in loop_controls mode_channel_boundary public_tree_audit; do
+  NATIVE_UNIT="tests/unit/$unit.metta" "$CETTA_BIN" --lang petta --profile extended \
+    --import-mode ancestor-walk --quiet scripts/test_units_cetta.metta || exit 1
+done
 ```
 
 The [offline qualification command](modes/README.md#exact-offline-verification-command)

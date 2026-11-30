@@ -55,7 +55,10 @@ def main():
             break
     if matrix_ok:
         replay = build / "TraceReplay.lean"
-        if run("generate-replay", [sys.executable, str(HERE / "replay.py"), "--traces", str(matrix), "--output", str(replay)]):
+        if run("generate-replay", [str(args.cetta), "--no-results", "--lang", "petta",
+                                   "--profile", "extended", "--import-mode", "ancestor-walk",
+                                   str(HERE / "replay.metta"), "--traces", str(matrix),
+                                   "--output", str(replay)]):
             run("lean-replay", ["lean", str(replay)], env=env, cwd=args.formal_root)
     # Small focused runtime check for the lib/proc text boundary used by Iter.
     source = args.cetta_source or args.cetta.parent

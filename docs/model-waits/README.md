@@ -77,10 +77,10 @@ before completion and sharing epochs (scripts/test_provider_native.metta, with
 tests/native_llm_cases.metta and tests/native_commentary_cases.metta) are
 native and run in the native gate, as are the call lifetime
 (tests/unit/model_call_lifetime.metta) and the call policy
-(tests/unit/llm_policy_replay.metta). The remaining checks are:
+(tests/unit/llm_policy_replay.metta). The unit driver also checks handover
+receipts (tests/unit/activity_source.metta). The remaining checks are:
 
 ```sh
-python -m unittest discover -s tests -p 'test_handover_ids.py'
 CETTA_BIN=/path/to/http-python-cetta python -m unittest discover -s tests -p 'test_native_llm*.py'
 ```
 

@@ -1,7 +1,6 @@
 ; Fuel discipline, natively: what a renewal does to the budget it finds.
-; The same definitions as src/fuel_modes.py, which the SWI lane and the
-; Python readers keep using; tests/test_fuel_cetta.py checks every operation
-; against it, and lean/pettaclaw/FuelPolicy.lean proves their bounds.
+; tests/unit/fuel_policy_replay.metta checks the native results against the
+; recorded Python oracle. Lean's FuelPolicy model proves the bounds.
 ;
 ;   saturate    max(loops, grant)               original behaviour, ceiling grant
 ;   accumulate  loops + grant                   unbounded; restraint compounds

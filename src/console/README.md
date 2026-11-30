@@ -11,18 +11,17 @@ the same enabled/epoch/session boundary as formatted output. The established
 viewer remains available while grouping, plans/timing and viewport behavior
 are compared; a curated-note CLI test does not qualify those workflows.
 
-Console builds select the established frontend by default. `--frontend native`
-builds the port for continued development. A replacement must compare the same
-event recordings with the established block renderer, including incremental
-text, reconciliation, Markdown, tool grouping/folding and the activity/status
-rows. Native performance must be measured on those complete interactions.
+The console builder packages the native frontend and its declared commands.
+Use the same event recordings when qualifying presentation changes. Cover
+incremental text, reconciliation, Markdown, tool grouping and folding, and
+the activity and status rows. Measure performance on complete interactions.
 
-Use `install_console.py --attach-only` when replacing just the editor frontend.
-This preserves independent worklog bindings and
-cognitive services. A legacy frontend is a Python runtime role; it does not count
-as completion of the full native-runtime migration.
+Use `scripts/install_console.metta --attach-only` to replace the editor
+launchers while preserving the independent worklog selector. The
+[terminal guide](../../docs/terminal/README.md) gives the inspection, backup
+and rollback commands.
 
-The experimental native client runs on Python-disabled CeTTa with PeTTa extended. It keeps
+The native client runs on Python-disabled CeTTa with PeTTa extended. It keeps
 one owned edit buffer and an observation-only display projection. The terminal
 library supplies modes, readiness, Unicode boundaries and cell widths;
 MeTTa supplies key bindings, menus, history, formatting and command policy.

@@ -153,7 +153,6 @@
         "src/replay_evaluation.py",
         "src/skills_help.py",
         "src/tmux_bridge.py",
-        "src/tmux_qualification.py",
         "src/topic_jobs.py"
       ]
     },

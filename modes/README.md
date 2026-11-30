@@ -124,7 +124,8 @@ state before each provider request, including in an already-running process.
 Inputs retained during a transport handover are acknowledged only after the
 consuming mode checkpoints them.
 
-Boundary checks: `python3 -m unittest discover -s tests -p test_mode_control_boundary.py`.
+The native unit driver runs the fixture-based boundary checks in
+`tests/unit/mode_channel_boundary.metta`.
 The real-service test `tests/test_telegram_metta_client.py` also checks controls with
 no cognition running and a mode send whose delivery takes six seconds. Use its
 documented `CETTA_CHANNEL_ROOT`, `CETTA_SERVICE_BIN` and `CETTA_BIN` variables.

@@ -1006,7 +1006,6 @@
     "src/task_phase.py",
     "src/terminal_client.py",
     "src/tmux_bridge.py",
-    "src/tmux_qualification.py",
     "src/tool_output.py",
     "src/topic_jobs.py",
     "src/usage_history.py",

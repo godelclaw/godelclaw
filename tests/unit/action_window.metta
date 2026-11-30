@@ -237,4 +237,27 @@
    (nt:require every-drawn-journal-answers-as-the-python-reader-did
      (and (== $hexes $recorded) (== (size-atom $hexes) 1088))))
 
+; Keep a writer-to-reader check in addition to the recorded journals. The
+; ordinary writer retains message and error fields, which stay out of the
+; proposal and file views.
+!(import! &self ../../src/utils.metta)
+!(import! &self ../../src/memory.metta)
+!(bind! &error (new-state ()))
+
+!(let* (($path (loop-host:history-path))
+        ($first (addToHistory "private inbound" ((fixture-skill "cat src/written.py")) True))
+        ($_ (change-state! &error (fixture-error)))
+        ($second (addToHistory "" ((fixture-skill "after an error")) False))
+        ($history (fs:read-text $path))
+        ($actions (aw:recent-actions $path 8))
+        ($hidden (filter-atom ("HUMAN_MESSAGE" "private inbound" "ERROR_FEEDBACK" "fixture-error")
+                   $label (nt:contains $actions $label))))
+   (nt:require current-writer-and-reader-agree-on-the-proposal-boundary
+     (and (== ($first $second) (1 1))
+       (and (nt:contains $history "private inbound")
+         (and (nt:contains $history "fixture-error")
+           (and (nt:contains $actions "((fixture-skill \"cat src/written.py\"))")
+             (and (nt:contains $actions "((fixture-skill \"after an error\"))")
+               (and (== $hidden ()) (== (aw:relevant-files $path 8) "src/written.py")))))))))
+
 !(println! UNIT_ACTION_WINDOW_OK)

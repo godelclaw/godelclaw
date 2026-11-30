@@ -301,12 +301,27 @@
     ("tests/unit/replay_evaluation.metta" "UNIT_REPLAY_EVALUATION_OK")
     ("tests/unit/telegram_reply_target.metta" "UNIT_TELEGRAM_REPLY_TARGET_OK")
     ("tests/unit/tmux.metta" "UNIT_TMUX_OK")
+    ("tests/unit/tmux_qualification_native.metta" "UNIT_TMUX_QUALIFICATION_NATIVE_OK")
+    ("tests/unit/streaming_benchmark_native.metta" "UNIT_STREAMING_BENCHMARK_NATIVE_OK")
     ("tests/unit/file_tools.metta" "UNIT_FILE_TOOLS_OK")
     ("tests/unit/file_read.metta" "UNIT_FILE_READ_OK")
     ("tests/unit/small_views.metta" "UNIT_SMALL_VIEWS_OK")
     ("tests/unit/command_arity.metta" "UNIT_COMMAND_ARITY_OK")
     ("tests/unit/memory_health.metta" "UNIT_MEMORY_HEALTH_OK" (("METTACLAW_MEMORY_BACKEND_CONFIG" "{home}/cfg.json")))
     ("tests/unit/rest_timer.metta" "UNIT_REST_TIMER_OK")
+    ("tests/unit/rest_commands.metta" "UNIT_REST_COMMANDS_OK"
+      (("METTACLAW_WORKING_SET_PATH" "{home}/working.json")
+       ("METTACLAW_HEARTBEAT_INTERVAL_SECONDS" "1800")))
+    ("tests/unit/loop_controls.metta" "UNIT_LOOP_CONTROLS_OK"
+      (("METTACLAW_LOOP_MODE_PATH" "{home}/mode.json") ("METTACLAW_ENGINE_STATE_PATH" "{home}/engine")
+       ("METTACLAW_RECYCLE_REQUEST_PATH" "{home}/recycle") ("METTACLAW_WAKE_REQUEST_PATH" "{home}/wake")))
+    ("tests/unit/lifecycle_latch.metta" "UNIT_LIFECYCLE_LATCH_OK")
+    ("tests/unit/fuel_policy_replay.metta" "UNIT_FUEL_POLICY_REPLAY_OK"
+      (("METTACLAW_FUEL_MODE_PATH" "{home}/fuel/state.json")))
+    ("tests/unit/mode_channel_boundary.metta" "UNIT_MODE_CHANNEL_BOUNDARY_OK"
+      (("METTACLAW_MODE_STATE_ROOT" "{home}") ("METTACLAW_TELEGRAM_PRIMARY_CHAT_ID" "42")
+       ("METTACLAW_TELEGRAM_SERVICE_SOCKET" "{home}/unreachable.sock")))
+    ("tests/unit/durable_wake.metta" "UNIT_DURABLE_WAKE_OK")
     ("tests/unit/wake_vitals.metta" "UNIT_WAKE_VITALS_OK")
     ("tests/unit/control_menu_pages.metta" "UNIT_CONTROL_MENU_PAGES_OK")
     ("tests/unit/goal_write.metta" "UNIT_GOAL_WRITE_OK")
@@ -314,7 +329,8 @@
     ("tests/unit/goal_stack_replay.metta" "UNIT_GOAL_STACK_REPLAY_OK")
     ("tests/unit/context_projection.metta" "UNIT_CONTEXT_PROJECTION_OK")
     ("tests/unit/pins_context.metta" "UNIT_PINS_CONTEXT_OK")
-    ("tests/unit/action_window.metta" "UNIT_ACTION_WINDOW_OK")
+    ("tests/unit/action_window.metta" "UNIT_ACTION_WINDOW_OK"
+      (("METTACLAW_HISTORY_PATH" "{home}/writer-history.metta")))
     ("tests/unit/context_caller.metta" "UNIT_CONTEXT_CALLER_OK")
     ("tests/unit/iter_authoring_receipts.metta" "UNIT_ITER_AUTHORING_RECEIPTS_OK")
     ("tests/unit/present_continuity.metta" "UNIT_PRESENT_CONTINUITY_OK")
@@ -405,6 +421,11 @@
     ("tests/unit/task_context_projection.metta" "UNIT_TASK_CONTEXT_PROJECTION_OK"
      (("METTACLAW_INPUT_LEDGER_SOCKET" "{home}/l.sock") ("METTACLAW_STRATEGY_PATH" "{home}/state")
       ("METTACLAW_ENGINE_STATE_PATH" "{home}/engine") ("METTACLAW_OBSERVED_STRATEGY" "1")))
+    ("tests/unit/context_budget_usage.metta" "UNIT_CONTEXT_BUDGET_USAGE_OK"
+     (("METTACLAW_INPUT_LEDGER_SOCKET" "{home}/l.sock") ("METTACLAW_ENGINE_STATE_PATH" "{home}/engine")
+      ("METTACLAW_OBSERVED_STRATEGY" "1")))
+    ("tests/unit/mode_trace_replay.metta" "UNIT_MODE_TRACE_REPLAY_OK")
+    ("tests/unit/help_arity_replay.metta" "UNIT_HELP_ARITY_REPLAY_OK")
     ("tests/unit/provider_rejection.metta" "UNIT_PROVIDER_REJECTION_OK"
      (("METTACLAW_INPUT_LEDGER_SOCKET" "{home}/l.sock") ("FIXTURE_API_KEY" "fixture-private-token")))
     ("tests/unit/stream_assembly.metta" "UNIT_STREAM_ASSEMBLY_OK")
@@ -417,6 +438,7 @@
       ("METTACLAW_OBSERVED_STRATEGY" "1")))
     ("tests/unit/configuration_render.metta" "UNIT_CONFIGURATION_RENDER_OK")
     ("tests/unit/native_console_presentation.metta" "UNIT_NATIVE_CONSOLE_PRESENTATION_OK")
+    ("tests/unit/console_release_native.metta" "UNIT_CONSOLE_RELEASE_NATIVE_OK")
     ("tests/unit/cold_boot_lazy_modules.metta" "UNIT_COLD_BOOT_LAZY_OK"
      (("METTACLAW_ITER_TRANSFORM_DIR" "{home}/iter-transforms")
       ("METTACLAW_CLAUDE_AUTH_PATH" "{home}/no-claude-auth")
