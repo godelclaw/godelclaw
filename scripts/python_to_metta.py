@@ -276,6 +276,18 @@ def ast_data(node):
         return "(" + " ".join((f"py:{type(node).__name__}", *fields)) + ")"
     raise ValueError(f"unsupported AST constant of type {type(node).__name__}")
 
+def function_scopes(table):
+    rows = []
+    if table.get_type() == "function":
+        symbols = table.get_symbols()
+        locals_ = " ".join(ast_data(item.get_name()) for item in symbols if item.is_local())
+        nonlocals = " ".join(ast_data(item.get_name()) for item in symbols
+                             if item.is_declared_global() or item.is_free() or item.is_nonlocal())
+        rows.append(f"(PythonFunctionScopeV1 {ast_data(table.get_name())} {table.get_lineno()} ({locals_}) ({nonlocals}))")
+    for child in table.get_children():
+        rows.extend(function_scopes(child))
+    return rows
+
 
 def translate_modules(manifest, cetta, output):
     specification = json.loads(manifest.read_bytes())
@@ -291,7 +303,7 @@ def translate_modules(manifest, cetta, output):
         raise ValueError("output must differ from the manifest")
     sources = []
     for name, file_name in files.items():
-        if not re.fullmatch(r"[A-Za-z_][A-Za-z_0-9]*(?::[A-Za-z_][A-Za-z_0-9]*)*", name):
+        if not re.fullmatch(r"[A-Za-z_][A-Za-z_0-9]*(?:[.:][A-Za-z_][A-Za-z_0-9]*)*", name):
             raise ValueError(f"invalid module name {name!r}")
         if not isinstance(file_name, str):
             raise ValueError(f"module {name} must name a source file")
@@ -300,9 +312,9 @@ def translate_modules(manifest, cetta, output):
             raise ValueError("output must differ from every source")
         data = path.read_bytes()
         compile(data, str(path), "exec", dont_inherit=True)
-        symtable.symtable(data, str(path), "exec")
+        scopes = " ".join(function_scopes(symtable.symtable(data, str(path), "exec")))
         tree = ast.parse(data, str(path), feature_version=(3, 12))
-        sources.append(f"(PythonSourceV1 {json.dumps(name)} {ast_data(tree)})")
+        sources.append(f"(PythonSourceV2 {json.dumps(name)} {ast_data(tree)} ({scopes}))")
     compiler = Path(__file__).with_name("python_to_metta_cetta.metta")
     with NamedTemporaryFile(mode="w", encoding="utf-8") as source:
         document = "(" + "\n".join(sources) + ")"

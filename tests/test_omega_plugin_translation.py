@@ -17,6 +17,7 @@ ROOT = Path(__file__).resolve().parents[1]
 FRONTEND = ROOT / "src/python_to_metta_frontend.metta"
 COMPILER = ROOT / "src/python_to_metta_compiler.metta"
 TRANSLATE = ROOT / "scripts/python_to_metta_cetta.metta"
+PARSER_DRIVER = ROOT / "scripts/python_compiler_parse_cetta.metta"
 FLAGS = ("--no-results", "--lang", "petta", "--profile", "extended", "--import-mode", "ancestor-walk")
 PLUGIN = '''\
 from helper import prefix
@@ -30,12 +31,11 @@ def prefix(text: str) -> str:
     clean = text.strip()
     if not clean:
         return "empty"
-    if clean:
-        if clean.startswith("γ"):
-            clean = "{label} " + clean
-        else:
-            clean = "other " + clean
-    return clean
+    if clean.startswith("γ"):
+        rendered = "{label} " + clean
+    else:
+        rendered = "other " + clean
+    return rendered
 '''
 START = '''\
 !(import! &self {frontend})
@@ -77,8 +77,14 @@ def qualify(engine, parser, directory, yaml_decoder=None):
     require(trace is not None, "strace is required for the native process check")
     frontend_sha = ident(parser)
     engine_sha = ident(engine)
+    language = parser.parent / "langdef/python"
     identity = hashlib.sha256("\n".join((frontend_sha, engine_sha, ident(FRONTEND), ident(COMPILER),
+                                            ident(PARSER_DRIVER), ident(language / "core.metta"),
+                                            ident(language / "scope.metta"), ident(language / "ast.metta"),
                                             ident(ROOT / "src/state_file_cetta.metta"))).encode()).hexdigest()
+    frontend = f"(NativePythonFrontendV1 {raw(parser)} {raw(PARSER_DRIVER)} {raw(language / 'core.metta')})"
+    descriptor = directory / "frontend.metta"
+    descriptor.write_text(frontend + "\n")
 
     reference = directory / "reference"
     reference.mkdir()
@@ -93,7 +99,7 @@ def qualify(engine, parser, directory, yaml_decoder=None):
         (root / "plugin.py").write_text(PLUGIN, encoding="utf-8")
     manifest.write_text(f'((PythonFileV1 "helper" {raw(helper)}) (PythonFileV1 "plugin" {raw(plugin)}))\n')
     configuration_import = ""
-    artifact = (f"(python-to-metta:cached {raw(parser)} (python-to-metta:read-data {raw(manifest)})"
+    artifact = (f"(python-to-metta:cached {frontend} (python-to-metta:read-data {raw(manifest)})"
                 f" {raw(cache)} {raw(identity)})")
     if yaml_decoder is not None:
         config = directory / "plugins.yaml"
@@ -102,24 +108,31 @@ def qualify(engine, parser, directory, yaml_decoder=None):
         artifact = f'''\
 (case (opcfg:read {raw(yaml_decoder)} {raw(config)} {raw(directory)})
   (((OmegaPluginConfigurationV1 ((OmegaPluginV1 0 "python" $name $location)))
-    (python-to-metta:cached-root {raw(parser)} $name
+    (python-to-metta:cached-root {frontend} $name
       (path:join $location (str:concat $name ".py")) {raw(cache)} {raw(identity)}))
    ($failure $failure)))'''
     native_driver.write_text(START.format(frontend=raw(FRONTEND), configuration_import=configuration_import,
                                          artifact=artifact), encoding="utf-8")
     labels = (("initial", "compiled", 2), ("initial", "reused", 0), ("edited", "compiled", 2))
     if yaml_decoder is not None:
-        labels += (("added-dependency", "compiled", 2),)
+        labels += (("added-dependency", "compiled", 2), ("shadowed", "compiled", 2), ("shadowed", "reused", 0))
+    helper_module = "helper"
     cases = []
     for index, (label, disposition, expected_compiler_calls) in enumerate(labels, 1):
         contents = HELPER.format(label=label)
         if index == 4:
-            helper = directory / "added_helper.py"
+            helper_module = "added_helper"
+            helper = directory / f"{helper_module}.py"
             for root in (directory, reference):
                 (root / "plugin.py").write_text(PLUGIN.replace("from helper import prefix", "from added_helper import prefix"),
                                                 encoding="utf-8")
                 (root / "added_helper.py").write_text(contents, encoding="utf-8")
-        elif index != 2:
+        elif index == 5:
+            for root in (directory, reference):
+                (root / helper_module).mkdir()
+                (root / helper_module / "__init__.py").write_text(contents, encoding="utf-8")
+            helper = directory / helper_module / "__init__.py"
+        elif index in (1, 3):
             helper.write_text(contents, encoding="utf-8")
             (reference / "helper.py").write_text(contents, encoding="utf-8")
         original = command([sys.executable, "-B", "-c", "import plugin; plugin.loadOmegaPlugin()"], reference)
@@ -139,7 +152,8 @@ def qualify(engine, parser, directory, yaml_decoder=None):
             require(parser_execs and f'execve("{yaml_decoder}"' in parser_execs[0], "configuration decoder did not run")
             parser_execs = parser_execs[1:]
         require(len(parser_execs) == expected_compiler_calls and f'execve("{engine}"' in execs[0]
-                and all(f'execve("{parser}"' in row and '"--stage", "ast"' in row for row in parser_execs),
+                and all(f'execve("{parser}"' in row and '"--lang", "petta"' in row
+                        and '"parse-source"' in row for row in parser_execs),
                 "the candidate executed an unexpected process or compiler stage")
         writes = [row for row in records if '"plugin-loaded.txt"' in row and "O_TRUNC" in row]
         require(len(writes) == 1, "callback wrote its file more or less than once")
@@ -147,16 +161,16 @@ def qualify(engine, parser, directory, yaml_decoder=None):
                       "callback_writes": len(writes), "file_sha256": hashlib.sha256(value).hexdigest()})
 
     source_manifest = directory / "source.json"
-    source_manifest.write_text(json.dumps({"modules": {helper.stem: helper.name, "plugin": "plugin.py"}}))
-    manifest.write_text(f'((PythonFileV1 {raw(helper.stem)} {raw(helper)}) (PythonFileV1 "plugin" {raw(plugin)}))\n')
+    source_manifest.write_text(json.dumps({"modules": {helper_module: str(helper.relative_to(directory)), "plugin": "plugin.py"}}))
+    manifest.write_text(f'((PythonFileV1 {raw(helper_module)} {raw(helper)}) (PythonFileV1 "plugin" {raw(plugin)}))\n')
     offline = directory / "offline.metta"
     compilation = command([sys.executable, "-B", ROOT / "scripts/python_to_metta.py", "--manifest", source_manifest,
                            "--cetta", engine, "--out", offline], directory)
     require(compilation.returncode == 0 and not compilation.stderr, compilation.stderr)
-    native = command([engine, *FLAGS, TRANSLATE, "native", parser, manifest], directory, host_env)
+    native = command([engine, *FLAGS, TRANSLATE, "native", descriptor, manifest], directory, host_env)
     require(native.returncode == 0 and not native.stderr and native.stdout == offline.read_text(),
             "native and CPython AST paths emitted different source")
-    generations = 2 if yaml_decoder is None else 3
+    generations = 2 if yaml_decoder is None else 4
     require(len(list(cache.glob("*.metta"))) == generations and not list(cache.glob("source-*.py")),
             "cache should hold only the qualified generations and no staged source files")
 
