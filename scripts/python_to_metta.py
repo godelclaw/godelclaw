@@ -289,6 +289,30 @@ def function_scopes(table):
     return rows
 
 
+CONTRACT_KINDS = frozenset({"String", "Bool", "Number", "None", "List", "Value", "IntegerOption"})
+
+
+def function_contracts(specification):
+    rows = []
+    contracts = specification.get("contracts", {})
+    if not isinstance(contracts, dict):
+        raise ValueError("contracts must be an object")
+    for module, functions in contracts.items():
+        if module not in specification["modules"] or not isinstance(functions, dict):
+            raise ValueError(f"unknown or invalid contract module {module!r}")
+        for name, signature in functions.items():
+            if not isinstance(signature, dict) or set(signature) != {"args", "returns"}:
+                raise ValueError(f"invalid signature for {module}.{name}")
+            arguments, result = signature["args"], signature["returns"]
+            if (not isinstance(arguments, list)
+                    or not all(isinstance(item, str) and item in CONTRACT_KINDS for item in arguments)
+                    or not isinstance(result, str) or result not in CONTRACT_KINDS):
+                raise ValueError(f"invalid contract for {module}.{name}")
+            kinds = " ".join(arguments)
+            rows.append(f"(FunctionContractV1 {ast_data(module)} {ast_data(name)} ({kinds}) {result})")
+    return "(" + "\n".join(rows) + ")"
+
+
 def translate_modules(manifest, cetta, output):
     specification = json.loads(manifest.read_bytes())
     if not isinstance(specification, dict) or not isinstance(specification.get("modules"), dict):
@@ -318,8 +342,11 @@ def translate_modules(manifest, cetta, output):
     compiler = Path(__file__).with_name("python_to_metta_cetta.metta")
     with NamedTemporaryFile(mode="w", encoding="utf-8") as source:
         document = "(" + "\n".join(sources) + ")"
+        contracts = function_contracts(specification)
         if "entry" in specification:
-            document = f'(PythonProgramV1 {json.dumps(specification["entry"])} {document})'
+            document = f'(PythonProgramV2 {json.dumps(specification["entry"])} {document} {contracts})'
+        else:
+            document = f"(PythonLibraryV2 {document} {contracts})"
         source.write(document + "\n")
         source.flush()
         run = subprocess.run([cetta, "--no-results", "--lang", "petta", "--profile", "extended",

@@ -12,8 +12,9 @@
       ($failure (let $_ (system:write stderr (str:concat (repr $failure) "\n")) (system:exit 1))))))
 (= (pyd:compile-data $input)
    (case $input
-     (((PythonProgramV1 $entry $sources) (python-to-metta:program $entry $sources))
-      ($modules (python-to-metta:compile $modules)))))
+     (((PythonProgramV2 $entry $sources $contracts) (python-to-metta:program $entry $sources $contracts))
+      ((PythonLibraryV2 $sources $contracts) (python-to-metta:compile $sources $contracts))
+      ($other (PythonTranslationRefusedV1 compilation-request $other)))))
 (= (pyd:frontend)
    (python-to-metta:read-data (pyd:argument 1)))
 (= (pyd:dispatch)

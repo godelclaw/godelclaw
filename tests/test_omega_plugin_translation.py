@@ -68,6 +68,79 @@ def command(argv, cwd, env=None):
     return subprocess.run(argv, cwd=cwd, env=env, capture_output=True, text=True, timeout=30)
 
 
+def qualify_utils(engine, directory, descriptor, host_env):
+    source = ROOT / "modes/omega/upstream/src/utils.py"
+    revision = json.loads((ROOT / "modes/omega/upstream-manifest.json").read_bytes())
+    declared = next(item for item in revision["files"] if item["path"] == "src/utils.py")
+    require(ident(source) == declared["sha256"], "the utility source differs from the upstream manifest")
+    contracts = {
+        "listNew": {"args": [], "returns": "List"},
+        "listAppend": {"args": ["List", "Value"], "returns": "List"},
+        "listSlice": {"args": ["List", "Number", "IntegerOption"], "returns": "List"},
+    }
+    manifest = directory / "utils.json"
+    manifest.write_text(json.dumps({"modules": {"utils": str(source)}, "contracts": {"utils": contracts}}))
+    data = directory / "utils-spec.metta"
+    signatures = " ".join(
+        f'(FunctionContractV1 "utils" {raw(name)} ({" ".join(sig["args"])}) {sig["returns"]})'
+        for name, sig in contracts.items()
+    )
+    data.write_text(f'(PythonFilesV2 ((PythonFileV1 "utils" {raw(source)})) ({signatures}))\n')
+    artifact = directory / "utils.metta"
+    offline = command([sys.executable, "-B", ROOT / "scripts/python_to_metta.py", "--manifest", manifest,
+                       "--cetta", engine, "--out", artifact], directory)
+    require((offline.returncode, offline.stdout, offline.stderr) == (0, "", ""), offline.stderr)
+    native = command([engine, *FLAGS, TRANSLATE, "native", descriptor, data], directory, host_env)
+    require((native.returncode, native.stdout, native.stderr) == (0, artifact.read_text(), ""),
+            "utility module differs between frontends")
+
+    cases = [(left, right) for left in (-2**80, -5, -1, 0, 1, 4, 2**80) for right in (-5, -1, 0, 2, 8, None)]
+    independent = command([sys.executable, "-B", "-c", '''
+import json, runpy, sys
+ops = runpy.run_path(sys.argv[1])
+original = ops["listNew"]()
+alias = ops["listAppend"](original, 11)
+ops["listAppend"](alias, 2**70)
+ops["listAppend"](original, -3)
+rows = []
+for left, right in json.loads(sys.argv[2]):
+    copy = ops["listSlice"](alias, left) if right is None else ops["listSlice"](alias, left, right)
+    ops["listAppend"](copy, 29)
+    rows.append([original, copy])
+print(json.dumps(rows))
+''', source, json.dumps(cases)], directory)
+    require(independent.returncode == 0 and not independent.stderr, independent.stderr)
+    rows = json.loads(independent.stdout)
+    generated = [
+        "!(import! &self ./utils.metta)",
+        "(= (probe:items $owner $count $acc)"
+        "   (if (== $count 0) $acc"
+        "     (let $last (- $count 1)"
+        "       (probe:items $owner $last (cons-atom (translated:vector-at $owner $last) $acc)))))",
+        "(= (probe:snapshot $owner) (probe:items $owner (translated:vector-size $owner) ()))",
+    ]
+    for index, (left, right) in enumerate(cases):
+        bounds = str(left) if right is None else f"{left} {right}"
+        generated.append(
+            f"!(let* (($original (utils:listNew)) ($alias (utils:listAppend $original 11))"
+            f"         ($_ (utils:listAppend $alias {2**70})) ($_ (utils:listAppend $original -3))"
+            f"         ($copy (utils:listSlice $alias {bounds})) ($_ (utils:listAppend $copy 29)))"
+            f"    (println! (row {index} (probe:snapshot $original) (probe:snapshot $copy))))"
+        )
+    driver = directory / "utils-test.metta"
+    driver.write_text("\n".join(generated) + "\n")
+    expected = "".join(
+        f"(row {index} ({' '.join(map(str, original))}) ({' '.join(map(str, copy))}))\n"
+        for index, (original, copy) in enumerate(rows)
+    )
+    replay = command([engine, *FLAGS, driver], directory, host_env)
+    require((replay.returncode, replay.stdout, replay.stderr) == (0, expected, ""),
+            f"utility alias/slice mismatch: {replay.returncode} {replay.stdout[:500]!r} {replay.stderr[:500]!r}")
+    return {"source_sha256": ident(source), "generated_sha256": ident(artifact),
+            "slice_cases": len(cases), "frontends_byte_identical": True,
+            "append_keeps_alias_and_slice_is_independent": True}
+
+
 def qualify(engine, parser, directory, yaml_decoder=None):
     binaries = (engine, parser) if yaml_decoder is None else (engine, parser, yaml_decoder)
     for binary in binaries:
@@ -183,7 +256,8 @@ def qualify(engine, parser, directory, yaml_decoder=None):
             "refused startup published an artifact or ran a callback")
     return {"engine_sha256": engine_sha, "frontend_sha256": frontend_sha, "compiler_identity": identity, "boots": cases,
             "frontends_byte_identical": True, "missing_import_refused": True,
-            "configured_source_discovery": yaml_decoder is not None}
+            "configured_source_discovery": yaml_decoder is not None,
+            "upstream_list_utilities": qualify_utils(engine, directory, descriptor, host_env)}
 
 
 def main():

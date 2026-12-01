@@ -6,12 +6,18 @@
    (case (fs:read-text-result $path 0 "raw")
      ((("ok" $text) (parse $text))
       ($error (PythonTranslationRefusedV1 input-file $path $error)))))
-(= (python-to-metta:native $frontend $files)
-   (case (pyn:parse-files $frontend $files)
-     (((PythonSourcesV1 $sources) (python-to-metta:compile $sources)) ($failure $failure))))
-(= (python-to-metta:native-program $frontend $files $entry)
-   (case (pyn:parse-files $frontend $files)
-     (((PythonSourcesV1 $sources) (python-to-metta:program $entry $sources)) ($failure $failure))))
+(= (pyn:file-spec $value)
+   (case $value
+     (((PythonFilesV2 $_ $_) $value)
+      ($files (PythonFilesV2 $files ())))))
+(= (python-to-metta:native $frontend $manifest)
+   (let (PythonFilesV2 $files $contracts) (pyn:file-spec $manifest)
+     (case (pyn:parse-files $frontend $files)
+       (((PythonSourcesV1 $sources) (python-to-metta:compile $sources $contracts)) ($failure $failure)))))
+(= (python-to-metta:native-program $frontend $manifest $entry)
+   (let (PythonFilesV2 $files $contracts) (pyn:file-spec $manifest)
+     (case (pyn:parse-files $frontend $files)
+       (((PythonSourcesV1 $sources) (python-to-metta:program $entry $sources $contracts)) ($failure $failure)))))
 (= (pyn:parse-files $frontend $files)
    (case $files
      (((PythonTranslationRefusedV1 $why $path $error) (PythonTranslationRefusedV1 $why $path $error))
@@ -43,8 +49,30 @@
    "!(import! &self (library math))\n(= (translated:integer-divmod $mode $a $b) (case (math:integer-divmod $a $b) (((IntegerDivmodV1 $q $r) (if (== $mode quotient) $q $r)) ($error $error))))\n")
 (= (pyn:library-fragment "repeat-text")
    "!(import! &self (library math))\n(= (translated:repeat-text $text $count $out) (if (or (<= $count 0) (== $text \"\")) $out (case (math:integer-divmod $count 2) (((IntegerDivmodV1 $q $r) (let $next (if (== $r 0) $out (str:concat $out $text)) (if (== $q 0) $next (translated:repeat-text (str:concat $text $text) $q $next)))) ($error $error)))))\n")
+(= (pyn:library-fragment "slice-bound")
+   "(= (translated:slice-bound $index $length $default) (if (== $index None) $default (min $length (max 0 (if (< $index 0) (+ $length $index) $index)))))\n")
 (= (pyn:library-fragment "text-slice")
-   "(= (translated:slice-bound $index $length $default) (if (== $index None) $default (min $length (max 0 (if (< $index 0) (+ $length $index) $index)))))\n(= (translated:text-slice $text $left $right) (let $length (str:char-length $text) (str:char-slice $text (translated:slice-bound $left $length 0) (translated:slice-bound $right $length $length))))\n")
+   "(= (translated:text-slice $text $left $right) (let $length (str:char-length $text) (str:char-slice $text (translated:slice-bound $left $length 0) (translated:slice-bound $right $length $length))))\n")
+(= (pyn:library-fragment "vector")
+   (str:join "\n" (
+     "(= (translated:vector $values)"
+     "   (let $vector (TranslatedVector (new-space))"
+     "     (foldl-atom $values $vector $owner $value"
+     "       (let $_ (translated:vector-append $owner $value) $owner))))"
+     "(= (translated:vector-size (TranslatedVector $owner)) (space-len $owner))"
+     "(= (translated:vector-append (TranslatedVector $owner) $value)"
+     "   (let $index (space-len $owner) (let $_ (add-atom $owner ($index $value)) None)))"
+     "(= (translated:vector-at (TranslatedVector $owner) $index)"
+     "   (match $owner ($index $value) $value))"
+     "(= (translated:vector-copy-range $source $index $last $target)"
+     "   (if (>= $index $last) $target"
+     "     (let $_ (translated:vector-append $target (translated:vector-at $source $index))"
+     "       (translated:vector-copy-range $source (+ $index 1) $last $target))))"
+     "(= (translated:vector-slice $source $left $right)"
+     "   (let $length (translated:vector-size $source)"
+     "     (translated:vector-copy-range $source (translated:slice-bound $left $length 0)"
+     "       (translated:slice-bound $right $length $length) (TranslatedVector (new-space)))))"
+     "")))
 (= (pyn:library-fragment "record-fields")
    "(= (translated:record-get $owner $name) (case (collapse (match $owner (TranslatedField $name $value) $value)) ((($one) $one) ($bad (Error record-field $name)))))\n(= (translated:record-set $owner $name $value) (let* (($old (collapse (match $owner (TranslatedField $name $previous) $previous))) ($_ (map-atom $old $entry (remove-atom $owner (TranslatedField $name $entry)))) ($_ (add-atom $owner (TranslatedField $name $value)))) None))\n")
 (= (python-to-metta:render (PythonTranslationV1 $source $libraries))
