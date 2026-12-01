@@ -39,7 +39,8 @@ def prefix(text: str) -> str:
 '''
 START = '''\
 !(import! &self {frontend})
-!(case (python-to-metta:cached {parser} (python-to-metta:read-data {manifest}) {cache} {identity})
+{configuration_import}
+!(case {artifact}
    (((PythonCompiledArtifactV1 $module $disposition)
       (let $loaded (collapse (catch (import! &self $module)))
         (if (== $loaded (True))
@@ -67,8 +68,9 @@ def command(argv, cwd, env=None):
     return subprocess.run(argv, cwd=cwd, env=env, capture_output=True, text=True, timeout=30)
 
 
-def qualify(engine, parser, directory):
-    for binary in (engine, parser):
+def qualify(engine, parser, directory, yaml_decoder=None):
+    binaries = (engine, parser) if yaml_decoder is None else (engine, parser, yaml_decoder)
+    for binary in binaries:
         elf = subprocess.check_output(["readelf", "-d", binary], text=True)
         require("libpython" not in elf.lower(), f"host Python linked into {binary.name}")
     trace = shutil.which("strace")
@@ -90,13 +92,34 @@ def qualify(engine, parser, directory):
     for root in (directory, reference):
         (root / "plugin.py").write_text(PLUGIN, encoding="utf-8")
     manifest.write_text(f'((PythonFileV1 "helper" {raw(helper)}) (PythonFileV1 "plugin" {raw(plugin)}))\n')
-    native_driver.write_text(START.format(frontend=raw(FRONTEND), parser=raw(parser), manifest=raw(manifest),
-                                         cache=raw(cache), identity=raw(identity)), encoding="utf-8")
+    configuration_import = ""
+    artifact = (f"(python-to-metta:cached {raw(parser)} (python-to-metta:read-data {raw(manifest)})"
+                f" {raw(cache)} {raw(identity)})")
+    if yaml_decoder is not None:
+        config = directory / "plugins.yaml"
+        config.write_text('- name: plugin\n  loader: python\n  location: "{REPO}"\n')
+        configuration_import = f"!(import! &self {raw(ROOT / 'src/omega_plugin_configuration.metta')})"
+        artifact = f'''\
+(case (opcfg:read {raw(yaml_decoder)} {raw(config)} {raw(directory)})
+  (((OmegaPluginConfigurationV1 ((OmegaPluginV1 0 "python" $name $location)))
+    (python-to-metta:cached-root {raw(parser)} $name
+      (path:join $location (str:concat $name ".py")) {raw(cache)} {raw(identity)}))
+   ($failure $failure)))'''
+    native_driver.write_text(START.format(frontend=raw(FRONTEND), configuration_import=configuration_import,
+                                         artifact=artifact), encoding="utf-8")
     labels = (("initial", "compiled", 2), ("initial", "reused", 0), ("edited", "compiled", 2))
+    if yaml_decoder is not None:
+        labels += (("added-dependency", "compiled", 2),)
     cases = []
     for index, (label, disposition, expected_compiler_calls) in enumerate(labels, 1):
         contents = HELPER.format(label=label)
-        if index != 2:
+        if index == 4:
+            helper = directory / "added_helper.py"
+            for root in (directory, reference):
+                (root / "plugin.py").write_text(PLUGIN.replace("from helper import prefix", "from added_helper import prefix"),
+                                                encoding="utf-8")
+                (root / "added_helper.py").write_text(contents, encoding="utf-8")
+        elif index != 2:
             helper.write_text(contents, encoding="utf-8")
             (reference / "helper.py").write_text(contents, encoding="utf-8")
         original = command([sys.executable, "-B", "-c", "import plugin; plugin.loadOmegaPlugin()"], reference)
@@ -111,16 +134,21 @@ def qualify(engine, parser, directory):
         require(value == f"{label} γ-ray".encode(), "callback did not see the selected helper")
         records = trace_path.read_text().splitlines()
         execs = [row for row in records if re.search(r"\bexecve(?:at)?\(", row)]
-        require(len(execs) == expected_compiler_calls + 1 and f'execve("{engine}"' in execs[0]
-                and all(f'execve("{parser}"' in row and '"--stage", "ast"' in row for row in execs[1:]),
+        parser_execs = execs[1:]
+        if yaml_decoder is not None:
+            require(parser_execs and f'execve("{yaml_decoder}"' in parser_execs[0], "configuration decoder did not run")
+            parser_execs = parser_execs[1:]
+        require(len(parser_execs) == expected_compiler_calls and f'execve("{engine}"' in execs[0]
+                and all(f'execve("{parser}"' in row and '"--stage", "ast"' in row for row in parser_execs),
                 "the candidate executed an unexpected process or compiler stage")
         writes = [row for row in records if '"plugin-loaded.txt"' in row and "O_TRUNC" in row]
         require(len(writes) == 1, "callback wrote its file more or less than once")
-        cases.append({"case": index, "helper": label, "artifact": disposition, "parser_calls": len(execs) - 1,
+        cases.append({"case": index, "helper": label, "artifact": disposition, "parser_calls": len(parser_execs),
                       "callback_writes": len(writes), "file_sha256": hashlib.sha256(value).hexdigest()})
 
     source_manifest = directory / "source.json"
-    source_manifest.write_text(json.dumps({"modules": {"helper": "helper.py", "plugin": "plugin.py"}}))
+    source_manifest.write_text(json.dumps({"modules": {helper.stem: helper.name, "plugin": "plugin.py"}}))
+    manifest.write_text(f'((PythonFileV1 {raw(helper.stem)} {raw(helper)}) (PythonFileV1 "plugin" {raw(plugin)}))\n')
     offline = directory / "offline.metta"
     compilation = command([sys.executable, "-B", ROOT / "scripts/python_to_metta.py", "--manifest", source_manifest,
                            "--cetta", engine, "--out", offline], directory)
@@ -128,27 +156,33 @@ def qualify(engine, parser, directory):
     native = command([engine, *FLAGS, TRANSLATE, "native", parser, manifest], directory, host_env)
     require(native.returncode == 0 and not native.stderr and native.stdout == offline.read_text(),
             "native and CPython AST paths emitted different source")
-    require(len(list(cache.iterdir())) == 2, "cache should hold exactly the two qualified generations")
+    generations = 2 if yaml_decoder is None else 3
+    require(len(list(cache.glob("*.metta"))) == generations and not list(cache.glob("source-*.py")),
+            "cache should hold only the qualified generations and no staged source files")
 
     marker = (directory / "plugin-loaded.txt").read_bytes()
     plugin.write_text(PLUGIN.replace("from helper import prefix", "from absent import prefix"), encoding="utf-8")
     refused = command([engine, *FLAGS, native_driver], directory, host_env)
-    require(refused.returncode == 1 and "import-closure" in refused.stdout, "missing import was not refused at startup")
-    require(len(list(cache.iterdir())) == 2 and (directory / "plugin-loaded.txt").read_bytes() == marker,
+    failed_import = "import-closure" if yaml_decoder is None else "plugin-source"
+    require(refused.returncode == 1 and failed_import in refused.stdout, "missing import was not refused at startup")
+    require(len(list(cache.glob("*.metta"))) == generations and (directory / "plugin-loaded.txt").read_bytes() == marker,
             "refused startup published an artifact or ran a callback")
     return {"engine_sha256": engine_sha, "frontend_sha256": frontend_sha, "compiler_identity": identity, "boots": cases,
-            "frontends_byte_identical": True, "missing_import_refused": True}
+            "frontends_byte_identical": True, "missing_import_refused": True,
+            "configured_source_discovery": yaml_decoder is not None}
 
 
 def main():
     args = argparse.ArgumentParser(description=__doc__)
     args.add_argument("--cetta", type=Path, required=True)
     args.add_argument("--frontend", type=Path, required=True)
+    args.add_argument("--yaml-decoder", type=Path)
     args.add_argument("--out", type=Path, required=True)
     options = args.parse_args()
     output = options.out.resolve()
     with tempfile.TemporaryDirectory(dir=output.parent) as temporary:
-        report = qualify(options.cetta.resolve(), options.frontend.resolve(), Path(temporary))
+        decoder = options.yaml_decoder.resolve() if options.yaml_decoder else None
+        report = qualify(options.cetta.resolve(), options.frontend.resolve(), Path(temporary), decoder)
     output.write_text(json.dumps(report, indent=2) + "\n")
     print("The edited helper was regenerated, the callback matched CPython, and the unchanged restart reused its artifact.")
 

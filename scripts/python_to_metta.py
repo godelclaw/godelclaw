@@ -201,6 +201,7 @@ def return_kind(annotation, lowerer):
 
 
 def translate(source, filename, entry, namespace):
+    compile(source, filename, "exec", dont_inherit=True)
     tree = ast.parse(source, filename, feature_version=(3, 12))
     scope = symtable.symtable(source, filename, "exec")
     candidates = [node for node in tree.body if isinstance(node, ast.FunctionDef) and node.name == entry]
@@ -298,6 +299,7 @@ def translate_modules(manifest, cetta, output):
         if destination == path.resolve():
             raise ValueError("output must differ from every source")
         data = path.read_bytes()
+        compile(data, str(path), "exec", dont_inherit=True)
         symtable.symtable(data, str(path), "exec")
         tree = ast.parse(data, str(path), feature_version=(3, 12))
         sources.append(f"(PythonSourceV1 {json.dumps(name)} {ast_data(tree)})")

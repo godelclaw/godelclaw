@@ -654,6 +654,8 @@
    (!= (collapse
      (let $statement (superpose $statements)
        (let (py:Name $name (py:Load) $_ $_ $_ $_) (superpose (pym:ast-nodes $statement)) True))) ()))
+(= (pym:outside-function-return $node)
+   (collapse (let (py:Return $_ $line $column $_ $_) (superpose (pym:ast-nodes $node)) ($line $column))))
 (= (pym:script-shape $module $items $definitions $executed)
    (if (== $items ()) (ScriptParts (list:reverse $definitions) (list:reverse $executed))
      (let ($first $rest) (decons-atom $items)
@@ -666,7 +668,11 @@
            (if (== $executed ())
              (pym:script-shape $module $rest (cons-atom $first $definitions) $executed)
              (pym:fail $module $line $column import-after-executable-statement)))
-          ($statement (pym:script-shape $module $rest $definitions (cons-atom $statement $executed))))))))
+          ($statement
+           (let $positions (pym:outside-function-return $statement)
+             (if (== $positions ()) (pym:script-shape $module $rest $definitions (cons-atom $statement $executed))
+               (let ($line $column) (car-atom $positions)
+                 (pym:fail $module $line $column return-outside-function))))))))))
 (= (pym:script-module $source)
    (case $source
      (((PythonSourceV1 $module (py:Module $tree (LNil)))
