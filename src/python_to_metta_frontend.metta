@@ -124,7 +124,7 @@
 (= (pyn:import-names $statement)
    (case $statement
      (((py:ImportFrom $module $_ 0 $_ $_ $_ $_ $_) ($module))
-      ((py:Import $aliases $_ $_ $_ $_)
+      ((py:Import $aliases 0 $_ $_ $_ $_)
        (map-atom (pym:items $aliases) $alias (let (py:alias $module $_ $_ $_ $_ $_) $alias $module)))
       ($other ()))))
 (= (pyn:imports (PythonSourceV2 $_ (py:Module $statements $_) $_))
@@ -134,18 +134,24 @@
 ;; The first directory that provides a package or module owns its children.
 ;; Keeping this resolution result makes a newly added shadow invalidate a
 ;; cached closure, even when every formerly selected source is unchanged.
-(= (pyn:find-import $roots $member)
-   (if (== $roots ()) Unavailable
+(= (pyn:directory? $path)
+   (case (fs:metadata $path follow)
+     (((fs:info directory $_ $_) True) ($other False))))
+(= (pyn:find-import $roots $member $portions)
+   (if (== $roots ())
+     (if (== $portions ()) Unavailable (NamespacePaths (list:reverse $portions)))
      (let ($root $rest) (decons-atom $roots)
        (let* (($directory (path:join $root $member))
               ($package (path:join $directory "__init__.py"))
               ($file (str:concat $directory ".py")))
          (if (fs:is-file $package) (PackagePath $directory $package)
-           (if (fs:is-file $file) (ModulePath $file) (pyn:find-import $rest $member)))))))
+           (if (fs:is-file $file) (ModulePath $file)
+             (pyn:find-import $rest $member
+               (if (pyn:directory? $directory) (cons-atom $directory $portions) $portions))))))))
 (= (pyn:import-paths $roots $parts $previous $paths)
    (let ($member $rest) (decons-atom $parts)
      (let* (($name (if (== $previous "") $member (str:join "." ($previous $member))))
-            ($source (pyn:find-import $roots $member)))
+            ($source (pyn:find-import $roots $member ())))
        (case $source
          (((PackagePath $directory $file)
            (let $next (cons-atom (PythonFileV1 $name $file) $paths)
@@ -154,6 +160,10 @@
           ((ModulePath $file)
            (if (== $rest ()) (ImportFilesV1 (list:reverse (cons-atom (PythonFileV1 $name $file) $paths)))
              (PythonTranslationRefusedV1 plugin-source not-a-package $name)))
+          ((NamespacePaths $portions)
+           (let $next (cons-atom (PythonNamespaceV1 $name $portions) $paths)
+             (if (== $rest ()) (ImportFilesV1 (list:reverse $next))
+               (pyn:import-paths $portions $rest $name $next))))
           (Unavailable
            (if (and (== $name "pathlib") (== $rest ())) (ImportFilesV1 ())
              (PythonTranslationRefusedV1 plugin-source missing-import $name))))))))
@@ -165,12 +175,22 @@
      (let ($name $rest) (decons-atom $imports)
        (case (pyn:resolve-import $roots $name)
          (((ImportFilesV1 $files)
-           (case (pyn:discover $frontend $cache $roots $files $ancestors
+           (let $pending (filter-atom $files $file (pyn:needs-visit? $ancestors $name $file))
+             (case (pyn:discover $frontend $cache $roots $pending $ancestors
                    (ResolvedSourcesV2 $sources $seen (cons-atom (ImportResolutionV1 $name $files) $resolutions)))
              (((ResolvedSourcesV2 $parsed $available $choices)
                (pyn:discover-imports $frontend $cache $roots $rest $ancestors (ResolvedSourcesV2 $parsed $available $choices)))
-              ($failure $failure))))
+              ($failure $failure)))))
           ($failure $failure))))))
+
+(= (pyn:needs-visit? $ancestors $target (PythonFileV1 $module $_))
+   (or (== $module $target) (== (filter-atom $ancestors $current (== $current $module)) ())))
+(= (pyn:needs-visit? $_ $_ (PythonNamespaceV1 $_ $_)) True)
+(= (pyn:namespace $name (ResolvedSourcesV2 $sources $seen $choices))
+   (let $matching (filter-atom $sources $entry (let (PythonSourceV2 $name $_ $_) $entry True))
+     (if (== $matching ())
+       (ResolvedSourcesV2 (cons-atom (PythonSourceV2 $name (py:Module (LNil) (LNil)) ()) $sources) $seen $choices)
+       (ResolvedSourcesV2 $sources $seen $choices))))
 
 (= (pyn:resolved? $seen $name $path)
    (!= (filter-atom $seen $row (let (PluginSourceV1 $name $path $_) $row True)) ()))
@@ -185,6 +205,8 @@
              (((ResolvedSourcesV2 $parsed $available $choices)
                 (pyn:discover $frontend $cache $roots $rest $ancestors (ResolvedSourcesV2 $parsed $available $choices)))
               ($failure $failure))))
+          ((PythonNamespaceV1 $name $_)
+           (pyn:discover $frontend $cache $roots $rest $ancestors (pyn:namespace $name $state)))
           ($invalid $invalid))))))
 (= (pyn:visit $frontend $cache $roots $name $path $ancestors (ResolvedSourcesV2 $sources $seen $choices))
    (if (!= (filter-atom $ancestors $module (== $module $name)) ())

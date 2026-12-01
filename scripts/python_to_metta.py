@@ -268,7 +268,7 @@ def ast_data(node):
         return result
     if isinstance(node, ast.AST):
         fields = [ast_data(value) for _, value in ast.iter_fields(node)]
-        if isinstance(node, ast.ImportFrom):
+        if isinstance(node, (ast.Import, ast.ImportFrom)):
             fields.append("0")
         if hasattr(node, "lineno"):
             fields.extend(str(getattr(node, name)) for name in

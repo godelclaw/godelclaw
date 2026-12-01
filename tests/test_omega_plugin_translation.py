@@ -197,7 +197,8 @@ def qualify(engine, parser, directory, yaml_decoder=None):
             helper_module = "added_helper"
             helper = directory / f"{helper_module}.py"
             for root in (directory, reference):
-                (root / "plugin.py").write_text(PLUGIN.replace("from helper import prefix", "from added_helper import prefix"),
+                switched = PLUGIN.replace("from helper import prefix", "import added_helper as selected")
+                (root / "plugin.py").write_text(switched.replace('prefix(" γ-ray ")', 'selected.prefix(" γ-ray ")'),
                                                 encoding="utf-8")
                 (root / "added_helper.py").write_text(contents, encoding="utf-8")
         elif index == 5:
