@@ -13,8 +13,10 @@ assumes standard built-ins and positional calls on the declared types.
 import argparse
 import ast
 import hashlib
+import json
 import os
 import re
+import subprocess
 import symtable
 import sys
 from pathlib import Path
@@ -249,13 +251,96 @@ def write_module(path, module):
             pending.unlink(missing_ok=True)
 
 
+def ast_data(node):
+    if node is None:
+        return "(py:None)"
+    if type(node) is bool:
+        return "(py:True)" if node else "(py:False)"
+    if isinstance(node, str):
+        return json.dumps(node, ensure_ascii=False)
+    if isinstance(node, (int, float)):
+        return repr(node)
+    if isinstance(node, list):
+        result = "(LNil)"
+        for item in reversed(node):
+            result = f"(LCons {ast_data(item)} {result})"
+        return result
+    if isinstance(node, ast.AST):
+        fields = [ast_data(value) for _, value in ast.iter_fields(node)]
+        if isinstance(node, ast.ImportFrom):
+            fields.append("0")
+        if hasattr(node, "lineno"):
+            fields.extend(str(getattr(node, name)) for name in
+                          ("lineno", "col_offset", "end_lineno", "end_col_offset"))
+        return "(" + " ".join((f"py:{type(node).__name__}", *fields)) + ")"
+    raise ValueError(f"unsupported AST constant of type {type(node).__name__}")
+
+
+def translate_modules(manifest, cetta, output):
+    specification = json.loads(manifest.read_bytes())
+    if not isinstance(specification, dict) or not isinstance(specification.get("modules"), dict):
+        raise ValueError("a module manifest requires a modules object")
+    files = specification["modules"]
+    if not files:
+        raise ValueError("a module manifest must name at least one source")
+    if "entry" in specification and (not isinstance(specification["entry"], str) or specification["entry"] not in files):
+        raise ValueError("program entry must name a module in the manifest")
+    destination = output.resolve()
+    if destination == manifest.resolve():
+        raise ValueError("output must differ from the manifest")
+    sources = []
+    for name, file_name in files.items():
+        if not re.fullmatch(r"[A-Za-z_][A-Za-z_0-9]*(?::[A-Za-z_][A-Za-z_0-9]*)*", name):
+            raise ValueError(f"invalid module name {name!r}")
+        if not isinstance(file_name, str):
+            raise ValueError(f"module {name} must name a source file")
+        path = manifest.parent / file_name
+        if destination == path.resolve():
+            raise ValueError("output must differ from every source")
+        data = path.read_bytes()
+        symtable.symtable(data, str(path), "exec")
+        tree = ast.parse(data, str(path), feature_version=(3, 12))
+        sources.append(f"(PythonSourceV1 {json.dumps(name)} {ast_data(tree)})")
+    compiler = Path(__file__).with_name("python_to_metta_cetta.metta")
+    with NamedTemporaryFile(mode="w", encoding="utf-8") as source:
+        document = "(" + "\n".join(sources) + ")"
+        if "entry" in specification:
+            document = f'(PythonProgramV1 {json.dumps(specification["entry"])} {document})'
+        source.write(document + "\n")
+        source.flush()
+        run = subprocess.run([cetta, "--no-results", "--lang", "petta", "--profile", "extended",
+                              "--import-mode", "ancestor-walk", compiler, "ast", source.name],
+                             text=True, capture_output=True)
+    if run.returncode or not run.stdout.startswith("!(import! &self (library str))\n"):
+        raise ValueError(run.stderr.strip() or f"compiler process exited {run.returncode}")
+    return run.stdout
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("source", type=Path)
-    parser.add_argument("--entry", required=True)
-    parser.add_argument("--namespace", required=True)
+    parser.add_argument("source", nargs="?", type=Path)
+    parser.add_argument("--entry")
+    parser.add_argument("--namespace")
+    parser.add_argument("--manifest", type=Path)
+    parser.add_argument("--cetta", type=Path)
     parser.add_argument("--out", required=True, type=Path)
     args = parser.parse_args()
+    if args.manifest is not None:
+        if args.cetta is None or any((args.source, args.entry, args.namespace)):
+            parser.error("--manifest requires --cetta and uses the module names in the manifest")
+        args.source = args.manifest
+        try:
+            module = translate_modules(args.manifest, args.cetta, args.out)
+            write_module(args.out, module)
+        except SyntaxError as error:
+            print(f"{error.filename}:{error.lineno or 1}:{error.offset or 1}: {error.msg}", file=sys.stderr)
+            return 1
+        except (OSError, ValueError, RecursionError) as error:
+            print(error, file=sys.stderr)
+            return 1
+        return 0
+    if not all((args.source, args.entry, args.namespace)):
+        parser.error("single-function translation requires SOURCE, --entry and --namespace")
     if not re.fullmatch(r"[A-Za-z_][A-Za-z_0-9]*", args.entry):
         parser.error("--entry must be an ASCII Python identifier")
     if not re.fullmatch(r"[A-Za-z_][A-Za-z_0-9-]*(?::[A-Za-z_][A-Za-z_0-9-]*)*", args.namespace):
