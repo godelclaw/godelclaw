@@ -11,7 +11,8 @@
 (= (ip:environment $dir)
    (list:append (("METTACLAW_ENGINE" "cetta") ("METTACLAW_ACTIVE_ENGINE" "cetta") ("OPENAI_API_KEY" "test-only-unused")
                  ("CETTA_BIN" (system:executable)) ("METTACLAW_ITER_PROCESS_DIR" $dir)
-                 ("METTACLAW_ITER_TEMP_DIR" (path:join $dir "runs")) ("METTACLAW_ITER_PROCESS_TIMEOUT_SECONDS" "0.1"))
+                 ; The worker starts fresh for each source, including the deliberate spin.
+                 ("METTACLAW_ITER_TEMP_DIR" (path:join $dir "runs")) ("METTACLAW_ITER_PROCESS_TIMEOUT_SECONDS" "2"))
                 (nt:environment $dir)))
 ; Run $code after the iter modules, from a program outside the checkout.
 (= (ip:guest $repo $home $dir $code)
