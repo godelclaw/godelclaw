@@ -17,6 +17,12 @@
 (= (cc:absolute $path)
    (let $expanded (system:expanduser $path)
      (if (path:is-absolute $expanded) $expanded (path:join (system:getcwd) $expanded))))
+; The agent's runtime instance name, as run.sh sets it: METTACLAW_INSTANCE,
+; else the name of the agent's root directory.  The agent's stream events
+; carry this name as their session.
+(= (cc:runtime-instance $instance $root)
+   (let $named (sf:get (sf:get $instance "environment" (JsonObject ())) "METTACLAW_INSTANCE" "")
+     (if (!= $named "") $named (car-atom (list:reverse (str:split "/" $root))))))
 (= (cc:configuration $options)
    (let* (($agent (sf:get $options "--agent" "godel"))
           ($instances (sf:get $options "--instances" (system:expanduser "~/.config/godelclaw/instances.json")))
@@ -33,7 +39,8 @@
               ($sender (str:concat "console-" (str:byte-slice (str:sha256 $canonical) 0 24)))
               ($base (sf:put-all $options ((JsonPair "agent" $agent) (JsonPair "root" $actual-root)
                 (JsonPair "state" $actual-state) (JsonPair "client" $canonical) (JsonPair "sender" $sender)
-                (JsonPair "display" (cc:absolute $dir)) (JsonPair "instance" $instance)))))
+                (JsonPair "display" (cc:absolute $dir)) (JsonPair "instance" $instance)
+                (JsonPair "session" (cc:runtime-instance $instance $actual-root))))))
          $base))))
 (= (cc:mail-settings $settings)
    (let* (($descriptor (sf:get $settings "--mail-script" ""))
