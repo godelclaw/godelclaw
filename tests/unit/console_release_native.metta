@@ -39,8 +39,9 @@
                 (and (cnr:refused? (cnr:install $source $prefix ("--apply")) "new --backup-dir")
                      (not (fs:exists $prefix)))))
           ($plan (nt:exit-ok (cnr:install $source $prefix ("--dry-run"))))
-          ($_ (nt:require inspect-leaves-no-prefix-and-includes-the-four-commands
-                (and (== (size-atom (cnr:entries $plan)) 5) (not (fs:exists $prefix)))))
+          ((JsonObject $declared) (crl:read-object (path:join (cnr:root) "config/console-entrypoints.json")))
+          ($_ (nt:require inspect-leaves-no-prefix-and-includes-every-command
+                (and (== (size-atom (cnr:entries $plan)) (+ 1 (size-atom $declared))) (not (fs:exists $prefix)))))
           ($inline (cnr:invoke "scripts/install_console.metta"
                     ((str:concat "--release=" $source) (str:concat "--prefix=" $prefix)
                      (str:concat "--engine=" (cnr:engine)) "--dry-run")))
