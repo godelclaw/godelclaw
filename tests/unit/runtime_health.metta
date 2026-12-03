@@ -109,7 +109,20 @@
         ($_ (nt:require pending-input-shown (rhu:has $line6 "input=pending:2")))
         ($_ (nt:require pending-input-turn (rhu:has $line6 "turn=failed:20s-ago")))
         ($line7 (rhu:activity "{\"loops\": 0}" "{}" (RhClientV1 0 5 3) "fresh"))
-        ($_ (nt:require prepared-input-shown (rhu:has $line7 "input=prepared:3/pending:5"))))
+        ($_ (nt:require prepared-input-shown (rhu:has $line7 "input=prepared:3/pending:5")))
+        ; Queued input ended the rest; its turn has not started yet. Seen live
+        ; as "idle | steps=0@checkpoint | wake=human-or-heartbeat" with input=pending:1.
+        ($line8 (rhu:activity "{\"saved_at\": 999, \"loops\": 0, \"banked_loops\": 178}"
+                             "{\"last_completed_at\": 900, \"pending_since\": 0, \"last_outcome\": \"completed\"}"
+                             (RhClientV1 0 1 0) "fresh"))
+        ($_ (nt:require queued-input-wakes (rhu:has $line8 "activity: waking | steps=178@banked")))
+        ($_ (nt:require queued-input-wake-now (rhu:has $line8 "wake=now")))
+        ($_ (nt:require queued-input-not-idle (rhu:lacks $line8 "activity: idle")))
+        ($line9 (rhu:activity "{\"saved_at\": 999, \"loops\": 0, \"banked_loops\": 178}"
+                             "{\"last_completed_at\": 900, \"pending_since\": 0, \"last_outcome\": \"completed\"}"
+                             (RhClientV1 0 0 0) "fresh"))
+        ($_ (nt:require nothing-queued-still-idle (rhu:has $line9 "activity: idle | steps=0@checkpoint")))
+        ($_ (nt:require nothing-queued-wake (rhu:has $line9 "wake=human-or-heartbeat"))))
    (rhu:passed UNIT_RUNTIME_HEALTH_ACTIVITY_RECEIPTS_OK))
 
 !(let* (($line1 (rhu:activity "{\"saved_at\": 999, \"loops\": 0, \"continuation_pending\": true}"
