@@ -5,14 +5,14 @@
       "name": "scoped-observation",
       "distribution": "application-source-module",
       "runtime": "src/scoped_observation_cetta.metta",
-      "sha256": "604f83e8f233ea7522213e207f48add4a75990f95ecd17462b00f47f1e1266a8",
+      "sha256": "3d029952813270a02ea45b0444034b7592396263a26bba610258d462badd65d4",
       "kernel_contract": "captured native store point ABI at 64dd3ccd; no evaluator changes"
     },
     {
       "name": "scoped-observation-range",
       "distribution": "application-source-module",
       "runtime": "src/observation_range_cetta.metta",
-      "sha256": "38d0f8e1c36374b416b577a6c99cdf3770abf9143344eb6ac2917a79d3a02d11",
+      "sha256": "8e7a9f4431c7e0fb6c1b73626b9e8452768ce88746e564557ab58f57da121708",
       "kernel_contract": "native snapshot, scan and owned work ABI at 64dd3ccd; serialized interpreter calls"
     },
     {

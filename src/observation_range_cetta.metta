@@ -9,10 +9,10 @@
   (if (== $items ()) False
     (or (== $work (car-atom $items)) (obs:issued-range? $work (cdr-atom $items)))))
 (= (obs:remove-range $work $items)
-  (function (if (== $items ()) (return ())
+  (if (== $items ()) ()
     (let* (($head (car-atom $items)) ($tail (obs:remove-range $work (cdr-atom $items))))
-      (if (== $work $head) (return $tail)
-        (let $out (cons-atom $head $tail) (return $out)))))))
+      (if (== $work $head) $tail
+        (let $out (cons-atom $head $tail) $out)))))
 (= (obs:range-issue $state $limit)
   (let $issued (get-state &observation-issued-ranges)
     (if (>= (size-atom $issued) $limit) (ObservationRefusedV1 cursor-capacity ())
