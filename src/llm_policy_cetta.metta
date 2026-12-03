@@ -45,6 +45,7 @@
            (import! &self proc) (Error $where $why))))
       ($loaded $loaded)))
 !(import! &self ./usage_evidence_cetta.metta)
+!(import! &self ./decimal_text_cetta.metta)
 ; An unavailable ledger client is an admission failure in either dialect.
 !(import! &self ./ledger_client.metta)
 
@@ -204,7 +205,7 @@
          (NumberInt $value)
          (NumberFloat (math:trunc $value))))
      (if (ue:equal (get-type $value) String)
-       (case (lp:integer-lead (lp:integer-tokens (str:python-codepoints $value)))
+       (case (decimal-text:parse-integer $value)
          ((InvalidInteger
             (let $shown (lp:repr-text $value 200)
               (PythonException ValueError (str:concat "invalid literal for int() with base 10: " $shown))))
@@ -222,66 +223,6 @@
    (case (lp:python-int $value)
      (((PythonException $class $message) InvalidInteger)
       ($integer $integer))))
-; int(str): Python whitespace around an optional sign and decimal digits,
-; single underscores only between digits, at most 4300 digits. A digit may be
-; any Unicode Nd character; Nd runs are 0 to 9 in order, so a digit's value is
-; its offset in its run, modulo 10. Other non-ASCII characters are invalid.
-(: lp:integer-tokens (-> %Undefined% %Undefined%))
-(= (lp:integer-tokens $codes)
-   (if (ue:equal $codes ()) ()
-     (cons-atom (lp:integer-token (car-atom $codes)) (lp:integer-tokens (cdr-atom $codes)))))
-(: lp:integer-token (-> %Undefined% %Undefined%))
-(= (lp:integer-token $code)
-   (if (and (>= $code 48) (<= $code 57)) (IntDigit (- $code 48))
-    (if (ue:equal $code 43) IntPlus
-     (if (ue:equal $code 45) IntMinus
-      (if (ue:equal $code 95) IntUnderscore
-       (if (lp:python-space $code) IntSpace
-        (if (and (> $code 127) (ue:equal (str:unicode-category $code) "Nd"))
-          (IntDigit (% (lp:nd-offset $code 0) 10))
-          IntBad)))))))
-; int(str) copies ASCII through and then skips only C whitespace there; beyond
-; ASCII it reads str.isspace(): Zs, U+0085, U+2028 and U+2029.
-(: lp:python-space (-> %Undefined% %Undefined%))
-(= (lp:python-space $code)
-   (if (or (and (>= $code 9) (<= $code 13)) (ue:equal $code 32)) True
-    (if (or (ue:equal $code 133) (or (ue:equal $code 8232) (ue:equal $code 8233))) True
-      (and (> $code 127) (ue:equal (str:unicode-category $code) "Zs")))))
-(: lp:nd-offset (-> %Undefined% %Undefined% %Undefined%))
-(= (lp:nd-offset $code $offset)
-   (if (ue:equal (str:unicode-category (- $code 1)) "Nd") (lp:nd-offset (- $code 1) (+ $offset 1)) $offset))
-(: lp:integer-lead (-> %Undefined% %Undefined%))
-(= (lp:integer-lead $tokens)
-   (if (ue:equal $tokens ()) InvalidInteger
-     (case (car-atom $tokens)
-       ((IntSpace (lp:integer-lead (cdr-atom $tokens)))
-        (IntPlus (lp:integer-digits (cdr-atom $tokens) 1 () False))
-        (IntMinus (lp:integer-digits (cdr-atom $tokens) -1 () False))
-        ($other (lp:integer-digits $tokens 1 () False))))))
-; $digits holds the digits read so far, latest first; $under follows an underscore.
-(: lp:integer-digits (-> %Undefined% %Undefined% %Undefined% %Undefined% %Undefined%))
-(= (lp:integer-digits $tokens $sign $digits $under)
-   (if (ue:equal $tokens ()) (lp:integer-finish $sign $digits $under)
-     (case (car-atom $tokens)
-       (((IntDigit $digit) (lp:integer-digits (cdr-atom $tokens) $sign (cons-atom $digit $digits) False))
-        (IntUnderscore (if (or $under (ue:equal $digits ())) InvalidInteger
-                         (lp:integer-digits (cdr-atom $tokens) $sign $digits True)))
-        (IntSpace (if $under InvalidInteger (lp:integer-trail (cdr-atom $tokens) $sign $digits)))
-        ($other InvalidInteger)))))
-(: lp:integer-trail (-> %Undefined% %Undefined% %Undefined% %Undefined%))
-(= (lp:integer-trail $tokens $sign $digits)
-   (if (ue:equal $tokens ()) (lp:integer-finish $sign $digits False)
-     (if (ue:equal (car-atom $tokens) IntSpace) (lp:integer-trail (cdr-atom $tokens) $sign $digits)
-       InvalidInteger)))
-(: lp:integer-finish (-> %Undefined% %Undefined% %Undefined% %Undefined%))
-(= (lp:integer-finish $sign $digits $under)
-   (if (or $under (ue:equal $digits ())) InvalidInteger
-     (let $count (size-atom $digits)
-       (if (> $count 4300) (IntDigitLimit $count) (* $sign (lp:digits-value $digits))))))
-(: lp:digits-value (-> %Undefined% %Undefined%))
-(= (lp:digits-value $digits)
-   (if (ue:equal $digits ()) 0
-     (+ (car-atom $digits) (* 10 (lp:digits-value (cdr-atom $digits))))))
 ; lp:python-float is CPython 3.12's float(value), or its exception.
 ; A caller's value bound as Python's sqlite3 binds it: a Boolean is the integer
 ; 0 or 1 (it can arrive as the dialect's truth symbol, which would bind as its
@@ -336,8 +277,8 @@
        (if (ue:equal $rest FloatBad) FloatBad
          (if (< $code 128) (cons-atom $code $rest)
            (if (ue:equal (str:unicode-category $code) "Nd")
-             (cons-atom (+ 48 (% (lp:nd-offset $code 0) 10)) $rest)
-             (if (lp:python-space $code) (cons-atom 32 $rest) FloatBad)))))))
+             (cons-atom (+ 48 (% (decimal-text:nd-offset $code 0) 10)) $rest)
+             (if (decimal-text:python-space $code) (cons-atom 32 $rest) FloatBad)))))))
 (: lp:ascii-digit (-> %Undefined% %Undefined%))
 (= (lp:ascii-digit $code) (and (>= $code 48) (<= $code 57)))
 (: lp:c-space (-> %Undefined% %Undefined%))

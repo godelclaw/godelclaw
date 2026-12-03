@@ -1,5 +1,14 @@
 !(import! &self ../native_test_support.metta)
 !(import! &self ../../channels/telegram_clock.metta)
+(= (tcu:replay $zone)
+   (let* (($home (nt:required-env "HOME")) ($root (nt:required-env "TEST_REPOSITORY"))
+          ($engine (path:join (nt:required-env "NATIVE_TEST_CORE") "cetta"))
+          ($env (cons-atom ("TZ" $zone) (cons-atom ("TEST_REPOSITORY" $root) (nt:environment $home))))
+          ($log (nt:exit-ok (proc:run ($engine "--lang" "petta" "--profile" "extended" "--import-mode" "ancestor-walk" "--quiet"
+                                        "tests/fixtures/telegram_clock_probe.metta")
+                                     $root $env 60000 1048576)))
+          ($fixed (format-args "(TELEGRAM_CLOCK_FIXED \"{}\" 138)" ($zone))))
+     (and (nt:contains $log $fixed) (nt:contains $log "TELEGRAM_CLOCK_PROBE_OK"))))
 ; A send time that is not a number reads as no time, with one answer: the
 ; whole-number helper's error must not vanish on the way to local-clock.
 !(let* (($_ (nt:require whole-number (== (tg-clock:whole 12.7) 12)))
@@ -8,5 +17,10 @@
         ($_ (nt:require bad-value-is-one-error
               (case $bad ((((Error $call $why)) True) ($other False)))))
         ($_ (nt:require bad-clock-reads-as-no-time (== (collapse (tg-clock:local-clock (not-a-number x))) (""))))
-        ($_ (nt:require clock-formats (== (size-atom (collapse (tg-clock:local-clock 0))) 1))))
+        ($_ (nt:require clock-formats (== (size-atom (collapse (tg-clock:local-clock 0))) 1)))
+        ($_ (nt:require utc-reference-and-live-client (tcu:replay "UTC")))
+        ($_ (nt:require berlin-reference (tcu:replay "Europe/Berlin")))
+        ($_ (nt:require new-york-reference (tcu:replay "America/New_York")))
+        ($_ (nt:require kolkata-reference-and-live-clock (tcu:replay "Asia/Kolkata")))
+        ($_ (nt:all-ran 9)))
    (println! UNIT_TELEGRAM_CLOCK_OK))

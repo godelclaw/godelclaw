@@ -1,16 +1,14 @@
 ; The Telegram client's clocks and keys, native on CeTTa.
 ;
-; channels/telegram.metta imports this module only on the CeTTa engine. The
-; Python originals in src/helper.py (local_clock, pad20, rest_notice_text)
-; stay as the SWI-PeTTa path and as the oracle tests/test_telegram_clock.py
-; compares these against. Times are read in the local zone, as Python's
-; time.localtime reads them; a fractional time counts its whole seconds
-; below it, as time.localtime does.
+; Times use the local zone. ISO timestamps floor fractional epochs as
+; time.localtime does, while local-clock truncates them as helper.local_clock
+; does before formatting.
 
 !(import! &self (library str))
 !(import! &self (library math))
 !(import! &self (library system))
 !(import! &self (library io))
+!(import! &self ./src/decimal_text_cetta.metta)
 
 (= (tg-clock:now) (system:wall-time))
 (= (tg-clock:iso-stamp $epoch)
@@ -38,13 +36,21 @@
          (((Error $call $why) "")
           ($text $text)))))))
 
-; helper.pad20: "%020d" % int(number). What Python's int rejects goes to
-; helper.pad20 itself, so it raises exactly as it did.
+; helper.pad20: "%020d" % int(number).
 (= (tg-clock:pad20 $number)
-   (case (if (== (get-type $number) Number) (catch (math:trunc $number)) (Error $number "not a number"))
+   (case (if (== (get-type $number) Number) (catch (math:trunc $number))
+             (tg-clock:pad-integer $number))
      (((Error $call $why) (Error telegram-clock (Unsolvable $number)))
       ($n (if (< $n 0) (str:concat "-" (tg-clock:zeros (str:number->string (- 0 $n)) 19))
             (tg-clock:zeros (str:number->string $n) 20))))))
+(= (tg-clock:pad-integer $number)
+   (case (case (get-type $number)
+           ((String (decimal-text:parse-integer $number))
+            (Bool (if $number 1 0))
+            ($other InvalidInteger)))
+     ((InvalidInteger (Error telegram-clock (Unsolvable $number)))
+      ((IntDigitLimit $count) (Error telegram-clock (Unsolvable $number)))
+      ($integer $integer))))
 (= (tg-clock:zeros $digits $width)
    (if (< (str:char-length $digits) $width) (tg-clock:zeros (str:concat "0" $digits) $width) $digits))
 

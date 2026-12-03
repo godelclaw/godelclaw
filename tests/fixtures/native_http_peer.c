@@ -42,6 +42,49 @@ static char *read_file(const char *root,const char *name,size_t *length) {
 static int send_all(int fd,const char *data,size_t length) {
     while(length){ssize_t n=send(fd,data,length,MSG_NOSIGNAL);if(n<0){if(errno==EINTR)continue;return 0;}if(n==0)return 0;data+=n;length-=(size_t)n;}return 1;
 }
+
+/* Telegram's fixture replies follow the method and the caller's offset. */
+static int notice_method(const char *request,const char *method) {
+    if(strncmp(request,"POST ",5))return 0;
+    const char *path=request+5,*end=strchr(path,' ');
+    const size_t length=strlen(method);
+    if(!end || (size_t)(end-path)<=length)return 0;
+    const char *suffix=end-length;
+    return suffix[-1]=='/' && !memcmp(suffix,method,length);
+}
+static void notice_record(const char *root,const char *kind,unsigned long sequence,
+                          const char *body,size_t length) {
+    char name[64];
+    snprintf(name,sizeof(name),"notice-%s-%lu.body",kind,sequence);
+    FILE *out=file(root,name,"wb");
+    if(fwrite(body,1,length,out)!=length || fclose(out))fail("notice record");
+    snprintf(name,sizeof(name),"notice-%s-count",kind);
+    write_number(root,name,sequence);
+}
+static void notice_reply(const char *root,const char *request,size_t header,size_t length,
+                         unsigned long *sends,unsigned long *deletes,char reply[64]) {
+    const char *body=request+header;
+    if(notice_method(request,"getUpdates")){
+        const char *offset=strstr(body,"\"offset\"");
+        const char *separator=offset?strchr(offset,':'):NULL;
+        if(!separator){errno=EINVAL;fail("notice offset");}
+        char *end=NULL;
+        errno=0;
+        unsigned long value=strtoul(separator+1,&end,10);
+        if(errno || end==separator+1){errno=EINVAL;fail("notice offset");}
+        size_t size=0;
+        char *setting=read_file(root,"notice-phase",&size);
+        long phase=strtol(setting,NULL,10);
+        free(setting);
+        if(phase<1 || phase>2){errno=EINVAL;fail("notice phase");}
+        snprintf(reply,64,"notice-%ld-updates-%lu.body",phase,value>3?4ul:value);
+    }else if(notice_method(request,"sendMessage")){
+        notice_record(root,"send",++*sends,body,length);
+        snprintf(reply,64,"notice-delivered.body");
+    }else if(notice_method(request,"deleteMessage")){
+        notice_record(root,"delete",++*deletes,body,length);
+    }
+}
 static void write_stamp(const char *root, unsigned long request, const char *phase) {
     struct timespec now;
     char name[64];
@@ -71,7 +114,8 @@ int main(int argc,char **argv) {
         if(argc>=3 && !strcmp(argv[2],"is-active")){puts("active");return 0;}
         return 1;
     }
-    if(argc!=2){fprintf(stderr,"native-http-peer PRIVATE_DIRECTORY\n");return 2;}
+    int notices=argc==3 && !strcmp(argv[2],"--telegram-notices");
+    if(argc!=2 && !notices){fprintf(stderr,"native-http-peer PRIVATE_DIRECTORY [--telegram-notices]\n");return 2;}
     signal(SIGPIPE,SIG_IGN);const char *root=argv[1];
     const char *trace = getenv("CETTA_HTTP_PEER_TIMESTAMPS");
     int timestamps = trace && !strcmp(trace, "1");
@@ -79,6 +123,8 @@ int main(int argc,char **argv) {
     struct sockaddr_in address={.sin_family=AF_INET,.sin_addr.s_addr=htonl(INADDR_LOOPBACK),.sin_port=0};
     if(bind(server,(struct sockaddr *)&address,sizeof(address))||listen(server,16))fail("listen");
     socklen_t width=sizeof(address);if(getsockname(server,(struct sockaddr *)&address,&width))fail("getsockname");
+    unsigned long sends=0,deletes=0;
+    if(notices){write_number(root,"notice-send-count",0);write_number(root,"notice-delete-count",0);}
     write_number(root,"count",0);write_number(root,"port",ntohs(address.sin_port));
     for(unsigned long count=1;;count++) {
         int client=accept(server,NULL,NULL);if(client<0){if(errno==EINTR)continue;fail("accept");}
@@ -96,7 +142,10 @@ int main(int argc,char **argv) {
         if(used!=header+length){free(request);close(client);count--;continue;}
         if(timestamps) write_stamp(root,count,"started");
         char name[64];snprintf(name,sizeof(name),"request-%lu.headers",count);FILE *out=file(root,name,"wb");fwrite(request,1,header,out);fclose(out);
-        snprintf(name,sizeof(name),"request-%lu.body",count);out=file(root,name,"wb");fwrite(request+header,1,length,out);fclose(out);free(request);write_number(root,"count",count);
+        snprintf(name,sizeof(name),"request-%lu.body",count);out=file(root,name,"wb");fwrite(request+header,1,length,out);fclose(out);
+        char routed_reply[64]="";
+        if(notices){request[used]=0;notice_reply(root,request,header,length,&sends,&deletes,routed_reply);}
+        free(request);write_number(root,"count",count);
         /* An optional first-response barrier lets the native controller
          * exercise lifecycle changes while an inference is outstanding. */
         if(count==1){
@@ -128,7 +177,8 @@ int main(int argc,char **argv) {
         /* A scripted reply for this request number takes precedence. */
         snprintf(name,sizeof(name),"response-%lu.body",count);
         char scripted[4096];snprintf(scripted,sizeof(scripted),"%s/%s",root,name);
-        char *body=read_file(root,access(scripted,R_OK)==0?name:"response.body",&n);char response[256];
+        const char *fallback=routed_reply[0]?routed_reply:"response.body";
+        char *body=read_file(root,access(scripted,R_OK)==0?name:fallback,&n);char response[256];
         /* An optional retry-after file adds its value as a Retry-After header. */
         char retry_path[4096];long retry=-1;
         if(snprintf(retry_path,sizeof(retry_path),"%s/retry-after",root)>=(int)sizeof(retry_path)) fail("retry path");

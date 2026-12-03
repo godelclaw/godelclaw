@@ -909,17 +909,6 @@
    ],
    "sweep": "pass"
   },
-  "tests/test_notice_cleanup_native.py": {
-   "fate": "port-test",
-   "phase": 5,
-   "covers": [
-    "src/durable_telegram.py",
-    "src/execution_gateway/cetta_worker.py",
-    "src/input_ack.py",
-    "src/runtime_context.py"
-   ],
-   "sweep": "pass"
-  },
   "tests/test_provider_protocol.py": {
    "fate": "delete-with-native-coverage",
    "phase": 5,
@@ -996,15 +985,6 @@
     "scripts/sync_instances.py"
    ],
    "sweep": "pass"
-  },
-  "tests/test_telegram_clock.py": {
-   "fate": "delete-with-native-coverage",
-   "phase": 5,
-   "covers": [
-    "modes/omega/upstream/src/helper.py",
-    "src/helper.py"
-   ],
-   "sweep": "fail"
   },
   "tests/test_telegram_control_backlog.py": {
    "fate": "delete-with-native-coverage",

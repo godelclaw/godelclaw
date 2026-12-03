@@ -396,6 +396,9 @@
      (("NATIVE_TEST_HTTP_FIXTURE" "{run}/native-http-peer")))
     ("tests/unit/notice_cleanup.metta" "UNIT_NOTICE_CLEANUP_OK"
      (("METTACLAW_INPUT_LEDGER_SOCKET" "{home}/l.sock")))
+    ("tests/unit/notice_lifecycle_native.metta" "UNIT_NOTICE_LIFECYCLE_OK"
+     (("METTACLAW_INPUT_LEDGER_SOCKET" "{home}/l.sock") ("METTACLAW_MODE_STATE_ROOT" "{home}/modes")
+      ("NATIVE_TEST_HTTP_FIXTURE" "{run}/native-http-peer")))
     ("tests/unit/observed_strategy.metta" "UNIT_OBSERVED_STRATEGY_OK"
      (("METTACLAW_INPUT_LEDGER_SOCKET" "{home}/l.sock")))
     ("tests/unit/observe_shown_history.metta" "UNIT_OBSERVE_SHOWN_HISTORY_OK"
