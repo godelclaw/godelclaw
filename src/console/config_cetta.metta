@@ -23,6 +23,11 @@
 (= (cc:runtime-instance $instance $root)
    (let $named (sf:get (sf:get $instance "environment" (JsonObject ())) "METTACLAW_INSTANCE" "")
      (if (!= $named "") $named (car-atom (list:reverse (str:split "/" $root))))))
+; The operator's name in the console: "operator_name" in
+; ~/.config/godelclaw/console.json, else "you".
+(= (cc:operator-name)
+   (let $name (sf:get (sf:native-object (system:expanduser "~/.config/godelclaw/console.json")) "operator_name" "")
+     (if (== $name "") "you" $name)))
 (= (cc:configuration $options)
    (let* (($agent (sf:get $options "--agent" "godel"))
           ($instances (sf:get $options "--instances" (system:expanduser "~/.config/godelclaw/instances.json")))
@@ -40,7 +45,8 @@
               ($base (sf:put-all $options ((JsonPair "agent" $agent) (JsonPair "root" $actual-root)
                 (JsonPair "state" $actual-state) (JsonPair "client" $canonical) (JsonPair "sender" $sender)
                 (JsonPair "display" (cc:absolute $dir)) (JsonPair "instance" $instance)
-                (JsonPair "session" (cc:runtime-instance $instance $actual-root))))))
+                (JsonPair "session" (cc:runtime-instance $instance $actual-root))
+                (JsonPair "operator" (cc:operator-name))))))
          $base))))
 (= (cc:mail-settings $settings)
    (let* (($descriptor (sf:get $settings "--mail-script" ""))

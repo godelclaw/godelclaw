@@ -112,7 +112,8 @@
    (let $error (sf:get $body "error" "")
      (if (!= $error "") (cc:notice-once "mail-channel-error" $error)
        (case (sf:get $request "operation" "")
-         (("publish" (progn (cc:update-pending) (cc:note (str:concat "accepted · " (sf:get $body "id" "")))))
+         (("publish" (progn (cc:update-pending)
+                            (cc:emit-raw (str:concat (cc:style "2" (str:concat "accepted · " (sf:get $body "id" ""))) "\n\n"))))
           ("retry" (progn (cc:update-pending) (cc:note "Retained inputs retried with their original IDs; pending files remain authoritative.")))
           ("receive"
            (if (== (sf:get $body "status" "") "delivery")

@@ -268,7 +268,20 @@
           ; Operator input & reply formatting
           ($_ (cp:reset-case "godel" False))
           ($_ (cc:emit-user-input "first line longer than thirty cells\n  indented second"))
-          ($_ (nt:require operator-input-verbatim (== (cp:drain) "› first line longer than thirty cells\n    indented second\n")))
+          ($_ (nt:require operator-input-verbatim (== (cp:drain) "you → godel\nfirst line longer than thirty cells\n  indented second\n")))
+          ; A configured operator name heads the message, as the agent's name heads a reply;
+          ; a name that is not one clean line of at most 32 characters falls back to "you".
+          ($_ (cc:projection-reset))
+          ($_ (cc:initialize (JsonObject ((JsonPair "agent" "lila") (JsonPair "operator" "Zar")
+                (JsonPair "instance" (JsonObject ((JsonPair "environment" (JsonObject ((JsonPair "METTACLAW_AGENT_NAME" "Lila")))))))))))
+          ($_ (cc:set "color" False))
+          ($_ (cc:emit-user-input "one line"))
+          ($_ (nt:require operator-named-header (== (cp:drain) "Zar → Lila\none line\n")))
+          ($_ (cc:projection-reset))
+          ($_ (cc:initialize (JsonObject ((JsonPair "agent" "lila") (JsonPair "operator" "Zar\u001b[31m")))))
+          ($_ (cc:set "color" False))
+          ($_ (cc:emit-user-input "x"))
+          ($_ (nt:require operator-unclean-name-falls-back (== (cp:drain) "you → lila\nx\n")))
           ($_ (cp:reset-case "godel" False))
           ($_ (cc:emit-reply "godel" "Run: cd /srv/work && make test\n\nDone." ""))
           ($rep (cp:drain))
