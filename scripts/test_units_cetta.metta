@@ -1,7 +1,9 @@
 ; Per-module unit tests of native ports. Each file runs in a fresh child of
 ; the Python-disabled core with its own scratch directory, and must print its
 ; marker. Run from the checkout root with NATIVE_TEST_CORE and
-; NATIVE_TEST_ARTIFACTS; pass one unit name as the first argument to run only it.
+; NATIVE_TEST_ARTIFACTS. NATIVE_UNIT runs only the units whose path contains
+; its text; NATIVE_UNIT_START starts the list at the first unit whose path
+; contains its text.
 !(import! &self ../tests/native_test_support.metta)
 !(import! &self (library re))
 
