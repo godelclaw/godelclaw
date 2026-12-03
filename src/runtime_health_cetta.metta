@@ -419,7 +419,8 @@
           ($rest-left (if $resting (math:ceil $left) 0))
           ($recording (rh:true? $cognition "local_commit_pending"))
           ($failed (== (sf:get $cognition "last_outcome" JsonNull) "failed"))
-          ($held (rh:held $enabled $cognition $pending-age $recording $loops $banked $continuation $resting))
+          ($held (rh:held $enabled $cognition $pending-age $recording $loops $banked $continuation $resting
+                          (+ $pending-inputs $prepared-inputs)))
           ($retried (rh:retried $held $pending-age $failed $cognition $now))
           ($observed (rh:observed $retried $enabled $progress $checkpoint-age $pending-age))
           ((RhActivityV1 $state $wake $steps $source) $observed)
@@ -454,7 +455,7 @@
 
 ; The state the receipts imply before progress is consulted:
 ; (RhActivityV1 STATE WAKE STEPS STEPS-SOURCE).
-(= (rh:held $enabled $cognition $pending-age $recording $loops $banked $continuation $resting)
+(= (rh:held $enabled $cognition $pending-age $recording $loops $banked $continuation $resting $queued)
    (if (not $enabled) (RhActivityV1 "stopped" "/start" 0 "operator-latch")
      (if (rh:truthy? (sf:get $cognition "provider_rejection" JsonNull))
        (RhActivityV1 "blocked" "input-or-configuration" $loops "checkpoint")
@@ -467,7 +468,11 @@
              ; the agent wakes owing is the honest number while it sleeps.
              (RhActivityV1 (if $continuation "scheduled" "resting") "timer-or-human" (rh:max $loops $banked)
                            (if (> $banked $loops) "banked" "checkpoint"))
-             (RhActivityV1 "idle" "human-or-heartbeat" $loops "checkpoint")))))))
+             ; Queued input has ended any rest and its turn is about to start:
+             ; waking, owing what the agent banked, never idle.
+             (if (> $queued 0)
+               (RhActivityV1 "waking" "now" (rh:max $loops $banked) (if (> $banked $loops) "banked" "checkpoint"))
+               (RhActivityV1 "idle" "human-or-heartbeat" $loops "checkpoint"))))))))
 (= (rh:budget-at-start $cognition $loops)
    (let $value (rh:numeric (sf:get $cognition "budget_at_start" $loops))
      (if (== $value None) $loops (rh:max 0 (math:trunc $value)))))
