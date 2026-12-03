@@ -432,6 +432,8 @@
     ("tests/unit/omega_port_utils.metta" "UNIT_OMEGA_PORT_UTILS_OK")
     ("tests/unit/omega_port_logger.metta" "UNIT_OMEGA_PORT_LOGGER_OK"
      (("OMEGA_DIR" "{home}/omega")))
+    ("tests/unit/omega_port_helper.metta" "UNIT_OMEGA_PORT_HELPER_OK"
+     (("OMEGA_DIR" "{home}/omega")))
     ("tests/unit/provider_rejection.metta" "UNIT_PROVIDER_REJECTION_OK"
      (("METTACLAW_INPUT_LEDGER_SOCKET" "{home}/l.sock") ("FIXTURE_API_KEY" "fixture-private-token")))
     ("tests/unit/stream_assembly.metta" "UNIT_STREAM_ASSEMBLY_OK")
