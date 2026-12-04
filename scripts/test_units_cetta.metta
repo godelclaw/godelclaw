@@ -450,6 +450,9 @@
     ("tests/unit/omega_port_memory.metta" "UNIT_OMEGA_PORT_MEMORY_OK"
      (("OMEGA_DIR" "{home}/omega") ("METTACLAW_MEMORY_BACKEND_CONFIG" "{home}/backend.json")
       ("METTACLAW_ATTENTION_PATH" "{home}/attention.metta") ("METTACLAW_WORKSPACES_PATH" "{home}/workspaces.metta")))
+    ("tests/unit/omega_port_turn.metta" "UNIT_OMEGA_PORT_TURN_OK"
+     (("NATIVE_TEST_HTTP_FIXTURE" "{run}/native-http-peer") ("METTACLAW_MEMORY_BACKEND_CONFIG" "{home}/backend.json")
+      ("METTACLAW_ATTENTION_PATH" "{home}/attention.metta") ("METTACLAW_WORKSPACES_PATH" "{home}/workspaces.metta")))
     ("tests/unit/omega_port_policy.metta" "UNIT_OMEGA_PORT_POLICY_OK"
      (("OMEGA_DIR" "{home}/omega")))
     ("tests/unit/omega_port_bridge.metta" "UNIT_OMEGA_PORT_BRIDGE_OK")
