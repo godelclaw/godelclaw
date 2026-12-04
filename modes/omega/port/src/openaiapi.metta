@@ -1,0 +1,53 @@
+; Port of upstream Omega's providers/openaiapi.py (88c84bee21): any provider that speaks
+; OpenAI's chat API, with ASICloud and Anthropic preconfigured.
+!(import! &self (library str))
+!(import! &self py.metta)
+!(import! &self pyclass.metta)
+!(import! &self config.metta)
+!(import! &self plugin.metta)
+!(import! &self providers.metta)
+!(import! &self lib_llm_ext.metta)
+
+(= (openaiapi._flag_is_on $value)
+   (if (== (py.type-name $value) "bool") $value (if (== (py.type-name $value) "str") (== (str:python-lower $value) "true") False)))
+; An OpenAIAPI object's attributes: _name, _delegate_class, and _api_token_var,
+; _default_model and _base_url, None to read them from the configuration.
+(= (openaiapi.OpenAIAPI $name $class $token $model $url)
+   (let* (($self (py.new! "OpenAIAPI"))
+          ($_ (py.set! $self _name $name)) ($_ (py.set! $self _delegate_class $class)) ($_ (py.set! $self _api_token_var $token))
+          ($_ (py.set! $self _default_model $model)) ($_ (py.set! $self _base_url $url)))
+     $self))
+!(py.class! "OpenAIAPI" "LLMProvider")
+!(py.method! "OpenAIAPI" "start" openaiapi.start)
+!(py.method! "OpenAIAPI" "stop" lib_llm_ext.delegate-stop)
+!(py.method! "OpenAIAPI" "chat" lib_llm_ext.delegate-chat)
+(= (openaiapi.api_token_var $self)
+   (let $token (py.attr $self _api_token_var) (if (== $token None) (config.config_get_by_key "api_token_var" "OPENAIAPI_API_KEY") $token)))
+(= (openaiapi.model $self)
+   (let* (($given (py.attr $self _default_model))
+          ($default (if (== $given None) (config.config_get_by_key "openaiapi_model" "qwen3.5:9b") $given)))
+     (config.config_get_by_key "model" $default)))
+(= (openaiapi.base_url $self)
+   (let $url (py.attr $self _base_url) (if (== $url None) (config.config_get_by_key "openaiapi_url" "http://localhost:11434/v1/") $url)))
+(= (openaiapi.start $self)
+   (py.set! $self delegate
+     (lib_llm_ext.AIProvider (py.attr $self _delegate_class) (py.attr $self _name) (openaiapi.api_token_var $self)
+                             (openaiapi.model $self) (openaiapi.base_url $self))))
+(= (openaiapi.loadOmegaPlugin)
+   (let* (($_ (providers.registerLLMProvider "OpenAIAPI" (openaiapi.OpenAIAPI "OpenAIAPI" "OpenAIAPIProviderImpl" None None None)))
+          ($asicloud (config.config_get_by_key "asicloud_model" "minimax/minimax-m3.1-flash"))
+          ($_ (providers.registerLLMProvider "ASICloud"
+                (openaiapi.OpenAIAPI "ASICloud" "OpenAIAPIProviderImpl" "ASI_API_KEY" $asicloud "https://llm.a.singularitycompute.com/v1/")))
+          ($anthropic (config.config_get_by_key "anthropic_model" "claude-opus-4-8")))
+     (providers.registerLLMProvider "Anthropic"
+       (openaiapi.OpenAIAPI "Anthropic" "AIProvider" "ANTHROPIC_API_KEY" $anthropic "https://api.anthropic.com/v1/"))))
+!(plugin.module! "openaiapi" "providers/openaiapi.py" openaiapi.loadOmegaPlugin)
+
+!(py.class! "OpenAIAPIProviderImpl" "AIProvider")
+!(py.method! "OpenAIAPIProviderImpl" "convert_request" openaiapi.convert_request)
+(= (openaiapi.convert_request $self $request)
+   (let* (((LLMRequest $messages $max_tokens $reasoning_mode $tools) $request)
+          ($result (lib_llm_ext.AIProvider.convert_request $self $request))
+          ($wanted (if (py.truthy $reasoning_mode) (openaiapi._flag_is_on (config.config_get_by_key "supportsReasoningEffort" False)) False))
+          ($effort (str:python-lower (py.str $reasoning_mode))))
+     (if $wanted (py.dict-put $result "extra_body" (Dict (("reasoning_effort" $effort)))) $result)))

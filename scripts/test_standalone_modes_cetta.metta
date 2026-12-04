@@ -4,6 +4,10 @@
 !(import! &self ../src/state_file_cetta.metta)
 !(import! &self ../modes/runtime_host_cetta.metta)
 
+; Omega runs twice: as it is, and with upstream's own core (OMEGA_CORE=upstream), which
+; keeps its data beside it and whose file tools write lines.
+(= (standalone-test:upstream? $mode) (== $mode "omega-upstream"))
+(= (standalone-test:loop $mode) (if (standalone-test:upstream? $mode) "omega" $mode))
 (= (standalone-test:call $id $name $arguments)
    (JsonObject ((JsonPair "id" $id) (JsonPair "type" "function")
       (JsonPair "function" (JsonObject ((JsonPair "name" $name)
@@ -26,7 +30,10 @@
        (JsonPair "usage" (JsonObject ((JsonPair "input_tokens" 10) (JsonPair "output_tokens" 2)))))))))
 (= (standalone-test:calls "iter" $text $_)
    ((standalone-test:call "terminal-send" "send" ((JsonPair "channel" "terminal") (JsonPair "content" $text)))))
-(= (standalone-test:calls "omega" $text $counter)
+; The first write makes the file: upstream appends only to one that exists.
+(= (standalone-test:calls "omega" $text $counter) (standalone-test:omega-calls "append-file" $text $counter))
+(= (standalone-test:calls "omega-upstream" $text $counter) (standalone-test:omega-calls "write-file" $text $counter))
+(= (standalone-test:omega-calls $first $text $counter)
    ((standalone-test:call "terminal-send" "send" ((JsonPair "content" $text)))
     (standalone-test:call "retained-memory" "remember" ((JsonPair "content" "Stand-alone memory λ")))
     (standalone-test:call "read-memory" "query" ((JsonPair "content" "STAND-ALONE MEMORY Λ")))
@@ -34,7 +41,7 @@
       ((JsonPair "sexpression" "(collapse (|- ((--> a b) (stv 1.0 0.9)) ((--> b c) (stv 1.0 0.9))))")))
     (standalone-test:call "native-pln" "metta"
       ((JsonPair "sexpression" "(collapse (|~ ((Inheritance a b) (stv 1.0 0.9)) ((Implication (Inheritance a b) (Inheritance a c)) (stv 1.0 0.9))))")))
-    (standalone-test:call "append-first" "append-file" ((JsonPair "filename" $counter) (JsonPair "content" "x")))
+    (standalone-test:call "append-first" $first ((JsonPair "filename" $counter) (JsonPair "content" "x")))
     (standalone-test:call "append-second" "append-file" ((JsonPair "filename" $counter) (JsonPair "content" "x")))
     (standalone-test:call "read-counter" "read-file" ((JsonPair "filename" $counter)))
     (standalone-test:call "rejected-write" "append-file" ((JsonPair "filename" $counter)))))
@@ -69,7 +76,7 @@
 ; the engine starts, and a ledger that never answers stops the mode with its
 ; reason, not with a silent exit 0.
 (= (standalone-test:refusals $mode $root $paths $sockets $home $environment $prompt)
-   (let* (($argv ("bash" (path:join $root "run.sh") "--mode" $mode
+   (let* (($argv ("bash" (path:join $root "run.sh") "--mode" (standalone-test:loop $mode)
                   "--state-dir" (path:join $paths "refused-state") "--prompt" $prompt))
           ($long (path:join $paths "a-socket-directory-whose-name-is-long-enough-to-overflow-the-unix-limit"))
           ($refused (proc:run $argv $home (nq:overlay-env $environment (("XDG_RUNTIME_DIR" $long))) 30000 65536))
@@ -85,12 +92,12 @@
        (case $stopped (((proc:exited 75 $_ $err) (nt:contains $err "ledger-not-ready"))
                        ($other-2 (standalone-test:unexpected $other-2)))))))
 (= (standalone-test:history $runtime $mode)
-   (path:join $runtime (if (== $mode "omega") "repos/Omega/memory/history.metta" "experience.json")))
+   (path:join $runtime (if (!= $mode "iter") "repos/Omega/memory/history.metta" "experience.json")))
 (= (standalone-test:prompt $runtime $mode)
-   (path:join $runtime (if (== $mode "omega") "repos/Omega/memory/prompt.txt" "prompt.txt")))
+   (path:join $runtime (if (!= $mode "iter") "repos/Omega/memory/prompt.txt" "prompt.txt")))
 (= (standalone-test:request $path $mode)
    (let* (($body (sf:native-object $path))
-          ($omega (== $mode "omega"))
+          ($omega (!= $mode "iter"))
           ($messages (mode-host:array $body (if $omega "messages" "input")))
           ($system (filter-atom $messages $row (== (sf:get $row "role" "") "system"))))
      (nt:require ($mode correct-provider-request)
@@ -104,10 +111,15 @@
                     (and (== (sf:get $row "role" "") "tool") (== (sf:get $row "tool_call_id" "") $id)))))
      (nt:require (native-tool-result $id)
        (and (== (size-atom $rows) 1) (nt:contains (sf:get (car-atom $rows) "content" "") $marker)))))
-(= (standalone-test:omega-results $path $counter)
-   (let* (($wanted (("terminal-send" "SUCCESS") ("retained-memory" "REMEMBER-SUCCESS")
+; What the three file calls answer, and the file after them.
+(= (standalone-test:files "omega") (("append-first" "SUCCESS") ("append-second" "SUCCESS") ("read-counter" "'xx'") "xx"))
+(= (standalone-test:files "omega-upstream")
+   (("append-first" "WRITE-VERIFIED") ("append-second" "APPEND-VERIFIED") ("read-counter" "x\\nx\\n") "x\nx\n"))
+(= (standalone-test:omega-results $mode $path $counter)
+   (let* ((($first $second $read $left) (standalone-test:files $mode))
+          ($wanted (("terminal-send" "SUCCESS") ("retained-memory" "REMEMBER-SUCCESS")
                      ("read-memory" "Stand-alone memory λ") ("native-nal" "(--> a c)") ("native-pln" "(Inheritance a c)")
-                     ("append-first" "SUCCESS") ("append-second" "SUCCESS") ("read-counter" "'xx'")
+                     $first $second $read
                      ("rejected-write" "Call tool parameter is not set")))
           ($_ (map-atom $wanted $expected (let ($id $marker) $expected (standalone-test:tool-result $path $id $marker))))
           ($rows (filter-atom (mode-host:array (sf:native-object $path) "messages") $row
@@ -115,7 +127,7 @@
           ($_ (nt:require tool-occurrence-order
                 (== (map-atom $rows $row (sf:get $row "tool_call_id" ""))
                     (map-atom $wanted $one (car-atom $one))))))
-     (nt:require once-per-effecting-occurrence (== (fs:read-text $counter) "xx"))))
+     (nt:require once-per-effecting-occurrence (== (fs:read-text $counter) $left))))
 (= (standalone-test:iter-result $path)
    (let $rows (filter-atom (mode-host:array (sf:native-object $path) "input") $row
                  (and (== (sf:get $row "type" "") "function_call_output")
@@ -139,10 +151,10 @@
           ($_ (fs:write $prompt "Standalone prompt addition λ\n"))
           ($_ (fs:write (path:join $paths "status") "200"))
           ($_ (fs:write (path:join $paths "delay-ms") "0"))
-          ($nop (standalone-test:reply $mode ((standalone-test:call "no-effect" "nop" ()))))
+          ($nop (standalone-test:reply (standalone-test:loop $mode) ((standalone-test:call "no-effect" "nop" ()))))
           ($_ (fs:write (path:join $paths "response.body") $nop))
           ($_ (fs:write (path:join $paths "response-1.body")
-                 (standalone-test:reply $mode (standalone-test:calls $mode "terminal-fixture-reply λ" $counter))))
+                 (standalone-test:reply (standalone-test:loop $mode) (standalone-test:calls $mode "terminal-fixture-reply λ" $counter))))
           ($http (proc:spawn ((nt:required-env "NATIVE_TEST_HTTP_FIXTURE") $paths)
                    ((cwd $paths) (env (nt:environment $home)) (max-bytes 65536))))
           ($_ (nq:wait-file $http (path:join $paths "port") 200))
@@ -156,11 +168,12 @@
              ("METTACLAW_PROMPT_PATH" $foreign) ("METTACLAW_TELEGRAM_SERVICE_SOCKET" "/absent/instance-inbox")
              ("METTACLAW_INPUT_LEDGER_SOCKET" "/absent/instance-ledger")
              ("METTACLAW_MODEL_STATE_PATH" "/absent/instance-model")
+             ("OMEGA_CORE" (if (standalone-test:upstream? $mode) "upstream" "native"))
              ("OMEGA_provider" "OpenAIAPI") ("OMEGA_model" "fixture-model")
              ("OMEGA_openaiapi_url" $base) ("OMEGA_api_token_var" "FIXTURE_OMEGA_KEY")
              ("FIXTURE_OMEGA_KEY" "fixture-key") ("LLM_MODEL" "fixture-model")
              ("BASE_URL" $base) ("AI_API_KEY" "fixture-key"))))
-          ($command ("bash" (path:join $root "run.sh") "--mode" $mode "--state-dir" $state "--prompt" $prompt))
+          ($command ("bash" (path:join $root "run.sh") "--mode" (standalone-test:loop $mode) "--state-dir" $state "--prompt" $prompt))
           ($_ (standalone-test:refusals $mode $root $paths $socket-root $home $environment $prompt))
           ($first (proc:spawn $command ((cwd $home) (env $environment) (mode stream) (timeout-ms 35000) (max-bytes 1048576))))
           ($queued (standalone-test:send $first "terminal-fixture-input λ"))
@@ -178,8 +191,8 @@
           ($_ (standalone-test:send $first "terminal-follow-up λ"))
           ($_ (nt:require ($mode subsequent-provider-request)
                 (standalone-test:wait $first $second "terminal-send" 240)))
-          ($_ (if (== $mode "omega")
-                (standalone-test:omega-results $second $counter) (standalone-test:iter-result $second)))
+          ($_ (if (!= $mode "iter")
+                (standalone-test:omega-results $mode $second $counter) (standalone-test:iter-result $second)))
           ($busy (proc:run $command $home $environment 5000 65536))
           ($_ (nt:require ($mode rejects-competing-state-owner)
                 (case $busy (((proc:exited 2 $_ $err) (nt:contains $err "live cognitive owner")) ($other False)))))
@@ -200,7 +213,7 @@
           ($_ (nt:require ($mode original-prompt-survives) (== (fs:read-text $prompt-path) $saved-prompt)))
           ($_ (nt:require ($mode original-input-is-still-reachable)
                 (nt:contains (fs:read-text $history) "terminal-fixture-input λ")))
-          ($_ (if (== $mode "omega")
+          ($_ (if (!= $mode "iter")
                 (nt:require omega-restart-preserves-history-and-does-not-replay-remember
                    (and (str:starts-with (fs:read-text $history) $saved)
                         (== (size-atom (str:split "Stand-alone memory λ"
@@ -216,9 +229,10 @@
 !(let $_ (nt:require standalone-suite-completed
     (let $mode (system:getenv-or-default "NATIVE_STANDALONE_TEST_MODE" "all")
       (case $mode
-        (("all" (let True (standalone-test:mode "iter") (standalone-test:mode "omega")))
+        (("all" (let True (standalone-test:mode "iter") (let True (standalone-test:mode "omega") (standalone-test:mode "omega-upstream"))))
          ("iter" (standalone-test:mode "iter"))
          ("omega" (standalone-test:mode "omega"))
+         ("omega-upstream" (standalone-test:mode "omega-upstream"))
          ($unknown False)))))
    (let $_ (nt:require standalone-no-leaked-processes
              (nt:no-leaked-processes? (nt:required-env "NATIVE_TEST_ARTIFACTS") 20))

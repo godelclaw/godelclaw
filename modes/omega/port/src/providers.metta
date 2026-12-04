@@ -53,7 +53,7 @@
    (let* (((LLMProviders $registry $provider) (get-state &llm-providers))
           ($response (catch (py.invoke $provider "chat" ($request)))))
      (if (py.raised? $response)
-         (let $_ (providers.log 40 "Exception while getting LLM response") (providers.LLMResponse))
+         (let $_ (logging.exception (providers.logger-name) "Exception while getting LLM response" $response) (providers.LLMResponse))
          (providers._validate_response $request $response))))
 
 ; ---------------------------------------------------------------- records

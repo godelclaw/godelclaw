@@ -442,6 +442,30 @@
     ("tests/unit/omega_port_plugin.metta" "UNIT_OMEGA_PORT_PLUGIN_OK"
      (("OMEGA_DIR" "{home}/omega")))
     ("tests/unit/omega_port_small.metta" "UNIT_OMEGA_PORT_SMALL_OK")
+    ("tests/unit/omega_port_llm.metta" "UNIT_OMEGA_PORT_LLM_OK"
+     (("OMEGA_DIR" "{home}/omega") ("NATIVE_TEST_HTTP_FIXTURE" "{run}/native-http-peer")))
+    ("tests/unit/omega_port_auth.metta" "UNIT_OMEGA_PORT_AUTH_OK"
+     (("OMEGA_DIR" "{home}/omega") ("NATIVE_TEST_HTTP_FIXTURE" "{run}/native-http-peer") ("OMEGA_AUTH_SECRET" " s3cret é ")))
+    ("tests/unit/omega_port_irc.metta" "UNIT_OMEGA_PORT_IRC_OK" (("OMEGA_DIR" "{home}/omega") ("OMEGA_AUTH_SECRET" "s3cret")))
+    ("tests/unit/omega_port_irc.metta" "UNIT_OMEGA_PORT_IRC_OK" (("OMEGA_DIR" "{home}/omega")))
+    ("tests/unit/omega_port_slack.metta" "UNIT_OMEGA_PORT_SLACK_OK"
+     (("OMEGA_DIR" "{home}/omega") ("NATIVE_TEST_HTTP_FIXTURE" "{run}/native-http-peer") ("SL_BOT_TOKEN" "T") ("OMEGA_AUTH_SECRET" "s3cret")))
+    ("tests/unit/omega_port_slack.metta" "UNIT_OMEGA_PORT_SLACK_OK"
+     (("OMEGA_DIR" "{home}/omega") ("NATIVE_TEST_HTTP_FIXTURE" "{run}/native-http-peer") ("SL_BOT_TOKEN" "T")))
+    ("tests/unit/omega_port_mattermost.metta" "UNIT_OMEGA_PORT_MATTERMOST_OK"
+     (("OMEGA_DIR" "{home}/omega") ("NATIVE_TEST_HTTP_FIXTURE" "{run}/native-http-peer") ("OMEGA_AUTH_SECRET" "s3cret")))
+    ("tests/unit/omega_port_mattermost.metta" "UNIT_OMEGA_PORT_MATTERMOST_OK"
+     (("OMEGA_DIR" "{home}/omega") ("NATIVE_TEST_HTTP_FIXTURE" "{run}/native-http-peer")))
+    ("tests/unit/omega_port_wschat.metta" "UNIT_OMEGA_PORT_WSCHAT_OK" (("OMEGA_DIR" "{home}/omega")))
+    ("tests/unit/omega_port_background.metta" "UNIT_OMEGA_PORT_BACKGROUND_OK"
+     (("OMEGA_DIR" "{home}/omega") ("NATIVE_TEST_HTTP_FIXTURE" "{run}/native-http-peer")))
+    ("tests/unit/omega_port_telegram.metta" "UNIT_OMEGA_PORT_TELEGRAM_OK"
+     (("OMEGA_DIR" "{home}/omega") ("NATIVE_TEST_HTTP_FIXTURE" "{run}/native-http-peer") ("TG_BOT_TOKEN" "T") ("OMEGA_AUTH_SECRET" "s3cret")))
+    ("tests/unit/omega_port_telegram.metta" "UNIT_OMEGA_PORT_TELEGRAM_OK"
+     (("OMEGA_DIR" "{home}/omega") ("NATIVE_TEST_HTTP_FIXTURE" "{run}/native-http-peer") ("TG_BOT_TOKEN" "T")))
+    ("tests/unit/omega_port_auth_state.metta" "UNIT_OMEGA_PORT_AUTH_STATE_OK"
+     (("OMEGA_DIR" "{home}/omega") ("NATIVE_TEST_HTTP_FIXTURE" "{run}/native-http-peer") ("TG_BOT_TOKEN" "T")))
+    ("tests/unit/omega_port_mock.metta" "UNIT_OMEGA_PORT_MOCK_OK" (("OMEGA_DIR" "{home}/omega")))
     ("tests/unit/omega_port_openclaw.metta" "UNIT_OMEGA_PORT_OPENCLAW_OK"
      (("OMEGA_DIR" "{home}/omega") ("NATIVE_TEST_HTTP_FIXTURE" "{run}/native-http-peer")))
     ("tests/unit/omega_port_channels.metta" "UNIT_OMEGA_PORT_CHANNELS_OK"
@@ -450,6 +474,8 @@
     ("tests/unit/omega_port_memory.metta" "UNIT_OMEGA_PORT_MEMORY_OK"
      (("OMEGA_DIR" "{home}/omega") ("METTACLAW_MEMORY_BACKEND_CONFIG" "{home}/backend.json")
       ("METTACLAW_ATTENTION_PATH" "{home}/attention.metta") ("METTACLAW_WORKSPACES_PATH" "{home}/workspaces.metta")))
+    ("tests/unit/omega_port_staged.metta" "UNIT_OMEGA_PORT_STAGED_OK")
+    ("tests/unit/omega_port_agent.metta" "UNIT_OMEGA_PORT_AGENT_OK")
     ("tests/unit/omega_port_turn.metta" "UNIT_OMEGA_PORT_TURN_OK"
      (("NATIVE_TEST_HTTP_FIXTURE" "{run}/native-http-peer") ("METTACLAW_MEMORY_BACKEND_CONFIG" "{home}/backend.json")
       ("METTACLAW_ATTENTION_PATH" "{home}/attention.metta") ("METTACLAW_WORKSPACES_PATH" "{home}/workspaces.metta")))

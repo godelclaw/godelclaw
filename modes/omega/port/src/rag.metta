@@ -137,7 +137,7 @@
    (let* (($program (path:join (omega.root) "port/knowledge.metta"))
           ($command ((system:executable) "--lang" "petta" "--profile" "extended" "--import-mode" "ancestor-walk" "--quiet"
                      $program (py.str $selection)))
-          ($worker (proc:spawn (list:append $command (system:args))
+          ($worker (proc:spawn (list:append $command (get-state &config-command-line))
                                ((env inherit) (lifetime owner) (stdout inherit) (stderr inherit)))))
      (case $worker
        (((NativeHandle $kind $number) (let $_ (change-state! &rag-worker $worker) "Knowledge indexing started in background"))
@@ -149,7 +149,7 @@
    (let* (($_ (rag.log 20 (str:concat "Embedding type selected is " (py.str $selection))))
           ($answer (rag.index-directory (path:join (omega.root) "knowledge-priors"))))
      (if (py.raised? $answer)
-         (let* (($text (str:concat "Knowledge init failed: " (py.exc-text $answer))) ($_ (rag.log 40 $text))) $text)
+         (let* (($text (str:concat "Knowledge init failed: " (py.exc-text $answer))) ($_ (logging.exception "rag" $text $answer))) $text)
          $answer)))
 (= (rag.index-directory $directory)
    (if (not (py.os-path-isdir $directory))

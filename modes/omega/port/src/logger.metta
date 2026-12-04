@@ -44,7 +44,7 @@
 (= (logger.log_warning $msg $module) (let $_ (logging.emit (py.str $module) 30 (logger._normalize_msg $msg)) None))
 (= (logger.log_error $msg) (logger.log_error $msg "metta"))
 (= (logger.log_error $msg $module) (let $_ (logging.emit (py.str $module) 40 (logger._normalize_msg $msg)) None))
-; Python appends the active exception's traceback; MeTTa has no traceback, so
-; the record is the message alone (a recorded deviation).
+; MeTTa calls it with no Python exception in hand, and Python says so after the message.
 (= (logger.log_exception $msg) (logger.log_exception $msg "metta"))
-(= (logger.log_exception $msg $module) (let $_ (logging.emit (py.str $module) 40 (logger._normalize_msg $msg)) None))
+(= (logger.log_exception $msg $module)
+   (let $_ (logging.record (py.str $module) 40 (logger._normalize_msg $msg) "\nNoneType: None\n") None))

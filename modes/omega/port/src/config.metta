@@ -10,7 +10,6 @@
 
 (= (config.logger-name) "config")
 (= (config.info $message) (let $_ (logging.emit (config.logger-name) 20 $message) None))
-(= (config.error $message) (let $_ (logging.emit (config.logger-name) 40 $message) None))
 
 ; The module's three dicts, each (Dict ((key value) ...)) in insertion order.
 !(bind! &config-state (new-state (ConfigState (Dict ()) (Dict ()) (Dict ()))))
@@ -142,14 +141,17 @@
 ; the file named by the "config" setting (default config/config.yaml in the
 ; Omega tree) loaded with yaml.safe_load; an empty document is {}.  Any
 ; failure is logged and leaves the file's settings empty.
+; The command line, for the processes that Omega starts.
+!(bind! &config-command-line (new-state ()))
 (= (config.init_config $command-line)
-   (let* (($_ (change-state! &config-state (ConfigState (Dict ()) (config.command_line_to_dict $command-line) (Dict ()))))
+   (let* (($_ (change-state! &config-command-line $command-line))
+          ($_ (change-state! &config-state (ConfigState (Dict ()) (config.command_line_to_dict $command-line) (Dict ()))))
           ($root (py.pathlib-str (py.os-path-realpath (omega.root) False)))
           ($default-path (py.pathlib-join (py.pathlib-join $root "config") "config.yaml"))
           ($path (py.str (config.config_get_by_key "config" $default-path)))
           ($_ (config.info (str:concat "Loading configuration from " $path)))
           ($loaded (yaml.safe_load-file $path)))
      (if (py.raised? $loaded)
-         (config.error (str:concat "Could not load configuration file " $path))
+         (let $_ (logging.exception (config.logger-name) (str:concat "Could not load configuration file " $path) $loaded) None)
          (let (ConfigState $cache $line $file) (config.state)
            (change-state! &config-state (ConfigState $cache $line (if (py.truthy $loaded) $loaded (Dict ()))))))))

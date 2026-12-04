@@ -1,0 +1,59 @@
+{
+"tools": {"events": ["user: hello"], "replies": [
+  [{"id": "call-1", "name": "send", "arguments": {"content": "Hello! I can hear you."}}, {"id": "call-2", "name": "pin", "arguments": {"message": "greeted the user"}}],
+  [{"id": "call-3", "name": "write-file", "arguments": {"filename": "{dir}/note.txt", "content": "žlutý kůň\nline two"}}, {"id": "call-4", "name": "read-file", "arguments": {"filename": "{dir}/note.txt"}}, {"id": "call-5", "name": "append-file", "arguments": {"filename": "{dir}/note.txt", "content": "third"}}, {"id": "call-6", "name": "read-file", "arguments": {"filename": "{dir}/missing.txt"}}],
+  [{"id": "call-7", "name": "metta", "arguments": {"sexpression": "(+ 1 2)"}}, {"id": "call-8", "name": "metta", "arguments": {"sexpression": "(superpose (a \"b c\" 1.5))"}}, {"id": "call-9", "name": "shell", "arguments": {"cmd": "printf 'it is \"quoted\"'; printf err >&2"}}],
+  [{"id": "call-20", "name": "remember", "arguments": {"content": "The user drinks jasmine tea."}}, {"id": "call-21", "name": "remember", "arguments": {"content": "The user's cat is called \"Mňau\"."}}],
+  [{"id": "call-22", "name": "query", "arguments": {"content": "beverage"}}],
+  [{"id": "call-10", "name": "no-such-tool", "arguments": {"x": "1"}}, {"id": "call-11", "name": "send", "arguments": {}}, {"id": "call-12", "name": "send", "arguments": {"content": 5}}],
+  [{"id": "call-13", "name": "send", "arguments": {"content": "It's \"done\"\nBye."}}, {"id": "call-14", "name": "send", "arguments": {"content": "It's \"done\"\nBye."}}],
+  [],
+  [{"id": "call-15", "name": "nop", "arguments": {}}]]},
+"repeated-input": {"events": ["user: same", "user: same", "", "user: next"], "iterations": 6, "settings": ["maxNewInputLoops=2"], "replies": [
+  [{"id": "pin-1", "name": "pin", "arguments": {"message": "turn 1"}}],
+  [{"id": "pin-2", "name": "pin", "arguments": {"message": "turn 2"}}],
+  [{"id": "pin-3", "name": "pin", "arguments": {"message": "turn 3"}}],
+  [{"id": "pin-4", "name": "pin", "arguments": {"message": "turn 4"}}],
+  [{"id": "pin-5", "name": "pin", "arguments": {"message": "turn 5"}}]]},
+"spent-budget": {"events": ["user: go"], "iterations": 5, "settings": ["maxNewInputLoops=2"], "replies": [
+  [{"id": "pin-1", "name": "pin", "arguments": {"message": "turn 1"}}],
+  [{"id": "pin-2", "name": "pin", "arguments": {"message": "turn 2"}}],
+  [{"id": "pin-3", "name": "pin", "arguments": {"message": "turn 3"}}],
+  [{"id": "pin-4", "name": "pin", "arguments": {"message": "turn 4"}}]]},
+"wake-up": {"events": ["user: go"], "iterations": 7, "settings": ["maxNewInputLoops=1", "wakeupInterval=0", "maxWakeLoops=2"], "replies": [
+  [{"id": "pin-1", "name": "pin", "arguments": {"message": "turn 1"}}],
+  [{"id": "pin-2", "name": "pin", "arguments": {"message": "turn 2"}}],
+  [{"id": "pin-3", "name": "pin", "arguments": {"message": "turn 3"}}],
+  [{"id": "pin-4", "name": "pin", "arguments": {"message": "turn 4"}}],
+  [{"id": "pin-5", "name": "pin", "arguments": {"message": "turn 5"}}],
+  [{"id": "pin-6", "name": "pin", "arguments": {"message": "turn 6"}}]]},
+"failing-provider": {"events": ["user: hello"], "iterations": 3, "replies": [
+  {"raise": "fixture provider failure"},
+  [{"id": "a", "name": "send", "arguments": {"content": "back again"}}],
+  []]},
+"limits": {"events": ["user: what did I say?"], "iterations": 4, "settings": ["maxHistory=31", "maxFeedback=24"], "history": "old history bytes old history bytes old history bytes old history bytes old history bytes \n", "replies": [
+  [{"id": "a", "name": "missing", "arguments": {"value": "bad"}}],
+  [{"id": "b", "name": "metta", "arguments": {"sexpression": "(a b c d e f g h i j k l m n o p)"}}],
+  [{"id": "c", "name": "send", "arguments": {"content": "next"}}]]},
+"extensions": {"events": ["user: hello"], "iterations": 2, "replies": [
+  [{"id": "a", "name": "fixture-skill", "arguments": {"text": "hello from a skill"}}],
+  []], "setup": "(= (fixture-skill $text) (send $text))\n!(add-skill fixture-skill \"Fixture action\" (text))\n!(add-prompt-extension fixture-extension \"FIXTURE_EXTENSION\")\n!(add-heartbeat-listener fixture-listener (|-> ($k) (log INFO \"fixture\" (LISTENER $k))))\n"},
+"restart": {"after": "extensions", "events": ["user: again"], "iterations": 2, "replies": [
+  [{"id": "a", "name": "send", "arguments": {"content": "after the restart"}}],
+  []]},
+"failed-episodes": {"events": ["user: what did we say at 17:17?"], "iterations": 3, "replies": [
+  [{"id": "a", "name": "episodes", "arguments": {"timestamp": "2026-12-04 17:17"}}, {"id": "b", "name": "send", "arguments": {"content": "I could not look that up."}}],
+  [{"id": "c", "name": "episodes", "arguments": {"timestamp": "1999-01-01 00:00:00"}}],
+  []]},
+"workflow": {"events": ["user: go"], "iterations": 8, "files": {
+  "plugins/workflow/instructions/greeting/SKILL.md": "Greet whoever is there.\n",
+  "plugins/workflow/instructions/greeting/skill.metta": "(skill greet \"Say hello\" (name))\n(= (greet $name) (send (strings-concat (\"Hello, \" $name))))\n"}, "replies": [
+  [{"id": "a", "name": "workflow-load-instructions", "arguments": {"workflow_name": "greeting"}}],
+  [{"id": "b", "name": "greet", "arguments": {"name": "you"}}],
+  [{"id": "c", "name": "workflow-load-instructions", "arguments": {"workflow_name": "research-workflow"}}],
+  [{"id": "d", "name": "workflow-unload-instructions", "arguments": {}}],
+  [{"id": "e", "name": "greet", "arguments": {"name": "nobody"}}, {"id": "f", "name": "workflow-load-instructions", "arguments": {"workflow_name": "../secret"}}, {"id": "g", "name": "metta", "arguments": {"sexpression": "(greet nobody)"}}],
+  [{"id": "h", "name": "workflow-load-instructions", "arguments": {"workflow_name": "greeting"}}],
+  [{"id": "i", "name": "greet", "arguments": {"name": "again"}}],
+  []]}
+}

@@ -1,5 +1,5 @@
 # The plug-ins of the scripted turn: its mocks, then Omega's own.
-- {name: mockchannel, loader: python, location: "{REPO}/channels"}
-- {name: mockprovider, loader: python, location: "{REPO}/providers"}
+- {name: turnchannel, loader: python, location: "{REPO}/channels"}
+- {name: turnprovider, loader: python, location: "{REPO}/providers"}
 - {name: workflow, loader: metta, location: "{REPO}/plugins/workflow"}
 - {name: openclaw, loader: metta, location: "{REPO}/plugins/openclaw"}

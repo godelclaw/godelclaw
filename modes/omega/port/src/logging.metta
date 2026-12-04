@@ -69,20 +69,26 @@
        (list:append (logging.logger-handlers $name)
                     (if (logging.propagates $name) (logging.handlers-along (cdr-atom $chain)) ())))))
 
-(= (logging.emit $name $level $message)
+(= (logging.emit $name $level $message) (logging.record $name $level $message "\n"))
+; logger.exception(message) while an exception is handled: its traceback ends the record.
+; MeTTa has the last line of one, which names the exception.
+(= (logging.exception $name $message $raised)
+   (logging.record $name 40 $message (str:join "" ("\n" (py.exc-line $raised) "\n"))))
+; A record and the $end written after it.
+(= (logging.record $name $level $message $end)
    (if (< $level (logging.effective-level $name)) ()
      (let $handlers (logging.handlers-along (logging.chain $name))
        (if (== $handlers ())
-         (if (>= $level 30) (logging.write stderr (str:concat $message "\n")) ())
-         (logging.handle-all $handlers $name $level $message (logging.now-ns))))))
-(= (logging.handle-all $handlers $name $level $message $created)
+         (if (>= $level 30) (logging.write stderr (str:concat $message $end)) ())
+         (logging.handle-all $handlers $name $level $message $end (logging.now-ns))))))
+(= (logging.handle-all $handlers $name $level $message $end $created)
    (if (== $handlers ()) ()
-     (let $_ (logging.handle (car-atom $handlers) $name $level $message $created)
-       (logging.handle-all (cdr-atom $handlers) $name $level $message $created))))
-(= (logging.handle $id $name $level $message $created)
+     (let $_ (logging.handle (car-atom $handlers) $name $level $message $end $created)
+       (logging.handle-all (cdr-atom $handlers) $name $level $message $end $created))))
+(= (logging.handle $id $name $level $message $end $created)
    (let (Handler $_ $stream $hlevel $parts $datefmt) (logging.one (Handler $id $s $l $p $d) None)
      (if (< $level $hlevel) ()
-       (logging.write $stream (str:concat (logging.render $parts $datefmt $name $level $message $created) "\n")))))
+       (logging.write $stream (str:concat (logging.render $parts $datefmt $name $level $message $created) $end)))))
 
 ; ---------------------------------------------------------------- formats
 ; A %-style format parsed into literal text and (Field key left width conversion).

@@ -11,7 +11,7 @@
 (= (opb:same $n $got $want) (if (== $got $want) ok ($n $got)))
 !(let* (($given (collapse (match &self (OracleGiven $n $x $want) (opb:same $n (opb:kind (py.given $x)) $want))))
         ($_ (nt:require arguments-match-petta (ops:all-ok $given 18)))
-        ($returned (collapse (match &self (OracleReturned $n $x $want) (opb:same $n (swrite (py.returned $x)) $want))))
+        ($returned (collapse (match &self (OracleReturned $n $x $want) (opb:same $n (omega.swrite (py.returned $x)) $want))))
         ($_ (nt:require results-match-petta (ops:all-ok $returned 17)))
         ($round (collapse (match &self (OracleRoundTrip $n $x $want)
                             (opb:same $n (opb:kind (py.given (py.returned $x))) $want))))

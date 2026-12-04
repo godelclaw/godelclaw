@@ -9,7 +9,10 @@
   "stage.metta rewrites the calls and generates the wrappers; upstream's MeTTa is otherwise used as authored. bridge.metta converts as PeTTa v1.0.4's py-call does, measured against it: symbols and strings are str, True and False the strs 'true' and 'false', numbers and lists themselves; a returned str is a symbol, None (@ none), and a truth value MeTTa's own unless inside a list.")
 (PortRule boundary "a Python exception in Omega's MeTTa"
   "(raise (PyExc class message))"
-  "Omega's catch sees (Error (PyExc class message) raise), where PeTTa shows (Error (python_error class <object>) (context ...)) with object addresses; ALERT_FAILED carries the text to the model, so there it is readable.")
+  "Omega's catch sees (Error (PyExc class message) raise), where PeTTa shows (Error (python_error class <object>) (context ...)) with object addresses; ALERT_FAILED carries the text to the model, so there it is readable.  raise is a function, so a pair that starts with the error's second part is quoted (stage.metta).")
+(PortRule boundary "(import! &space $path) in Omega's MeTTa while it runs"
+  "workflow.load"
+  "PeTTa loads the file again each time, and its functions are global until their atoms are removed. Here a file is imported into a space once and a function belongs to its space, so each load goes through a fresh space and lends the functions to &self until unloading.")
 (PortRule boundary "(py-str (x ...)) in Omega's MeTTa" "py-str of lib_llm.metta"
   "PeTTa's lib_llm: the str() of each item joined; the result comes back from Python, so it is a symbol.")
 (PortRule boundary "(translatePredicate (p ...)), import_prolog_function"
@@ -47,6 +50,10 @@
 (PortRule call "lambda x: e" "(|-> ($x) e)" "")
 (PortRule call "closure over a variable" "the captured value"
   "Omega never rebinds a captured variable (no nonlocal); a late-binding loop capture is a point.")
+
+(PortRule call "threading.Thread(target=f).start(), and locks"
+  "(background.thread! f) in a module with a process of its own"
+  "The process runs f as it is written; wherever f waits (background.until), it answers the main program's calls, so module variables need no locks. The main program's object forwards its methods.")
 
 ; ---------------------------------------------------------------- control
 (PortRule control "if / elif / else" "(if c a b), or case" "Python truthiness is explicit: (py.truthy x).")

@@ -14,6 +14,22 @@
      (if (!= $own ()) (car-atom $own)
        (let $bases (collapse (match &py-classes (PyClass $class $base) $base))
          (if (== $bases ()) None (py.method-of (car-atom $bases) $method))))))
+; isinstance(exception, class): the raised class or one above it.
+(= (py.exc-is $raised $class) (py.subclass? (py.exc-class $raised) $class))
+(= (py.subclass? $class $base)
+   (if (== $class $base) True
+     (let $above (collapse (match &py-classes (PyClass $class $parent) $parent))
+       (if (== $above ()) False (py.subclass? (car-atom $above) $base)))))
+(= (py.classes! $base $classes) (collapse (let $class (superpose $classes) (py.class! $class $base))))
+!(py.classes! "OSError" ("BlockingIOError" "ChildProcessError" "ConnectionError" "FileExistsError" "FileNotFoundError" "InterruptedError" "IsADirectoryError"
+                         "NotADirectoryError" "PermissionError" "ProcessLookupError" "TimeoutError" "URLError"))
+!(py.classes! "ConnectionError" ("BrokenPipeError" "ConnectionAbortedError" "ConnectionRefusedError" "ConnectionResetError"))
+!(py.classes! "ValueError" ("JSONDecodeError" "UnicodeError"))
+!(py.classes! "UnicodeError" ("UnicodeDecodeError" "UnicodeEncodeError"))
+!(py.classes! "LookupError" ("IndexError" "KeyError"))
+!(py.classes! "RuntimeError" ("NotImplementedError" "RecursionError"))
+!(py.class! "HTTPError" "URLError")
+!(py.class! "RemoteDisconnected" "ConnectionResetError")
 ; object.method(arguments ...)
 (= (py.invoke $object $method $arguments)
    (if (py.object? $object)
@@ -44,3 +60,8 @@
      (if (== $found ())
          (py.raise "AttributeError" (str:join "" ("'" $class "' object has no attribute '" (py.str $name) "'")))
          (car-atom $found))))
+
+; The variables of a module: module.name and, with global, module.name = value.
+(= (py.global $module $name) (py.attr (PyObject $module $module) $name))
+(= (py.global! $module $name $value) (py.set! (PyObject $module $module) $name $value))
+(= (py.globals! $module $values) (map-atom $values $pair (let ($name $value) $pair (py.global! $module $name $value))))

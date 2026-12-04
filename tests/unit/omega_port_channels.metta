@@ -8,6 +8,12 @@
 !(import! &self ../../modes/omega/port/src/lib_llm_ext.metta)
 !(import! &self omega_port_channels_oracle.metta)
 
+; The exporter, whose archive has a test of its own (omega_port_memory.metta).
+!(match &self (= (memory_portability.export $folder $component $store) $body) (remove-atom &self (= (memory_portability.export $folder $component $store) $body)))
+(= (memory_portability.export $folder $component $store)
+   (if (== $component "ltm") (py.raise "OSError" "disk full")
+     (Dict (("filename" "omega-memory.tar.gz") ("components" ($component)) ("record_count" 3) ("size" 809) ("sha256" "ab12")))))
+
 ; ---------------------------------------------------------------- the channel
 !(bind! &script (new-state (Script None None)))
 !(bind! &sent (new-state ()))

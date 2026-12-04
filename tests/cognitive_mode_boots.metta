@@ -41,6 +41,10 @@
 (= (core-boot:set $path $text) (nt:require setting-replaced (== (sf:replace $path $text 384 True) True)))
 (= (core-boot:chmod $path $mode)
    (proc:run ("/bin/chmod" $mode $path) (system:cwd) (("PATH" "/usr/bin:/bin")) 5000 1024))
+; Omega runs twice: as the mode "omega", and with upstream's own core, which keeps its
+; data beside it and whose file tools write lines and append only to a file that exists.
+(= (core-boot:upstream? $mode) (== $mode "omega-upstream"))
+(= (core-boot:loop $mode) (if (core-boot:upstream? $mode) "omega" $mode))
 (= (core-boot:count $text $needle) (- (size-atom (str:split $needle $text)) 1))
 (= (core-boot:intent-path $runtime) (path:join $runtime "agent-history-intent.json"))
 (= (core-boot:intent $runtime) (sf:native-object (core-boot:intent-path $runtime)))
@@ -63,7 +67,9 @@
               ($_ (fs:write-all $owner (str:byte-slice $payload 0 12))) ($_ (fs:close $owner)))
          (core-boot:chmod $intent "0000"))))))
 (= (core-boot:omega-held $world $owner $shared $history $size)
-   (let* (($_ (proc:wait $owner 3000))
+   (let* (($early (proc:wait $owner 3000))
+          ($_ (nt:require omega-keeps-running-while-held
+                (if (== $early proc:pending) True (progn (println! (EARLY_MODE_EXIT $early)) False))))
           ($_ (nt:require omega-held-before-dispatch (== (nq:posts $world) 0)))
           ($_ (nt:require omega-held-wrote-nothing
                 (== (str:byte-length (fs:read-text $history)) (+ $size 12)))))
@@ -75,7 +81,7 @@
           (and (== (core-boot:count $text "OLDER_ITER_RECORD") 1)
                (case (str:find $text "boot-test operator message")
                  (((TextNotFound $_) False) ($at (>= $at $after))))))))
-(= (core-boot:omega-results $history $payload)
+(= (core-boot:omega-results $history $payload ($one $two))
    (let* (($lines (filter-atom (str:split "\n" (fs:read-text $history)) $line
                     (str:starts-with $line "(HistoryResultV1 omega ")))
           ($at (str:find $payload "\n(HistoryResultV1 "))
@@ -89,8 +95,8 @@
                      (and (nt:contains (index-atom $lines 1) " 1 returned full ")
                           (nt:contains (index-atom $lines 2) " 2 returned full "))))))
      (nt:require omega-equal-calls-own-results
-       (and (nt:contains (index-atom $lines 1) ": 1 bytes")
-            (and (nt:contains (index-atom $lines 2) ": 2 bytes") (not (nt:contains (index-atom $lines 1) ": 2 bytes")))))))
+       (and (nt:contains (index-atom $lines 1) $one)
+            (and (nt:contains (index-atom $lines 2) $two) (not (nt:contains (index-atom $lines 1) $two)))))))
 ; Until the history holds $needle and the mode's own record is settled.
 (= (core-boot:wait-recorded $owner $path $needle $runtime $remaining)
    (if (or (<= $remaining 0)
@@ -415,13 +421,13 @@
    (let* (($root (system:getenv-or-default "NATIVE_TEST_RUNTIME_ROOT" (system:cwd)))
           ($core (nt:required-env "NATIVE_TEST_CORE"))
           ($artifacts (nt:required-env "NATIVE_TEST_ARTIFACTS")) ($fixture (nt:required-env "NATIVE_TEST_HTTP_FIXTURE"))
-          ($world (nq:world $root $core $core $artifacts $fixture $mode))
+          ($world (nq:world $root $core $core $artifacts $fixture (core-boot:loop $mode)))
           ($directory (nq:path $world "")) ($shared (nq:path $world "modes")) ($runtime (path:join $shared $mode))
           ; As in the service: the agent's selections live under the root that
           ; run.sh passes as --repo, and no state path or state root is given.
           ($agent (nq:path $world "agent")) ($_ (fs:make-directories (path:join $agent "memory") 448))
           ($mode-path (path:join $agent "memory/loop_mode.json"))
-          ($_ (fs:write $mode-path (json:stringify-python (JsonObject ((JsonPair "mode" $mode))))))
+          ($_ (fs:write $mode-path (json:stringify-python (JsonObject ((JsonPair "mode" (core-boot:loop $mode)))))))
           ($_ (fs:write (path:join $agent "memory/persistent.metta") "(active-model openai:fixture-selected-model)\n"))
           ($_ (fs:write (path:join $agent "memory/soul.md") "Boot-test agent identity\n"))
           ; A turn the framework loop recorded before the switch.
@@ -431,7 +437,7 @@
           ($first-size (str:byte-length (fs:read-text $agent-history)))
           ; Omega starts beside another mode's torn append whose record cannot be
           ; read for now: it is held before it reads, asks or runs anything.
-          ($_ (if (== $mode "omega") (core-boot:held-record $shared $agent-history) True))
+          ($_ (if (!= $mode "iter") (core-boot:held-record $shared $agent-history) True))
           ; Iter's first run cannot write the agent history: its turn stays owed.
           ($_ (if (== $mode "iter") (core-boot:chmod $agent-history "0444") True))
           ($cwp-root (nq:path $world "cwp")) ($_ (fs:make-directories $cwp-root 448))
@@ -451,13 +457,14 @@
           ($call (core-boot:call "t1" "shell" $arguments))
           ; Omega's file tools share names with the framework's; each call must run once.
           ($counter (nq:path $world "append-counter"))
+          ($_ (if (core-boot:upstream? $mode) (fs:write $counter "") True))
           ($append-arguments (json:stringify-python (JsonObject ((JsonPair "filename" $counter) (JsonPair "content" "x")))))
           ; Iter's step: an effect, a tool that fails, one whose worker dies, an
           ; ordinary value, and an effect after them all.
           ($after-path (nq:path $world "after-effect"))
           ($after (json:stringify-python (JsonObject ((JsonPair "cmd" (str:concat "printf B >> " (cio:shell-quote $after-path)))))))
           ($_ (if (== $mode "iter") (core-boot:test-tools $runtime) True))
-          ($calls (if (== $mode "omega")
+          ($calls (if (!= $mode "iter")
                     ($call (core-boot:call "t2" "append-file" $append-arguments) (core-boot:call "t3" "append-file" $append-arguments))
                     ($call (core-boot:call "t4" "fail_returned" "{}") (core-boot:call "t5" "crash_tool" "{}")
                            (core-boot:call "t6" "query" "{\"content\": \"unit\"}") (core-boot:call "t7" "shell" $after))))
@@ -466,16 +473,17 @@
              (nq:guest-env $world "fixture-model"
                (("METTACLAW_RUNTIME_ROOT" $root)
                 ("METTACLAW_TELEGRAM_SERVICE_SOCKET" $cwp-socket)
-                ("METTACLAW_NATIVE_LEDGER" "1")))
+                ("METTACLAW_NATIVE_LEDGER" "1")
+                ("OMEGA_CORE" (if (core-boot:upstream? $mode) "upstream" "native"))))
              ("METTACLAW_LOOP_MODE_PATH" "METTACLAW_MODEL_STATE_PATH" "METTACLAW_ANTHROPIC_USAGE_PATH"
               "METTACLAW_MODE_STATE_ROOT" "METTACLAW_MODE_CETTA_BIN" "METTACLAW_AGENT_ROOT")))
           ; The arguments run.sh passes for a selected mode.
           ($command ("bash" (path:join $root "modes/launch_native.sh")
-                       "--repo" $agent "--mode" $mode "--engine" "cetta" "--profile" "supervised"))
+                       "--repo" $agent "--mode" (core-boot:loop $mode) "--engine" "cetta" "--profile" "supervised"))
           ; The provider's first answer is a failure; the mode must stay up.
           ($_ (core-boot:set (nq:path $world "status") "503"))
           ($owner (proc:spawn $command ((cwd $root) (env $environment) (max-bytes 1048576))))
-          ($_ (if (== $mode "omega") (core-boot:omega-held $world $owner $shared $agent-history $first-size) True))
+          ($_ (if (!= $mode "iter") (core-boot:omega-held $world $owner $shared $agent-history $first-size) True))
           ($_ (core-boot:wait-posts $world $owner 1 1500))
           ($_ (core-boot:set (nq:path $world "status") "200"))
           ($checkpoint (path:join $runtime "native-checkpoint-v1.json"))
@@ -494,8 +502,9 @@
                          ($_ (nt:require dead-worker-is-uncertain (nt:contains $saved "Tool outcome uncertain: ")))
                          ($_ (nt:require ordinary-value-is-output (nt:contains $saved "(MemoryUnavailable"))))
                     (nt:require ordinary-value-is-no-failure (not (nt:contains $saved "failed: (MemoryUnavailable"))))) True))
-          ($_ (if (== $mode "omega")
-                (nt:require omega-file-call-effect-once (== (fs:read-text $counter) "xx")) True))
+          ($_ (if (!= $mode "iter")
+                (nt:require omega-file-call-effect-once
+                  (== (fs:read-text $counter) (if (core-boot:upstream? $mode) "x\nx\n" "xx"))) True))
           ($_ (nt:require no-adapter-shaped-tool-name (not (nt:contains (sf:get $before "payload" "") "Unknown tool"))))
           ($_ (nt:require real-mode-provider-submitted (> (nq:posts $world) 0)))
           ($_ (nt:require mode-uses-agent-model-selection
@@ -520,7 +529,8 @@
                              (nt:contains (fs:read-text $agent-history) "boot-test operator message")))
                        ($_ (nt:require older-append-completed-before-omega-record
                              (core-boot:older-in-order $agent-history $first-size))))
-                  (core-boot:omega-results $agent-history (sf:get $before "payload" "")))))
+                  (core-boot:omega-results $agent-history (sf:get $before "payload" "")
+                    (if (core-boot:upstream? $mode) ("bytes=2 " "bytes=4 ") (": 1 bytes" ": 2 bytes"))))))
           ($_ (if (== $mode "iter")
                 (nt:require iter-has-shared-memory-tools
                   (nt:contains (fs:read-text (nq:path $world "request-1.body")) "\"remember\"")) True))
@@ -585,5 +595,5 @@
        (if (== $done ((ModeBootDoneV1 (car-atom $modes)))) (core-boot:run-modes (cdr-atom $modes))
          (let $_ (println! (NATIVE_MODE_BOOT_INCOMPLETE (car-atom $modes) $done)) (system:exit 1))))))
 !(let $selected (system:getenv-or-default "NATIVE_MODE_TEST" "all")
-   (let $_ (core-boot:run-modes (if (== $selected "all") ("iter" "omega") ($selected)))
+   (let $_ (core-boot:run-modes (if (== $selected "all") ("iter" "omega" "omega-upstream") ($selected)))
      (println! NATIVE_MODE_BOOTS_OK)))

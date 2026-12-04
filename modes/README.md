@@ -43,6 +43,20 @@ and the upstream NAL and PLN libraries. Its shell and MeTTa tools execute with
 the launcher's account permissions. Use a trusted endpoint, prompt and working
 directory. Upstream Chroma and plugin startup are outside this profile.
 
+`OMEGA_CORE=upstream` runs upstream Omega's own core instead, with its own data beside
+the other's:
+
+```sh
+OMEGA_CORE=upstream ./run.sh --mode omega
+```
+
+It is upstream's MeTTa as authored, at `88c84bee21`. `omega/port/src/` has its Python
+functions in MeTTa, each tested against what upstream's answered, and
+`omega/port/stage.metta` makes `omega/staged/`, the copy that runs. It reads Omega's own
+settings, each as `OMEGA_<setting>`, with upstream's providers `OpenAIAPI`, `ASICloud`,
+`Anthropic`, `OpenAI`, `OpenRouter` and `ASIOne`. As an agent's mode it uses the agent's
+channel, model route and history (`omega/port/src/godelclaw.metta`).
+
 State is outside the checkout and survives restart. Use `--state-dir PATH`
 for a separate instance, and `--prompt FILE` to append your own instructions
 when seeding new state. Existing prompts, tools, channels and memory files

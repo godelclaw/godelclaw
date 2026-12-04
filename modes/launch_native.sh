@@ -58,6 +58,17 @@ if [ -z "$state" ]; then
 fi
 state="$(realpath -m -- "$state")"
 mkdir -p -- "$state"
+# OMEGA_CORE=upstream runs upstream Omega's own core, with its own data, in place of
+# the one in modes/omega/native.
+program="$mode/native_main.metta"
+runtime="$state/$mode"
+if [ "$mode" = omega ]; then
+    case "${OMEGA_CORE:-native}" in
+        native) ;;
+        upstream) program=omega/upstream_main.metta; runtime="$state/omega-upstream" ;;
+        *) echo 'OMEGA_CORE is native or upstream' >&2; exit 2 ;;
+    esac
+fi
 # Runtime ownership: one live cognitive process for this mode state.
 exec 9>>"$state/cognition.lock"
 flock -n 9 || { echo 'this mode state already has a live cognitive owner' >&2; exit 2; }
@@ -70,7 +81,7 @@ if [ "$profile" = standalone ]; then
         export SYNTHETIC_MODEL="openai:${LLM_MODEL:-mlx-community/gemma-4-26b-a4b-it-4bit}"
         export OPENAI_BASE_URL="${BASE_URL:-http://192.168.64.1:2277/v1}"
         export OPENAI_API_KEY="${AI_API_KEY:-dummy}"
-    else
+    elif [ "$program" = omega/native_main.metta ]; then
         case "${OMEGA_provider:-Anthropic}" in
             OpenAIAPI)
                 export SYNTHETIC_MODEL="${OMEGA_model:-${OMEGA_openaiapi_model:-qwen3.5:9b}}"
@@ -91,10 +102,15 @@ if [ "$profile" = standalone ]; then
     fi
 fi
 export METTACLAW_MODE_STATE_ROOT="$state"
-export METTACLAW_MODE_RUNTIME="$state/$mode"
+export METTACLAW_MODE_RUNTIME="$runtime"
 export METTACLAW_RUNTIME_ROOT="$runtime_root"
 export METTACLAW_AGENT_ROOT="$repo"
 export METTACLAW_ACTIVE_LOOP_MODE="$mode"
+if [ "$program" = omega/upstream_main.metta ]; then
+    # Its data, and as an agent the model route the agent selected.
+    export OMEGA_DIR="$runtime/repos/Omega"
+    if [ "$profile" = supervised ]; then export OMEGA_provider=godelclaw; fi
+fi
 export METTACLAW_MODE_PROFILE="$profile"
 export METTACLAW_MODE_PROMPT_ADDITION="$prompt"
 export METTACLAW_ENGINE=cetta METTACLAW_ACTIVE_ENGINE=cetta
@@ -157,4 +173,4 @@ unset PYTHONHOME PYTHONPATH PYTHONNOUSERSITE
 printf 'Starting %s (%s); state: %s\n' "$mode" "$profile" "$METTACLAW_MODE_RUNTIME"
 cd -- "$METTACLAW_MODE_RUNTIME"
 exec "$engine" --value-bytes 268435456 --no-results --lang petta --profile extended --import-mode ancestor-walk \
-    "$runtime_root/modes/$mode/native_main.metta"
+    "$runtime_root/modes/$program"

@@ -71,6 +71,19 @@
           ($_ (fs:make-directories $memory 504))
           ($prompt (mode-prepare:prompt (path:join $source "prompt.txt") (path:join $memory "prompt.txt"))))
      (if (== $prompt True) (mode-prepare:tree $source $memory) $prompt)))
+; Upstream Omega's data: its prompts and history once, its configuration from each release.
+(= (mode-prepare:upstream-omega)
+   (let* (($omega (path:join (mode-tool:app-root) "modes/omega"))
+          ($source (path:join $omega "port/upstream/memory"))
+          ($settings (path:join $omega "staged/config"))
+          ($data (path:join (mode-host:root) "repos/Omega"))
+          ($memory (path:join $data "memory")) ($config (path:join $data "config"))
+          ($_ (fs:make-directories $memory 504)) ($_ (fs:make-directories $config 504))
+          ($prompt (mode-prepare:prompt (path:join $source "prompt.txt") (path:join $memory "prompt.txt")))
+          ($copied (map-atom (fs:entries $settings) $name (mode-prepare:copy (path:join $settings $name) (path:join $config $name)))))
+     (if (!= $prompt True) $prompt
+       (if (== (filter-atom $copied $result (!= $result True)) ()) (mode-prepare:tree $source $memory)
+         (Error mode-prepare (Incomplete omega-configuration-not-durable))))))
 (= (mode-prepare:run)
    (let* (($runtime (mode-host:root))
           ($ledger-path (path:join $runtime "adapter-ledger.json"))
@@ -78,7 +91,9 @@
           ($expected (system:getenv-or-default "METTACLAW_MODE_PROFILE" "supervised"))
           ($profile (sf:get $previous "profile" $expected)))
      (if (!= $profile $expected) (Error mode-prepare (Forbidden state-belongs-to-another-profile))
-       (let $result (if (== (mode-host:name) "iter") (mode-prepare:iter) (mode-prepare:omega))
+       (let $result (if (== (mode-host:name) "iter") (mode-prepare:iter)
+                      (if (== (system:getenv-or-default "OMEGA_CORE" "native") "upstream") (mode-prepare:upstream-omega)
+                        (mode-prepare:omega)))
          (if (!= $result True) $result
            (sf:replace $ledger-path
              (turn:json (sf:put-all $previous

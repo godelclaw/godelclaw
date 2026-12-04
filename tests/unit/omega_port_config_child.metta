@@ -18,7 +18,8 @@
    (let* (($root (omega.root))
           ($_ (ops:start-capture))
           ($_ (config.init_config (ops:texts $words $root)))
-          ($seen (ops:lines)))
+          ; a YAML problem in the words of libyaml, PyYAML's place after it
+          ($seen (map-atom (ops:lines) $line (if (str:starts-with $line "yaml.error.YAMLError: ") "yaml" $line))))
      (if (== $seen (ops:texts $init-logs $root))
          (ops:verdict (collapse (let $l (superpose $lookups) (opc:lookup-ok $root $l))) (size-atom $lookups))
          (init $seen))))

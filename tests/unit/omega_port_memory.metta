@@ -9,6 +9,8 @@
 !(import! &self ../../modes/omega/port/src/config.metta)
 !(import! &self ../../modes/omega/port/src/rag.metta)
 !(import! &self ../../modes/omega/port/src/lib_chromadb.metta)
+!(import! &self ../../modes/omega/port/src/memory_export.metta)
+!(import! &self (library tar))
 !(import! &self omega_port_rag_oracle.metta)
 
 ; ---------------------------------------------------------------- the embedder
@@ -68,6 +70,29 @@
           ((($time $text)) (lib_chromadb.query (Embedding "a memory of its own") 1)))
      (if (and (== $text "a memory of its own") (== (str:char-length $time) 19)) ok (remembered $time $text))))
 
+; An export holds the history and the one memory, not the indexed knowledge, and leaves
+; nothing else behind.  Each file in it is (name text).
+(= (opm:exported)
+   (let* (($transfer (path:join (nt:required-env "HOME") "transfer")) ($_ (py.global! "memory_export" _TRANSFER_DIR $transfer))
+          ($memory (path:join (omega.root) "memory")) ($_ (fs:make-directories $memory 493)) ($_ (fs:write (path:join $memory "history.metta") "(\"a line\")\n"))
+          ($_ (config.init_config ("memoryExportEnabled=true" (str:concat "memoryDirectory=" $memory) "logConfigPath=")))
+          ($said (str:split "\n" (memory_export.handle_export_command "/memory-export both" "101")))
+          ((proc:exited 0 $listed $err) (proc:run ("ls" "-A" $transfer) "." inherit 10000 0)) ($names (str:split "\n" (str:trim $listed)))
+          ((tar:reader $reader) (tar:open-read (path:join $transfer (car-atom $names)) gz)) ((tar:member-list $members) (tar:members $reader))
+          ($files (map-atom $members $member (opm:file $reader $member))) ($_ (tar:close $reader))
+          (($history $manifest $collections $records) $files) (($name $line) $records) ($record (py.json-loads $line))
+          ($stated (py.json-loads (car-atom (cdr-atom $manifest)))))
+     (($said $names)
+      ($history (map-atom $files $file (car-atom $file))
+       (py.item $record "document") (py.item $record "embedding") (py.item $stated "record_count") (py.item $stated "components")))))
+(= (opm:file $reader (tar:member $index $name $type $size $mode $mtime $link))
+   (let* (((tar:stream $stream) (tar:extract-open $reader $index)) ((tar:chunk $bytes) (tar:extract-read $stream -1))) ($name $bytes)))
+(= (opm:export-verdict ((($done $file $size $sha $count) ($archive)) $content))
+   (if (and (== ($done $file $count) ("Memory export complete" (str:concat "File:     " $archive) "Records:  1"))
+            (== $content (("history/history.metta" "(\"a line\")\n") ("history/history.metta" "manifest.json" "vector/collections.json" "vector/records.jsonl")
+                          "a memory of its own" (opm:numbers "a memory of its own" 4) 1 ("history" "ltm")))) ok
+       (export $done $file $size $sha $count $archive $content)))
+
 ; The program that indexes in a process of its own, staged beside the knowledge:
 ; it says why it cannot embed, where no embedder is configured.
 (= (opm:stage)
@@ -102,6 +127,8 @@
         ($_ (nt:require a-failed-embedding-keeps-the-old-chunks (ops:all-ok ($failed) 1)))
         ($remembered (opm:remembered))
         ($_ (nt:require memories-are-recalled (ops:all-ok ($remembered) 1)))
+        ($exported (opm:exported))
+        ($_ (nt:require the-export-is-whole (ops:all-ok ((opm:export-verdict $exported)) 1)))
         ($background (opm:background))
         ($_ (nt:require background-indexing (ops:all-ok ($background) 1)))
         ($_ (fs:remove $socket)))

@@ -1,0 +1,53 @@
+; A websocket connection as Python's clients use one: a closed connection raises.
+!(import! &self (library str))
+!(import! &self (library io))
+!(import! &self py.metta)
+!(import! &self background.metta)
+
+; The connection, or what connecting raised.  OPTIONS are ws:connect's, as (headers (...)).
+(= (websocket.connect $url $ms $max-bytes $options)
+   (case (websocket.done (ws:connect $url $ms $max-bytes $options) (+ $ms 5000))
+     (((ws:connected $connection) $connection)
+      ((ws:failed $c $code $text) (py.raise "ConnectionError" $text))
+      ((ws:closed $c2 $code2 $reason) (py.raise "ConnectionError" (websocket.close-text $code2 $reason)))
+      ($other (py.raise "TimeoutError" "timed out during opening handshake")))))
+(= (websocket.send $connection $text)
+   (case (websocket.done (ws:send $connection $text) 60000)
+     (((ws:sent $c) None) ($closed (websocket.closed $closed)))))
+(= (websocket.ping $connection)
+   (case (websocket.done (ws:ping $connection) 60000)
+     (((ws:ping-sent $c) None) ($closed (websocket.closed $closed)))))
+(= (websocket.close $connection) (let $_ (websocket.done (ws:close $connection 1000 "") 6000) None))
+; The next message, or Waiting after MS milliseconds; the request for it stays for the next call.
+!(py.global! "websocket" "waiting" ())
+(= (websocket.recv $connection $ms)
+   (let* (($waiting (filter-atom (py.global "websocket" "waiting") $entry (== (car-atom $entry) $connection)))
+          ($id (if (== $waiting ()) (let (io:pending $new) (io:submit (ws:receive $connection)) $new) (car-atom (cdr-atom (car-atom $waiting)))))
+          ($others (filter-atom (py.global "websocket" "waiting") $entry2 (!= (car-atom $entry2) $connection))))
+     (case (background.until $id $ms)
+       (((io:idle) (let $_ (py.global! "websocket" "waiting" (cons-atom ($connection $id) $others)) Waiting))
+        ($ready
+          (let* (($_ (py.global! "websocket" "waiting" $others)) ((io:event $i $event) (io:poll $id)))
+            (case $event (((ws:message $c $text) (Message $text)) ($closed (websocket.closed $closed))))))))))
+(= (websocket.done $request $ms)
+   (let (io:pending $id) (io:submit $request)
+     (let $_ (background.until $id $ms)
+       (case (io:poll $id) (((io:event $i $event) $event) ($none (let $_ (io:cancel $id) $none)))))))
+
+; What a closed connection raises, in the words of Python's websockets.
+(= (websocket.closed $event)
+   (case $event
+     (((ws:closed $c 1006 $reason) (py.raise "ConnectionClosedError" "no close frame received or sent"))
+      ((ws:closed $c2 $code $reason2)
+        (py.raise (if (or (== $code 1000) (== $code 1001)) "ConnectionClosedOK" "ConnectionClosedError") (websocket.close-text $code $reason2)))
+      ((ws:failed $c3 $code3 $text) (py.raise "ConnectionClosedError" "no close frame received or sent"))
+      ($other (py.raise "ConnectionClosedError" (repr $other))))))
+(= (websocket.close-text $code $reason)
+   (let $close (str:join "" ((py.str $code) " (" (websocket.code-name $code) ")" (if (== $reason "") "" (str:concat " " $reason))))
+     (str:join "" ("received " $close "; then sent " $close))))
+(= (websocket.code-name $code)
+   (case $code
+     ((1000 "OK") (1001 "going away") (1002 "protocol error") (1003 "unsupported data") (1005 "no status received [internal]")
+      (1007 "invalid frame payload data") (1008 "policy violation") (1009 "message too big") (1010 "mandatory extension") (1011 "internal error")
+      (1012 "service restart") (1013 "try again later") (1014 "bad gateway")
+      ($other (if (and (>= $code 3000) (< $code 4000)) "registered" (if (and (>= $code 4000) (< $code 5000)) "private use" "unknown"))))))

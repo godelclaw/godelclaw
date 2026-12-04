@@ -16,8 +16,7 @@
 (= (lib_chromadb.settle $operation $left)
    (let $_ (semantic:maintain)
      (if (if (sm:live? $operation) (> $left 0) False)
-         (let* (((io:pending $timer) (io:submit (timer:after 10))) ($_ (io:wait $timer 1000)))
-           (lib_chromadb.settle $operation (- $left 1)))
+         (let $_ (io:sleep 10) (lib_chromadb.settle $operation (- $left 1)))
          ok)))
 ; The K memories nearest to the text, nearest first, each as its time and text.
 (= (lib_chromadb.query (Embedding $text) $k)

@@ -2,7 +2,8 @@
 ; functions, the ones it calls through translatePredicate, and src/skills.pl.
 ; PeTTa turns an imported predicate into a function of its last argument; a
 ; predicate called through translatePredicate, (prolog.goal ...) once staged,
-; answers True, or nothing when it fails, and binds its caller's variables.
+; answers True, or nothing when it fails, and binds its caller's variables.  A name
+; that godelclaw's own code defines too is omega.NAME here and in the staged core.
 !(import! &self (library str))
 !(import! &self (library list))
 !(import! &self (library fs))
@@ -33,16 +34,16 @@
 ; ---------------------------------------------------------------- text
 ; PeTTa 1.0.4's swrite, which its repr is too: atoms and numbers as they are, a
 ; string in quotes with its quotes escaped and nothing else.  sread is CeTTa's own.
-(= (swrite $x)
+(= (omega.swrite $x)
    (if (prolog.unbound? $x) (repr $x)
      (if (== (get-metatype $x) Expression)
-         (str:join "" ("(" (str:join " " (map-atom $x $item (swrite $item))) ")"))
+         (str:join "" ("(" (str:join " " (map-atom $x $item (omega.swrite $item))) ")"))
          (if (== (get-type $x) String) (str:join "" ("\"" (str:join "\\\"" (str:split "\"" $x)) "\""))
            (prolog.text $x)))))
-(= (string_length $x) (str:char-length (prolog.text $x)))
-(= (string_concat $a $b) (str:concat (prolog.text $a) (prolog.text $b)))
-(= (atomic_list_concat $parts) (atomic_list_concat $parts ""))
-(= (atomic_list_concat $parts $separator)
+(= (omega.string_length $x) (str:char-length (prolog.text $x)))
+(= (omega.string_concat $a $b) (str:concat (prolog.text $a) (prolog.text $b)))
+(= (omega.atomic_list_concat $parts) (omega.atomic_list_concat $parts ""))
+(= (omega.atomic_list_concat $parts $separator)
    (prolog.atom (str:join (prolog.text $separator) (map-atom $parts $part (prolog.text $part)))))
 (= (prolog.atom $text) (if (== $text "") (py.empty-symbol) (str:string->symbol $text)))
 ; split_string(text, separators, pad): every separator character splits; pad
@@ -103,8 +104,9 @@
      (if (if (>= (car-atom $cps) 48) (<= (car-atom $cps) 57) False) (prolog.skip-digits (cdr-atom $cps)) $cps)))
 
 ; ---------------------------------------------------------------- time and the system
-(= (get_time) (system:wall-time))
-(= (sleep $seconds) (let (proc:exited $code $out $err) (proc:run ("sleep" (prolog.text $seconds)) "." inherit 86400000 0) True))
+(= (omega.get_time) (system:wall-time))
+; Omega's own function sleep calls this one.
+(= (prolog.sleep $seconds) (let (proc:exited $code $out $err) (proc:run ("sleep" (prolog.text $seconds)) "." inherit 86400000 0) True))
 (= (format_time (string $text) $format $time) (let $text (system:format-time $format $time local) True))
 (= (gc) True)
 ; argv(index, argument): the program's file, then its arguments; numbers as such.
@@ -115,7 +117,7 @@
    (if (== $items ()) (empty)
      (superpose ((let $index $n (car-atom $items)) (prolog.nth0 (cdr-atom $items) (+ $n 1) $index)))))
 ; shell(command): its output and errors together, or timeout_error after 5 s.
-(= (shell $command)
+(= (prolog.shell $command)
    (let (proc:exited $code $out $err)
         (proc:run ("timeout" "-k" "1s" "5s" "sh" "-c" (str:concat "exec 2>&1; " (prolog.text $command))) "." inherit 10000 0)
      (if (or (== $code 124) (== $code 137)) timeout_error $out)))
@@ -137,6 +139,6 @@
 (= (read_file_tail $path $count)
    (let (fs:tail $total $truncated $text) (fs:tail-text (prolog.text $path) $count) $text))
 (= (open $path append $stream) (let $stream (fs:open-write (prolog.text $path) ("append" "create") 438) True))
-(= (write $stream $x) (let $_ (fs:write-all $stream (if (== (get-type $x) String) $x (swrite $x))) True))
+(= (write $stream $x) (let $_ (fs:write-all $stream (if (== (get-type $x) String) $x (omega.swrite $x))) True))
 (= (nl $stream) (let $_ (fs:write-all $stream "\n") True))
 (= (close $stream) (let $_ (fs:close $stream) True))

@@ -1,0 +1,16 @@
+; A channel's module in a process of its own (background.metta).  Its arguments: the
+; channel's class, the main program's socket, then Omega's command line.
+!(import! &self (library system))
+!(import! &self config.metta)
+!(import! &self logger.metta)
+!(import! &self irc.metta)
+!(import! &self mattermost.metta)
+!(import! &self mockchannel.metta)
+!(import! &self mockprovider.metta)
+!(import! &self slack.metta)
+!(import! &self telegram.metta)
+!(import! &self wschat.metta)
+!(let* (((cons $class (cons $path $line)) (system:args))
+        ($_ (config.init_config $line))
+        ($_ (logger.setup_logging (config.config_get_by_key "logConfigPath" ""))))
+   (background.main $class $path))

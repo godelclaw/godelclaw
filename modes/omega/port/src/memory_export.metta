@@ -1,10 +1,15 @@
-; Port of upstream Omega's src/memory_export.py (88c84bee21): the
-; /memory-export command a channel message may carry.  The export itself is the
-; memory_portability package's; memory_export._export waits for it.
+; Port of upstream Omega's src/memory_export.py (88c84bee21): the /memory-export command a
+; channel message may carry.
 !(import! &self (library str))
+!(import! &self (library path))
+!(import! &self (library system))
 !(import! &self py.metta)
+!(import! &self pyclass.metta)
 !(import! &self config.metta)
 !(import! &self logging.metta)
+!(import! &self helper.metta)
+!(import! &self embedding_models.metta)
+!(import! &self memory_portability.metta)
 
 (= (memory_export._VALID_COMPONENTS) ("history" "ltm" "both"))
 (= (memory_export.is_export_enabled)
@@ -34,10 +39,28 @@
                "Memory export denied: an authenticated user is required.")
            None)
        None))
+; What is exported: the history in Omega's memory directory and the host's durable memory,
+; which embeds by itself, so all that the settings choose is whether a provider is known.
+(= (memory_export._resolve_memory_dir)
+   (let $default (system:getenv-or-default "MEMORY_DIR" (py.pathlib-join (py.pathlib-str (helper.projectRootDirectory)) "memory"))
+     (py.pathlib-resolve (memory_export.expanduser (py.str (config.config_get_by_key "memoryDirectory" $default))))))
+(= (memory_export.expanduser $path)
+   (if (if (== $path "~") True (str:starts-with $path "~/")) (str:concat (system:getenv-or-default "HOME" "") (str:char-slice $path 1 (str:char-length $path))) $path))
+(= (memory_export.create_memory_store)
+   (let $folder (memory_export._resolve_memory_dir) (if (py.raised? $folder) $folder (Store (path:join $folder "history.metta") (helper.omega_version)))))
+(= (memory_export._get_transfer)
+   (let* (($provider (py.strip (py.str (config.config_get_by_key "embeddingprovider" "Local")))) ((Dict $models) (embedding_models.DEFAULT_MODELS))
+          ($known (cons-atom "local" (map-atom $models $pair (car-atom $pair)))))
+     (if (py.in (str:python-casefold $provider) $known) (memory_export.create_memory_store)
+       (py.raise "ValueError" (str:concat "Unsupported embedding provider: " (py.repr $provider))))))
+!(py.global! "memory_export" _TRANSFER_DIR "/memory-transfer")
 (= (memory_export._export $component)
-   (let* (($error (py.raise "ModuleNotFoundError" "No module named 'memory_portability'"))
-          ($_ (logging.emit "src.memory_export" 40 (str:concat "memory_export: export failed: " (py.exc-text $error)))))
-     (str:concat "Memory export failed: " (py.exc-text $error))))
+   (let* (($store (memory_export._get_transfer))
+          ($result (if (py.raised? $store) $store (memory_portability.export (py.global "memory_export" _TRANSFER_DIR) $component $store))))
+     (if (py.raised? $result)
+         (let $_ (logging.exception "src.memory_export" (str:concat "memory_export: export failed: " (py.exc-text $result)) $result)
+           (str:concat "Memory export failed: " (py.exc-text $result)))
+         (memory_export._format_export $result))))
 (= (memory_export._format_export $result)
    (str:join "" ("Memory export complete\nFile:     " (py.str (py.dict-get $result "filename" None))
                  "\nSize:     " (py.str (py.dict-get $result "size" None))

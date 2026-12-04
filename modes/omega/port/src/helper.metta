@@ -168,10 +168,8 @@
 (= (helper._version_file $root)
    (let $read (fs:read-text-result (py.pathlib-join $root "version") 0 "raw")
      (if (!= (car-atom $read) "ok") "unknown"
-       (let* (($raw (car-atom (cdr-atom $read)))
-              ($decoder (str:utf8-new strict))
-              ($decoded (str:utf8-feed $decoder $raw True)))
-         (if (== (car-atom $decoded) Utf8DecodedV1)
+       (let* (($raw (car-atom (cdr-atom $read))) ($malformed (str:utf8-error $raw)))
+         (if (== $malformed StrUtf8WellFormedV1)
              (let $version (str:strip-python (py.universal-newlines $raw))
                (if (== $version "") "unknown" $version))
-             (py.raise "UnicodeDecodeError" "'utf-8' codec can't decode the version file"))))))
+             (py.decode-error $malformed))))))

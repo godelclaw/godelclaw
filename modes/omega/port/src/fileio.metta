@@ -534,7 +534,6 @@
          (if (py.fs-failed? $synced) (py.oserror-unnamed $synced)
            (let $sought (fs:seek $existing 0 set)
              (if (py.fs-failed? $sought) (py.oserror-unnamed $sought) (fileio._readback $existing))))))))
-; logger.exception also logs the traceback, which has no counterpart here.
 (= (fileio.restore-from $existing $backup $name)
    (let $sought (fs:seek $backup 0 set)
      (let $restored (if (py.fs-failed? $sought) (py.oserror-unnamed $sought)
@@ -542,7 +541,7 @@
                         (if (py.raised? $overwritten) $overwritten
                           (let $synced (fs:sync $existing) (if (py.fs-failed? $synced) (py.oserror-unnamed $synced) ())))))
        (if (py.raised? $restored)
-           (fileio.error (fileio.cat ("[FILE_IO] failed to restore research file " (py.str $name))))
+           (logging.exception (fileio.logger-name) (str:concat "[FILE_IO] failed to restore research file " (py.str $name)) $restored)
            ()))))
 
 ; _write_research_file: (Ok verified-result owners) or (Failed error owners).
@@ -667,10 +666,8 @@
 (= (fileio.read-utf8 $stream)
    (let $raw (fileio.read-all $stream ())
      (if (py.raised? $raw) $raw
-       (let* (($decoder (str:utf8-new strict)) ($decoded (str:utf8-feed $decoder $raw True)))
-         (if (== (car-atom $decoded) Utf8DecodedV1)
-             (let (Utf8DecodedV1 $text $state) $decoded $text)
-             (py.raise "UnicodeDecodeError" "invalid UTF-8"))))))
+       (let $malformed (str:utf8-error $raw)
+         (if (== $malformed StrUtf8WellFormedV1) $raw (py.decode-error $malformed))))))
 (= (fileio.read-all $stream $chunks)
    (let $chunk (fs:read-chunk $stream 65536)
      (if (py.fs-failed? $chunk) (py.oserror-unnamed $chunk)

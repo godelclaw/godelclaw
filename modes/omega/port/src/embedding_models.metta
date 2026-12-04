@@ -13,7 +13,7 @@
 
 ; An embedding, as embed answers it: the text it stands for.  The host's memory
 ; embeds the texts itself, with its own model, and as they are: embed is given the
-; text escaped (string-safe), so the escaping is undone here.
+; text escaped (omega.string-safe), so the escaping is undone here.
 (= (embedding_models.embed $text) (Embedding (embedding_models._decode_metta (py.str $text))))
 (= (embedding_models._decode_metta $text)
    (str:join "'" (str:split "_apostrophe_" (str:join "\n" (str:split "_newline_" (str:join "\"" (str:split "_quote_" $text)))))))

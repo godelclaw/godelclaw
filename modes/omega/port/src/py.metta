@@ -6,6 +6,7 @@
 !(import! &self (library system))
 !(import! &self (library fs))
 !(import! &self (library crypto))
+!(import! &self (library float))
 
 ; Python's truthiness: None, False, zero, the empty string, list and dict
 ; are false; everything else is true.
@@ -44,8 +45,38 @@
 ; as Python's raise does and every call site keeps this form.
 (= (py.raise $class $message) (Error (PyExc $class $message) raise))
 
+; function(*arguments), the function a name.
+(= (py.call $function $arguments) (let $call (cons-atom $function $arguments) (reduce $call)))
+
+; float(text): a number's text, spaces around it and single underscores between digits.
+(= (py.float $text)
+   (let* (($parts (str:split "_" (py.strip $text)))
+          ($value (if (py.digits-meet $parts) (catch (float:parse (str:join "" $parts))) None)))
+     (if (== (get-metatype $value) Grounded) $value
+         (py.raise "ValueError" (str:concat "could not convert string to float: " (py.repr-text $text))))))
+(= (py.digits-meet $parts)
+   (if (== (cdr-atom $parts) ()) True
+     (let* (($left (car-atom $parts)) ($rest (cdr-atom $parts)) ($n (str:char-length $left)))
+       (if (if (== $n 0) False (py.digit? (str:char-slice $left (- $n 1) $n)))
+           (if (== (car-atom $rest) "") False
+             (if (py.digit? (str:char-slice (car-atom $rest) 0 1)) (py.digits-meet $rest) False))
+           False))))
+(= (py.digit? $character) (py.contains "0123456789" $character))
+
 ; int() of a number: truncation toward zero.
 (= (py.int $x) (trunc-math $x))
+; int(x) of any value: a text is decimal digits, with a sign and single underscores.
+(= (py.int-of $x)
+   (case (py.type-name $x)
+     (("int" $x) ("float" (py.int $x)) ("bool" (if $x 1 0)) ("str" (py.int-text (py.str $x)))
+      ($other (py.raise "TypeError" (str:join "" ("int() argument must be a string, a bytes-like object or a real number, not '" $other "'")))))))
+(= (py.int-text $text)
+   (let* (($bare (py.strip $text)) ($sign (str:char-slice $bare 0 1))
+          ($parts (str:split "_" (if (py.in $sign ("+" "-")) (str:char-slice $bare 1 (str:char-length $bare)) $bare)))
+          ($digits (map-atom (str:python-codepoints (str:join "" $parts)) $c (py.nd-value $c))))
+     (if (if (== $digits ()) True (if (py.in -1 $digits) True (not (py.digits-meet $parts))))
+         (py.raise "ValueError" (str:concat "invalid literal for int() with base 10: " (py.repr-text $text)))
+         (let $size (foldl-atom $digits 0 $n $d (+ (* 10 $n) $d)) (if (== $sign "-") (- 0 $size) $size)))))
 
 ; Python's str() of a value as PeTTa's bridge hands it to Python: a string or
 ; a symbol is its text, None and the booleans their Python names, a number as
@@ -89,33 +120,8 @@
          (if (== $x None) "None" (py.repr-text (str:symbol->string $x)))
          (if (== (get-type $x) String) (py.repr-text $x)
            (if (== (get-type $x) Number) (str:number->string $x) "<object>"))))))
-; repr() of a str: single quotes unless the text holds a single quote and no
-; double quote; backslash and the chosen quote escaped; tab, newline and
-; carriage return as \t \n \r; every other character that str.isprintable()
-; refuses (Unicode 15.0, as Python 3.12) as \xhh, \uhhhh or \Uhhhhhhhh.
-(= (py.repr-text $s)
-   (let $double (and (py.contains $s "'") (not (py.contains $s "\"")))
-     (let $q (if $double "\"" "'")
-       (str:join "" ($q (py.escape $s (if $double 34 39)) $q)))))
-(= (py.escape $s $q)
-   (str:join "" (map-atom (str:python-codepoints $s) $c (py.escape-cp $c $q))))
-(= (py.escape-cp $c $q)
-   (if (== $c $q) (if (== $c 39) "\\'" "\\\"")
-     (if (== $c 92) "\\\\"
-       (if (== $c 9) "\\t"
-         (if (== $c 10) "\\n"
-           (if (== $c 13) "\\r"
-             (if (< $c 32) (str:concat "\\x" (py.hex $c 2))
-               (if (< $c 127) (str:from-codepoints ($c))
-                 (if (py.isprintable-cp $c) (str:from-codepoints ($c))
-                   (if (<= $c 255) (str:concat "\\x" (py.hex $c 2))
-                     (if (<= $c 65535) (str:concat "\\u" (py.hex $c 4))
-                       (str:concat "\\U" (py.hex $c 8)))))))))))))
-; str.isprintable() of a code point past ASCII: no category C* (Cc, Cf, Cs,
-; Co, Cn) and no separator Z* (Zs, Zl, Zp).
-(= (py.isprintable-cp $c)
-   (let $cat (str:unicode-category $c)
-     (not (or (str:starts-with $cat "C") (str:starts-with $cat "Z")))))
+; repr() of a str.
+(= (py.repr-text $s) (str:python-repr $s))
 ; n as width lowercase hexadecimal digits.
 (= (py.hex $n $width)
    (if (<= $width 0) ""
@@ -160,6 +166,21 @@
      (let ($k $v) (car-atom $pairs)
        (if (== $k $key) (cons-atom ($key $value) (cdr-atom $pairs))
          (cons-atom ($k $v) (py.pairs-put (cdr-atom $pairs) $key $value))))))
+
+; x[key], the key a text.
+(= (py.item $x $key)
+   (if (== (py.type-name $x) "dict")
+       (if (py.dict-has? $x $key) (py.dict-get $x $key None) (py.raise "KeyError" (py.repr $key)))
+       (py.raise "TypeError"
+         (case (py.type-name $x)
+           (("list" "list indices must be integers or slices, not str") ("str" "string indices must be integers, not 'str'")
+            ($type (str:join "" ("'" $type "' object is not subscriptable"))))))))
+; {**d, **other}.
+(= (py.dict-update (Dict $pairs) (Dict $others)) (Dict (py.pairs-update $pairs $others)))
+(= (py.pairs-update $pairs $others)
+   (if (== $others ()) $pairs
+     (let ($key $value) (car-atom $others) (py.pairs-update (py.pairs-put $pairs $key $value) (cdr-atom $others)))))
+(= (py.dict-without (Dict $pairs) $key) (Dict (filter-atom $pairs $pair (!= (car-atom $pair) $key))))
 
 ; Methods of a value that may be of another type, whose AttributeError Python
 ; raises: x.get(key, default), x.append(item) as the list it leaves, x.upper().
@@ -340,6 +361,28 @@
            (let $malformed (str:utf8-error $text)
              (if (== $malformed StrUtf8WellFormedV1) (py.universal-newlines $text) (py.decode-error $malformed))))
          (py.open-error $read $path))))
+; The same with errors="replace".
+(= (py.read-text-replacing $path)
+   (let $read (fs:read-text-result $path 0 "replace")
+     (if (== (car-atom $read) "ok") (py.universal-newlines (car-atom (cdr-atom $read))) (py.open-error $read $path))))
+; The lines that reading a file gives, each with its newline.
+(= (py.lines $text) (py.lines-of (str:split "\n" $text)))
+(= (py.lines-of $parts)
+   (if (== (cdr-atom $parts) ()) (if (== (car-atom $parts) "") () $parts)
+     (let $rest (py.lines-of (cdr-atom $parts)) (cons-atom (str:concat (car-atom $parts) "\n") $rest))))
+; with open(path, "a") as f: f.write(text) is () or the error it raised.
+(= (py.append-text $path $text)
+   (let $writer (fs:open-write $path ("create" "append") 438)
+     (if (py.fs-failed? $writer) (py.oserror $writer $path)
+       (let* (($written (fs:write-all $writer $text)) ($closed (fs:close $writer)))
+         (if (py.fs-failed? $written) (py.oserror-unnamed $written)
+           (if (py.fs-failed? $closed) (py.oserror-unnamed $closed) ()))))))
+; with open(path, "w") as f: f.write(text) is None or the error it raised.
+(= (py.write-file $path $text)
+   (let $writer (fs:open-write $path ("create" "truncate") 438)
+     (if (py.fs-failed? $writer) (py.oserror $writer $path)
+       (let* (($written (fs:write-all $writer $text)) ($closed (fs:close $writer)))
+         (if (py.fs-failed? $written) (py.oserror-unnamed $written) None)))))
 (= (py.decode-error (StrUtf8ErrorV1 $start $end $byte $reason))
    (py.raise "UnicodeDecodeError"
      (str:join "" ("'utf-8' codec can't decode byte"
@@ -364,6 +407,25 @@
 (= (py.exc-class (Error (PyExc $class $message) $raise)) $class)
 ; str() of the exception: its message.
 (= (py.exc-text (Error (PyExc $class $message) $raise)) $message)
+
+; The last line of the exception's traceback: its class, after its module unless it is a
+; built-in one, and its text.
+(= (py.exc-modules)
+   (("urllib.error" ("URLError" "HTTPError")) ("http.client" ("RemoteDisconnected")) ("json.decoder" ("JSONDecodeError")) ("yaml.error" ("YAMLError"))
+    ("websockets.exceptions" ("ConnectionClosedOK" "ConnectionClosedError"))
+    ("openai" ("APITimeoutError" "APIConnectionError" "APIStatusError" "BadRequestError" "AuthenticationError" "PermissionDeniedError"
+               "NotFoundError" "ConflictError" "UnprocessableEntityError" "RateLimitError" "InternalServerError"))))
+(= (py.exc-line $raised)
+   (let* (($class (py.exc-class $raised)) ($text (py.exc-text $raised))
+          ($modules (py.exc-modules))
+          ($module (collapse (let ($name $classes) (superpose $modules) (if (py.in $class $classes) $name (empty)))))
+          ($named (if (== $module ()) $class (str:join "." ((car-atom $module) $class)))))
+     (if (== $text "") $named (str:join ": " ($named $text)))))
+
+; getattr(exception, name, default): an exception with attributes is
+; (Error (PyExc class message) (PyAttributes (name value) ...)).
+(= (py.exc-attribute (Error $exception $attributes) $name $default)
+   (if (== (get-metatype $attributes) Expression) (py.pairs-get (cdr-atom $attributes) $name $default) $default))
 
 ; repr() of the exception: an OSError shows its errno and text, another its
 ; message.
@@ -556,39 +618,28 @@
        (if (py.fs-failed? $opened) (py.oserror $opened $name) $opened))))
 
 ; ---------------------------------------------------------------- json
-; json.dumps(value, ensure_ascii=False) with the default separators ", " and
-; ": ": a str with '"', '\' and control characters escaped (\uXXXX in
-; lowercase for those without a short form), True and False as true and
-; false, None as null, a list as an array and (Dict ((key value) ...)) as an
-; object whose keys are written as text.
-(= (py.json-dumps $x)
-   (if (== (get-type $x) Bool) (if $x "true" "false")
-     (if (== $x None) "null"
-       (if (== (get-type $x) Number) (str:number->string $x)
-         (if (== (get-metatype $x) Expression)
-             (if (== $x ()) "[]"
-               (if (== (car-atom $x) Dict) (py.json-object (car-atom (cdr-atom $x)))
-                 (str:join "" ("[" (str:join ", " (map-atom $x $element (py.json-dumps $element))) "]"))))
-             (py.json-string (py.str $x)))))))
-(= (py.json-object $pairs)
-   (str:join "" ("{" (str:join ", " (map-atom $pairs $pair
-                                      (let ($key $value) $pair
-                                        (str:join "" ((py.json-key $key) ": " (py.json-dumps $value))))))
-                 "}")))
+; json.dumps(value, ensure_ascii=False), and json.dumps(value) as it is by default.
+; A (Dict ((key value) ...)) is an object, a list an array and None null.
+(= (py.json-dumps $x) (py.json-written (json:stringify-python-with (py.json-data $x) ((ensure-ascii False)))))
+(= (py.json-dumps-ascii $x) (py.json-written (json:stringify-python (py.json-data $x))))
+(= (py.json-written $text)
+   (case $text
+     (((JsonPythonErrorV1 $class $message $prefix) (py.raise (py.str $class) $message))
+      ($written $written))))
+(= (py.json-data $x)
+   (if (== (get-metatype $x) Expression)
+       (if (== (py.type-name $x) "dict")
+           (let (Dict $pairs) $x
+             (JsonObject (map-atom $pairs $pair (let ($key $value) $pair (JsonPair (py.json-key $key) (py.json-data $value))))))
+           (JsonArray (map-atom $x $element (py.json-data $element))))
+       (if (== $x None) JsonNull (if (== (py.type-name $x) "str") (py.str $x) $x))))
 (= (py.json-key $key)
-   (if (== (get-type $key) Bool) (if $key "\"true\"" "\"false\"")
-     (if (== $key None) "\"null\"" (py.json-string (py.str $key)))))
-(= (py.json-string $s)
-   (str:join "" ("\"" (str:join "" (map-atom (str:python-codepoints $s) $c (py.json-escape-cp $c))) "\"")))
-(= (py.json-escape-cp $c)
-   (if (== $c 34) "\\\""
-     (if (== $c 92) "\\\\"
-       (if (== $c 10) "\\n"
-         (if (== $c 13) "\\r"
-           (if (== $c 9) "\\t"
-             (if (== $c 8) "\\b"
-               (if (== $c 12) "\\f"
-                 (if (< $c 32) (str:concat "\\u" (py.hex $c 4)) (str:from-codepoints ($c)))))))))))
+   (if (== (get-type $key) Bool) (if $key "true" "false") (if (== $key None) "null" (py.str $key))))
+
+; name in os.environ: no variable's value holds the character the default does.
+(= (py.in-environ $name)
+   (let $absent (str:from-codepoints (0)) (!= (system:getenv-or-default $name $absent) $absent)))
+
 ; http.client.responses.get(status, "").
 (= (py.http-reason $status)
    (let $known (filter-atom (py.http-reasons) $entry (== (car-atom $entry) $status))
@@ -610,7 +661,9 @@
     (504 "Gateway Timeout") (505 "HTTP Version Not Supported") (506 "Variant Also Negotiates")
     (507 "Insufficient Storage") (508 "Loop Detected") (510 "Not Extended") (511 "Network Authentication Required")))
 ; json.loads(text): the value, or the exception raised.
-(= (py.json-loads $text) (py.json-value (json:parse-python $text)))
+(= (py.json-loads $text)
+   (if (py.str-like $text) (py.json-value (json:parse-python (py.str $text)))
+     (py.raise "TypeError" (str:concat "the JSON object must be str, bytes or bytearray, not " (py.type-name $text)))))
 (= (py.json-value $value)
    (if (== $value JsonNull) None
      (if (!= (get-metatype $value) Expression) $value
@@ -620,15 +673,6 @@
                               (let (JsonPair $key $member) $pair ($key (py.json-value $member))))))
           (JsonPythonErrorV1 (py.raise (py.str (car-atom (cdr-atom $value))) (car-atom (cdr-atom (cdr-atom $value)))))
           ($other $value))))))
-; json.dumps(value) as it is by default, ASCII only: other characters as UTF-16
-; \uXXXX escapes.
-(= (py.json-dumps-ascii $x)
-   (str:join "" (map-atom (str:python-codepoints (py.json-dumps $x)) $c (py.json-ascii $c))))
-(= (py.json-ascii $c)
-   (if (< $c 127) (str:from-codepoints ($c))
-     (if (< $c 65536) (str:concat "\\u" (py.hex $c 4))
-       (let $v (- $c 65536)
-         (str:join "" ("\\u" (py.hex (+ 55296 (py.floordiv $v 1024)) 4) "\\u" (py.hex (+ 56320 (% $v 1024)) 4)))))))
 ; repr() of a dict (Dict ((key value) ...)): {key: value, ...} in insertion order.
 (= (py.repr-dict $pairs)
    (str:join "" ("{" (str:join ", " (map-atom $pairs $pair

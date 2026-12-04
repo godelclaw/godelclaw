@@ -13,9 +13,10 @@
 (OmegaPoint "src/logger.py" "_normalize_msg" list-messages
   "A list is its items' str() joined by spaces; a nested list prints as Python's repr, quotes chosen as Python chooses them."
   (Test "tests/unit/omega_port_logger.metta" file-config-lines-match-cpython))
-(OmegaPoint "src/logger.py" "log_exception" no-traceback
-  "Deviation: Python appends the active exception's traceback; MeTTa has none, so the record is the message alone."
-  (Deviation "no traceback exists to print"))
+(OmegaPoint "src/logger.py" "log_exception" exception-line
+  "A record of a handled exception ends with its traceback. Its last line, which names the exception and its module, is kept everywhere upstream logs one; the Python frames before it have no counterpart. Called with no exception in hand, as from MeTTa, Python writes NoneType: None."
+  (Test "tests/unit/omega_port_llm.metta" conversations-match-upstream)
+  (Deviation "the frames of a Python traceback"))
 (OmegaPoint "src/logger.py" "REPO_ROOT" omega-root
   "Python finds the Omega tree from logger.py's own location; the port reads it from OMEGA_DIR, which staging sets, and refuses to guess when it is missing.")
 
