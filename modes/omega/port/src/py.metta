@@ -52,7 +52,9 @@
 ; Open: non-printable characters other than tab, newline and carriage return.
 (= (py.repr $x)
    (if (== (get-metatype $x) Expression)
-     (str:join "" ("[" (str:join ", " (collapse (let $e (superpose $x) (py.repr $e)))) "]"))
+     (if (if (== $x ()) False (== (car-atom $x) Dict))
+         (py.repr-dict (car-atom (cdr-atom $x)))
+         (str:join "" ("[" (str:join ", " (collapse (let $e (superpose $x) (py.repr $e)))) "]")))
      (if (== (get-type $x) Bool) (if $x "True" "False")
        (if (== (get-metatype $x) Symbol)
          (if (== $x None) "None" (py.repr-text (str:symbol->string $x)))
@@ -96,7 +98,8 @@
 
 ; The name type(x).__name__ gives for a value PeTTa's bridge hands to Python.
 (= (py.type-name $x)
-   (if (== (get-metatype $x) Expression) "list"
+   (if (== (get-metatype $x) Expression)
+       (if (if (== $x ()) False (== (car-atom $x) Dict)) "dict" "list")
      (if (== (get-type $x) Bool) "bool"
      (if (== (get-metatype $x) Symbol)
        (if (== $x None) "NoneType" "str")
@@ -438,3 +441,8 @@
              (if (== $c 8) "\\b"
                (if (== $c 12) "\\f"
                  (if (< $c 32) (str:concat "\\u" (py.hex $c 4)) (str:from-codepoints ($c)))))))))))
+; repr() of a dict (Dict ((key value) ...)): {key: value, ...} in insertion order.
+(= (py.repr-dict $pairs)
+   (str:join "" ("{" (str:join ", " (map-atom $pairs $pair
+                                      (let ($key $value) $pair (str:join "" ((py.repr $key) ": " (py.repr $value))))))
+                 "}")))
