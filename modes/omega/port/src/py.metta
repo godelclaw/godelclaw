@@ -403,3 +403,38 @@
    (if (== (get-metatype $x) Expression)
        (map-atom $x $element (py.returned $element))
        (if (== (get-type $x) String) (str:string->symbol $x) $x)))
+
+; ---------------------------------------------------------------- json
+; json.dumps(value, ensure_ascii=False) with the default separators ", " and
+; ": ": a str with '"', '\' and control characters escaped (\uXXXX in
+; lowercase for those without a short form), True and False as true and
+; false, None as null, a list as an array and (Dict ((key value) ...)) as an
+; object whose keys are written as text.
+(= (py.json-dumps $x)
+   (if (== (get-type $x) Bool) (if $x "true" "false")
+     (if (== $x None) "null"
+       (if (== (get-type $x) Number) (str:number->string $x)
+         (if (== (get-metatype $x) Expression)
+             (if (== $x ()) "[]"
+               (if (== (car-atom $x) Dict) (py.json-object (car-atom (cdr-atom $x)))
+                 (str:join "" ("[" (str:join ", " (map-atom $x $element (py.json-dumps $element))) "]"))))
+             (py.json-string (py.str $x)))))))
+(= (py.json-object $pairs)
+   (str:join "" ("{" (str:join ", " (map-atom $pairs $pair
+                                      (let ($key $value) $pair
+                                        (str:join "" ((py.json-key $key) ": " (py.json-dumps $value))))))
+                 "}")))
+(= (py.json-key $key)
+   (if (== (get-type $key) Bool) (if $key "\"true\"" "\"false\"")
+     (if (== $key None) "\"null\"" (py.json-string (py.str $key)))))
+(= (py.json-string $s)
+   (str:join "" ("\"" (str:join "" (map-atom (str:python-codepoints $s) $c (py.json-escape-cp $c))) "\"")))
+(= (py.json-escape-cp $c)
+   (if (== $c 34) "\\\""
+     (if (== $c 92) "\\\\"
+       (if (== $c 10) "\\n"
+         (if (== $c 13) "\\r"
+           (if (== $c 9) "\\t"
+             (if (== $c 8) "\\b"
+               (if (== $c 12) "\\f"
+                 (if (< $c 32) (str:concat "\\u" (py.hex $c 4)) (str:from-codepoints ($c)))))))))))
