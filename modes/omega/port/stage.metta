@@ -63,16 +63,14 @@
 ; PeTTa: argv answers for a known index only, a head pattern named like a function that a
 ; later file defines (the skill metta) becomes a call to it, a function is called from its
 ; own space, so a plug-in is loaded into this one and a workflow's functions are lent to it
-; until the workflow is unloaded (workflow.load), the second part of a raised error is
-; the word raise, so a pair that starts with it is quoted, and engines up to 51b8dd54 do not
-; evaluate is-alpha-member's list when the call is inside another, where is-member does.
+; until the workflow is unloaded (workflow.load), and the second part of a raised error is
+; the word raise, so a pair that starts with it is quoted.
 (= (stage.rewrites)
    (("(py-call (" "(py.returned (call.") ("(translatePredicate (" "(prolog.goal (") ("(prolog.goal (sleep " "(prolog.goal (prolog.sleep ") ("(argv " "(prolog.argv ")
     ("(repr " "(swrite ")
     ("(loadPlugin (metta $name $location))" "(loadPlugin (cons metta (cons $name (cons $location ()))))")
     ("(let $space (atom-concat & (atom-concat plugin- $name)) ())" "(let $space &self ())")
     ("(append (get-state &error) (($msg $cmd)))" "(append (get-state &error) ((quote ($msg $cmd))))")
-    ("(is-alpha-member " "(is-member ")
     ("(import! &workflow_skills $path)" "(workflow.load $path)")
     ("(remove-all-atoms &workflow_skills)" "(progn (workflow.unload) (remove-all-atoms &workflow_skills))")))
 (= (stage.rewrite $text)

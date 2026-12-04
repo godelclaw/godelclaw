@@ -100,14 +100,13 @@
           ($left (background.left $deadline)))
      (if (== $state None) (io:wait-ready $id $left)
        (let (Background $connection $call $object) $state
-         ; Engines up to 51b8dd54 do not see the answer to one of several requests while an
-         ; answer outside them waits to be read, as the thread's own does during a call.
+         ; A call served meanwhile may have taken the answer, which only the first wait sees.
          (if (!= (io:wait-ready $id 0) (io:idle)) (io:ready ($id))
-           (case (io:wait-ready (io:ids $id $call) (min $left 100))
+           (case (io:wait-ready (io:ids $id $call) $left)
              (((io:ready $ids)
                (if (py.in $id $ids) (io:ready ($id))
                  (let $_ (background.serve) (background.until-time $id $deadline))))
-              ($idle (if (== $left 0) $idle (background.until-time $id $deadline))))))))))
+              ($idle $idle))))))))
 (= (background.left $deadline)
    (let $left (- $deadline (system:monotonic-ns)) (if (> $left 0) (+ 1 (py.int (/ $left 1000000))) 0)))
 ; time.sleep(seconds).
