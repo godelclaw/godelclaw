@@ -38,8 +38,8 @@
   "Each name must be one valid segment; joined to its canonical parent and canonicalized again (os.path.realpath, not strict), it must lie strictly below that parent, so '..', a link out of the tree and a link to the parent itself are refused, while missing names are allowed.  The equality test decides only when the parent is the filesystem root; below it the prefix test refuses the parent too."
   (Test "tests/unit/omega_port_fileio.metta" calls-match-upstream))
 (OmegaPoint "src/fileio.py" "safe_subpath" link-cycle
-  "A symbolic-link cycle below the parent: Python 3.12's realpath leaves it unresolved, the name passes, and the open that follows fails.  The engine's resolve-path raises ELOOP instead, so the port answers 'unsafe path'."
-  (Open "resolve-path needs os.path.realpath's handling of cycles"))
+  "A symbolic-link cycle below the parent: Python 3.12's realpath leaves it unresolved, the name passes, and the open that follows fails (ENOTDIR for a directory, ELOOP for a file)."
+  (Test "tests/unit/omega_port_fileio.metta" calls-match-upstream))
 (OmegaPoint "src/fileio.py" "_workflow_directory" workflow-below-memory
   "Both directories are taken absolute and the memory root is canonicalized strictly.  A workflow spelled below the memory directory takes its names lexically; otherwise only the ancestors the two share are canonicalized, so an alias shared by both resolves and one only in the workflow's spelling does not.  It must lie strictly below the canonical root, else ValueError."
   (Test "tests/unit/omega_port_fileio.metta" calls-match-upstream))
@@ -64,9 +64,12 @@
 (OmegaPoint "src/fileio.py" "_write_research_file" race-and-fault-paths
   "O_NOFOLLOW on the final name guards a link swapped in after the name was checked; the temporary is unlinked when anything fails after it exists; a failed in-place update writes the backup back, and a failed restore is logged (without the traceback logger.exception adds).  The port keeps each step."
   (Reviewed "reaching them needs a change inside a race window or an injected I/O fault"))
-(OmegaPoint "src/fileio.py" "_copy_access_acl" acl-platforms
-  "Linux copies the system.posix_acl_access and system.nfs4_acl attributes, skipping one the filesystem does not support; macOS copies the ACL with fcopyfile(COPYFILE_ACL)."
-  (Open "the macOS branch needs the platform and an ACL copy as natives"))
+(OmegaPoint "src/fileio.py" "_copy_access_acl" acl-linux
+  "Off macOS the system.posix_acl_access and system.nfs4_acl attributes are copied, one the filesystem does not support skipped and one the source lacks removed from the target."
+  (Test "tests/unit/omega_port_fileio.metta" calls-match-upstream))
+(OmegaPoint "src/fileio.py" "_copy_access_acl" acl-macos
+  "On macOS (sys.platform 'darwin') the ACL is copied with fcopyfile(COPYFILE_ACL) through fs:fd-copy-acl."
+  (Reviewed "only a macOS host reaches it, and setfacl, which the scenarios use, is Linux's"))
 (OmegaPoint "src/fileio.py" "start_research" start-result
   "research/<project> and its src, data, runs and figures are made and the topic is written to topic.txt; there a ValueError answers 'ERROR: unsafe research topic path' and an OSError WRITE-FAILED, and any earlier failure 'ERROR: could not create research project directories'."
   (Test "tests/unit/omega_port_fileio.metta" calls-match-upstream))

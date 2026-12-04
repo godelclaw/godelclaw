@@ -1,0 +1,58 @@
+; One scenario of omega_port_policy.metta: both functions on a kernel that records
+; the plan, or, for "enforced", file operations after a real policy.
+!(import! &self ../omega_port_support.metta)
+!(import! &self ../../modes/omega/port/src/omega.metta)
+!(import! &self ../../modes/omega/port/src/policy.metta)
+!(import! &self omega_port_policy_oracle.metta)
+
+!(bind! &plan (new-state NoPlan))
+(= (opy:record $plan) (let $_ (change-state! &plan $plan) None))
+(= (opy:answered $root $call)
+   (let* (($_ (ops:start-capture)) ($answer (ops:answer (opy:run $call))) ($seen (ops:lines))) ($answer $seen)))
+(= (opy:run (Apply $abi $argument)) (policy.apply-on (LandlockAbiV1 $abi) opy:record $argument))
+(= (opy:run (Allowed $argument)) (policy.get_allowed_policy_paths $argument))
+(= (opy:same $label $root ($want $logs) $got)
+   (if (== $got ((ops:expected $want $root) (ops:texts $logs $root))) ok ($label $got)))
+
+(= (opy:scenario $abi $argument $applied $allowed $plan)
+   (let* (($root (omega.root))
+          ($first (opy:same applied $root $applied (opy:answered $root (Apply $abi $argument))))
+          ($second (opy:same allowed $root $allowed (opy:answered $root (Allowed $argument))))
+          ($seen (get-state &plan))
+          ($third (if (== $seen (opy:plan $plan $root)) ok (plan $seen))))
+     (ops:verdict ($first $second $third) 3)))
+(= (opy:plan $plan $root)
+   (if (== $plan NoPlan) NoPlan
+     (let (Plan $handled $rules) $plan
+       (Plan $handled (map-atom $rules $rule
+                        (let (LandlockPathV1 $path $rights) $rule (LandlockPathV1 (ops:subst $path $root) $rights)))))))
+
+; ---------------------------------------------------------------- enforcement
+(= (opy:enforced $operations)
+   (let* (($_ (policy.apply_security_policy "policy.yaml")))
+     (ops:verdict (collapse (let ($text $want) (superpose $operations)
+                              (let $got (opy:operate (str:split " " $text)) (if (== $got $want) ok ($text $got)))))
+                  (size-atom $operations))))
+(= (opy:operate $words)
+   (let* (($op (car-atom $words)) ($path (car-atom (cdr-atom $words))))
+     (if (== $op "run")
+         (let (proc:exited $code $out $err) (proc:run (cdr-atom $words) "." inherit 10000 0) (Exit $code))
+         (opy:errno (opy:do $op $path)))))
+(= (opy:do $op $path)
+   (if (== $op "read") (opy:opened (fs:open-read $path))
+     (if (== $op "list") (opy:opened (fs:open-directory $path))
+       (if (== $op "create") (opy:opened (fs:open-write $path ("create" "exclusive") 384))
+         (if (== $op "write") (opy:opened (fs:open-write $path ("truncate") 384))
+           (if (== $op "remove") (fs:remove $path)
+             (if (== $op "mkdir") (fs:make-directory $path 448)
+               (if (== $op "rmdir") (fs:remove-directory-at cwd $path) (fs:stat-at cwd $path follow)))))))))
+(= (opy:opened $owner) (if (py.fs-failed? $owner) $owner (fs:close $owner)))
+(= (opy:errno $answer) (if (py.fs-failed? $answer) (py.failed-errno $answer) ok))
+
+!(let* (($id (ops:scenario-id))
+        ($_ (logging.basic-config 10 "%(levelname)s %(name)s %(message)s" "%Y-%m-%d %H:%M:%S"))
+        ($found (if (== $id "enforced")
+                    (collapse (match &self (OracleEnforced $files $operations) (opy:enforced $operations)))
+                    (collapse (match &self (OraclePolicy $id $files $abi $argument $applied $allowed $plan)
+                                (opy:scenario $abi $argument $applied $allowed $plan))))))
+   (println! (Scenario (if (== $found ()) (missing $id) (car-atom $found)))))

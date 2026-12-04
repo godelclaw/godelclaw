@@ -13,7 +13,9 @@
 (PortNative "text-mode file reads (newline=None)" "py.universal-newlines" "CRLF and CR read as LF; only LF ends a line.")
 (PortNative "os.path.join, normpath, dirname, abspath" "py.posix-join, py.normpath, py.dirname, py.abspath" "posixpath semantics, two leading slashes kept.")
 (PortNative "str(pathlib.PurePosixPath(p)), Path / name" "py.pathlib-str, py.pathlib-join" "")
-(PortNative "os.path.realpath(p, strict=...)" "fs:resolve-path PATH non-strict|strict" "Path.resolve(strict=...), which is os.path.realpath in Python 3.12; a symbolic-link cycle answers (fs:failed ... fs:loop).")
+(PortNative "os.path.realpath(p, strict=...)" "fs:resolve-path PATH strict|keep-cycles" "keep-cycles leaves a symbolic-link cycle unresolved as os.path.realpath(strict=False) does; non-strict is Path.resolve(strict=False), which raises on one.")
+(PortNative "os.readlink(p)" "fs:read-link" "The target's bytes; fs:os-decode gives Python's str.")
+(PortNative "sys.platform" "system:platform" "")
 (PortNative "os.getcwd()" "system:cwd" "")
 (PortNative "os.environ.get" "system:getenv-or-default" "")
 
@@ -22,7 +24,7 @@
 (PortNative "Path.mkdir(parents=True, exist_ok=True)" "fs:make-directories" "Python 3.12's Path.mkdir: unlike os.makedirs, a refusal names the deepest path.")
 (PortNative "os.mkdir(p, mode)" "py.os-mkdir over fs:make-directory" "Raw mkdir(2): errno kept; a NUL path is 'mkdir: embedded null character in path'.")
 (PortNative "open(p).read() whole" "fs:read-text-result" "Structured result: missing, directory, denied, error.")
-(PortNative "Path.exists()" "fs:exists" "Follows a final link.  A NUL path answers (Error ... expected filename) where Python answers False.")
+(PortNative "Path.exists()" "fs:exists" "Follows a final link; False for a NUL path, as Python answers.")
 (PortNative "os.path.exists, os.path.lexists, os.path.isdir" "py.os-path-exists, py.os-path-lexists, py.os-path-isdir over fs:stat-at" "False for any failed stat and for a NUL path, as genericpath catches OSError and ValueError.")
 (PortNative "open(p, 'wb' | 'ab')" "fs:open-write PATH (\"create\" \"truncate\" | \"append\") 438" "O_CREAT with mode 0o666 under the umask; follows a final link.")
 (PortNative "open(p, 'rb')" "fs:open-read PATH file" "Refuses a directory with EISDIR, as io.FileIO does after opening it.")
@@ -47,7 +49,7 @@
 (PortNative "tempfile.TemporaryFile()" "fs:open-temp-file" "Lifetime to check against CPython.")
 (PortNative "stream.seek, tell, truncate, flush" "fs:seek, fs:tell, fs:truncate, fs:flush" "")
 (PortNative "stream.read(n), stream.write(b)" "fs:read-chunk, fs:write-all" "read-chunk may answer fewer bytes than asked and (fs:end N) at the end; BufferedReader.read(n) reads until n or the end (fileio.read-up-to).")
-(PortNative "fcntl copyfile ACL on macOS (fcopyfile COPYFILE_ACL)" Missing "Linux xattr path is ported; macOS needs fcopyfile.")
+(PortNative "fcopyfile(src, dst, None, COPYFILE_ACL) on macOS" "fs:fd-copy-acl" "Linux copies the ACL attributes the same way the port's xattr steps do.")
 
 ; ---------------------------------------------------------------- data
 (PortNative "secrets.token_hex(n)" "crypto:random-hex" "")
@@ -57,3 +59,8 @@
 (PortNative "time.strftime / datetime formatting" "system:format-time" "")
 (PortNative "subprocess.run(argv, timeout=t, stdout=PIPE)" "proc:run ARGV CWD inherit TIMEOUT-MS 0" "Output read as UTF-8 with U+FFFD; Python would raise on invalid text.")
 (PortNative "logging (getLogger, basicConfig, fileConfig)" "logging.metta" "The subset the helpers use.")
+(PortNative "yaml.safe_load(f)" "yaml.safe_load-file over yaml:safe-load" "YAML 1.1 as PyYAML's safe loader resolves it; dates, sets and binary data stay the library's atoms.")
+(PortNative "str.casefold(), str.upper()" "str:python-casefold, str:python-upper" "Full Unicode 15.0 mappings, as CPython 3.12.")
+(PortNative "text.format(NAME=...)" "py.format-named" "Named fields and doubled braces; attribute, item, conversion and format parts of a field are refused by name.")
+(PortNative "pathlib.Path(p).resolve()" "py.pathlib-resolve" "os.path.realpath, then RuntimeError for a symbolic-link loop.")
+(PortNative "os.environ[name] of a protected variable" "system:env-ordinary" "A credential stays on the host side: the value is (system:env-protected NAME).")

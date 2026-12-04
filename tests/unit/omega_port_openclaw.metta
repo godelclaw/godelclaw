@@ -1,0 +1,80 @@
+; Unit tests of the Omega port's OpenClaw bridge (modes/omega/port/src/openclaw.metta).
+; omega_port_openclaw_oracle.metta holds what upstream's openclaw.py answered under
+; CPython 3.12: its pieces on tables of inputs, and whole delegations against
+; scripted Gateway answers.
+!(import! &self ../omega_port_support.metta)
+!(import! &self ../../modes/omega/port/src/openclaw.metta)
+!(import! &self omega_port_openclaw_oracle.metta)
+!(import! &self (library io))
+
+(= (opo:lines) (ops:lines))
+(= (opo:same $got $want $label) (if (== $got $want) ok ($label $got)))
+(= (opo:http-error $status $body)
+   (let $raised (openclaw._http_error $status $body (py.http-reason $status) -1)
+     (if (== (py.exc-class $raised) "OpenClawStartupError")
+         (Value (str:join "" ("OpenClawStartupError: " (py.exc-text $raised) " after " (py.str (openclaw.retry-after $raised)))))
+         (if (== (py.exc-class $raised) "OpenClawError") (Value (str:concat "OpenClawError: " (py.exc-text $raised)))
+           (Raises (py.exc-class $raised) (py.exc-text $raised))))))
+(= (opo:reply $body) (let $payload (py.json-loads $body) (if (py.raised? $payload) $payload (openclaw._extract_reply $payload))))
+
+; _run: the answers in turn, as the delegation asks for them.
+(= (opo:run $answers $attempt)
+   (let* ((($status $body $seconds) (car-atom $answers))
+          ($after (openclaw.settled "oc-1" "do it" "http://unused" "main" $attempt (openclaw.reply $status $body $seconds)))
+          ((Delegation $id $task $url $agent $next $phase) $after))
+     (if (== (car-atom $phase) Finished) (car-atom (cdr-atom $phase)) (opo:run (cdr-atom $answers) $next))))
+
+; A whole delegation over HTTP: the Gateway first answers that it is starting.
+(= (opo:wait-file $path $left)
+   (if (fs:exists $path) True
+     (if (<= $left 0) False (let* (((io:pending $t) (io:submit (timer:after 20))) ($_ (io:wait $t 1000))) (opo:wait-file $path (- $left 1))))))
+(= (opo:collect $left)
+   (let $records (openclaw.take_completed)
+     (if (or (!= $records "") (<= $left 0)) $records
+       (let* (((io:pending $timer) (io:submit (timer:after 50))) ($_ (io:wait $timer 1000))) (opo:collect (- $left 1))))))
+(= (opo:gateway)
+   (let* (($directory (path:join (nt:required-env "HOME") "gateway"))
+          ($_ (fs:make-directories $directory 448))
+          ($_ (fs:write (path:join $directory "delay-ms") "0"))
+          ($_ (fs:write (path:join $directory "status") "200"))
+          ($_ (fs:write (path:join $directory "status-1") "503"))
+          ($_ (fs:write (path:join $directory "response-1.body") "{\"error\": {\"message\": \"booting\"}}"))
+          ($_ (fs:write (path:join $directory "response.body")
+                "{\"id\": \"r1\", \"output\": [{\"type\": \"message\", \"content\": [{\"type\": \"output_text\", \"text\": \"done\"}]}]}"))
+          ($_ (proc:spawn ((nt:required-env "NATIVE_TEST_HTTP_FIXTURE") $directory) ((max-bytes 65536) (lifetime owner))))
+          ($_ (nt:require gateway-ready (opo:wait-file (path:join $directory "port") 200)))
+          ($_ (config.init_config ((str:concat "GATEWAY_URL=http://127.0.0.1:" (str:trim (fs:read-text (path:join $directory "port")))))))
+          ($accepted (openclaw.send "the task" "http://unused" "main"))
+          ($record (opo:collect 200))
+          ($posted (py.json-loads (fs:read-text (path:join $directory "request-2.body")))))
+     (if (== ($accepted $record $posted)
+             ("{\"status\": \"accepted\", \"id\": \"oc-1\", \"task\": \"the task\"}"
+              "OPENCLAW_RESULT id=oc-1 status=ok responseId=r1 task=the task reply=done"
+              (Dict (("model" "openclaw") ("input" "the task"))))) ok
+       (gateway $accepted $record $posted))))
+
+!(logging.basic-config 20 "%(levelname)s %(name)s %(message)s" "%Y-%m-%d %H:%M:%S")
+!(let* (($flats (collapse (match &self (OracleFlat $text $limit $want) (opo:same (openclaw._flatten (ops:text $text) $limit) (ops:text $want) flat))))
+        ($_ (nt:require texts-are-flattened (ops:all-ok $flats 14)))
+        ($ends (collapse (match &self (OracleEndpoint $url $end) (opo:same (openclaw._endpoint $url) $end endpoint))))
+        ($_ (nt:require endpoints-match-upstream (ops:all-ok $ends 7)))
+        ($replies (collapse (match &self (OracleReply $body $answer) (opo:same (ops:answer (opo:reply (ops:text $body))) (ops:expected $answer "") reply))))
+        ($_ (nt:require replies-match-upstream (ops:all-ok $replies 11)))
+        ($errors (collapse (match &self (OracleHttpError $status $ebody $failure $elogs)
+                             (let* (($_ (ops:start-capture)) ($got (opo:http-error $status (ops:text $ebody))) ($seen (opo:lines)))
+                               (opo:same ($got $seen) ((ops:expected $failure "") (ops:texts $elogs "")) http-error)))))
+        ($_ (nt:require http-errors-match-upstream (ops:all-ok $errors 11)))
+        ($records (collapse (match &self (OracleRecord $result $line $rlogs)
+                              (let* (($_ (ops:start-capture)) ($text (openclaw._record "oc-7" "the \"task\"\n text" (ops:text $result))) ($seen2 (opo:lines)))
+                                (opo:same ($text $seen2) ((ops:text $line) (ops:texts $rlogs "")) record)))))
+        ($_ (nt:require records-match-upstream (ops:all-ok $records 5)))
+        ($runs (collapse (match &self (OracleRun $number $script $run $logs)
+                           (let* (($_ (ops:start-capture))
+                                  ($_ (openclaw.log 20 "Delegating a task to OpenClaw agent 'main'"))
+                                  ($answer2 (opo:run (map-atom $script $entry (let ($s $b $r) $entry ($s (ops:text $b) $r))) 0))
+                                  ($seen3 (opo:lines)))
+                             (opo:same ($answer2 $seen3) ((ops:text $run) (ops:texts $logs "")) (run $number))))))
+        ($_ (nt:require delegations-match-upstream (ops:all-ok $runs 40)))
+        ($gateway (opo:gateway))
+        ($_ (nt:require a-starting-gateway-is-asked-again (ops:all-ok ($gateway) 1))))
+   (println! "UNIT_OMEGA_PORT_OPENCLAW_OK"))

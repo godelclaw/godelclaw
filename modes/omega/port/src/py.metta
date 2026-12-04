@@ -1,18 +1,29 @@
 ; Python value semantics that the port's rules (rules.metta) refer to, limited
 ; to what Omega's helpers use.
 !(import! &self (library str))
+!(import! &self (library list))
+!(import! &self (library json))
 !(import! &self (library system))
 !(import! &self (library fs))
+!(import! &self (library crypto))
 
-; Python's truthiness: None, False, zero, the empty string and the empty list
+; Python's truthiness: None, False, zero, the empty string, list and dict
 ; are false; everything else is true.
 (= (py.truthy $x)
    (if (== $x None) False
      (if (== $x False) False
-       (if (== (get-metatype $x) Expression) (not (== $x ()))
+       (if (== (get-metatype $x) Expression) (if (== $x ()) False (not (== $x (Dict ()))))
          (if (== (get-type $x) Number) (not (and (<= $x 0) (>= $x 0)))
            (if (== (get-type $x) String) (not (== $x ""))
              True))))))
+
+; A symbol, one that names a function included: PeTTa calls that one Grounded.
+(= (py.symbol? $x)
+   (if (== (get-metatype $x) Symbol) True
+     (if (== (get-metatype $x) Grounded)
+         (if (or (== (get-type $x) String) (or (== (get-type $x) Number) (== (get-type $x) Bool))) False
+           (== (get-type (catch (str:symbol->string $x))) String))
+         False)))
 
 ; One bound of a step-1 slice: None takes the default, a negative index counts
 ; from the end, and the result is clamped to [0, n].
@@ -43,20 +54,38 @@
 (= (py.str $x)
    (if (== (get-metatype $x) Expression) (py.repr $x)
      (if (== (get-type $x) Bool) (if $x "True" "False")
-       (if (== (get-metatype $x) Symbol) (py.symbol-text $x)
+       (if (py.symbol? $x) (py.symbol-text $x)
          (if (== (get-type $x) Number) (str:number->string $x)
            (if (== (get-type $x) String) $x "<object>"))))))
 (= (py.symbol-text $x) (if (== $x None) "None" (str:symbol->string $x)))
+
+; Records: an expression headed by a record's name is a Python object, which
+; Omega's MeTTa only passes back, and its function writes its repr().
+!(bind! &py-records (new-space))
+(= (py.record! $head $repr) (add-atom &py-records (PyRecord $head $repr)))
+(= (py.record-repr $x)
+   (let $head (car-atom $x)
+     (if (py.symbol? $head)
+         (let $found (collapse (match &py-records (PyRecord $head $repr) $repr)) (if (== $found ()) None (car-atom $found)))
+         None)))
+(= (py.record? $x) (!= (py.record-repr $x) None))
+!(py.record! Dict py.repr-of-dict)
+(= (py.repr-of-dict (Dict $pairs)) (py.repr-dict $pairs))
+
+; PeTTa's empty symbol, '', which CeTTa does not have: a symbol that the port
+; reads and writes as no text at all.
+(= (py.empty-symbol) (str:string->symbol "(@ empty)"))
 
 ; Python's repr(): strings quoted as Python quotes them, lists bracketed.
 ; Open: non-printable characters other than tab, newline and carriage return.
 (= (py.repr $x)
    (if (== (get-metatype $x) Expression)
-     (if (if (== $x ()) False (== (car-atom $x) Dict))
-         (py.repr-dict (car-atom (cdr-atom $x)))
-         (str:join "" ("[" (str:join ", " (collapse (let $e (superpose $x) (py.repr $e)))) "]")))
+     (if (== $x ()) "[]"
+       (let $function (py.record-repr $x)
+         (if (== $function None) (str:join "" ("[" (str:join ", " (map-atom $x $e (py.repr $e))) "]"))
+           (reduce ($function $x)))))
      (if (== (get-type $x) Bool) (if $x "True" "False")
-       (if (== (get-metatype $x) Symbol)
+       (if (py.symbol? $x)
          (if (== $x None) "None" (py.repr-text (str:symbol->string $x)))
          (if (== (get-type $x) String) (py.repr-text $x)
            (if (== (get-type $x) Number) (str:number->string $x) "<object>"))))))
@@ -101,7 +130,7 @@
    (if (== (get-metatype $x) Expression)
        (if (if (== $x ()) False (== (car-atom $x) Dict)) "dict" "list")
      (if (== (get-type $x) Bool) "bool"
-     (if (== (get-metatype $x) Symbol)
+     (if (py.symbol? $x)
        (if (== $x None) "NoneType" "str")
        (if (== (get-type $x) String) "str"
          (if (== (get-type $x) Number)
@@ -113,6 +142,93 @@
 ; A value that reaches Python as a str: a string, or a symbol other than None,
 ; True and False.
 (= (py.str-like $x) (== (py.type-name $x) "str"))
+
+; ---------------------------------------------------------------- dicts
+; A dict as data, (Dict ((key value) ...)) in insertion order: `key in d`,
+; d.get(key, default), and d[key] = value, which keeps an existing key's place.
+(= (py.dict-has? (Dict $pairs) $key) (py.pairs-has? $pairs $key))
+(= (py.pairs-has? $pairs $key)
+   (if (== $pairs ()) False
+     (if (== (car-atom (car-atom $pairs)) $key) True (py.pairs-has? (cdr-atom $pairs) $key))))
+(= (py.dict-get (Dict $pairs) $key $default) (py.pairs-get $pairs $key $default))
+(= (py.pairs-get $pairs $key $default)
+   (if (== $pairs ()) $default
+     (let ($k $v) (car-atom $pairs) (if (== $k $key) $v (py.pairs-get (cdr-atom $pairs) $key $default)))))
+(= (py.dict-put (Dict $pairs) $key $value) (Dict (py.pairs-put $pairs $key $value)))
+(= (py.pairs-put $pairs $key $value)
+   (if (== $pairs ()) (($key $value))
+     (let ($k $v) (car-atom $pairs)
+       (if (== $k $key) (cons-atom ($key $value) (cdr-atom $pairs))
+         (cons-atom ($k $v) (py.pairs-put (cdr-atom $pairs) $key $value))))))
+
+; Methods of a value that may be of another type, whose AttributeError Python
+; raises: x.get(key, default), x.append(item) as the list it leaves, x.upper().
+(= (py.no-attribute $x $name)
+   (py.raise "AttributeError" (str:join "" ("'" (py.type-name $x) "' object has no attribute '" $name "'"))))
+(= (py.get $x $key $default)
+   (if (== (py.type-name $x) "dict") (py.dict-get $x $key $default) (py.no-attribute $x "get")))
+(= (py.append $x $item)
+   (if (== (py.type-name $x) "list") (list:append $x ($item)) (py.no-attribute $x "append")))
+(= (py.upper $x)
+   (if (== (py.type-name $x) "str") (str:python-upper (py.str $x)) (py.no-attribute $x "upper")))
+; [f(x) for x in xs], or the first exception f raised.
+(= (py.map $f $xs)
+   (if (== $xs ()) ()
+     (let* (($x (car-atom $xs)) ($y ($f $x)))
+       (if (py.raised? $y) $y
+         (let $ys (py.map $f (cdr-atom $xs)) (if (py.raised? $ys) $ys (cons-atom $y $ys)))))))
+; The items a for loop visits: a list's, a dict's keys, a str's characters.
+(= (py.iter $x)
+   (let $type (py.type-name $x)
+     (if (== $type "list") $x
+       (if (== $type "dict") (let (Dict $pairs) $x (map-atom $pairs $pair (car-atom $pair)))
+         (if (== $type "str") (map-atom (str:python-codepoints (py.str $x)) $c (str:from-codepoints ($c)))
+           (py.raise "TypeError" (str:join "" ("'" $type "' object is not iterable"))))))))
+
+; text.split() and text.split(None, count): white space is what str.isspace knows,
+; the categories Zs and the bidirectional classes WS, B and S.
+(= (py.split $text) (py.split $text -1))
+(= (py.split $text $count) (tuple:from (str:split-props 3848294891520 $count $text)))
+
+; text.strip(), and hashlib.sha256(text.encode("utf-8")).hexdigest().
+(= (py.strip $text) (str:strip-python $text PythonWhitespace))
+(= (py.sha256-hex $text)
+   (let* (($sha (crypto:sha256-new)) ($_ (crypto:sha256-update $sha $text))) (crypto:sha256-hexdigest $sha)))
+
+; ---------------------------------------------------------------- str.format
+; text.format(**fields), FIELDS a list of (name value) with text values: {name},
+; and {{ and }} for braces.  A field that also asks for an attribute, an item,
+; a conversion or a format is refused by name.
+(= (py.format-named $text $fields) (py.format-cps (str:python-codepoints $text) $fields ()))
+(= (py.format-cps $cps $fields $done)
+   (if (== $cps ()) (str:join "" (py.reverse $done))
+     (let* (($c (car-atom $cps)) ($rest (cdr-atom $cps)) ($next (if (== $rest ()) -1 (car-atom $rest))))
+       (if (== $c 123)
+           (if (== $next 123) (py.format-cps (cdr-atom $rest) $fields (cons-atom "{" $done))
+             (if (== $next -1) (py.raise "ValueError" "Single '{' encountered in format string")
+               (py.format-field $rest () $fields $done)))
+           (if (== $c 125)
+               (if (== $next 125) (py.format-cps (cdr-atom $rest) $fields (cons-atom "}" $done))
+                 (py.raise "ValueError" "Single '}' encountered in format string"))
+               (py.format-cps $rest $fields (cons-atom (str:from-python-codepoints ($c)) $done)))))))
+(= (py.format-field $cps $name $fields $done)
+   (if (== $cps ()) (py.raise "ValueError" "expected '}' before end of string")
+     (if (== (car-atom $cps) 125)
+         (let $value (py.format-value (str:from-python-codepoints (py.reverse $name)) $fields)
+           (if (py.raised? $value) $value (py.format-cps (cdr-atom $cps) $fields (cons-atom $value $done))))
+         (py.format-field (cdr-atom $cps) (cons-atom (car-atom $cps) $name) $fields $done))))
+(= (py.format-value $field $fields)
+   (let $name (car-atom (str:split "." (car-atom (str:split "[" (car-atom (str:split "!" (car-atom (str:split ":" $field))))))))
+     (let $known (collapse (let ($n $v) (superpose $fields) (if (== $n $name) $v (empty))))
+       (if (== $known ())
+           (if (or (== $name "") (py.ascii-digits? $name))
+               (py.raise "IndexError" (str:join "" ("Replacement index " (if (== $name "") "0" (str:number->string (str:string->number $name))) " out of range for positional args tuple")))
+               (py.raise "KeyError" (py.repr-text $name)))
+           (if (== $name $field) (car-atom $known)
+             (py.raise "NotImplementedError" (str:join "" ("format field '" $field "' is not ported"))))))))
+(= (py.ascii-digits? $text)
+   (let $cps (str:python-codepoints $text)
+     (== $cps (filter-atom $cps $c (if (>= $c 48) (<= $c 57) False)))))
 
 ; ---------------------------------------------------------------- characters
 ; The value of a Unicode decimal digit (category Nd), as re's \d and int()
@@ -208,12 +324,29 @@
    (if (== $root ".") $name (if (str:ends-with $root "/") (str:concat $root $name) (str:concat (str:concat $root "/") $name))))
 
 ; ---------------------------------------------------------------- lists
+; x in xs.
+(= (py.in $x $xs) (if (== $xs ()) False (if (== (car-atom $xs) $x) True (py.in $x (cdr-atom $xs)))))
 (= (py.reverse $xs) (py.reverse-onto $xs ()))
 (= (py.reverse-onto $xs $acc)
    (if (== $xs ()) $acc (py.reverse-onto (cdr-atom $xs) (cons-atom (car-atom $xs) $acc))))
 (= (py.drop-last $xs) (py.reverse (cdr-atom (py.reverse $xs))))
 
 ; ---------------------------------------------------------------- errors
+; open(path, encoding="utf-8").read(): the text, or the exception it raises.
+(= (py.read-text $path)
+   (let $read (fs:read-text-result $path 0 "raw")
+     (if (== (car-atom $read) "ok")
+         (let $text (car-atom (cdr-atom $read))
+           (let $malformed (str:utf8-error $text)
+             (if (== $malformed StrUtf8WellFormedV1) (py.universal-newlines $text) (py.decode-error $malformed))))
+         (py.open-error $read $path))))
+(= (py.decode-error (StrUtf8ErrorV1 $start $end $byte $reason))
+   (py.raise "UnicodeDecodeError"
+     (str:join "" ("'utf-8' codec can't decode byte"
+                   (if (== $end (+ $start 1)) (str:join "" (" 0x" (py.hex $byte 2) " in position " (py.str $start)))
+                       (str:join "" ("s in position " (py.str $start) "-" (py.str (- $end 1)))))
+                   ": " (str:join " " (str:split "-" (py.str $reason)))))))
+
 ; The OSError that open() raises for a failed fs:read-text-result.
 (= (py.open-error $result $filename)
    (let $tag (car-atom $result)
@@ -228,9 +361,23 @@
 ; The exception a failed call raised, and its parts.
 (= (py.raised? $x)
    (if (== (get-metatype $x) Expression) (if (== $x ()) False (== (car-atom $x) Error)) False))
-(= (py.exc-class (Error (PyExc $class $message) raise)) $class)
+(= (py.exc-class (Error (PyExc $class $message) $raise)) $class)
 ; str() of the exception: its message.
-(= (py.exc-text (Error (PyExc $class $message) raise)) $message)
+(= (py.exc-text (Error (PyExc $class $message) $raise)) $message)
+
+; repr() of the exception: an OSError shows its errno and text, another its
+; message.
+(= (py.exc-repr $raised)
+   (let* (($text (py.exc-text $raised))
+          ($arguments (if (str:starts-with $text "[Errno ") (py.errno-arguments $text) (py.repr-text $text))))
+     (str:join "" ((py.exc-class $raised) "(" $arguments ")"))))
+; "[Errno N] strerror: 'path'" as "N, 'strerror'".
+(= (py.errno-arguments $text)
+   (let* (($parts (str:split "] " $text)) ($described (str:join "] " (cdr-atom $parts))))
+     (str:join "" ((car-atom (cdr-atom (str:split "[Errno " (car-atom $parts)))) ", "
+                   (py.repr-text (car-atom (str:split ": \"" (car-atom (str:split ": '" $described)))))))))
+; type(x) as text.
+(= (py.type-repr $x) (str:join "" ("<class '" (py.type-name $x) "'>")))
 
 ; The OSError subclass Python raises for an errno (PEP 3151), as CPython 3.12
 ; maps errno names; numbers are the platform's.
@@ -338,15 +485,25 @@
 (= (py.failed-errno (fs:failed $kind $op $path $errno $progress $message)) $errno)
 
 ; os.path.realpath(path, strict=): Python 3.12's posixpath.realpath.  A path
-; holding NUL is refused by the first lstat.  Open: a symbolic-link cycle,
-; which Python returns unresolved when not strict; resolve-path raises ELOOP.
+; holding NUL is refused by the first lstat; a symbolic-link cycle fails when
+; strict and otherwise stays unresolved in the answer.
 (= (py.os-path-realpath $path $strict)
    (if (py.nul-path? $path) (py.os-embedded-null "lstat")
-     (let $resolved (fs:resolve-path $path (if $strict strict non-strict))
+     (let $resolved (fs:resolve-path $path (if $strict strict keep-cycles))
        (if (py.fs-failed? $resolved)
            (let (fs:failed $kind $op $failed-path $errno $progress $message) $resolved
              (py.oserror $resolved $failed-path))
            (let (fs:resolved $real) $resolved $real)))))
+
+; str(pathlib.Path(text).resolve()): os.path.realpath, then a stat that finds a
+; symbolic-link loop.
+(= (py.pathlib-resolve $text)
+   (let $real (py.os-path-realpath (py.pathlib-str $text) False)
+     (if (py.raised? $real) $real
+       (let $stat (fs:stat-at cwd $real follow)
+         (if (if (py.fs-failed? $stat) (== (py.failed-errno $stat) (system:errno-value "ELOOP")) False)
+             (py.raise "RuntimeError" (str:concat "Symlink loop from " (py.repr-text $real)))
+             $real)))))
 
 ; posixpath.commonpath of two absolute paths.
 (= (py.posix-commonpath $a $b)
@@ -398,15 +555,6 @@
      (let $opened (fs:open-directory-at $owner $name ("no-follow"))
        (if (py.fs-failed? $opened) (py.oserror $opened $name) $opened))))
 
-; ---------------------------------------------------------------- the PeTTa bridge
-; What PeTTa's py-call hands back for a value a Python function returned:
-; janus converts with its defaults, so a str arrives as an atom (a symbol), a
-; list element by element, and numbers, True, False and None as themselves.
-(= (py.returned $x)
-   (if (== (get-metatype $x) Expression)
-       (map-atom $x $element (py.returned $element))
-       (if (== (get-type $x) String) (str:string->symbol $x) $x)))
-
 ; ---------------------------------------------------------------- json
 ; json.dumps(value, ensure_ascii=False) with the default separators ", " and
 ; ": ": a str with '"', '\' and control characters escaped (\uXXXX in
@@ -441,6 +589,46 @@
              (if (== $c 8) "\\b"
                (if (== $c 12) "\\f"
                  (if (< $c 32) (str:concat "\\u" (py.hex $c 4)) (str:from-codepoints ($c)))))))))))
+; http.client.responses.get(status, "").
+(= (py.http-reason $status)
+   (let $known (filter-atom (py.http-reasons) $entry (== (car-atom $entry) $status))
+     (if (== $known ()) "" (car-atom (cdr-atom (car-atom $known))))))
+(= (py.http-reasons)
+   ((100 "Continue") (101 "Switching Protocols") (102 "Processing") (103 "Early Hints") (200 "OK") (201 "Created")
+    (202 "Accepted") (203 "Non-Authoritative Information") (204 "No Content") (205 "Reset Content")
+    (206 "Partial Content") (207 "Multi-Status") (208 "Already Reported") (226 "IM Used") (300 "Multiple Choices")
+    (301 "Moved Permanently") (302 "Found") (303 "See Other") (304 "Not Modified") (305 "Use Proxy")
+    (307 "Temporary Redirect") (308 "Permanent Redirect") (400 "Bad Request") (401 "Unauthorized")
+    (402 "Payment Required") (403 "Forbidden") (404 "Not Found") (405 "Method Not Allowed") (406 "Not Acceptable")
+    (407 "Proxy Authentication Required") (408 "Request Timeout") (409 "Conflict") (410 "Gone")
+    (411 "Length Required") (412 "Precondition Failed") (413 "Request Entity Too Large") (414 "Request-URI Too Long")
+    (415 "Unsupported Media Type") (416 "Requested Range Not Satisfiable") (417 "Expectation Failed")
+    (418 "I'm a Teapot") (421 "Misdirected Request") (422 "Unprocessable Entity") (423 "Locked")
+    (424 "Failed Dependency") (425 "Too Early") (426 "Upgrade Required") (428 "Precondition Required")
+    (429 "Too Many Requests") (431 "Request Header Fields Too Large") (451 "Unavailable For Legal Reasons")
+    (500 "Internal Server Error") (501 "Not Implemented") (502 "Bad Gateway") (503 "Service Unavailable")
+    (504 "Gateway Timeout") (505 "HTTP Version Not Supported") (506 "Variant Also Negotiates")
+    (507 "Insufficient Storage") (508 "Loop Detected") (510 "Not Extended") (511 "Network Authentication Required")))
+; json.loads(text): the value, or the exception raised.
+(= (py.json-loads $text) (py.json-value (json:parse-python $text)))
+(= (py.json-value $value)
+   (if (== $value JsonNull) None
+     (if (!= (get-metatype $value) Expression) $value
+       (case (car-atom $value)
+         ((JsonArray (map-atom (car-atom (cdr-atom $value)) $item (py.json-value $item)))
+          (JsonObject (Dict (map-atom (car-atom (cdr-atom $value)) $pair
+                              (let (JsonPair $key $member) $pair ($key (py.json-value $member))))))
+          (JsonPythonErrorV1 (py.raise (py.str (car-atom (cdr-atom $value))) (car-atom (cdr-atom (cdr-atom $value)))))
+          ($other $value))))))
+; json.dumps(value) as it is by default, ASCII only: other characters as UTF-16
+; \uXXXX escapes.
+(= (py.json-dumps-ascii $x)
+   (str:join "" (map-atom (str:python-codepoints (py.json-dumps $x)) $c (py.json-ascii $c))))
+(= (py.json-ascii $c)
+   (if (< $c 127) (str:from-codepoints ($c))
+     (if (< $c 65536) (str:concat "\\u" (py.hex $c 4))
+       (let $v (- $c 65536)
+         (str:join "" ("\\u" (py.hex (+ 55296 (py.floordiv $v 1024)) 4) "\\u" (py.hex (+ 56320 (% $v 1024)) 4)))))))
 ; repr() of a dict (Dict ((key value) ...)): {key: value, ...} in insertion order.
 (= (py.repr-dict $pairs)
    (str:join "" ("{" (str:join ", " (map-atom $pairs $pair

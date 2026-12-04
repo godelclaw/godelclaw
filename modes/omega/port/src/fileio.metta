@@ -405,13 +405,15 @@
              (if (== (fileio.stat-kind $stat) regular) $opened
                (let $_ (fs:close $opened) (py.raise "ValueError" "expected a regular file")))))))))
 
-; _copy_access_acl(source, target), Linux: each ACL attribute is copied; one
-; the filesystem does not support is skipped, and one the source lacks is
-; removed from the target, which may have inherited it from its directory.
-; Open: macOS copies with fcopyfile(COPYFILE_ACL), which needs the platform
-; and that copy as natives.
+; _copy_access_acl(source, target): macOS copies with fcopyfile(COPYFILE_ACL);
+; elsewhere each ACL attribute is copied, one the filesystem does not support
+; skipped, and one the source lacks removed from the target, which may have
+; inherited it from its directory.
 (= (fileio._copy_access_acl $source $target)
-   (fileio.copy-acls $source $target ("system.posix_acl_access" "system.nfs4_acl")))
+   (if (== (system:platform) "darwin")
+       (let $copied (fs:fd-copy-acl $source $target)
+         (if (py.fs-failed? $copied) (py.oserror-unnamed $copied) ()))
+       (fileio.copy-acls $source $target ("system.posix_acl_access" "system.nfs4_acl"))))
 (= (fileio.copy-acls $source $target $names)
    (if (== $names ()) ()
      (let $copied (fileio.copy-acl $source $target (car-atom $names))

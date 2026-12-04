@@ -5,11 +5,16 @@
 
 ; ---------------------------------------------------------------- boundary
 (PortRule boundary "(py-call (m.f a b)) in Omega's MeTTa"
-  "(py.returned (m.f a b))"
-  "Staging unwraps py-call mechanically; upstream's MeTTa files are otherwise used as authored. py-call is a static builtin and cannot be redefined. py.returned converts what the function returned as PeTTa's py-call does, with janus's defaults: a str becomes an atom (a symbol), a list an expression element by element, and numbers, True, False and None stay. Omega's MeTTa relies on it: it tests (== (car-atom $result) ok) and wraps results in string_concat.")
-(PortRule boundary "(py-str x) in Omega's MeTTa"
-  "(py.str x)"
-  "Renders exactly what Python's str() printed for the converted value; the prompt is built from it. Open: the conversion rules of the PeTTa Python bridge, to be confirmed against recorded CPython traces.")
+  "(py.returned (call.m.f a b)), (= (call.m.f $a $b) (m.f (py.given $a) (py.given $b)))"
+  "stage.metta rewrites the calls and generates the wrappers; upstream's MeTTa is otherwise used as authored. bridge.metta converts as PeTTa v1.0.4's py-call does, measured against it: symbols and strings are str, True and False the strs 'true' and 'false', numbers and lists themselves; a returned str is a symbol, None (@ none), and a truth value MeTTa's own unless inside a list.")
+(PortRule boundary "a Python exception in Omega's MeTTa"
+  "(raise (PyExc class message))"
+  "Omega's catch sees (Error (PyExc class message) raise), where PeTTa shows (Error (python_error class <object>) (context ...)) with object addresses; ALERT_FAILED carries the text to the model, so there it is readable.")
+(PortRule boundary "(py-str (x ...)) in Omega's MeTTa" "py-str of lib_llm.metta"
+  "PeTTa's lib_llm: the str() of each item joined; the result comes back from Python, so it is a symbol.")
+(PortRule boundary "(translatePredicate (p ...)), import_prolog_function"
+  "(prolog.goal (p ...)), the predicates of prolog.metta"
+  "The SWI-Prolog predicates Omega's MeTTa uses, as functions; the text ones are tested against SWI-Prolog.")
 (PortRule naming "def f in module m (the name Omega's MeTTa imports)"
   "(= (m.f $a $b) ...)"
   "Module names are the import names Omega uses (helper, fileio, providers, lib_llm_ext, policy, openclaw, ...). Methods are m.Class.method; nested functions m.f.inner.")

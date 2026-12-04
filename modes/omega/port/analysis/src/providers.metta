@@ -42,3 +42,6 @@
 (PortStatus "src/providers.py" "llmToolCallGetArguments" (Ported "providers.llmToolCallGetArguments"))
 (PortStatus "src/providers.py" "llmToolCallIsError" (Ported "providers.llmToolCallIsError"))
 (PortStatus "src/providers.py" "llmToolCallGetError" (Ported "providers.llmToolCallGetError"))
+(PortStatus "src/providers.py" "registerLLMProvider" (Ported "providers.registerLLMProvider"))
+(PortStatus "src/providers.py" "llmProviderStart" (Ported "providers.llmProviderStart"))
+(PortStatus "src/providers.py" "llmProviderChat" (Ported "providers.llmProviderChat"))

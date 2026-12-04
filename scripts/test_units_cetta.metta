@@ -437,6 +437,24 @@
     ("tests/unit/omega_port_fileio.metta" "UNIT_OMEGA_PORT_FILEIO_OK"
      (("OMEGA_DIR" "{home}/omega")))
     ("tests/unit/omega_port_providers.metta" "UNIT_OMEGA_PORT_PROVIDERS_OK")
+    ("tests/unit/omega_port_config.metta" "UNIT_OMEGA_PORT_CONFIG_OK"
+     (("OMEGA_DIR" "{home}/omega")))
+    ("tests/unit/omega_port_plugin.metta" "UNIT_OMEGA_PORT_PLUGIN_OK"
+     (("OMEGA_DIR" "{home}/omega")))
+    ("tests/unit/omega_port_small.metta" "UNIT_OMEGA_PORT_SMALL_OK")
+    ("tests/unit/omega_port_openclaw.metta" "UNIT_OMEGA_PORT_OPENCLAW_OK"
+     (("OMEGA_DIR" "{home}/omega") ("NATIVE_TEST_HTTP_FIXTURE" "{run}/native-http-peer")))
+    ("tests/unit/omega_port_channels.metta" "UNIT_OMEGA_PORT_CHANNELS_OK"
+     (("OMEGA_DIR" "{home}/omega")))
+    ("tests/unit/omega_port_rag.metta" "UNIT_OMEGA_PORT_RAG_OK")
+    ("tests/unit/omega_port_memory.metta" "UNIT_OMEGA_PORT_MEMORY_OK"
+     (("OMEGA_DIR" "{home}/omega") ("METTACLAW_MEMORY_BACKEND_CONFIG" "{home}/backend.json")
+      ("METTACLAW_ATTENTION_PATH" "{home}/attention.metta") ("METTACLAW_WORKSPACES_PATH" "{home}/workspaces.metta")))
+    ("tests/unit/omega_port_policy.metta" "UNIT_OMEGA_PORT_POLICY_OK"
+     (("OMEGA_DIR" "{home}/omega")))
+    ("tests/unit/omega_port_bridge.metta" "UNIT_OMEGA_PORT_BRIDGE_OK")
+    ("tests/unit/omega_port_prolog.metta" "UNIT_OMEGA_PORT_PROLOG_OK"
+     (("OMEGA_DIR" "{home}/omega")))
     ("tests/unit/provider_rejection.metta" "UNIT_PROVIDER_REJECTION_OK"
      (("METTACLAW_INPUT_LEDGER_SOCKET" "{home}/l.sock") ("FIXTURE_API_KEY" "fixture-private-token")))
     ("tests/unit/stream_assembly.metta" "UNIT_STREAM_ASSEMBLY_OK")
