@@ -152,9 +152,9 @@
           ($_ (fs:write $env "stale environment\n"))
           ($render (ot:cfg $root ("render")))
           ($_ (nt:require config-edits-survive-a-render
-                (let $text (fs:read-text $env)
+                (let $text-2 (fs:read-text $env)
                   (and (== (ot:code $render) 0)
-                       (and (nt:contains $text "SYNTHETIC_TIMEOUT='300'") (nt:contains $text "SYNTHETIC_MODEL='fixture-model'"))))))
+                       (and (nt:contains $text-2 "SYNTHETIC_TIMEOUT='300'") (nt:contains $text-2 "SYNTHETIC_MODEL='fixture-model'"))))))
           ($_ (nt:require config-secrets-stay-out-and-unchanged
                 (and (not (nt:contains (str:concat (fs:read-text $env) (str:concat (ot:out $set) (ot:out $render))) "fixture-secret"))
                      (== (fs:read-text (path:join $root "config/secrets.env")) "SECRET=fixture-secret\n"))))

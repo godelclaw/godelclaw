@@ -22,7 +22,7 @@
         ($other Plain)))))
 (= (pc:message $m)
    ((case (json:get $m "role") (((JsonString $r) $r) ($o "")))
-    (case (json:get $m "content") (((JsonString $c) $c) ($o "")))))
+    (case (json:get $m "content") (((JsonString $c) $c) ($o-2 "")))))
 (= (pc:with-roles $messages $roles) (filter-atom $messages $m (pc:member? (car-atom $m) $roles)))
 (= (pc:contents $messages) (map-atom $messages $m (index-atom $m 1)))
 

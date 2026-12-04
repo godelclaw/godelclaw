@@ -17,13 +17,13 @@
 (= (provider-admission-probe:run (At $path $receipt $command))
   (case (store:open $path "existing")
     (((StoreOpened $owner)
-      (let $answer
+      (let $answer-2
         (case (store:snapshot $owner)
           (((StoreSnapshot $view $epoch $revision)
             (let* (($answer (provider-admission-probe:dispatch $owner $view $receipt $command))
                    ($closed (store:close $view))) $answer))
            ($error $error)))
-        (let $closed (store:close $owner) $answer)))
+        (let $closed-2 (store:close $owner) $answer-2)))
      ($error $error))))
 
 ; Capture both application and optional broker dependencies on one view.
@@ -67,11 +67,11 @@
 (= (provider-admission-probe:run (Race $path $receipt $command $first $extra-identities))
   (case (store:open $path "existing")
     (((StoreOpened $owner)
-      (let $answer
+      (let $answer-2
         (case (store:snapshot $owner)
           (((StoreSnapshot $view $epoch $revision)
             (let* (($answer (provider-admission-probe:race $owner $view $receipt $command $first $extra-identities))
                    ($closed (store:close $view))) $answer))
            ($error $error)))
-        (let $closed (store:close $owner) $answer)))
+        (let $closed-2 (store:close $owner) $answer-2)))
      ($error $error))))

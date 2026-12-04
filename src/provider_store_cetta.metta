@@ -51,10 +51,10 @@
     (let* (($row (car-atom $rows)) ($tail (cdr-atom $rows)) ($key (provider-store:key $row)))
       (case $key
         (((ProviderStoreRefused $why) $key)
-         ($key (case (store:encode $row)
+         ($key-2 (case (store:encode $row)
                  (((StoreEncoded $bytes)
-                   (let* (($ops (cons-atom (put $key $bytes) $reverse-ops))
-                          ($scopes (cons-atom (point $key) $reverse-scopes)))
+                   (let* (($ops (cons-atom (put $key-2 $bytes) $reverse-ops))
+                          ($scopes (cons-atom (point $key-2) $reverse-scopes)))
                      (provider-store:encode-rows $tail $ops $scopes)))
                   ($error $error)))))))))
 
@@ -66,7 +66,7 @@
           (((StoreSnapshot $view $epoch $revision)
             (let $closed (store:close $view) (ProviderStoreReady $epoch $revision)))
            ($error $error)))
-        (let $closed (store:close $owner) $answer)))
+        (let $closed-2 (store:close $owner) $answer)))
      ($error $error))))
 
 (= (provider-store:put-records $path $rows)
@@ -74,7 +74,7 @@
     (((ProviderStoreBatch $operations $scopes)
       (case (store:open $path "existing")
         (((StoreOpened $owner)
-          (let $answer
+          (let $answer-2
             (case (store:snapshot $owner)
               (((StoreSnapshot $view $epoch $revision)
                 (let* (($ops (cons-atom ops $operations)) ($writes (cons-atom writes $scopes))
@@ -88,9 +88,9 @@
                                 ($error $error))))
                             ((StoreValue $layout) (ProviderStoreRefused indexed-store))
                             ($error $error))))
-                       ($closed (store:close $view))) $answer))
+                       ($closed-2 (store:close $view))) $answer))
                ($error $error)))
-            (let $closed (store:close $owner) $answer)))
+            (let $closed-3 (store:close $owner) $answer-2)))
          ($error $error))))
      ($error $error))))
 
@@ -110,7 +110,7 @@
 (= (provider-store:get-records $path $expected-epoch $expected-revision $keys)
   (case (store:open $path "existing")
     (((StoreOpened $owner)
-      (let $answer
+      (let $answer-2
         (case (store:snapshot $owner)
           (((StoreSnapshot $view $epoch $revision)
             (let* (($answer (if (== $epoch $expected-epoch)
@@ -120,7 +120,7 @@
                              (ProviderStoreChanged $epoch $revision)))
                    ($closed (store:close $view))) $answer))
            ($error $error)))
-        (let $closed (store:close $owner) $answer)))
+        (let $closed-2 (store:close $owner) $answer-2)))
      ($error $error))))
 
 (= (provider-store:checkpoint-call (Create $path)) (provider-store:init $path))

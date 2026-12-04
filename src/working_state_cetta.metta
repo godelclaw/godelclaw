@@ -238,8 +238,8 @@
      (let* (($scope (working-state:answer (collapse (catch (turn:commit-scope $activity)))))
             ($valid (case $scope ((($ids $request) True) ($other False)))))
        (if $valid
-         (let* (($ids (car-atom $scope)) ($request (car-atom (cdr-atom $scope)))
-                ($_ (change-state! &working-state-turn-commit (WorkingCommit $ids $request)))) 1)
+         (let* (($ids-2 (car-atom $scope)) ($request-2 (car-atom (cdr-atom $scope)))
+                ($_ (change-state! &working-state-turn-commit (WorkingCommit $ids-2 $request-2)))) 1)
          (let $_ (change-state! &working-state-turn-commit WorkingNoCommit)
            (Error working-state (invalid-commit-scope $scope)))))
      (working-state:turn-commit-reset)))

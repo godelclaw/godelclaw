@@ -122,7 +122,7 @@
 (= (provider-index:query $path $expected-epoch $expected-revision $kind $name $value $after $limit)
   (case (store:open $path "existing")
     (((StoreOpened $owner)
-      (let $answer
+      (let $answer-2
         (case (store:snapshot $owner)
           (((StoreSnapshot $view $epoch $revision)
             (let* (($answer (if (== $epoch $expected-epoch)
@@ -132,7 +132,7 @@
                                (ProviderStoreChanged $epoch $revision)))
                    ($closed (store:close $view))) $answer))
            ($error $error)))
-        (let $closed (store:close $owner) $answer)))
+        (let $closed-2 (store:close $owner) $answer-2)))
      ($error $error))))
 
 (= (provider-index-query:call (Query $path $epoch $revision $kind $name $value $after $limit))

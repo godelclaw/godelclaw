@@ -227,7 +227,7 @@
                       (((JsonObject $_) (and (and (== (sf:get $record "sha256" "") (str:sha256 $text))
                                                   (== (size-atom $saved) (size-atom $values)))
                                              (!= (sf:get $record "mirror_lineage" "") "")))
-                       ($other False))))
+                       ($other-2 False))))
           ($numbers (if $matches (map-atom $saved $n (ih:integer $n)) (ih:count-up 1 (size-atom $values) ())))
           ($lineage (if $matches (sf:get $record "mirror_lineage" "") (system:uuid4-hex)))
           ($file (if $matches
@@ -513,9 +513,9 @@
                               ($routed-items (cons-atom $route-message $after-items)))
                          (JsonArray $routed-items)))))
           ($final-messages (if (== $errors "") $routed
-            (let (JsonArray $routed-items) $routed
+            (let (JsonArray $final-items) $routed
               (let* (($notice (JsonObject ((JsonPair "role" "user") (JsonPair "content" $errors))))
-                     ($with-notice (list:append $routed-items ($notice))))
+                     ($with-notice (list:append $final-items ($notice))))
                 (JsonArray $with-notice)))))
           ($selected (model:current (system:getenv-or-default "LLM_MODEL" "mlx-community/gemma-4-26b-a4b-it-4bit")))
           ($backup (ih:backup-model $selected))

@@ -9,7 +9,7 @@
          (JsonObject ((JsonPair "name" $name) (JsonPair "description" $description)
            (JsonPair "parameters" (JsonArray $parameters)) (JsonPair "sha256" $digest)
            (JsonPair "builtin" (case $implementation (((ComponentBuiltinV1 $name) $name) ($other ""))))
-           (JsonPair "source" (case $implementation (((ComponentModuleV1 $source) $source) ($other "")))))))))))))))
+           (JsonPair "source" (case $implementation (((ComponentModuleV1 $source) $source) ($other-2 "")))))))))))))))
 (= (component:from-manifest $value)
    (case (sf:get $value "tools" (JsonArray ()))
      (((JsonArray $rows)
@@ -49,7 +49,7 @@
            (Error python-tool (Incomplete (output-not-retained (diagnostic:text ($child $ended $out $err) 600))))
            (case $ended
              (((proc:finished $_ exited 0 $_ $_) (artifact:file-view $out 4000))
-              ($other (str:join "" ("Python tool result and effects are unknown; inspect before retrying.\n"
+              ($other-2 (str:join "" ("Python tool result and effects are unknown; inspect before retrying.\n"
                 (artifact:file-view $out 3500) "\n" (artifact:file-view $err 800)
                 "\nInvocation: " $script "; captured tools: " $manifest))))))))))
 (= (component:python-prefix)

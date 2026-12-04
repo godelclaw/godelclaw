@@ -141,7 +141,7 @@
      (case (energy:at (energy:at $data "tier_loops") $tier)
        (((JsonNumber $n) (energy:at-least-one (energy:number $n $default)))
         ($other
-         (let $name (case $tier (("mid" "METTACLAW_LOOPS_MID") ("light" "METTACLAW_LOOPS_LIGHT") ($f "METTACLAW_LOOPS_FULL")))
+         (let $name (case $tier (("mid" "METTACLAW_LOOPS_MID") ("light" "METTACLAW_LOOPS_LIGHT") ($f-2 "METTACLAW_LOOPS_FULL")))
            (energy:at-least-one (energy:number (energy:env $name "") $default))))))))
 
 (= (energy:tier-for $id) (energy:tier-of (energy:data) $id))

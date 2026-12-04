@@ -214,7 +214,7 @@
           ($choice (case (call:member $result "choices")
                      (((JsonArray $items) (if (== $items ()) JsonNull (car-atom $items))) ($other JsonNull))))
           ($message (call:member $choice "message")) ($finish (call:member $choice "finish_reason"))
-          ($usage (case (call:member $result "usage") (((JsonObject $pairs) (JsonObject $pairs)) ($other (JsonObject ())))))
+          ($usage (case (call:member $result "usage") (((JsonObject $pairs) (JsonObject $pairs)) ($other-2 (JsonObject ())))))
           ($id (call:correlation $owner)))
      (ProviderReplyV1 (JsonObject ((JsonPair "message" $message) (JsonPair "finish" $finish)
                                    (JsonPair "usage" $usage) (JsonPair "call_id" (JsonString $id)))))))

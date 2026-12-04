@@ -198,7 +198,7 @@
             ($esc3 (fix:replace $esc2 "\r" "\\r"))
             ($esc4 (fix:replace $esc3 "\t" "\\t"))
             ($has-sq (case (str:find $esc4 "'") (((TextNotFound $_) False) ($at True))))
-            ($has-dq (case (str:find $esc4 "\"") (((TextNotFound $_) False) ($at True)))))
+            ($has-dq (case (str:find $esc4 "\"") (((TextNotFound $_) False) ($at-2 True)))))
        (if (and $has-sq (not $has-dq))
          (str:join "" ("\"" $esc4 "\""))
          (str:join "" ("'" (fix:replace $esc4 "'" "\\'") "'"))))))

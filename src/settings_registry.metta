@@ -30,7 +30,7 @@
             ($rest (settings:provider-rows (cdr-atom $providers))))
        (case $rows
          (((SettingProviderUnavailable $producer $why) $rest)
-          ($rows (union-atom $rows $rest)))))))
+          ($rows-2 (union-atom $rows-2 $rest)))))))
 (= (settings:all-specs)
    (let* (($facts (unique-atom (collapse (match &self
                    (SettingSpec 1 $ns $key $d $u $domain $life $desc $r $w)

@@ -145,7 +145,7 @@
            (((JsonObject $pairs)
              (str:concat " · archived: "
                (estate:text-or (estate:field (estate:field $lifecycle "archive" (JsonObject ())) "why" "") "")))
-            ($other ""))))))))
+            ($other-2 ""))))))))
 (= (estate:session-line $snapshot $session $verdict $reason)
    (let* (($pin (estate:pin-part $snapshot $session $verdict $reason))
           ($label (estate:label-part $session)))

@@ -77,7 +77,7 @@
             ((iter-native-result $final $observations) (iter:fold (cdr-atom $captured) $next)))
        (iter-native-result $final
          (iter-observation-list (iter-observation $name
-           (case $outcome (((success $_) success) ($other failure))) $detail) $observations)))))
+           (case $outcome (((success $_) success) ($other-2 failure))) $detail) $observations)))))
 (= (iter:normalize $attempt)
    (case $attempt
      (((iter:outcome $_ $_) $attempt)

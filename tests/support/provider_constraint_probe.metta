@@ -5,13 +5,13 @@
 (= (provider-constraint-probe:apply $path $mutations $page $reads)
   (case (store:open $path "existing")
     (((StoreOpened $owner)
-      (let $answer
+      (let $answer-2
         (case (store:snapshot $owner)
           (((StoreSnapshot $view $epoch $revision)
             (let* (($answer (provider-constraint:commit-view $owner $view $epoch $revision $reads $mutations $page))
                    ($closed (store:close $view))) $answer))
            ($error $error)))
-        (let $closed (store:close $owner) $answer)))
+        (let $closed-2 (store:close $owner) $answer-2)))
      ($error $error))))
 
 (= (provider-constraint-probe:commit $owner $view $delta)
@@ -61,13 +61,13 @@
 (= (provider-constraint-probe:race $path $first $second $weak)
   (case (store:open $path "existing")
     (((StoreOpened $owner)
-      (let $answer
+      (let $answer-2
         (case (store:snapshot $owner)
           (((StoreSnapshot $view $epoch $revision)
             (let* (($answer (provider-constraint-probe:race-view $owner $view $epoch $revision $first $second $weak))
                    ($closed (store:close $view))) $answer))
            ($error $error)))
-        (let $closed (store:close $owner) $answer)))
+        (let $closed-2 (store:close $owner) $answer-2)))
      ($error $error))))
 
 (= (provider-constraint-probe:guard-view $owner $view $epoch $revision $first $second $reads)
@@ -79,13 +79,13 @@
 (= (provider-constraint-probe:guard $path $first $second $reads)
   (case (store:open $path "existing")
     (((StoreOpened $owner)
-      (let $answer
+      (let $answer-2
         (case (store:snapshot $owner)
           (((StoreSnapshot $view $epoch $revision)
             (let* (($answer (provider-constraint-probe:guard-view $owner $view $epoch $revision $first $second $reads))
                    ($closed (store:close $view))) $answer))
            ($error $error)))
-        (let $closed (store:close $owner) $answer)))
+        (let $closed-2 (store:close $owner) $answer-2)))
      ($error $error))))
 
 ; Deliberately place a false-positive candidate in a fixture bucket. This
@@ -93,14 +93,14 @@
 (= (provider-constraint-probe:raw $path $key $bytes)
   (case (store:open $path "existing")
     (((StoreOpened $owner)
-      (let $answer
+      (let $answer-2
         (case (store:snapshot $owner)
           (((StoreSnapshot $view $epoch $revision)
             (let* (($delta (ProviderConstraintDeltaV1 (ops (put $key $bytes)) (reads) (writes (point $key))))
                    ($answer (provider-constraint-probe:commit $owner $view $delta))
                    ($closed (store:close $view))) $answer))
            ($error $error)))
-        (let $closed (store:close $owner) $answer)))
+        (let $closed-2 (store:close $owner) $answer-2)))
      ($error $error))))
 
 (= (provider-constraint-probe:call (Apply $path $mutations $page $reads))

@@ -253,7 +253,7 @@
                 (case (cio:freeze-bundle $program $cache) (((CioFreezeFailed $why) True) ($other False)))))
           ($_ (fs:write (path:join $program "config/runtime-files.json") "[\"/etc/passwd\"]"))
           ($_ (nt:require absolute-selection-refused
-                (case (cio:freeze-bundle $program $cache) (((CioFreezeFailed $why) True) ($other False)))))
+                (case (cio:freeze-bundle $program $cache) (((CioFreezeFailed $why) True) ($other-2 False)))))
           ($_ (fs:write (path:join $program "config/runtime-files.json") "[\"coding_main.metta\", \"src/a.metta\"]")))
      True))
 

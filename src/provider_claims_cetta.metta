@@ -36,7 +36,7 @@
       (((ProviderExclusiveActivityV3 $old) True)
        (($new ProviderExclusiveActivityV3) True)
        (((ProviderNamedActivityV3 $name $lane) (ProviderNamedActivityV3 $old-name $old-lane)) (== $name $old-name))
-       ($other True)))))
+       ($unknown True)))))
 (= (pc:any-conflict $incoming $entries)
   (if (== $entries ()) False
     (if (pc:entry? (car-atom $entries))

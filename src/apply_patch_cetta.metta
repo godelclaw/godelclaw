@@ -328,8 +328,8 @@
            (str:join "" ("Patch partly applied: " (patch:why $result) "\nApplied: "
                          (if (== $done ()) "nothing" (str:join ", " (patch:reverse $done ())))
                          "\nNot applied: " (str:join ", " $rest))))
-         (let ($target $name) (patch:step-key $step)
-           (patch:commit (cdr-atom $steps) (cdr-atom $staged) (cons-atom $name $done)))))))
+         (let ($committed-target $committed-name) (patch:step-key $step)
+           (patch:commit (cdr-atom $steps) (cdr-atom $staged) (cons-atom $committed-name $done)))))))
 
 ; Apply the patch and answer a receipt: "Patch failed: reason" means nothing
 ; was written; "Patch partly applied" names what was and was not applied.

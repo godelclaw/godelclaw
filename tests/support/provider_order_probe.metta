@@ -38,11 +38,11 @@
 (= (provider-order-probe:call (Witness $path $kind $mutations))
   (case (store:open $path "existing")
     (((StoreOpened $owner)
-      (let $answer
+      (let $answer-2
         (case (store:snapshot $owner)
           (((StoreSnapshot $view $epoch $revision)
             (let* (($answer (provider-order-probe:captured $path $owner $view $epoch $revision $kind $mutations))
                    ($closed (store:close $view))) $answer))
            ($error $error)))
-        (let $closed (store:close $owner) $answer)))
+        (let $closed-2 (store:close $owner) $answer-2)))
      ($error $error))))

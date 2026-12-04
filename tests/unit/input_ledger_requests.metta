@@ -168,7 +168,7 @@
           ($each (map-atom $strings $s (rqu:awkward-one $s)))
           ($page (tcf:call "request-page" (0 100)))
           ($total (case $page (((page $n $rows) $n) ($other $other))))
-          ($summaries (case $page (((page $n $rows) (map-atom $rows $row (index-atom $row 5))) ($other ()))))
+          ($summaries (case $page (((page $n $rows) (map-atom $rows $row (index-atom $row 5))) ($other-2 ()))))
           ($nul (str:concat (index-atom $strings 0) "|content"))
           ($nul-kept (not (== (filter-atom $summaries $s (== $s $nul)) ())))
           ($_ (tcf:stop)))

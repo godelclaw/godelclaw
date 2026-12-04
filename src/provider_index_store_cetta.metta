@@ -49,13 +49,13 @@
 (= (provider-index:create $path)
   (case (store:open $path "create")
     (((StoreOpened $owner)
-      (let $answer
+      (let $answer-2
         (case (store:snapshot $owner)
           (((StoreSnapshot $view $epoch $revision)
             (let* (($answer (provider-index:initialize-view $owner $view $epoch $revision))
                    ($closed (store:close $view))) $answer))
            ($error $error)))
-        (let $closed (store:close $owner) $answer)))
+        (let $closed-2 (store:close $owner) $answer-2)))
      ($error $error))))
 
 (= (provider-index:overlay $overlay $key)
@@ -183,13 +183,13 @@
 (= (provider-index:apply $path $expected-epoch $expected-revision $mutations)
   (case (store:open $path "existing")
     (((StoreOpened $owner)
-      (let $answer
+      (let $answer-2
         (case (store:snapshot $owner)
           (((StoreSnapshot $view $epoch $revision)
             (let* (($answer (provider-index:apply-view $owner $view $epoch $revision $expected-epoch $expected-revision $mutations))
                    ($closed (store:close $view))) $answer))
            ($error $error)))
-        (let $closed (store:close $owner) $answer)))
+        (let $closed-2 (store:close $owner) $answer-2)))
      ($error $error))))
 
 (= (provider-index-store:call (Create $path)) (provider-index:create $path))

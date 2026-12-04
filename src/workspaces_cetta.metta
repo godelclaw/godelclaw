@@ -169,7 +169,7 @@
 (= (ws:define-ready $active $views $name $in $out $home)
    (let* (($old (ws:find $views $name))
           ($mode (case $old (((Workspace $n $a $b $c $m $x) $m) ($other "default"))))
-          ($cross (case $old (((Workspace $n $a $b $c $m $x) $x) ($other "inside"))))
+          ($cross (case $old (((Workspace $n $a $b $c $m $x) $x) ($other-2 "inside"))))
           ($next (ws:replace $views (Workspace $name (unique-atom $in) (unique-atom $out) $home $mode $cross))))
      (case (ws:resolve $next $name ())
        (((WorkspaceError $why $at) (WorkspaceError $why $at))

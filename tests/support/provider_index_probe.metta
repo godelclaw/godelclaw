@@ -23,13 +23,13 @@
 (= (provider-index-probe:audit $path)
   (case (store:open $path "existing")
     (((StoreOpened $owner)
-      (let $answer
+      (let $answer-2
         (case (store:snapshot $owner)
           (((StoreSnapshot $view $epoch $revision)
             (let* (($answer (provider-index-probe:audit-view $view))
                    ($closed (store:close $view))) $answer))
            ($error $error)))
-        (let $closed (store:close $owner) $answer)))
+        (let $closed-2 (store:close $owner) $answer-2)))
      ($error $error))))
 
 (= (provider-index-probe:bucket-only $scopes)
@@ -76,13 +76,13 @@
 (= (provider-index-probe:witness $path $replacement)
   (case (store:open $path "existing")
     (((StoreOpened $owner)
-      (let $answer
+      (let $answer-2
         (case (store:snapshot $owner)
           (((StoreSnapshot $view $epoch $revision)
             (let* (($answer (provider-index-probe:witness-view $path $owner $view $epoch $revision $replacement))
                    ($closed (store:close $view))) $answer))
            ($error $error)))
-        (let $closed (store:close $owner) $answer)))
+        (let $closed-2 (store:close $owner) $answer-2)))
      ($error $error))))
 
 (= (provider-index-probe:call (Audit $path)) (provider-index-probe:audit $path))

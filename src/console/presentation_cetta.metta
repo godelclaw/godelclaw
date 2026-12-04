@@ -737,7 +737,7 @@
                             ($nrsn (if $completed "" $reason)))
                        (progn (cc:session-put (ConsoleSessionV1 $sid $sp $sinst $sm $stitle $new-status $ss $su $scs $ntook $spl $sg $nrsn $srs $srsec))
                               $ntook)))
-                    ($n -1))))
+                    ($n-2 -1))))
           ($_ (cc:attempt-close-texts $epoch $sid $attempt $texts $status $prime))
           ($_ (cc:attempt-apply-texts $epoch $sid $attempt $texts $status $event $prime))
           ($_ (cc:attempt-close-forming $epoch $sid $attempt $time $completed $prime))
@@ -767,7 +767,7 @@
        (let* (($_ (case $sess
                     (((ConsoleSessionV1 $sid $p $inst $m $t $st $s $u $cs $ct $_ $g $rsn $rs $rsec)
                       (cc:session-put (ConsoleSessionV1 $sid $p $inst $m $t $st $s $u $cs $ct $text $g $rsn $rs $rsec)))
-                     ($n True))))
+                     ($n-2 True))))
               ($parsed (json:parse-python $text))
               ($rows (case $parsed
                 (((JsonObject $_)
@@ -787,7 +787,7 @@
          (case $sess
            (((ConsoleSessionV1 $sid $p $inst $m $t $st $s $u $cs $ct $pl $_ $rsn $rs $rsec)
              (cc:session-put (ConsoleSessionV1 $sid $p $inst $m $t $st $s $u $cs $ct $pl $gstr $rsn $rs $rsec)))
-            ($n True)))
+            ($n-2 True)))
          (cc:emit-block $sid (str:concat (cc:style "33" (str:join "" ("! " $gstr "final records remain authoritative"))) "\n\n") $prime)))))
 (= (cc:handle-session-finished $event $prime)
    (let* (($sid (cc:str-field $event "session" "agent"))
@@ -799,7 +799,7 @@
           ($_ (case $sess
                 (((ConsoleSessionV1 $sid $p $inst $m $t $_ $s $u $cs $ct $pl $g $rsn $rs $rsec)
                   (cc:session-put (ConsoleSessionV1 $sid $p $inst $m $t $status $s $u $cs $ct $pl $g $rsn $rs $rsec)))
-                 ($n True))))
+                 ($n-2 True))))
           ($state (cc:classify $status True False 0 False ""))
           ($took (if (and (> $started 0) (> $time $started)) (cc:span (- $time $started)) ""))
           ($lead (str:join "" ((cc:style (cc:glyph-style $state) (cc:glyph $state)) " "
@@ -935,7 +935,7 @@
           ($last-call (case $sess
                         (((ConsoleSessionV1 $_ $_ $_ $_ $_ $st $_ $_ $_ $ct $_ $_ $_ $_ $_)
                           (if (and (>= $ct 0) (!= $st "thinking")) ((3 (str:concat "last call " (cc:span $ct)))) ()))
-                         ($n ()))))
+                         ($n-2 ()))))
           ($pending (cc:get "pending-count" 0))
           ($pend-item (if (> $pending 0) ((0 (str:join "" ((repr $pending) " unconfirmed /retry")))) ()))
           ($fault-item (if (!= (cc:get "display-fault" "") "") ((0 "display backpressure")) ())))
