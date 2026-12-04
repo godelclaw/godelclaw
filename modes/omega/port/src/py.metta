@@ -2,6 +2,7 @@
 ; to what Omega's helpers use.
 !(import! &self (library str))
 !(import! &self (library system))
+!(import! &self (library fs))
 
 ; Python's truthiness: None, False, zero, the empty string and the empty list
 ; are false; everything else is true.
@@ -57,16 +58,38 @@
          (if (== $x None) "None" (py.repr-text (str:symbol->string $x)))
          (if (== (get-type $x) String) (py.repr-text $x)
            (if (== (get-type $x) Number) (str:number->string $x) "<object>"))))))
+; repr() of a str: single quotes unless the text holds a single quote and no
+; double quote; backslash and the chosen quote escaped; tab, newline and
+; carriage return as \t \n \r; every other character that str.isprintable()
+; refuses (Unicode 15.0, as Python 3.12) as \xhh, \uhhhh or \Uhhhhhhhh.
 (= (py.repr-text $s)
-   (let $double (and (!= (str:find $s "'") (TextNotFound "'")) (== (str:find $s "\"") (TextNotFound "\"")))
+   (let $double (and (py.contains $s "'") (not (py.contains $s "\"")))
      (let $q (if $double "\"" "'")
-       (str:join "" ($q (py.escape $s $q) $q)))))
+       (str:join "" ($q (py.escape $s (if $double 34 39)) $q)))))
 (= (py.escape $s $q)
-   (let* (($a (str:join "\\\\" (str:split "\\" $s)))
-          ($b (str:join (str:concat "\\" $q) (str:split $q $a)))
-          ($c (str:join "\\n" (str:split "\n" $b)))
-          ($d (str:join "\\r" (str:split "\r" $c))))
-     (str:join "\\t" (str:split "\t" $d))))
+   (str:join "" (map-atom (str:python-codepoints $s) $c (py.escape-cp $c $q))))
+(= (py.escape-cp $c $q)
+   (if (== $c $q) (if (== $c 39) "\\'" "\\\"")
+     (if (== $c 92) "\\\\"
+       (if (== $c 9) "\\t"
+         (if (== $c 10) "\\n"
+           (if (== $c 13) "\\r"
+             (if (< $c 32) (str:concat "\\x" (py.hex $c 2))
+               (if (< $c 127) (str:from-codepoints ($c))
+                 (if (py.isprintable-cp $c) (str:from-codepoints ($c))
+                   (if (<= $c 255) (str:concat "\\x" (py.hex $c 2))
+                     (if (<= $c 65535) (str:concat "\\u" (py.hex $c 4))
+                       (str:concat "\\U" (py.hex $c 8)))))))))))))
+; str.isprintable() of a code point past ASCII: no category C* (Cc, Cf, Cs,
+; Co, Cn) and no separator Z* (Zs, Zl, Zp).
+(= (py.isprintable-cp $c)
+   (let $cat (str:unicode-category $c)
+     (not (or (str:starts-with $cat "C") (str:starts-with $cat "Z")))))
+; n as width lowercase hexadecimal digits.
+(= (py.hex $n $width)
+   (if (<= $width 0) ""
+     (str:concat (py.hex (py.floordiv $n 16) (- $width 1))
+                 (index-atom ("0" "1" "2" "3" "4" "5" "6" "7" "8" "9" "a" "b" "c" "d" "e" "f") (% $n 16)))))
 
 ; Floor division of non-negative integers.
 (= (py.floordiv $a $b) (/ (- $a (% $a $b)) $b))
@@ -198,3 +221,98 @@
              (if (== $tag "denied")
                  (py.raise "PermissionError" (str:concat "[Errno 13] Permission denied: " (py.repr-text $filename)))
                  (py.raise "OSError" (str:concat "cannot open " (py.repr-text $filename))))))))
+
+; The exception a failed call raised, and its parts.
+(= (py.raised? $x)
+   (if (== (get-metatype $x) Expression) (if (== $x ()) False (== (car-atom $x) Error)) False))
+(= (py.exc-class (Error (PyExc $class $message) raise)) $class)
+; str() of the exception: its message.
+(= (py.exc-text (Error (PyExc $class $message) raise)) $message)
+
+; The OSError subclass Python raises for an errno (PEP 3151), as CPython 3.12
+; maps errno names; numbers are the platform's.
+(= (py.errno-classes)
+   (("EAGAIN" "BlockingIOError") ("EALREADY" "BlockingIOError") ("EINPROGRESS" "BlockingIOError")
+    ("EWOULDBLOCK" "BlockingIOError") ("EPIPE" "BrokenPipeError") ("ESHUTDOWN" "BrokenPipeError")
+    ("ECHILD" "ChildProcessError") ("ECONNABORTED" "ConnectionAbortedError")
+    ("ECONNREFUSED" "ConnectionRefusedError") ("ECONNRESET" "ConnectionResetError")
+    ("EEXIST" "FileExistsError") ("ENOENT" "FileNotFoundError") ("EISDIR" "IsADirectoryError")
+    ("ENOTDIR" "NotADirectoryError") ("EINTR" "InterruptedError") ("EACCES" "PermissionError")
+    ("EPERM" "PermissionError") ("ENOTCAPABLE" "PermissionError") ("ESRCH" "ProcessLookupError")
+    ("ETIMEDOUT" "TimeoutError")))
+(= (py.errno-class $errno) (py.errno-class-in (py.errno-classes) $errno))
+(= (py.errno-class-in $table $errno)
+   (if (== $table ()) "OSError"
+     (let ($name $class) (car-atom $table)
+       (if (== (system:errno-value $name) $errno) $class (py.errno-class-in (cdr-atom $table) $errno)))))
+
+; OSError(errno, strerror, filename) from a failed fs call; str() of it is
+; "[Errno N] strerror: 'filename'", and without a filename "[Errno N] strerror".
+(= (py.fs-failed? $r)
+   (if (== (get-metatype $r) Expression) (if (== $r ()) False (== (car-atom $r) fs:failed)) False))
+(= (py.oserror (fs:failed $kind $op $path $errno $progress $message) $filename)
+   (py.raise (py.errno-class $errno)
+     (str:join "" ("[Errno " (str:number->string $errno) "] " $message ": " (py.repr-text $filename)))))
+(= (py.oserror-unnamed (fs:failed $kind $op $path $errno $progress $message))
+   (py.raise (py.errno-class $errno) (str:join "" ("[Errno " (str:number->string $errno) "] " $message))))
+
+; ---------------------------------------------------------------- os and os.path
+; A str path holding NUL is refused before any system call: open() says
+; "embedded null byte" (PyUnicode_FSConverter), an os function "NAME:
+; embedded null character in path" (its path converter).
+(= (py.nul-path? $path) (py.has-zero (str:python-codepoints $path)))
+(= (py.has-zero $cps)
+   (if (== $cps ()) False (if (== (car-atom $cps) 0) True (py.has-zero (cdr-atom $cps)))))
+(= (py.embedded-null) (py.raise "ValueError" "embedded null byte"))
+(= (py.os-embedded-null $function)
+   (py.raise "ValueError" (str:concat $function ": embedded null character in path")))
+
+; The kind of what a path names, following a final symbolic link or not, or
+; absent when it cannot be stat'ed.
+(= (py.stat-kind $path $follow)
+   (if (py.nul-path? $path) absent
+     (let $stat (fs:stat-at cwd $path $follow)
+       (if (py.fs-failed? $stat) absent (let (fs:stat-observed $k $m $s $i $n $u $g) $stat $k)))))
+; os.path.exists, lexists and isdir: False wherever stat fails or the path is
+; refused, as genericpath catches OSError and ValueError.
+(= (py.os-path-exists $path) (!= (py.stat-kind $path follow) absent))
+(= (py.os-path-lexists $path) (!= (py.stat-kind $path no-follow) absent))
+(= (py.os-path-isdir $path) (== (py.stat-kind $path follow) directory))
+
+; posixpath.basename and posixpath.split.
+(= (py.basename $path)
+   (if (== $path "") "" (car-atom (py.reverse (str:split "/" $path)))))
+(= (py.posix-split $path) ((py.dirname $path) (py.basename $path)))
+
+; os.mkdir(name, mode) and os.remove(name): () or the raised error.
+(= (py.os-mkdir $name $mode)
+   (if (py.nul-path? $name) (py.os-embedded-null "mkdir")
+     (let $made (fs:make-directory $name $mode)
+       (if (py.fs-failed? $made) (py.oserror $made $name) ()))))
+(= (py.os-remove $name)
+   (if (py.nul-path? $name) (py.os-embedded-null "remove")
+     (let $removed (fs:remove $name)
+       (if (py.fs-failed? $removed) (py.oserror $removed $name) ()))))
+
+; os.makedirs(name, mode, exist_ok): missing parents first (mode 0o777), a
+; parent's FileExistsError ignored, then mkdir of name, whose failure stands
+; unless exist_ok and name is a directory.  () or the raised error, which
+; names the directory whose mkdir failed.
+(= (py.os-makedirs $name $mode $exist-ok)
+   (let* (($split (py.posix-split $name))
+          ($whole (let ($h $t) $split (if (== $t "") (py.posix-split $h) $split))))
+     (let ($head $tail) $whole
+       (let $parents (if (and (!= $head "") (!= $tail ""))
+                         (if (py.os-path-exists $head) skipped
+                           (let $parent (py.os-makedirs $head 511 $exist-ok)
+                             (if (py.raised? $parent)
+                                 (if (== (py.exc-class $parent) "FileExistsError") made $parent)
+                                 made)))
+                         skipped)
+         (if (py.raised? $parents) $parents
+           (if (and (== $parents made) (== $tail ".")) ()
+             (let $made (py.os-mkdir $name $mode)
+               (if (py.raised? $made)
+                   (if (== (py.exc-class $made) "ValueError") $made
+                     (if (and $exist-ok (py.os-path-isdir $name)) () $made))
+                   ()))))))))

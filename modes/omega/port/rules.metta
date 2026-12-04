@@ -24,7 +24,8 @@
 (PortRule value "None" "None" "A symbol; never ().")
 (PortRule value "str" "String"
   "Lengths, indices and slices count characters as Python does, not bytes.")
-(PortRule value "bytes" "Open" "Choose with the base64 and hashing natives.")
+(PortRule value "bytes" "a String holding the raw bytes"
+  "As fs:read-chunk answers them and fs:write-all writes them; binary:from-raw-bytes makes one from a byte vector.  Decoded only where Python decodes, by str:utf8-feed with Python's errors policy; hashed by crypto:sha256-new, -update and -hexdigest; measured by str:byte-length.")
 (PortRule value "tuple" "(a b c)" "Immutable; plain expression.")
 (PortRule value "list built and read locally" "an expression built by a fold"
   "The common case: no identity is observable.")

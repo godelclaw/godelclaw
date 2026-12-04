@@ -18,12 +18,17 @@
 (PortNative "os.environ.get" "system:getenv-or-default" "")
 
 ; ---------------------------------------------------------------- files by name
-(PortNative "os.makedirs(p, exist_ok=True)" "fs:make-directories" "Path.mkdir(parents=True, exist_ok=True) of Python 3.12; refusals name the directory.")
-(PortNative "os.mkdir(p, mode)" "fs:make-directory" "Raw mkdir(2): errno kept.")
+(PortNative "os.makedirs(p, mode, exist_ok)" "py.os-makedirs over fs:make-directory" "os.makedirs's own order: missing parents first, a parent's FileExistsError ignored; a refusal names the directory whose mkdir failed.")
+(PortNative "Path.mkdir(parents=True, exist_ok=True)" "fs:make-directories" "Python 3.12's Path.mkdir: unlike os.makedirs, a refusal names the deepest path.")
+(PortNative "os.mkdir(p, mode)" "py.os-mkdir over fs:make-directory" "Raw mkdir(2): errno kept; a NUL path is 'mkdir: embedded null character in path'.")
 (PortNative "open(p).read() whole" "fs:read-text-result" "Structured result: missing, directory, denied, error.")
-(PortNative "Path.exists()" "fs:exists" "Symbolic-link and error behaviour to check against CPython.")
+(PortNative "Path.exists()" "fs:exists" "Follows a final link.  A NUL path answers (Error ... expected filename) where Python answers False.")
+(PortNative "os.path.exists, os.path.lexists, os.path.isdir" "py.os-path-exists, py.os-path-lexists, py.os-path-isdir over fs:stat-at" "False for any failed stat and for a NUL path, as genericpath catches OSError and ValueError.")
+(PortNative "open(p, 'wb' | 'ab')" "fs:open-write PATH (\"create\" \"truncate\" | \"append\") 438" "O_CREAT with mode 0o666 under the umask; follows a final link.")
+(PortNative "open(p, 'rb')" "fs:open-read PATH file" "Refuses a directory with EISDIR, as io.FileIO does after opening it.")
 (PortNative "os.replace(a, b)" "fs:rename" "Same filesystem only; atomic visibility.")
-(PortNative "os.remove(p)" "fs:remove" "")
+(PortNative "os.remove(p)" "py.os-remove over fs:remove" "unlink(2); a NUL path is 'remove: embedded null character in path'.")
+(PortNative "OSError subclass of an errno" "py.errno-class over system:errno-value" "Keyed by errno name as CPython maps them (PEP 3151), so the numbers are the platform's.")
 
 ; ---------------------------------------------------------------- files by descriptor
 (PortNative "os.open(name, O_RDONLY|O_DIRECTORY|O_NOFOLLOW, dir_fd=d)" "fs:open-directory-at OWNER NAME (\"no-follow\")" "OWNER is cwd or a directory owner.")
@@ -41,13 +46,14 @@
 (PortNative "os.getxattr, os.setxattr, os.removexattr on a descriptor" "fs:fd-getxattr, fs:fd-setxattr, fs:fd-removexattr" "ENOTSUP and ENODATA kept for the ACL copy.")
 (PortNative "tempfile.TemporaryFile()" "fs:open-temp-file" "Lifetime to check against CPython.")
 (PortNative "stream.seek, tell, truncate, flush" "fs:seek, fs:tell, fs:truncate, fs:flush" "")
-(PortNative "stream.read(n), stream.write(b)" "fs:read-chunk, fs:write-all" "")
+(PortNative "stream.read(n), stream.write(b)" "fs:read-chunk, fs:write-all" "read-chunk may answer fewer bytes than asked and (fs:end N) at the end; BufferedReader.read(n) reads until n or the end (fileio.read-up-to).")
 (PortNative "fcntl copyfile ACL on macOS (fcopyfile COPYFILE_ACL)" Missing "Linux xattr path is ported; macOS needs fcopyfile.")
 
 ; ---------------------------------------------------------------- data
 (PortNative "secrets.token_hex(n)" "crypto:random-hex" "")
 (PortNative "hashlib.sha256 incremental" "crypto:sha256-new, crypto:sha256-update, crypto:sha256-hexdigest" "")
-(PortNative "base64.b64decode(s, validate=True)" "binary:base64-decode" "Refusal of invalid input to check against CPython.")
+(PortNative "base64.b64decode(s, validate=True)" "fileio.b64-check, then binary:base64-decode" "The native refuses with one fault, so CPython 3.12's strict checks and messages run first; it accepts non-canonical trailing bits as CPython does.")
+(PortNative "bytes of a decoded byte vector" "binary:from-raw-bytes" "A U8 vector to a String of the same bytes; binary:raw-bytes is the reverse.")
 (PortNative "time.strftime / datetime formatting" "system:format-time" "")
 (PortNative "subprocess.run(argv, timeout=t, stdout=PIPE)" "proc:run ARGV CWD inherit TIMEOUT-MS 0" "Output read as UTF-8 with U+FFFD; Python would raise on invalid text.")
 (PortNative "logging (getLogger, basicConfig, fileConfig)" "logging.metta" "The subset the helpers use.")
