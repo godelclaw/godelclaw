@@ -7,6 +7,13 @@
 !(import! &self ../../src/state_io.metta)
 !(import! &self ../../src/utils_cetta.metta)
 
+;; Refused for the unknown window, with or without the reason of the refresh that each
+;; preparation starts, whose answer may come before the next one or after it.
+(= (mw:window-unknown? $prepared)
+   (case $prepared
+     (((ContextPreparationFailed "context-window-unknown") True)
+      ((ContextPreparationFailed "context-window-unknown: selected model has no configured metadata route") True)
+      ($other (let $_ (println! (WINDOW_UNKNOWN_DIFFERS $other (model:observations))) False)))))
 (= (mw:home) (nt:required-env "HOME"))
 (= (mw:peer-dir) (path:join (mw:home) "peer"))
 (= (mw:peer-file $name) (path:join (mw:peer-dir) $name))
@@ -213,19 +220,13 @@
         ($mid-text (mw:repeat $chunk16k 29 ""))
         ($mid-base (RoleContext coding-messages-empty "skills" "obs" () () $mid-text "inst"))
         ($prep-compact-unknown (context:prepare $mid-base "req-1" "continuation-tick" "" "claude-sonnet-5-5" 32768 "default"))
-        ($_ (if (nt:equal $prep-compact-unknown (ContextPreparationFailed "context-window-unknown")) True
-               (println! (WINDOW_UNKNOWN_DIFFERS unknown-window-refuses-compaction $prep-compact-unknown (model:observations)))))
-        ($_ (nt:require unknown-window-refuses-compaction
-              (nt:equal $prep-compact-unknown (ContextPreparationFailed "context-window-unknown"))))
+        ($_ (nt:require unknown-window-refuses-compaction (mw:window-unknown? $prep-compact-unknown)))
         ($_ (nt:require unknown-window-checkpoint-untouched
               (nt:equal (state:meta-text "task_window:conversation:mw-owner") $chk-before)))
         ($big-text (mw:repeat $chunk16k 40 ""))
         ($big-base (RoleContext coding-messages-empty "skills" "obs" () () $big-text "inst"))
         ($prep-big-unknown (context:prepare $big-base "req-1" "continuation-tick" "" "claude-sonnet-5-5" 32768 "default"))
-        ($_ (if (nt:equal $prep-big-unknown (ContextPreparationFailed "context-window-unknown")) True
-               (println! (WINDOW_UNKNOWN_DIFFERS unknown-window-oversized-fails-closed $prep-big-unknown (model:observations)))))
-        ($_ (nt:require unknown-window-oversized-fails-closed
-              (nt:equal $prep-big-unknown (ContextPreparationFailed "context-window-unknown"))))
+        ($_ (nt:require unknown-window-oversized-fails-closed (mw:window-unknown? $prep-big-unknown)))
         ($prep-big-1m (context:prepare $big-base "req-1" "continuation-tick" "967232" "claude-sonnet-5-5" 32768 "default"))
         ($_ (nt:require known-1m-handles-big-base (nt:equal (get-type $prep-big-1m) String)))
 
