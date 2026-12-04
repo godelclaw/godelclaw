@@ -316,3 +316,90 @@
                    (if (== (py.exc-class $made) "ValueError") $made
                      (if (and $exist-ok (py.os-path-isdir $name)) () $made))
                    ()))))))))
+
+; os.replace(src, dst, ...) and the other two-path calls: "[Errno N] strerror:
+; 'src' -> 'dst'".  Calls given a descriptor where a path may go (os.getxattr
+; and its kin) name the descriptor's number.
+(= (py.oserror2 (fs:failed $kind $op $path $errno $progress $message) $source $target)
+   (py.raise (py.errno-class $errno)
+     (str:join "" ("[Errno " (str:number->string $errno) "] " $message ": "
+                   (py.repr-text $source) " -> " (py.repr-text $target)))))
+(= (py.oserror-fd (fs:failed $kind $op $path $errno $progress $message) $owner)
+   (let (fs:fd-observed $fd) (fs:fd-number $owner)
+     (py.raise (py.errno-class $errno)
+       (str:join "" ("[Errno " (str:number->string $errno) "] " $message ": " (str:number->string $fd))))))
+; OSError(errno.NAME, message) raised by Python code itself.
+(= (py.oserror-named $name $message)
+   (py.raise (py.errno-class (system:errno-value $name))
+     (str:join "" ("[Errno " (str:number->string (system:errno-value $name)) "] " $message))))
+(= (py.failed-errno (fs:failed $kind $op $path $errno $progress $message)) $errno)
+
+; os.path.realpath(path, strict=): Python 3.12's posixpath.realpath.  A path
+; holding NUL is refused by the first lstat.  Open: a symbolic-link cycle,
+; which Python returns unresolved when not strict; resolve-path raises ELOOP.
+(= (py.os-path-realpath $path $strict)
+   (if (py.nul-path? $path) (py.os-embedded-null "lstat")
+     (let $resolved (fs:resolve-path $path (if $strict strict non-strict))
+       (if (py.fs-failed? $resolved)
+           (let (fs:failed $kind $op $failed-path $errno $progress $message) $resolved
+             (py.oserror $resolved $failed-path))
+           (let (fs:resolved $real) $resolved $real)))))
+
+; posixpath.commonpath of two absolute paths.
+(= (py.posix-commonpath $a $b)
+   (str:concat "/" (str:join "/" (py.common-prefix (py.path-names $a) (py.path-names $b)))))
+(= (py.path-names $path)
+   (filter-atom (str:split "/" $path) $c (and (!= $c "") (!= $c "."))))
+(= (py.common-prefix $xs $ys)
+   (if (== $xs ()) ()
+     (if (== $ys ()) ()
+       (if (== (car-atom $xs) (car-atom $ys))
+           (cons-atom (car-atom $xs) (py.common-prefix (cdr-atom $xs) (cdr-atom $ys)))
+           ()))))
+
+; PurePosixPath: the anchor ("/", "//" or "") and the tail of names, "." and
+; empty names dropped, ".." kept.
+(= (py.pathlib-anchor $text) (py.initial-slashes $text))
+(= (py.pathlib-tail $text) (py.pathlib-parts (str:split "/" $text)))
+; is_relative_to(other): other is self or one of its parents.
+(= (py.pathlib-is-relative-to $self $other)
+   (if (== (py.pathlib-anchor $self) (py.pathlib-anchor $other))
+       (py.prefix? (py.pathlib-tail $other) (py.pathlib-tail $self))
+       False))
+(= (py.prefix? $xs $ys)
+   (if (== $xs ()) True
+     (if (== $ys ()) False
+       (if (== (car-atom $xs) (car-atom $ys)) (py.prefix? (cdr-atom $xs) (cdr-atom $ys)) False))))
+; relative_to(other).parts, or the ValueError Python 3.12 raises.
+(= (py.pathlib-relative-parts $self $other)
+   (if (py.pathlib-is-relative-to $self $other)
+       (list:drop (size-atom (py.pathlib-tail $other)) (py.pathlib-tail $self))
+       (py.raise "ValueError"
+         (str:join "" ((py.repr-text (py.pathlib-str $self)) " is not in the subpath of " (py.repr-text (py.pathlib-str $other)))))))
+; str(PurePosixPath(root, *names)).
+(= (py.pathlib-join-names $root $names)
+   (if (== $names ()) $root (py.pathlib-join-names (py.pathlib-join $root (car-atom $names)) (cdr-atom $names))))
+; os.path.join(base, *names).
+(= (py.posix-join-names $base $names)
+   (if (== $names ()) $base (py.posix-join-names (py.posix-join $base (car-atom $names)) (cdr-atom $names))))
+
+; os.mkdir(name, mode, dir_fd=owner) and os.open(name, O_RDONLY | O_DIRECTORY
+; | O_NOFOLLOW, dir_fd=owner): () or the owner, else the raised error naming
+; name.  Owner cwd stands for no dir_fd.
+(= (py.os-mkdir-at $owner $name $mode)
+   (if (py.nul-path? $name) (py.os-embedded-null "mkdir")
+     (let $made (fs:make-directory-at $owner $name $mode)
+       (if (py.fs-failed? $made) (py.oserror $made $name) ()))))
+(= (py.os-open-directory $owner $name)
+   (if (py.nul-path? $name) (py.os-embedded-null "open")
+     (let $opened (fs:open-directory-at $owner $name ("no-follow"))
+       (if (py.fs-failed? $opened) (py.oserror $opened $name) $opened))))
+
+; ---------------------------------------------------------------- the PeTTa bridge
+; What PeTTa's py-call hands back for a value a Python function returned:
+; janus converts with its defaults, so a str arrives as an atom (a symbol), a
+; list element by element, and numbers, True, False and None as themselves.
+(= (py.returned $x)
+   (if (== (get-metatype $x) Expression)
+       (map-atom $x $element (py.returned $element))
+       (if (== (get-type $x) String) (str:string->symbol $x) $x)))
