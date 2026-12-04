@@ -17,6 +17,9 @@
               ($reply (space:call $socket (request $wire-id (CallV1 LedgerCall $request)) $remaining)))
          (case $reply
            (((reply $_ ok $payload) (ledger-client:answer ($payload)))
+            ; The call had all the time left, so a timeout is the deadline.
+            ((space:unavailable $_ timeout) (checkpoint:failure $verb timeout))
+            ((space:uncertain $_ timeout) (checkpoint:failure $verb timeout))
             ((space:unavailable $_ $why)
              (checkpoint:exchange $socket $verb $arguments $deadline (- $left 1)))
             ((space:uncertain $_ $why)
