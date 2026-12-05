@@ -115,6 +115,11 @@
    (let* (($script "set -o pipefail\nsource=$1\noutput=$2\nshift 2\ntar --create --dereference --exclude=__pycache__ --exclude='*.pyc' --file=- --directory \"$source\" -- \"$@\" | tar --extract --no-same-owner --same-permissions --file=- --directory \"$output\"\n")
           ($argv (list:append ("bash" "-c" $script "copy-tree" $source $root) $components)))
      (cb:command? (system:cwd) $argv)))
+; The grammar library imports these generated programs from outside lib.
+(= (cb:grammar-programs $source)
+   (filter-atom ("langdef/he/generated/plain_bnf_semantic_admission_v1.metta"
+                 "langdef/petta/generated/plain_bnf_semantic_admission_v1.metta")
+                $file (fs:is-file (path:join $source $file))))
 (= (cb:license? $source $root $name $notice)
    (let* (($relative (path:join $name $notice)) ($file (path:join $source (path:join "vendor" $relative))))
      (if (not (fs:is-file $file)) True
@@ -203,7 +208,8 @@
    (let $made (fs:make-directories $bundle 511)
      (if (sf:failed? $made) (CbFailed 1 "could not create the installation directory")
        (if (not (cb:install-executables? $bundle $paths)) (CbFailed 1 "could not install the executables and their helpers")
-         (if (not (cb:copy-tree? $source $bundle ("lib" "tools"))) (CbFailed 1 "could not install the standard libraries and tools")
+         (if (not (cb:copy-tree? $source $bundle (list:append ("lib" "tools") (cb:grammar-programs $source))))
+           (CbFailed 1 "could not install the standard libraries and tools")
            (if (not (cb:sqlite? $bundle)) (CbFailed 1 "installed engine lacks the required native SQLite API")
              (if (not (cb:durable? $bundle)) (CbFailed 1 "installed engine lacks the required durable Space API")
                (let (CbBuild $_ $_ $_ $_ $flags $_ $_) $build

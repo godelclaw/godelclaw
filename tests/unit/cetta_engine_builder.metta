@@ -14,7 +14,7 @@
    (let* (($target (cbt:file $name)) ($_ (fs:write $target $text))) (fs:set-mode $target 493)))
 (= (cbt:prepare)
    (let* (($paths ("source/src" "source/lib/petta" "source/tools/__pycache__" "source/docs/siwc/licenses"
-                        "bin" "sdk/include" "sdk/lib"))
+                        "source/langdef/petta/generated" "bin" "sdk/include" "sdk/lib"))
           ($_ (map-atom $paths $name (fs:make-directories (cbt:file $name) 448)))
           ($_ (cbt:git ("init" "-qb" "main")))
           ($contents (fs:read-text (cbt:tree "tests/fixtures/cetta_build_fixture.sh")))
@@ -22,6 +22,8 @@
                 $name (cbt:install-stub $contents $name)))
           ($_ (fs:write (cbt:file "source/src/input.c") "committed input\n"))
           ($_ (fs:write (cbt:file "source/lib/petta/db.metta") "fixture DB import\n"))
+          ($_ (fs:write (cbt:file "source/langdef/petta/generated/plain_bnf_semantic_admission_v1.metta") "fixture grammar program\n"))
+          ($_ (fs:write (cbt:file "source/langdef/petta/generated/unused.metta") "fixture program of no library\n"))
           ($_ (fs:write (cbt:file "source/tools/tool") "fixture tool\n"))
           ($_ (fs:write (cbt:file "source/tools/__pycache__/cached.pyc") "discard cache\n"))
           ($_ (fs:write (cbt:file "source/docs/siwc/licenses/NOTICE") "fixture native auth license\n"))
@@ -69,6 +71,10 @@
                 (and (nt:contains (fs:read-text (cbt:file "native/runtime.env")) (cbt:file "native/cetta-telegram-service"))
                   (and (fs:exists (cbt:file "native/licenses/siwc/NOTICE"))
                        (not (fs:exists (cbt:file "native/tools/__pycache__"))))))))
+        ($_ (nt:require the-grammar-library-finds-its-generated-program
+              (and (== (fs:read-text (cbt:file "native/langdef/petta/generated/plain_bnf_semantic_admission_v1.metta"))
+                       "fixture grammar program\n")
+                   (not (fs:exists (cbt:file "native/langdef/petta/generated/unused.metta"))))))
         ($bad-api (cbt:run $revision "native-agent" "bad-api" "inputs" "api-failure" ()))
         ($_ (nt:require semantically-bad-built-engine-cannot-be-published
               (and (cbt:failure? $bad-api 1 "SQLite API") (not (fs:exists (cbt:file "api-failure"))))))
@@ -100,5 +106,5 @@
                          ((str:concat "--sqlite-cflags=-I" (cbt:file "sqlite-headers")) "--sqlite-libs=-lsqlite3"))))
         ($_ (nt:require value-after-equals-reaches-the-build
               (nt:contains (fs:read-text (cbt:file "calls")) (str:concat "SQLITE_CFLAGS=-I" (cbt:file "sqlite-headers")))))
-        ($_ (nt:all-ran 12)))
+        ($_ (nt:all-ran 13)))
    (println! UNIT_CETTA_ENGINE_BUILDER_OK))
