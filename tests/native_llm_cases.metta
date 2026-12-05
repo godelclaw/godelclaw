@@ -81,9 +81,10 @@
 
           ($detached (nq:world $root $sdk $core $artifacts $fixture "detached"))
           ($_ (fs:write (nq:path $detached "response.body") (llm-cases:reply)))
-          ($_ (fs:write (nq:path $detached "delay-ms") "300"))
+          ($_ (fs:write (nq:path $detached "hold-first-response") "hold"))
           ($detached-out (nq:output (nq:guest $detached "fixture-model" "petta"
-                           "!(let $plan (pcall:command-plan \"fixture-model\" 42 \"low\" \"input\") (let $state (llm:begin $plan) (let $waiting (llm:wait-once $plan $state 20) (progn (println! (DETACHED $waiting)) (println! (RESULT (llm:after-submit $plan $waiting)))))))"
+                           (str:join "" ("!(let $plan (pcall:command-plan \"fixture-model\" 42 \"low\" \"input\") (let $state (llm:begin $plan) (let $waiting (llm:wait-once $plan $state 20) (progn (println! (DETACHED $waiting)) (fs:write "
+                                         (repr (nq:path $detached "release-1")) " \"release\") (println! (RESULT (llm:after-submit $plan $waiting)))))))"))
                            ())))
           ($_ (nt:require a-detached-wait-is-pending-and-the-same-call-arrives-later
                 (and (nt:contains $detached-out "(DETACHED (llm:v1:pending")
