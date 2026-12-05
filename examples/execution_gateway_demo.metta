@@ -88,7 +88,7 @@
        (let $_ (gd:submit $alpha "after-crash" "echo" "still usable")
          (gd:checked (== (gd:await $alpha "after-crash" (gd:deadline)) "succeeded")
            "The first gateway did not recover after the crash."
-           (JsonObject ((JsonPair "slow_tool_seconds" 1)
+           (JsonObject ((JsonPair "slow_tool_seconds" 5)
              (JsonPair "submission_ms" (gd:ms $submission))
              (JsonPair "status_median_ms" (gd:ms (index-atom $latencies 12)))
              (JsonPair "status_max_ms" (gd:ms (index-atom $latencies 24)))
@@ -112,7 +112,7 @@
          (gd:checked (and (> $first 0) (and (> $second 0) (!= $first $second)))
            "The two endpoints must have separate live owners."
            (let* (($submit-before (system:monotonic-ns))
-                  ($_ (gd:submit $alpha "slow" "delay" (JsonObject ((JsonPair "seconds" 1)))))
+                  ($_ (gd:submit $alpha "slow" "delay" (JsonObject ((JsonPair "seconds" 5)))))
                   ($submission (- (system:monotonic-ns) $submit-before)))
              (case (gd:poll $alpha 25 ())
                (((GdSamples $latencies) (gd:independent $alpha $beta $submission $latencies))

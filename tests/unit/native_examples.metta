@@ -19,7 +19,7 @@
 (= (ne:gateway)
    (let* (($facts (json:parse (ne:run "examples/execution_gateway_demo.metta" ())))
           ($_ (nt:require separate-gateways-serve-a-crash-and-recovery (== (sf:get $facts "tool_crash_contained" False) True)))
-          ($_ (nt:require one-second-slow-tool-measured (== (sf:get $facts "slow_tool_seconds" -1) 1)))
+          ($_ (nt:require five-second-slow-tool-measured (== (sf:get $facts "slow_tool_seconds" -1) 5)))
           ($median (sf:get $facts "status_median_ms" -1))
           ($maximum (sf:get $facts "status_max_ms" -1))
           ($_ (nt:require measures-start-polls-and-independent-completion
