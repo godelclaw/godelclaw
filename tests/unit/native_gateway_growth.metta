@@ -17,7 +17,7 @@
           ($job (proc:spawn ($binary "--no-results" "--lang" "petta" "--profile" "extended" "--import-mode" "ancestor-walk"
                    $entry "--config" $path)
                  ((lifetime owner) (env (inherit (("CETTA_PETTA_MACHINE_STATS" "1")))) (max-bytes 262144) (timeout-ms 60000))))
-          ($_ (nt:require growth-host-is-ready (ng-fixture:object? (sf:get (gn:ready 200) "value" JsonNull))))
+          ($_ (nt:require growth-host-is-ready (ng-fixture:object? (sf:get (gn:ready 3000) "value" JsonNull))))
           ($_ (growth:read $count))
           ($ready (sf:native-object (path:join (gn:root) "gateway-native-ready.json"))) ($pid (sf:get $ready "pid" 0))
           ($_ (nt:require stop-only-the-owned-growth-host

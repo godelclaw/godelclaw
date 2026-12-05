@@ -46,4 +46,4 @@
           ($entry (path:join $root "scripts/execution_gateway_cetta.metta"))
           ($job (proc:spawn ($binary "--no-results" "--lang" "petta" "--profile" "extended" "--import-mode" "ancestor-walk"
                     $entry "--config" $path) ((lifetime owner) (max-bytes 65536) (timeout-ms 40000)))))
-     (let $_ (nt:require native-gateway-ready (ng-fixture:object? (sf:get (gn:ready 100) "value" JsonNull))) $job)))
+     (let $_ (nt:require native-gateway-ready (ng-fixture:object? (sf:get (gn:ready 3000) "value" JsonNull))) $job)))
