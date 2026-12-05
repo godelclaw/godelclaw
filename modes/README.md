@@ -14,7 +14,7 @@ verification scope on `main`.
 
 ## Standalone terminal launches
 
-From a clean checkout, build CeTTa with `--profile native-agent --prolog 0`.
+From a clean checkout, build CeTTa with `--profile native --prolog 0`.
 Select the `cetta` executable in that bundle. `cetta-value-worker` and `lib/`
 are resolved beside it. Both modes use native provider, state and tool coordination.
 Iter can also explicitly launch an external Python coding tool. Omega's

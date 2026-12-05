@@ -71,7 +71,8 @@
           ($_ (fs:make-directories $memory 504))
           ($prompt (mode-prepare:prompt (path:join $source "prompt.txt") (path:join $memory "prompt.txt"))))
      (if (== $prompt True) (mode-prepare:tree $source $memory) $prompt)))
-; Upstream Omega's data: its prompts and history once, its configuration from each release.
+; Upstream Omega's data: its prompts and history once. An agent's configuration comes from each
+; release; at a terminal it is copied once, and the changes a person makes to it stay.
 (= (mode-prepare:upstream-omega)
    (let* (($omega (path:join (mode-tool:app-root) "modes/omega"))
           ($source (path:join $omega "port/upstream/memory"))
@@ -80,7 +81,9 @@
           ($memory (path:join $data "memory")) ($config (path:join $data "config"))
           ($_ (fs:make-directories $memory 504)) ($_ (fs:make-directories $config 504))
           ($prompt (mode-prepare:prompt (path:join $source "prompt.txt") (path:join $memory "prompt.txt")))
-          ($copied (map-atom (fs:entries $settings) $name (mode-prepare:copy (path:join $settings $name) (path:join $config $name)))))
+          ($copied (map-atom (fs:entries $settings) $name
+             (let* (($from (path:join $settings $name)) ($to (path:join $config $name)))
+               (if (mode-host:standalone?) (mode-prepare:seed $from $to) (mode-prepare:copy $from $to))))))
      (if (!= $prompt True) $prompt
        (if (== (filter-atom $copied $result (!= $result True)) ()) (mode-prepare:tree $source $memory)
          (Error mode-prepare (Incomplete omega-configuration-not-durable))))))

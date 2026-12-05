@@ -2,15 +2,19 @@
 !(import! &self ../src/cli_values_cetta.metta)
 !(import! &self (library list))
 
+; An engine without Python: native-agent is the agents' (with ChatGPT sign-in), native a
+; first installation, which leaves the sign-in out unless it is asked for.
+(= (cbp:python-free? $profile) (or (== $profile "native-agent") (== $profile "native")))
+
 (= (cbp:flags $profile $prolog $chatgpt $config $sqlite-cflags $sqlite-libs)
-   (let $native (== $profile "native-agent")
+   (let $native (cbp:python-free? $profile)
      (if (not (or $native (== $profile "python"))) (CettaProfileRefused "unknown engine profile")
-       (if (and $native (== $prolog "1")) (CettaProfileRefused "native-agent requires Prolog disabled")
+       (if (and $native (== $prolog "1")) (CettaProfileRefused "a Python-free engine requires Prolog disabled")
          (if (and (not $native) (or (== $config JsonNull) (== $config "")))
            (CettaProfileRefused "the Python profile requires its matching SDK configuration")
            (let* (($build (if $native "BUILD=core" "BUILD=python"))
                   ($swi (str:concat "ENABLE_LIB_PROLOG=" (if $native "0" $prolog)))
-                  ($auth (if (or $native $chatgpt) "ENABLE_SIWC=1" "ENABLE_SIWC=0"))
+                  ($auth (if (or (== $profile "native-agent") $chatgpt) "ENABLE_SIWC=1" "ENABLE_SIWC=0"))
                   ($base ($build "ENABLE_HTTP=1" "ENABLE_DURABLE=1" "ENABLE_SQLITE=1"
                           "SQLITE_PROVIDER=system" "ENABLE_MANAGED_SYMBOLS=1" $swi
                           "ENABLE_JSON_GSLT=1" $auth "CETTA_TEST_ISOLATED=1"))

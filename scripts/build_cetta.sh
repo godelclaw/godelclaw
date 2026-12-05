@@ -2,6 +2,8 @@
 set -eu
 
 root=$(cd -P "$(dirname "$0")/.." && pwd)
+# A compiler with new warnings can still build an installation.
+export CETTA_WERROR=
 engine=${CETTA_BOOTSTRAP_BIN:-${CETTA_BIN:-}}
 if [ -z "$engine" ]; then
     if [ -x "$root/.runtime/cetta/cetta" ]; then

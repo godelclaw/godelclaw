@@ -132,14 +132,14 @@ Core upstream modes remain available through the separate SWI-PeTTa backend;
 full native settings and ECAN features require CeTTa.
 
 These launch paths use a Python-disabled [CeTTa](https://github.com/godelclaw/CeTTa)
-`native-agent` bundle. Provider calls, mode state, memory and tool coordination
-are native. Telegram and a service installation are optional. An explicitly
+engine. [Install its packages](#get-started) first. Provider calls, mode state,
+memory and tool coordination are native. Telegram and a service installation are optional. An explicitly
 requested Python coding tool still runs Python as an external program.
 
 ```sh
 git clone https://github.com/godelclaw/godelclaw.git
 cd godelclaw
-./scripts/build_cetta.sh --profile native-agent --prolog 0
+./scripts/build_cetta.sh --profile native --prolog 0
 export CETTA_BIN="$PWD/.runtime/cetta/cetta"
 ./run.sh --mode iter
 ```
@@ -159,6 +159,9 @@ OMEGA_provider=OpenAIAPI OMEGA_model=your-model \
 OMEGA_openaiapi_url=http://localhost:11434/v1 OPENAIAPI_API_KEY=dummy \
   ./run.sh --mode omega
 ```
+
+`OMEGA_CORE=upstream` in front of that command runs upstream Omega's own core,
+with its Python functions in MeTTa ([the port](modes/omega/port/README.md)).
 
 The default Omega provider and model remain those of the pinned source.
 No framework identity or instance configuration is loaded by these commands.
@@ -484,18 +487,20 @@ without prematurely firing a later timer.
 
 ## Get started
 
-For CeTTa, install GCC, Make, `pkg-config`, GMP, libcurl, PCRE2 and the native
-engine's authentication dependencies. Python 3.11+ runs the build tools; the
-agent core does not embed Python. Prolog is optional. On Ubuntu:
+For CeTTa, install GCC, Make, `pkg-config`, GMP, libcurl, PCRE2, SQLite and
+libyaml before the first build. Python 3.11+ runs the build tools; the
+agent core does not embed Python. Prolog is optional. On Ubuntu 24.04 or newer:
 
 ```sh
-sudo apt install build-essential git pkg-config python3 \
-  libgmp-dev libcurl4-openssl-dev libpcre2-dev libjansson-dev libssl-dev
+sudo apt install build-essential git pkg-config python3 libgmp-dev \
+  libcurl4-openssl-dev libpcre2-dev libsqlite3-dev libyaml-dev
 ```
 
-`./scripts/build_cetta.sh --profile native-agent --prolog 0` fetches the
+`./scripts/build_cetta.sh --profile native --prolog 0` fetches the
 exact [CETTA_REF](CETTA_REF), builds the Python-disabled engine and native services,
-and installs their libraries/tools together under `.runtime/cetta`. It also
+and installs their libraries/tools together under `.runtime/cetta`. Signing in
+with a ChatGPT subscription needs `--profile native-agent` instead, with cJOSE
+0.8.1 or newer, Jansson and OpenSSL. The builder also
 writes a revision and artifact manifest. `--source PATH` uses an existing
 checkout at that revision; `--prefix PATH` selects another destination.
 `--ref COMMIT` is an explicit choice to build a different revision.
@@ -509,7 +514,7 @@ upstream pins.
 ```sh
 git clone https://github.com/godelclaw/godelclaw.git
 cd godelclaw
-./scripts/build_cetta.sh --profile native-agent --prolog 0
+./scripts/build_cetta.sh --profile native --prolog 0
 ./initialize.sh
 ```
 

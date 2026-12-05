@@ -10,6 +10,11 @@
               (== $flags ("BUILD=core" "ENABLE_HTTP=1" "ENABLE_DURABLE=1" "ENABLE_SQLITE=1"
                  "SQLITE_PROVIDER=system" "ENABLE_MANAGED_SYMBOLS=1" "ENABLE_LIB_PROLOG=0"
                  "ENABLE_JSON_GSLT=1" "ENABLE_SIWC=1" "CETTA_TEST_ISOLATED=1"))))
+        ($_ (nt:require native-leaves-chatgpt-sign-in-out
+              (== (cbp:flags "native" "auto" False JsonNull JsonNull JsonNull)
+                  (CettaBuildFlags (map-atom $flags $flag (if (== $flag "ENABLE_SIWC=1") "ENABLE_SIWC=0" $flag))))))
+        ($_ (nt:require native-adds-chatgpt-sign-in-on-request
+              (== (cbp:flags "native" "auto" True JsonNull JsonNull JsonNull) $core)))
         ($_ (nt:require native-agent-requires-prolog-disabled
               (bpt:refused? (cbp:flags "native-agent" "1" True "unused" JsonNull JsonNull))))
         ($_ (nt:require python-profile-needs-its-sdk
@@ -38,5 +43,5 @@
                                (JsonArray (filter-atom $flags $flag (!= $flag "ENABLE_SIWC=1"))))))))
         ($_ (nt:require native-manifest-refuses-contradictory-make-flags
               (bpt:refused? (cbp:native (sf:put $native "features" (JsonArray (cons-atom "ENABLE_HTTP=0" $flags)))))))
-        ($_ (nt:all-ran 11)))
+        ($_ (nt:all-ran 13)))
    (println! UNIT_CETTA_BUILD_PROFILE_OK))
