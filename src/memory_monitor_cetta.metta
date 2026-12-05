@@ -64,7 +64,7 @@
      (let $head (car-atom $args)
        (if (== $head "--units") (mm:arguments (cdr-atom $args) $options $units True)
          (if (str:starts-with $head "--")
-           (if (or (== (cdr-atom $args) ()) (not (cli:member? $head ("--state" "--window" "--growth-mib-per-minute" "--minimum-growth-mib"))))
+           (if (or (== (cdr-atom $args) ()) (not (is-alpha-member $head ("--state" "--window" "--growth-mib-per-minute" "--minimum-growth-mib"))))
              (CliFailureV1 "invalid memory monitor option")
              (mm:arguments (cdr-atom (cdr-atom $args)) (sf:put $options $head (car-atom (cdr-atom $args))) $units False))
            (if $collect (mm:arguments (cdr-atom $args) $options (list:append $units ($head)) True)

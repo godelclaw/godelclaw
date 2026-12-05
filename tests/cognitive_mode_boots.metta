@@ -24,7 +24,7 @@
       ($running (core-boot:wait-checkpoint $owner $path (- $remaining 1) $needle)))))
 ; The service's environment names none of these; drop the world's defaults.
 (= (core-boot:without $environment $names)
-   (filter-atom $environment $pair (not (erv:contains $names (car-atom $pair)))))
+   (filter-atom $environment $pair (not (is-alpha-member (car-atom $pair) $names))))
 (= (core-boot:wait-exit $owner $remaining)
    (if (<= $remaining 0) (progn (println! (MODE_DID_NOT_EXIT_ON_SWITCH (proc:poll $owner))) False)
      (case (proc:wait $owner 100)

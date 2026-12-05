@@ -151,7 +151,7 @@
 (= (policy.bits-from $rights $bit $set)
    (if (== $rights ()) 0
      (let ($right $since) (car-atom $rights)
-       (+ (if (is-member $right $set) $bit 0) (policy.bits-from (cdr-atom $rights) (* 2 $bit) $set)))))
+       (+ (if (is-alpha-member $right $set) $bit 0) (policy.bits-from (cdr-atom $rights) (* 2 $bit) $set)))))
 
 ; The rules Landlock gets: every right the ABI knows is handled, and denied
 ; where no rule allows it.  What the ABI does not know is dropped, or refused
@@ -170,9 +170,9 @@
    (if (== $groups ()) ()
      (let* ((($paths $set) (car-atom $groups))
             ($known (policy.known $abi))
-            ($unknown (filter-atom $set $right (not (is-member $right $known)))))
+            ($unknown (filter-atom $set $right (not (is-alpha-member $right $known)))))
        (if (and $strict (!= $unknown ())) (policy.unsupported $unknown $abi)
-         (let* (($bits (policy.bits (filter-atom $set $right (is-member $right $known))))
+         (let* (($bits (policy.bits (filter-atom $set $right (is-alpha-member $right $known))))
                 ($rules (if (== $bits 0) () (policy.add-paths $paths $bits)))
                 ($more (if (py.raised? $rules) $rules (policy.add-rules $abi $strict (cdr-atom $groups)))))
            (if (py.raised? $more) $more (list:append $rules $more)))))))
@@ -184,14 +184,14 @@
            (let $rest (policy.add-paths (cdr-atom $paths) $bits)
              (if (py.raised? $rest) $rest (cons-atom (LandlockPathV1 $resolved $bits) $rest))))))))
 (= (policy.unsupported $set $abi)
-   (let* (($names (map-atom (filter-atom (policy.AccessFs) $entry (is-member (car-atom $entry) $set)) $entry (car-atom $entry)))
+   (let* (($names (map-atom (filter-atom (policy.AccessFs) $entry (is-alpha-member (car-atom $entry) $set)) $entry (car-atom $entry)))
           ($needed (policy.latest $set)))
      (py.raise "CompatibilityError"
        (str:join "" ("AccessFs flags <AccessFs." (str:join "|" (map-atom $names $name (str:symbol->string $name))) ": "
                      (py.str (policy.bits $set)) "> requires Landlock ABI V" (py.str $needed)
                      ", but kernel only supports V" (py.str $abi))))))
 (= (policy.latest $set)
-   (let $since (map-atom (filter-atom (policy.AccessFs) $entry (is-member (car-atom $entry) $set)) $entry (car-atom (cdr-atom $entry)))
+   (let $since (map-atom (filter-atom (policy.AccessFs) $entry (is-alpha-member (car-atom $entry) $set)) $entry (car-atom (cdr-atom $entry)))
      (foldl-atom $since 0 $_ $abi $abi)))
 
 ; Resolve the paths, plan for that ABI, and enforce the plan.

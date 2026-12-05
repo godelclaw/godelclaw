@@ -870,6 +870,7 @@
       "src/config_ctl_cetta.metta",
       "src/runtime_watch_cetta.metta",
       "src/strategy_ctl_cetta.metta",
+      "src/text_cetta.metta",
       "src/usage_report_cetta.metta"
     ],
     "periodic-monitor": [
@@ -881,7 +882,8 @@
       "src/observatory_publication_cetta.metta",
       "src/observatory_report_cetta.metta",
       "src/observatory_stream_cetta.metta",
-      "src/runtime_housekeeping_cetta.metta"
+      "src/runtime_housekeeping_cetta.metta",
+      "src/text_cetta.metta"
     ],
     "service-launchers": [
       "systemd/pettaclaw-gateway@.service",

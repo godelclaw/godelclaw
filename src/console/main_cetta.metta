@@ -126,7 +126,7 @@
               ($interests (if (> $output-size (cc:get "output-offset" 0)) (cons-atom ($terminal write) $base) $base))
               ($ready (host:wait $interests (cc:tick-wait-ms (> $output-size (cc:get "output-offset" 0)))))
               ($_ (case $ready (((HostReady $events)
-                    (if (cli:member? ($terminal resize) $events)
+                    (if (is-alpha-member ($terminal resize) $events)
                       (let (HostSize $cols $height) (terminal:size $terminal)
                         (cc:note-resize $cols $height (system:monotonic-ns)))
                       True)) ($failed True)))))

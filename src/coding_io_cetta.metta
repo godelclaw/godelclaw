@@ -23,11 +23,11 @@
 !(import! &self ./src/state_file_cetta.metta)
 !(import! &self ./src/process_identity_cetta.metta)
 !(import! &self (library proc))
+!(import! &self ./text_cetta.metta)
 
 ;; ------------------------------------------------------------- values
 
-(= (cio:last $items) (if (== (cdr-atom $items) ()) (car-atom $items) (cio:last (cdr-atom $items))))
-(= (cio:basename $path) (cio:last (str:split "/" $path)))
+(= (cio:basename $path) (last (str:split "/" $path)))
 (= (cio:now) (system:wall-time))
 (= (cio:now-json) (JsonNumber (repr (cio:now))))
 (= (cio:clip $text $limit)
@@ -317,15 +317,13 @@
    (let $decoder (str:utf8-new replace)
      (case $decoder (((Utf8DecoderV1 $policy $tail $seen) $decoder) ($refused (str:utf8-new ignore))))))
 (= (cio:read-up-to $reader $left $chunks)
-   (if (<= $left 0) (str:join "" (cio:reverse $chunks ()))
+   (if (<= $left 0) (str:join "" (reverse $chunks))
      (case (fs:read-chunk $reader $left)
        (((fs:chunk $bytes $offset)
          (let $count (str:byte-length $bytes)
-           (if (== $count 0) (str:join "" (cio:reverse $chunks ()))
+           (if (== $count 0) (str:join "" (reverse $chunks))
              (cio:read-up-to $reader (- $left $count) (cons-atom $bytes $chunks)))))
-        ($end (str:join "" (cio:reverse $chunks ())))))))
-(= (cio:reverse $items $out)
-   (if (== $items ()) $out (cio:reverse (cdr-atom $items) (cons-atom (car-atom $items) $out))))
+        ($end (str:join "" (reverse $chunks)))))))
 
 ;; ---------------------------------------------------------- freezing
 ; A session runs on a frozen copy of the runtime files the release selects
@@ -335,9 +333,6 @@
 ; selected name to its file's SHA-256, as earlier runtimes computed it, so
 ; existing pins and cached runtimes keep their names.
 
-(= (cio:append-list $left $right)
-   (if (== $left ()) $right (cons-atom (car-atom $left) (cio:append-list (cdr-atom $left) $right))))
-(= (cio:replace $text $old $new) (str:join $new (str:split $old $text)))
 
 ; The program root: the given root (the agent's working directory) when it
 ; holds a runtime selection, as an agent's and a worker's always does; else
@@ -366,18 +361,16 @@
    (if (== $items ()) (sort-strings $names)
      (case (car-atom $items)
        (((JsonString $name)
-         (if (or (str:starts-with $name "/") (cio:member ".." (str:split "/" $name)))
+         (if (or (str:starts-with $name "/") (is-alpha-member ".." (str:split "/" $name)))
            (CioFreezeFailed "runtime selection must be relative")
            (cio:selected-names (cdr-atom $items) (cons-atom $name $names))))
         ($other (CioFreezeFailed "runtime selection names must be text"))))))
-(= (cio:member $item $items)
-   (if (== $items ()) False (if (== (car-atom $items) $item) True (cio:member $item (cdr-atom $items)))))
 
 (= (cio:file-sha256 $path)
    (case (fs:sha256-file $path) (((fs:hashed-v1 $hex $info) $hex) ($other (CioFreezeFailed (repr $other))))))
 ; (name: hex, ...) as Python's json.dumps(..., sort_keys=True) renders it.
 (= (cio:digest-entries $root $names $entries)
-   (if (== $names ()) (cio:reverse $entries ())
+   (if (== $names ()) (reverse $entries)
      (let* (($name (car-atom $names)) ($hex (cio:file-sha256 (path:join $root $name))))
        (if (!= (get-metatype $hex) Grounded) $hex
          (cio:digest-entries $root (cdr-atom $names)
@@ -467,7 +460,7 @@
 (= (cio:end-leftovers-locked $dir)
    (let* (($phase (coding:field (sf:object (path:join $dir "runtime.json")) "phase"))
           ($owner (coding:text (coding:field (sf:object (path:join $dir "state.json")) "worker_owner"))))
-     (if (and (cio:member $phase ((JsonString "started") (JsonString "ended")))
+     (if (and (is-alpha-member $phase ((JsonString "started") (JsonString "ended")))
               (and (!= $owner "") (and (not (process:alive? $owner)) (cio:scope-active? $dir))))
        (let* (($stopped (proc:run ("systemctl" "--user" "stop" (cio:scope-unit $dir)) $dir inherit 10000 0 "merged"))
               ($_ (cio:log $dir (format-args "ended what the run left in {}: {}" ((cio:scope-unit $dir) (repr $stopped))))))
@@ -619,7 +612,7 @@
 
 
 ; A word for sh: single-quoted, with each single quote spelled '"'"'.
-(= (cio:shell-quote $text) (str:join "" ("'" (cio:replace $text "'" "'\"'\"'") "'")))
+(= (cio:shell-quote $text) (str:join "" ("'" (claw-text:replace $text "'" "'\"'\"'") "'")))
 
 ;; ------------------------------------------------------------ re-pin
 ; A session moves to the current runtime only after that runtime has read a
@@ -639,7 +632,7 @@
    (let* (($top (cio:existing $dir ("guidance.json" "messages.jsonl" "plan.json" "task.json")))
           ($executions (path:join $dir "executions"))
           ($records (if (fs:exists $executions) (cio:record-names $executions (fs:entries $executions)) ())))
-     (sort-strings (cio:append-list $top $records))))
+     (sort-strings (append $top $records))))
 (= (cio:existing $dir $names)
    (if (== $names ()) ()
      (let $rest (cio:existing $dir (cdr-atom $names))
@@ -665,7 +658,7 @@
 (= (cio:copy-entries $from $to $names $skip)
    (if (== $names ()) True
      (let* (($name (car-atom $names))
-            ($copied (if (cio:member $name $skip) True (cio:copy-entry $from $to $name))))
+            ($copied (if (is-alpha-member $name $skip) True (cio:copy-entry $from $to $name))))
        (if (== $copied True) (cio:copy-entries $from $to (cdr-atom $names) $skip) $copied))))
 (= (cio:copy-entry $from $to $name)
    (let* (($source (path:join $from $name)) ($target (path:join $to $name)))
@@ -688,7 +681,7 @@
                   ("LANG" (system:getenv-or-default "LANG" "C.UTF-8"))
                   ("TMPDIR" $tmp) ("METTACLAW_CODING_CHECK" "1")
                   ("METTACLAW_RUNTIME_ROOT" $bundle) ("METTACLAW_MODE_RUNTIME" ""))))
-     (cio:append-list $base (cio:present-env ("LD_LIBRARY_PATH" "CETTA_ROOT")))))
+     (append $base (cio:present-env ("LD_LIBRARY_PATH" "CETTA_ROOT")))))
 (= (cio:present-env $names)
    (if (== $names ()) ()
      (let* (($value (system:getenv-or-default (car-atom $names) "")) ($rest (cio:present-env (cdr-atom $names))))
@@ -736,7 +729,7 @@
 (= (cio:append-run $dir $record)
    (let* (($path (path:join $dir "runs.jsonl"))
           ($kept (if (fs:is-file $path) (cio:object-lines (str:split "\n" (fs:read-text $path))) ())))
-     (cio:publish $path (str:concat (str:join "\n" (cio:append-list $kept ((json-stringify $record)))) "\n"))))
+     (cio:publish $path (str:concat (str:join "\n" (append $kept ((json-stringify $record)))) "\n"))))
 (= (cio:object-lines $lines)
    (if (== $lines ()) ()
      (let $rest (cio:object-lines (cdr-atom $lines))
@@ -785,7 +778,7 @@
                 (and (== (coding:field $old "digest") (JsonString $digest))
                      (and (== (coding:field $old "binary") (JsonString $binary))
                           (and (== (coding:field $old "binary_sha256") $engine)
-                               (and (cio:member $phase ((JsonString "reserved") (JsonString "started") (JsonString "ended")))
+                               (and (is-alpha-member $phase ((JsonString "reserved") (JsonString "started") (JsonString "ended")))
                                     (fs:is-file (path:join (coding:text (coding:field $old "root")) "coding_main.metta")))))))
          (let* (($_ (cio:settle-ending-locked $dir Observed RequireDead))
                 ($token (system:uuid4-hex))
@@ -868,7 +861,7 @@
 (= (cio:leap? $year) (or (and (== (% $year 4) 0) (!= (% $year 100) 0)) (== (% $year 400) 0)))
 (= (cio:month-days $year $month)
    (if (== $month 2) (if (cio:leap? $year) 29 28)
-     (if (cio:member $month (4 6 9 11)) 30 31)))
+     (if (is-alpha-member $month (4 6 9 11)) 30 31)))
 ; A calendar date written YYYY-MM-DD.
 (= (cio:review-date? $text)
    (let $parts (str:split "-" $text)
@@ -909,8 +902,8 @@
 (= (cio:settings-path $root) (path:join $root "memory/coding-settings.json"))
 (= (cio:work-setting $root $key)
    (let $value (coding:text (coding:field (sf:object (cio:settings-path $root)) $key))
-     (if (== $key "context") (if (cio:member $value ("open" "summary" "off")) $value "open")
-       (if (== $key "resume") (if (cio:member $value ("pinned" "current")) $value "pinned") $value))))
+     (if (== $key "context") (if (is-alpha-member $value ("open" "summary" "off")) $value "open")
+       (if (== $key "resume") (if (is-alpha-member $value ("pinned" "current")) $value "pinned") $value))))
 (= (cio:set-work-setting $root $key $value)
    (let* (($path (cio:settings-path $root))
           ($written (cio:publish-json $path (sf:put (sf:object $path) $key (JsonString $value)))))

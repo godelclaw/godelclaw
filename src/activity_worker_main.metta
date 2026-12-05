@@ -11,7 +11,7 @@
    (case $options
      (((AwRefusedV1 $why) (actw:attention $why))
       ($valid
-        (if (actw:member? "--check" (actw:arguments))
+        (if (is-alpha-member "--check" (actw:arguments))
           (system:write stdout "activity-worker: configuration valid; no task acquired\n")
           (let $controller (actw:controller $options)
             (case $controller

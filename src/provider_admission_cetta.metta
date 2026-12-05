@@ -200,7 +200,7 @@
           (case (pa:plan $command $points)
             (((ProviderAdmissionPlanV2 $answer $changes)
               (kb:publish $owner $view
-                (cons-atom reads (kb:append (cdr-atom $reads) (cdr-atom $extra-reads)))
+                (cons-atom reads (append (cdr-atom $reads) (cdr-atom $extra-reads)))
                 $receipt $command $answer $changes $budget))
              ($error $error))))
          ($error $error))))

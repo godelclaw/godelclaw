@@ -205,10 +205,7 @@
                (arity:split-events $body $rest $start (- $depth 1) False $out)
                (arity:split-events $body $rest $start $depth False $out))))))))
 
-(= (arity:reverse $rows) (arity:reverse-onto $rows ()))
-(= (arity:reverse-onto $rows $out)
-   (if (== $rows ()) $out
-     (arity:reverse-onto (cdr-atom $rows) (cons-atom (car-atom $rows) $out))))
+(= (arity:reverse $rows) (reverse $rows))
 
 ; Discover every equation head, not only commands. Simple single-level left
 ; sides (no nested parens, quotes, or backslashes) are captured in one regex

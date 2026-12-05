@@ -32,7 +32,7 @@
          ($root (path:join $home "agent"))
          ($_ (map-atom ("scripts" "config" "identity" "src") $d (fs:make-directories (path:join $root $d) 448)))
          ($_ (map-atom ("initialize.sh" "scripts/config_to_env_cetta.metta" "scripts/render_config_native.sh"
-                        "src/configuration_cetta.metta" "config/default.toml" "config/secrets.env.example"
+                        "src/configuration_cetta.metta" "src/text_cetta.metta" "config/default.toml" "config/secrets.env.example"
                         "config/environment_fields.metta") $file (ic:copy $repo $root $file)))
          ($_ (fs:write (path:join $root "identity/default-soul.md") "prompt\n"))
          ($_ (fs:write (path:join $root "config/local.toml") "[agent]\nllm_timeout_seconds = 300\n[channel]\nkind = \"irc\"\n"))

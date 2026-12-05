@@ -59,7 +59,7 @@
           ($data (if (> (str:byte-length $full) 64)
                    (str:join "" ("choice:" $prefix ":" (str:char-slice (str:sha256 $full) 0 40))) $full))
           ($mark (if (== $name $current) "● " (if (== $name $selected) "◌ "
-                    (if (model:member? $name $unavailable) "⚠ " ""))))
+                    (if (is-alpha-member $name $unavailable) "⚠ " ""))))
           ($label (str:concat $mark $name)))
      (menu:row (str:char-slice $label 0 (min 64 (str:char-length $label))) $data)))
 (= (menu:button-page $argument)

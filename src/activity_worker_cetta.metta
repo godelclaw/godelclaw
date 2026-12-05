@@ -22,7 +22,6 @@
 (= (actw:identity? $text) (and (== (get-type $text) String) (== (re:is-match (get-state &actw-identity) $text) True)))
 (= (actw:has-nul? $text) (== (re:is-match (get-state &actw-nul) $text) True))
 (= (actw:body-max) 65536)
-(= (actw:member? $value $items) (if (== $items ()) False (if (== $value (car-atom $items)) True (actw:member? $value (cdr-atom $items)))))
 (= (actw:take $items $n) (if (or (<= $n 0) (== $items ())) () (cons-atom (car-atom $items) (actw:take (cdr-atom $items) (- $n 1)))))
 ; The channel's bounded JSON text of a value, or AwTooLargeV1. JSON text
 ; escapes control characters, so it never holds a NUL.
@@ -69,7 +68,7 @@
           ($intake (actw:number (actw:option $argv "--intake-ms" none) 20)) ($reserve (actw:number (actw:option $argv "--reserve-interactive" none) 1))
           ($retain (actw:number (actw:option $argv "--retain-results" none) 0))
           ($tools (actw:tools (actw:options-all $argv "--tool") ())))
-     (if (actw:member? none ($engine $socket $state $journal $budget $model)) (actw:refused missing-required-option)
+     (if (is-alpha-member none ($engine $socket $state $journal $budget $model)) (actw:refused missing-required-option)
        (if (or (or (< $reserve 1) (>= $reserve $parallel)) (or (<= $maximum 0) (or (< $retain 0) (<= $intake 0))))
          (actw:refused invalid-worker-resource-configuration)
          (if (not (and (actw:private? $state directory) (actw:private? $journal directory))) (actw:refused private-worker-storage-required)
@@ -95,7 +94,7 @@
 (= (actw:keys $value) (case $value (((JsonObject $pairs) (map-atom $pairs $pair (case $pair (((JsonPair $key $item) $key) ($other none))))) ($other ()))))
 (= (actw:same-keys? $value $wanted)
    (let $keys (actw:keys $value)
-     (and (== (size-atom $keys) (size-atom $wanted)) (== (filter-atom $wanted $key (not (actw:member? $key $keys))) ()))))
+     (and (== (size-atom $keys) (size-atom $wanted)) (== (filter-atom $wanted $key (not (is-alpha-member $key $keys))) ()))))
 (= (actw:request $body $options)
    (let $value (actw:parse $body)
      (if (== $value none) (actw:refused invalid-captured-request)
@@ -110,7 +109,7 @@
          (if (or (not (== (actw:field $value "model" "") $model))
                  (or (not (== (get-type $tokens) Number)) (or (< $tokens 1) (> $tokens $maximum))))
            (actw:refused model-request-exceeds-native-configuration)
-           (if (or (not (actw:member? $effort ("minimal" "low" "medium" "high"))) (not (== (get-type $prompt) String)))
+           (if (or (not (is-alpha-member $effort ("minimal" "low" "medium" "high"))) (not (== (get-type $prompt) String)))
              (actw:refused invalid-model-request-data)
              (AwModelRequestV1 $value)))))))
 (= (actw:tool-request $value $options)
@@ -281,7 +280,7 @@
 (= (actw:result $owner $id $body)
    (let (AwCacheV1 $cache $version $retained $lock) $owner
      (let $value (actw:parse $body)
-       (if (or (== $value none) (not (actw:member? (actw:field $value "status" "") ("completed" "failed" "unknown"))))
+       (if (or (== $value none) (not (is-alpha-member (actw:field $value "status" "") ("completed" "failed" "unknown"))))
          (actw:refused invalid-job-result)
          (let $packed (actw:packed $value)
            (if (== $packed AwTooLargeV1) (actw:refused invalid-job-result)

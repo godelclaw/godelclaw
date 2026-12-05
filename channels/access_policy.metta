@@ -27,6 +27,7 @@
 !(import! &self str)
 !(import! &self fs)
 !(import! &self system)
+!(import! &self ./src/text_cetta.metta)
 
 ;; ---------------------------------------------------------------- helpers
 
@@ -241,8 +242,6 @@
        (if $inside
          (ap:bare $rest (str:ends-with $segment "\\") $kept)
          (ap:bare $rest True (cons-atom $segment $kept))))))
-(= (ap:found? $text $needle)
-   (case (str:find $text $needle) (((TextNotFound $n) False) ($at True))))
 
 ; The facts TEXT states, each checked. Nothing in it is evaluated: a file
 ; with a directive (!) or a variable ($) outside its strings is refused
@@ -250,7 +249,7 @@
 (= (ap:parse-facts $text)
    (let $code (str:join "\n" (ap:code-lines (str:split "\n" $text) ()))
      (let $bare (ap:bare (str:split "\"" $code) False ())
-       (if (or (ap:found? $bare "!") (ap:found? $bare "$"))
+       (if (or (claw-text:contains? $bare "!") (claw-text:contains? $bare "$"))
          (AccessPolicyInvalidV1 "a facts file states facts only: no ! or $ outside strings" "")
          (case (catch (parse (str:concat "(" (str:concat $code "\n)"))))
            (((Error $call $why) (AccessPolicyInvalidV1 "the facts do not parse" (repr $why)))

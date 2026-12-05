@@ -69,7 +69,7 @@
    (let* (($tool (er:tool $command)) ($d (erv:str $disposition)))
      (if (erv:failed? $tool) $tool
       (if (erv:failed? $d) $d
-       (if (or (not (erv:contains (er:tools) $tool)) (not (erv:contains (er:dispositions) $d))) JsonNull
+       (if (or (not (is-alpha-member $tool (er:tools))) (not (is-alpha-member $d (er:dispositions)))) JsonNull
        (let* (($id (if (== $occurrence JsonNull) (er:receipt-id $turn $d $command $result)
                     (let $text (erv:str $occurrence) (if (erv:failed? $text) $text (er:hash $text)))))
               ($stamp (erio:iso $at "utc")) ($failure (erv:first-failure ($id $stamp))))
@@ -97,7 +97,7 @@
      (let* (($dtext (erv:str $d)) ($idtext (erv:str $id)))
        (erv:join "" ("Activity · " $tool "\n- Receipt: " $dtext " · " $idtext
          (if (== $d "returned") "\n- Dispatcher return only; not a success verdict."
-           (if (erv:contains ("withheld" "deferred") $d) "\n- The command did not run." "")))))))
+           (if (is-alpha-member $d ("withheld" "deferred")) "\n- The command did not run." "")))))))
 (= (er:without-turn $turn $items)
    (filter-atom $items $item (let ($key $_) $item (not (== $key $turn)))))
 (= (er:epoch $turn $items)
@@ -133,8 +133,8 @@
      (if (or (== $event JsonNull) (erv:failed? $event)) 0
        (let* (($number (erv:int $turn)) ($id (erv:get $event "receipt_id" ""))
               ($epoch (er:epoch $number (get-state &er-captured))))
-         (if (or (== $epoch JsonNull) (or (erv:contains (get-state &er-published) $id)
-               (erv:contains (get-state &er-in-flight) $id))) 0
+         (if (or (== $epoch JsonNull) (or (is-alpha-member $id (get-state &er-published))
+               (is-alpha-member $id (get-state &er-in-flight)))) 0
            (er:publish-admitted $event $epoch))))))
 (= (er:publish $turn $disposition $command $result $at $occurrence)
    (if (or (not (er:enabled?)) (get-state &er-reporting)) 0

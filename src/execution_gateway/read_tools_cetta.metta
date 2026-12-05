@@ -5,7 +5,7 @@
 (= (ngr:keys? $pairs $allowed)
    (if (== $pairs ()) True
      (let (JsonPair $key $_) (car-atom $pairs)
-       (and (cli:member? $key $allowed) (ngr:keys? (cdr-atom $pairs) $allowed)))))
+       (and (is-alpha-member $key $allowed) (ngr:keys? (cdr-atom $pairs) $allowed)))))
 ; JSON booleans reached Python's int() as booleans in the original adapter.
 ; Normalize at this crossing, without changing the generic filesystem API.
 (= (ngr:integer-input $value)

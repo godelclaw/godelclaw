@@ -44,9 +44,6 @@
 (= (eio:nul? $text)
    (eio:contains? $text (str:from-codepoints (0))))
 
-(= (eio:append $left $right)
-   (if (== $left ()) $right
-     (cons-atom (car-atom $left) (eio:append (cdr-atom $left) $right))))
 
 ; Lexical POSIX path operations matching pathlib.PosixPath (preserving '..' and '//').
 (= (eio:prefix $path)
@@ -66,7 +63,7 @@
      (let $base (eio:path $root)
        (if (== $base ".") (eio:path $leaf)
          (eio:build-path (eio:prefix $base)
-           (eio:append (eio:parts $base) (eio:parts $leaf)))))))
+           (append (eio:parts $base) (eio:parts $leaf)))))))
 ; The snapshot normalizes its base once. Directory entries and these literal
 ; relative children contain no redundant separators or '.' segments, so joining
 ; them does not require splitting and rebuilding the entire ancestor path.

@@ -140,12 +140,12 @@
 (= (cc:glyph-style $state)
    (case $state (("running" "36") ("ok" "32") ("failed" "1;31") ("uncertain" "33") ("proposed" "2") ($other "33"))))
 (= (cc:shell-tool? $name)
-   (cli:member? $name ("exec_command" "write_stdin" "exec_poll" "exec_cancel")))
+   (is-alpha-member $name ("exec_command" "write_stdin" "exec_poll" "exec_cancel")))
 (= (cc:shell-label $name)
    (case $name (("exec_command" "shell") ("write_stdin" "shell input") ("exec_poll" "poll") ("exec_cancel" "cancel")
      ("" "shell") ($other $other))))
 (= (cc:plain-status? $word)
-   (cli:member? $word ("exited" "returned" "applied" "completed" "done" "finished" "running")))
+   (is-alpha-member $word ("exited" "returned" "applied" "completed" "done" "finished" "running")))
 (= (cc:classify $status $terminal $has-code $code $text-item $result)
    (if (not $terminal) "running"
      (let $word (str:lower $status)
@@ -275,7 +275,7 @@
    (let* (($settings (cc:settings)) ($agent (cc:str-field $settings "agent" ""))
           ($session (cc:str-field $settings "session" "")))
      (if (or (== $session "") (== $session $agent)) ($agent) ($agent $session))))
-(= (cc:own? $sid) (and (!= $sid "") (cli:member? $sid (cc:own-names))))
+(= (cc:own? $sid) (and (!= $sid "") (is-alpha-member $sid (cc:own-names))))
 ; The session the agent's own events arrive under: the first own name seen.
 (= (cc:agent-sid) (let $names (cc:own-names) (cc:first-seen $names (car-atom $names))))
 (= (cc:first-seen $names $default)
@@ -379,7 +379,7 @@
    (let* (($w (cc:display-width))
           ($reasoning (== $channel "reasoning-summary"))
           ($head-lines (if (and $header (or $reasoning (!= $channel "commentary")))
-            (let* (($g (if (and $close (cli:member? $state ("running" "uncertain" "failed")))
+            (let* (($g (if (and $close (is-alpha-member $state ("running" "uncertain" "failed")))
                          (str:concat (cc:style (cc:glyph-style $state) (cc:glyph $state)) " ") ""))
                    ($lbl (if $reasoning (cc:style "2" "◇ thinking") (cc:style "1" (cc:one-line $title))))
                    ($suf (if $cont (cc:style "2" " (continued)") "")))
@@ -469,7 +469,7 @@
          (let* (($nbuf (str:concat $buf $text))
                 ($cut0 (cc:split-ready $nbuf))
                 ($cut1 (if (> $cut0 0) $cut0
-                         (if (and (not (cli:member? $channel ("commentary" "reasoning-summary")))
+                         (if (and (not (is-alpha-member $channel ("commentary" "reasoning-summary")))
                                   (cc:contains? $nbuf "\n"))
                            (cc:last-newline-cut $nbuf)
                            (if (and (> (str:byte-length $nbuf) 2000) (cc:contains? $nbuf "\n"))
@@ -558,7 +558,7 @@
      (let* (($state (cc:classify $raw-status $terminal $has-code $code False $raw-text)))
        (if (== $state "proposed") True
          (let* (($maint-ok (and (== $kind "maintenance")
-                            (and $terminal (cli:member? (str:lower $raw-status) ("stop" "tool_calls" "finished" "completed" "done")))))
+                            (and $terminal (is-alpha-member (str:lower $raw-status) ("stop" "tool_calls" "finished" "completed" "done")))))
                 ($state2 (if (and (== $kind "maintenance") $terminal) (if $maint-ok "ok" "failed") $state))
                 ($status0 (if (not $terminal) "running"
                             (if (and (== $kind "maintenance") $maint-ok) ""
@@ -569,7 +569,7 @@
                 ($word (str:lower $status))
                 ($began (if (> $dispatched 0) $dispatched (if (== $kind "maintenance") $started 0)))
                 ($took (if (and $terminal (and (> $began 0) (>= $updated $began))) (cc:span (- $updated $began)) ""))
-                ($detail0 (if (or (== $status "") (and (cc:plain-status? $word) (not (cli:member? $kind ("patch" "steering")))))
+                ($detail0 (if (or (== $status "") (and (cc:plain-status? $word) (not (is-alpha-member $kind ("patch" "steering")))))
                             () ($status)))
                 ($detail1 (if (and $has-code (or (cc:shell-tool? $name) (!= $code 0)))
                             (list:append $detail0 ((str:concat "exit " (repr $code)))) $detail0))
@@ -608,7 +608,7 @@
 (= (cc:tool-event $event $prime)
    (let* (($kind (cc:str-field $event "kind" ""))
           ($source (cc:str-field $event "source" "provider")))
-     (if (and (cli:member? $kind ("tool.started" "tool.finished")) (!= $source "executor")) True
+     (if (and (is-alpha-member $kind ("tool.started" "tool.finished")) (!= $source "executor")) True
        (let* (($epoch (cc:str-field $event "epoch" "initial"))
               ($sid (cc:str-field $event "session" "agent"))
               ($attempt (cc:str-field $event "attempt" ""))
@@ -639,9 +639,9 @@
                     ($art (if (!= $eart "") $eart $part))
                     ($stat (if (!= $estat "") $estat $pstat))
                     ($hc (or $ehc $phc))
-                    ($disp (if (and (== $pdisp 0) (cli:member? $kind ("tool.dispatching" "tool.started"))) $time $pdisp))
+                    ($disp (if (and (== $pdisp 0) (is-alpha-member $kind ("tool.dispatching" "tool.started"))) $time $pdisp))
                     ($term (or (== $kind "tool.finished")
-                             (or (cli:member? $kind ("patch" "steering"))
+                             (or (is-alpha-member $kind ("patch" "steering"))
                                  (and (== $kind "maintenance") (!= $stat "running")))))
                     ($rec (ConsoleToolItemV1 $epoch $sid $attempt $item $kind $nm $cmd $pst $disp
                             (if (> $time 0) $time $pupd) $stat $hc $eec $ntxt $art $term))
@@ -843,7 +843,7 @@
        (if (!= $elapsed "") (str:join " " ($word $elapsed)) $word))))
 (= (cc:live-work-sids $agent)
    (let $rows (collapse (match &cc-sessions (ConsoleSessionV1 $sid $parent $_ $_ $_ $st $_ $u $_ $_ $_ $_ $_ $_ $_)
-                (if (and (not (cc:own? $sid)) (and (!= $parent "") (not (cli:member? $st ("done" "failed" "stopped" "interrupted" "finished")))))
+                (if (and (not (cc:own? $sid)) (and (!= $parent "") (not (is-alpha-member $st ("done" "failed" "stopped" "interrupted" "finished")))))
                   ($u $sid) (empty))))
      (map-atom (list:sort-by cc:newer-ranked-num $rows) $pair (let ($_ $sid) $pair $sid))))
 (= (cc:newer-ranked-num ($a $_) ($b $_)) (>= $a $b))

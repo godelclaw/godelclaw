@@ -70,9 +70,6 @@
 (= (ut:metta-string $text)
    (str:concat "\""
      (str:concat (str:join "\\\"" (str:split "\"" (str:join "\\\\" (str:split "\\" $text)))) "\"")))
-(= (ut:member $x $xs)
-   (if (== $xs ()) False (if (== (car-atom $xs) $x) True (ut:member $x (cdr-atom $xs)))))
-(= (ut:last $xs) (if (== (cdr-atom $xs) ()) (car-atom $xs) (ut:last (cdr-atom $xs))))
 (= (ut:lines $lines) (str:concat (str:join "\n" $lines) "\n"))
 
 ;; ── Small sets of scalars: sorted, disjoint, non-adjacent ranges ─────────
@@ -167,9 +164,9 @@
 (= (ut:has $kind $entry)
    (let (UcdEntry $lo $hi $gc $bidi $dec $low) $entry
      (case $kind
-       ((letter (ut:member $gc ("Lu" "Ll" "Lt" "Lm" "Lo")))
-        (graphic (not (ut:member (str:byte-slice $gc 0 1) ("C" "Z"))))
-        (space (or (== $gc "Zs") (ut:member $bidi ("WS" "B" "S"))))
+       ((letter (is-alpha-member $gc ("Lu" "Ll" "Lt" "Lm" "Lo")))
+        (graphic (not (is-alpha-member (str:byte-slice $gc 0 1) ("C" "Z"))))
+        (space (or (== $gc "Zs") (is-alpha-member $bidi ("WS" "B" "S"))))
         (paragraph (== $bidi "B"))))))
 (= (ut:selected $entries $kind) (filter-atom $entries $entry (ut:has $kind $entry)))
 (= (ut:entry-span $entry) (let (UcdEntry $lo $hi $gc $bidi $dec $low) $entry ($lo $hi)))
@@ -183,7 +180,7 @@
    (ut:normalized (map-atom (ut:selected $entries $kind) $entry (ut:entry-span $entry))))
 ; The lines of a property file whose value is one of $values.
 (= (ut:value-lines $lines $values)
-   (filter-atom $lines $line (ut:member (car-atom (cdr-atom (ut:fields $line))) $values)))
+   (filter-atom $lines $line (is-alpha-member (car-atom (cdr-atom (ut:fields $line))) $values)))
 (= (ut:value-body $lines $values)
    (str:join "" (map-atom (ut:value-lines $lines $values) $line
      (let ($lo $hi) (ut:span (car-atom (ut:fields $line))) (ut:escaped-range $lo $hi)))))
@@ -235,7 +232,7 @@
           ($manifest (json:parse (fs:read-text $manifest-path)))
           ($revision (json:get $manifest "revision"))
           ((fs:hashed-v1 $digest $info) (fs:sha256-file $exe))
-          ($_ (ut:require (== $digest (json:get (json:get $manifest "files") (ut:last (path:parts $exe))))
+          ($_ (ut:require (== $digest (json:get (json:get $manifest "files") (last (path:parts $exe))))
                 "the running engine does not match its manifest"))
           ($_ (ut:require (== $revision (str:trim (fs:read-text (ut:at "CETTA_REF"))))
                 "the running engine is not the bundle CETTA_REF selects")))
@@ -304,7 +301,7 @@
 ; unconditional mappings over UnicodeData's simple ones), as facts; each
 ; returns the code points it recorded.
 (= (ut:record-folds $lines)
-   (map-atom (filter-atom $lines $line (ut:member (car-atom (cdr-atom (ut:fields $line))) ("C" "F"))) $line
+   (map-atom (filter-atom $lines $line (is-alpha-member (car-atom (cdr-atom (ut:fields $line))) ("C" "F"))) $line
      (let* ((($code $status $mapping $tail) (ut:fields $line))
             ($cp (ut:hex $code)) ($m (ut:code-points $mapping))
             ($_ (add-atom &self (UcdFold $cp $m))))

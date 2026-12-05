@@ -9,7 +9,7 @@
 (: hevidence:source? (-> %Undefined% %Undefined%))
 (: hevidence:unique? (-> %Undefined% %Undefined%))
 (: hevidence:unique-pairs? (-> %Undefined% %Undefined% %Undefined%))
-(: hevidence:member? (-> %Undefined% %Undefined% %Undefined%))
+(: is-member (-> %Undefined% %Undefined% %Undefined%))
 (: hevidence:version (-> %Undefined% %Undefined%))
 (: hevidence:file-version (-> %Undefined% %Undefined%))
 (: hevidence:request-version (-> %Undefined% %Undefined% %Undefined%))
@@ -32,16 +32,13 @@
 (= (hevidence:fields $record) (case $record (((JsonObject $pairs) (size-atom $pairs)) ($bad -1))))
 (= (hevidence:field $record $key) (state:json-field $record $key))
 (= (hevidence:text $value) (case $value (((JsonString $text) $text) ($bad ""))))
-(= (hevidence:member? $key $keys)
-   (if (== $keys ()) False
-     (if (== $key (car-atom $keys)) True (hevidence:member? $key (cdr-atom $keys)))))
 (= (hevidence:unique? $object)
    (case $object (((JsonObject $pairs) (hevidence:unique-pairs? $pairs ())) ($bad False))))
 (= (hevidence:unique-pairs? $pairs $seen)
    (if (== $pairs ()) True
      (let* (((JsonPair $key $value) (car-atom $pairs))
             ($keys (cons-atom $key $seen)))
-       (if (hevidence:member? $key $seen) False
+       (if (is-alpha-member $key $seen) False
          (hevidence:unique-pairs? (cdr-atom $pairs) $keys)))))
 (= (hevidence:source? $source)
    (if (not (hevidence:unique? $source)) False

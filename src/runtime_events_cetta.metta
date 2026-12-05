@@ -115,7 +115,7 @@
 (= (rtev:enqueue-new $health-path $identity $text $reason)
    (let* (($folder (rtev:spool $health-path)) ($_ (fs:make-directories $folder 511))
           ($suffix (str:join "" ("-" (str:char-slice (str:sha256 $identity) 0 24) ".json"))))
-     (if (or (erv:contains (input-scope:ids) $identity) (rtev:spooled? $folder $suffix (rtev:names $folder))) True
+     (if (or (is-alpha-member $identity (input-scope:ids)) (rtev:spooled? $folder $suffix (rtev:names $folder))) True
        (let* (($clock (max (system:wall-time-ns) (+ (get-state &runtime-event-order) 1)))
               ($_ (change-state! &runtime-event-order $clock))
               ($order (repr $clock))

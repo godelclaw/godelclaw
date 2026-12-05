@@ -36,7 +36,7 @@
      (((WorklogArgumentsV1 $root $words)
        (if (or (< (size-atom $words) 1) (> (size-atom $words) 2)) 78
          (let* (($action (car-atom $words)) ($text (if (== (size-atom $words) 2) (car-atom (cdr-atom $words)) "")))
-           (if (not (cli:member? $action ("on" "off" "add" "status" "show" "watch"))) 78
+           (if (not (is-alpha-member $action ("on" "off" "add" "status" "show" "watch"))) 78
              (if (or (== $action "show") (== $action "watch"))
                (let* (($_ (system:write stdout "GODEL WORKLOG — curated progress/results, not private deliberation\nDisplay-only switch; retained notes and terminal scrollback are not erased.\n"))
                       ($signals (host:signals)) ($status (worklog:watch $root 0 WorklogUnobservedV1 $signals (== $action "show")))

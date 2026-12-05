@@ -72,7 +72,7 @@
 ; What _run answers for an exception.
 (= (openclaw.failed $raised)
    (let $text (py.exc-text $raised)
-     (if (is-member (py.exc-class $raised) ("OpenClawError" "OpenClawStartupError"))
+     (if (is-alpha-member (py.exc-class $raised) ("OpenClawError" "OpenClawStartupError"))
          (let $_ (openclaw.log 40 (str:concat "Delegation failed: " $text)) (openclaw.error "gateway" $text))
          (let $_ (openclaw.log 40 (str:concat "Unexpected error while delegating to OpenClaw: " $text))
            (openclaw.error "gateway" (openclaw.cut $text 256))))))
@@ -186,7 +186,7 @@
              (if (== $status 503)
                  (Error (PyExc "OpenClawStartupError" $message) (PyAttributes (retry-after (if (== $seconds -1) 1.0 (* 1.0 $seconds)))))
                  (openclaw.OpenClawError (str:join "" ("HTTP " (py.str $status) ": " $message))))))))))
-(= (openclaw.value-error? $raised) (is-member (py.exc-class $raised) ("ValueError" "JSONDecodeError")))
+(= (openclaw.value-error? $raised) (is-alpha-member (py.exc-class $raised) ("ValueError" "JSONDecodeError")))
 (= (openclaw.retry-after (Error (PyExc $class $message) (PyAttributes (retry-after $seconds)))) $seconds)
 ; The text of the response's messages, as a JSON answer.
 (= (openclaw._extract_reply $payload)

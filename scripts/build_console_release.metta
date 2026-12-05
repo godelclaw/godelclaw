@@ -11,7 +11,7 @@
    (let $path (path:join $root "config/console-native-files.json")
      (case (catch (json:parse-python (fs:read-text $path)))
        (((JsonArray $names)
-         (if (and (cli:member? "scripts/agent_console_cetta.metta" $names)
+         (if (and (is-alpha-member "scripts/agent_console_cetta.metta" $names)
                (and (== (size-atom $names) (size-atom (unique-atom $names)))
                     (== (filter-atom $names $name (not (crl:relative? $name))) ())))
            (let $missing (filter-atom $names $item (not (crb:source-file? $root $item)))
@@ -84,7 +84,7 @@
 
 !(let $args (cli:strings (system:args))
    (system:exit
-     (if (cli:member? $args (("--help") ("-h")))
+     (if (is-alpha-member $args (("--help") ("-h")))
        (let $_ (system:write stdout (crb:usage)) 0)
        (let $options (crl:option-pairs $args ("--source" "--output" "--frontend") () (JsonObject ()))
          (case $options

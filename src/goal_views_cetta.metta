@@ -25,7 +25,7 @@
        (str:concat (if (str:ends-with $dir "/") $dir (str:concat $dir "/")) $name))))
 ; OSError means missing, but decoding failures escape to the source boundary.
 (= (gv:read $path)
-   (if (sv:contains $path (get-state &sv-nul)) (Error gv:read embedded-nul)
+   (if (claw-text:contains? $path (get-state &sv-nul)) (Error gv:read embedded-nul)
     (case (fs:read-text-result $path 0 "raw")
      ((("ok" $text)
        (if (== (get-type (str:codepoint-count $text)) Number) (sv:universal $text)
@@ -215,8 +215,8 @@
           ($active (gv:or-none (gv:section $ranked $flags $note-chars False)))
           ($blocked (gv:or-none (gv:section $ranked $flags $note-chars True)))
           ($done (gv:or-none (gv:compost $path)))
-          ($text (str:join "\n" (sv:append ("Active (by last self-reported check, newest first):")
-                   (sv:append $active (sv:append ("Blocked:") (sv:append $blocked (cons-atom "Completed:" $done))))))))
+          ($text (str:join "\n" (append ("Active (by last self-reported check, newest first):")
+                   (append $active (append ("Blocked:") (append $blocked (cons-atom "Completed:" $done))))))))
      (if (> (str:char-length $text) $max-chars)
        (str:concat (str:char-slice $text 0 (gv:slice-end (str:char-length $text) (- $max-chars 1))) "…") $text)))
 (= (gv:slice-end $length $end) (if (< $end 0) (math:max 0 (+ $length $end)) $end))
@@ -255,7 +255,7 @@
        (if (re:is-match (get-state &sv-int-separators) $value) True
         (let* (($text (sv:strip $value)) ($lower (str:lower $text))
               ($digits (if (str:is-all-in ascii $text) $text (sv:ascii-digits $text (aw:decimal-patterns)))))
-         (if (sv:member $lower ("nan" "+nan" "-nan" "inf" "+inf" "-inf" "infinity" "+infinity" "-infinity")) False
+         (if (is-alpha-member $lower ("nan" "+nan" "-nan" "inf" "+inf" "-inf" "infinity" "+infinity" "-infinity")) False
            (if (re:is-match (get-state &gv-float) $digits)
              (gv:mood-string-valid? (str:join "" (str:split "_" $digits))) True))))
        (gv:mood-number-valid? (catch (gv:float $value))))))

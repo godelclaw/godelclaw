@@ -204,7 +204,7 @@
       ($bad-parse (CctlError "configuration validation failed")))))
 
 (= (cctl:py-repr $s)
-   (str:join "" ("'" (cfg:replace (cfg:replace $s "\\" "\\\\") "'" "\\'") "'")))
+   (str:join "" ("'" (claw-text:replace (claw-text:replace $s "\\" "\\\\") "'" "\\'") "'")))
 
 (= (cctl:warn-conflicts $defaults $local $root $fields)
    (if (== $fields ()) True
@@ -349,7 +349,7 @@
                 ($root-opt (sf:get $opts "--root" ""))
                 ($root (cfg:absolute (if (== $root-opt "") (system:getcwd) $root-opt)))
                 ($dry-run (sf:get $opts "--dry-run" False)))
-           (if (not (cli:member? $op ("get" "set" "check" "render" "show")))
+           (if (not (is-alpha-member $op ("get" "set" "check" "render" "show")))
              (cctl:reject)
              (let* (($lock-path (path:join $root "config/.edit.lock"))
                     ($owner (fs:open-write $lock-path ("create" "append") 384)))

@@ -108,7 +108,7 @@
 ; A call of the model names Omega's own file tools as the history and the model know them.
 (= (godelclaw.command $call)
    (let $name (str:symbol->string (car-atom $call))
-     (if (is-member $name ("read-file" "write-file" "append-file"))
+     (if (is-alpha-member $name ("read-file" "write-file" "append-file"))
          (let $own (str:string->symbol (str:concat "omega." $name)) (cons-atom $own (cdr-atom $call)))
          $call)))
 (= (shell $command) (mode-tool:shell $command))

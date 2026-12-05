@@ -134,7 +134,5 @@
                               (let ($code $out) (sibling:systemctl ("start" (sibling:unit $me)))
                                 (if (== $code 0) ((str:concat "service " (sibling:active $me)))
                                   ((format-args "service start failed ({})" (cons-atom $out ())))))))
-                  ($notes (sibling:join $cleared $started)))
+                  ($notes (append $cleared $started)))
              (if (== $notes ()) "service already active" (str:join "; " $notes)))))))))
-(= (sibling:join $left $right)
-   (if (== $left ()) $right (cons-atom (car-atom $left) (sibling:join (cdr-atom $left) $right))))

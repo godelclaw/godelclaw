@@ -20,10 +20,10 @@
    (if (== $args ()) $object
      (let* (($word (car-atom $args)) ($rest (cdr-atom $args))
             ($parts (str:split "=" $word)) ($name (car-atom $parts)) ($inline (> (size-atom $parts) 1)))
-       (if (cli:member? $name $switches)
+       (if (is-alpha-member $name $switches)
          (if $inline (CliFailureV1 (str:concat $name " takes no value"))
            (cli:options-into $rest $switches $values (sf:put $object $name True)))
-         (if (not (cli:member? $name $values))
+         (if (not (is-alpha-member $name $values))
            (CliFailureV1 (if (str:starts-with $word "-") (str:concat "unknown option " $name) "unexpected argument"))
            (if $inline
              (cli:options-into $rest $switches $values (sf:put $object $name (str:join "=" (cdr-atom $parts))))
@@ -38,9 +38,7 @@
 (= (cli:pair-args $args $switches $object)
    (if (== $args ()) $object
      (let $flag (car-atom $args)
-       (if (cli:member? $flag $switches)
+       (if (is-alpha-member $flag $switches)
          (cli:pair-args (cdr-atom $args) $switches (sf:put $object $flag True))
          (if (== (cdr-atom $args) ()) (CliFailureV1 "option needs a value")
            (cli:pair-args (cdr-atom (cdr-atom $args)) $switches (sf:put $object $flag (car-atom (cdr-atom $args)))))))))
-(= (cli:member? $value $items)
-   (if (== $items ()) False (if (== $value (car-atom $items)) True (cli:member? $value (cdr-atom $items)))))

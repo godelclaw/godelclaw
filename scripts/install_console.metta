@@ -61,7 +61,7 @@
 
 !(let $args (cli:strings (system:args))
    (system:exit
-     (if (cli:member? $args (("--help") ("-h")))
+     (if (is-alpha-member $args (("--help") ("-h")))
        (let $_ (system:write stdout (cic:usage)) 0)
        (case (crl:option-pairs $args (cic:values) (cic:switches) (JsonObject ()))
          (((JsonObject $pairs) (cic:finish (cic:options (JsonObject $pairs))))

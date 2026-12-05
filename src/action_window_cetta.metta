@@ -8,6 +8,7 @@
 !(import! &self ./src/strategy_broker_cetta.metta)
 !(import! &self ./src/undelivered_prose_unicode)
 !(import! &self ./src/action_window_unicode)
+!(import! &self ./text_cetta.metta)
 
 (= (aw:tail-bytes) 262144)
 ; Python strip includes Unicode whitespace and the four C0 separators.
@@ -33,8 +34,6 @@
 (= (aw:lstrip $text) (re:replace-literal (get-state &aw-lstrip) $text ""))
 (= (aw:rstrip $text) (re:replace-literal (get-state &aw-rstrip) $text ""))
 (= (aw:drop-last $text) (str:byte-slice $text 0 (- (str:byte-length $text) 1)))
-(= (aw:contains $text $part)
-   (case (str:find $text $part) (((TextNotFound $_) False) ($at True))))
 (= (aw:reverse $items $out)
    (case $items ((LNil $out) ((LCons $head $tail)
      (let $next (LCons $head $out) (aw:reverse $tail $next))))))
@@ -144,7 +143,7 @@
        (aw:recent-from (aw:checked-blocks $path) $limit $budget)))))
 (= (aw:checked-blocks $path)
    (let $text (aw:path-text $path)
-     (if (aw:contains $text (str:from-codepoints (0))) (Error aw:history invalid-path)
+     (if (claw-text:contains? $text (str:from-codepoints (0))) (Error aw:history invalid-path)
        (aw:action-blocks $text))))
 (= (aw:recent-from $blocks $limit $budget)
    (case $blocks
@@ -207,7 +206,7 @@
      ((LNil $seen)
       ((LCons (re:match $start $end $groups) $rest)
        (let $token (str:byte-slice $text $start $end)
-         (if (aw:contains $token "/")
+         (if (claw-text:contains? $token "/")
            (let* (((re:matches $matches) (re:find-all (get-state &aw-path) $token))
                   ($newest (aw:reverse $matches LNil))
                   ((AwPaths $count $next) (aw:paths $newest $token $left $seen)))
@@ -236,14 +235,12 @@
 (= (aw:path? $candidate)
    (let $parts (str:split "/" $candidate)
      (and (>= (str:char-length $candidate) 6)
-       (and (aw:contains $candidate "/")
+       (and (claw-text:contains? $candidate "/")
          (and (not (or (== $candidate "/dev/null") (== $candidate "/tmp")))
            (and (not (aw:prefix? $candidate ("http" "//")))
              (and (<= (size-atom $parts) 13)
                (or (aw:prefix? $candidate ("/" "./" "~/" "src/" "tests/" "memory/" "channels/" "scripts/" "packages/" "lean/" "repos/" "docs/"))
-                 (aw:contains (aw:last $parts) ".")))))))))
-(= (aw:last $items)
-   (if (== (cdr-atom $items) ()) (car-atom $items) (aw:last (cdr-atom $items))))
+                 (claw-text:contains? (last $parts) ".")))))))))
 ; py-call returns Python text as an unquoted Symbol in the PeTTa dialect.
 ; Its spelling truncates at NUL; reproduce kind and rendering at this edge.
 ; The foreign carrier also retains a hidden Python payload after NUL, which

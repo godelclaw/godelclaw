@@ -19,7 +19,6 @@
        (if (== $name $key) $value (delivery:member (cdr-atom $pairs) $key)))))
 (= (delivery:text $value)
    (case $value (((JsonString $text) $text) ((JsonNumber $text) $text) ($other ""))))
-(= (delivery:last $items) (if (== (cdr-atom $items) ()) (car-atom $items) (delivery:last (cdr-atom $items))))
 (= (delivery:outbox $dir) (path:join $dir "report-outbox"))
 (= (delivery:space $task $requester)
    (case (delivery:field $task "requester_space")
@@ -37,7 +36,7 @@
      (if (!= $previous "") $previous
        (let $report (if (== (delivery:field $state "delivery_version") JsonNull) (delivery:report $dir $state) "")
        (str:char-slice (str:sha256 (json-stringify (JsonArray (
-         (JsonString (delivery:last (str:split "/" $dir))) (JsonString $status)
+         (JsonString (last (str:split "/" $dir))) (JsonString $status)
          (JsonString $report) (delivery:field $state "updated") (delivery:field $state "steps"))))) 0 32)
        ))))
 (= (delivery:message-path $dir $state $status)
@@ -49,7 +48,7 @@
    (let* (($task (delivery:json (path:join $dir "task.json")))
           ($requester (delivery:text (delivery:field $task "requester"))))
      (if (== $requester "") ""
-       (let* (($id (delivery:last (str:split "/" $dir)))
+       (let* (($id (last (str:split "/" $dir)))
               ($steps (delivery:text (delivery:field $state "steps")))
               ($report (delivery:report $dir $state))
               ($mail (delivery:identity $dir $state $status))
@@ -101,7 +100,7 @@
 ; ordinary claw-mail command, including its absolute installed path, uses the
 ; native mailbox path and never launches its Python CLI.
 (= (delivery:submit $dir $item $id $mailer)
-   (if (or (== $mailer "") (== (delivery:last (str:split "/" $mailer)) "claw-mail"))
+   (if (or (== $mailer "") (== (last (str:split "/" $mailer)) "claw-mail"))
      (delivery:native $item $id)
      (let* (($sender (delivery:text (delivery:field $item "from")))
             ($to (delivery:text (delivery:field $item "to")))
@@ -164,7 +163,7 @@
    (let* (($outcome (coding:deliver $dir $status))
           ($worklog (system:getenv-or-default "METTACLAW_WORKLOG_COMMAND" ""))
           ($report (if (fs:is-file (path:join $dir "report.txt")) (fs:read-text (path:join $dir "report.txt")) ""))
-          ($id (delivery:last (str:split "/" $dir)))
+          ($id (last (str:split "/" $dir)))
           ($_ (if (== $worklog "") ()
                 (proc:run ($worklog "add" (str:join "" ("Work " $id " " $status ": " (str:char-slice $report 0 900))))
                           $dir inherit 60000 0 "merged"))))

@@ -71,7 +71,7 @@
               (nt:equal (sf:get (car-atom $lines) "record" "")
                         "(durable:record \"host.received\" \"telegram-1/100\" \"update \\\"100\\\"\nsecond line\")")))
         ($_ (nt:require nothing-more-to-do (nt:equal (jr:run (rt:options $journal $archive "4")) "nothing to archive")))
-        ($_ (nt:require empty-pass-recorded (nt:equal (sf:get (jr:last (rt:manifest $archive)) "empty" False) True))))
+        ($_ (nt:require empty-pass-recorded (nt:equal (sf:get (last (rt:manifest $archive)) "empty" False) True))))
    (rt:passed UNIT_RETENTION_RUN_OK))
 
 ; A waiting update stops the archive at it.

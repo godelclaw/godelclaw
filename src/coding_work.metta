@@ -63,14 +63,11 @@
 ;; does not change a running or resumed session.
 (= (work:agent-model) (model:current syn:large:text))
 (= (work:efforts) ("default" "minimal" "low" "medium" "high" "xhigh" "max"))
-(= (work:known? $item $items)
-   (if (== $items ()) False
-     (if (== (car-atom $items) $item) True (work:known? $item (cdr-atom $items)))))
 (= (work:choice-problem $model $effort)
    (let* (($problem (model:session-problem $model))
           ($efforts (work:efforts)))
      (if (== $problem "")
-       (if (work:known? $effort $efforts) ""
+       (if (is-alpha-member $effort $efforts) ""
          (str:join "" ("unknown effort \"" $effort "\"; use one of " (repr $efforts))))
        $problem)))
 (= (work $task) (work $task ""))
@@ -292,7 +289,7 @@
    (cio:log $dir (format-args "reap error ({}): {}" ((repr $where) (repr $why)))))
 (= (work:reap-one $id $active)
    (let* (($dir (work:dir $id))
-          ($_ (if (cio:member (str:concat (work:unit $id) ".scope") $active) (cio:end-leftovers $dir) False))
+          ($_ (if (is-alpha-member (str:concat (work:unit $id) ".scope") $active) (cio:end-leftovers $dir) False))
           ($state (work:json (path:join $dir "state.json")))
           ($_ (delivery:preserve $dir))
           ($_ (delivery:flush $dir))

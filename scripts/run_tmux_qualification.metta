@@ -49,7 +49,7 @@
              ("other-window noninterference" (== (se:obs-content $neighbor-before) (se:obs-content $neighbor-after)))
              ("new screen stimulus withholds stale action"
                (and (tq:observed? $new) (== $withheld (SeSendRes "withheld" "pane-changed-since-observation"))))
-             ("withheld suffix has no terminal effect" (not (se:contains? (se:obs-content $unchanged) "MUST_NOT_RUN"))))))
+             ("withheld suffix has no terminal effect" (not (claw-text:contains? (se:obs-content $unchanged) "MUST_NOT_RUN"))))))
      (case (tq:results $checks)
        ((TqPassed (tq:dialog $socket $pane $right $distinct))
         ($failed $failed)))))
@@ -80,7 +80,7 @@
      (tq:results
        (("destroyed pane capability cannot target replacement"
          (and (== $sent (SeSendRes "withheld" "target-no-longer-exists"))
-              (not (se:contains? (se:obs-content $new) "WRONG_PANE"))))
+              (not (claw-text:contains? (se:obs-content $new) "WRONG_PANE"))))
         ("replacement receives a distinct pane identity"
          (and (tq:observed? $new) (!= (se:obs-pane-id $new) (se:obs-pane-id $old))))))))
 

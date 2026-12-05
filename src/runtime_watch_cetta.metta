@@ -13,6 +13,7 @@
 !(import! &self (library system))
 !(import! &self (library proc))
 !(import! &self (library list))
+!(import! &self ./text_cetta.metta)
 
 !(bind! &rw-re-metta-stop (new-state (re:compile "[;\"\\n]")))
 !(bind! &rw-re-str-stop (new-state (re:compile "[\\\\\"\\n]")))
@@ -24,8 +25,6 @@
 !(bind! &rw-re-py-def-start (new-state (re:compile "(?m)^(?:async\\s+)?def\\s+start\\s*\\(")))
 !(bind! &rw-re-py-def-stop (new-state (re:compile "(?m)^(?:async\\s+)?def\\s+stop\\s*\\(")))
 
-(= (rw:contains? $hay $needle)
-   (case (str:find $hay $needle) (((TextNotFound $_) False) ($at True))))
 
 (= (rw:spaces $n)
    (if (<= $n 0) ""
@@ -89,11 +88,9 @@
                (rw:balance-end $src (+ $at 1) $len $nd))))
           ($none -1))))))
 
-(= (rw:replace $text $old $new)
-   (str:join $new (str:split $old $text)))
 
 (= (rw:escape-re $name)
-   (rw:replace (rw:replace (rw:replace $name "." "\\.") "+" "\\+") "?" "\\?"))
+   (claw-text:replace (claw-text:replace (claw-text:replace $name "." "\\.") "+" "\\+") "?" "\\?"))
 
 ; Extract the single balanced top-level definition (= (<name> ...) ...) so
 ; adjacent definitions cannot supply a missing gate.
@@ -110,7 +107,7 @@
 (= (rw:metta-calls? $code $def $marker)
    (let $body (rw:metta-definition $code $def)
      (if (== (get-type $body) String)
-       (rw:contains? (str:join " " (str:split-whitespace $body)) $marker)
+       (claw-text:contains? (str:join " " (str:split-whitespace $body)) $marker)
        False)))
 
 (= (rw:native-lifecycle-commands? $source)
@@ -185,9 +182,9 @@
                  (and (!= (rw:metta-definition $native "lifecycle-native:enabled") JsonNull)
                  (and (!= (rw:metta-definition $native "lifecycle-native:start") JsonNull)
                  (and (!= (rw:metta-definition $native "lifecycle-native:stop") JsonNull)
-                 (and (rw:contains? $facade "(= (lifecycle:enabled) (lifecycle-native:enabled))")
-                 (and (rw:contains? $facade "(= (lifecycle:start) (lifecycle-native:start))")
-                 (and (rw:contains? $facade "(= (lifecycle:stop) (lifecycle-native:stop))")
+                 (and (claw-text:contains? $facade "(= (lifecycle:enabled) (lifecycle-native:enabled))")
+                 (and (claw-text:contains? $facade "(= (lifecycle:start) (lifecycle-native:start))")
+                 (and (claw-text:contains? $facade "(= (lifecycle:stop) (lifecycle-native:stop))")
                  (and (rw:metta-calls? $loop "turnCandidate" "(lifecycle:enabled)")
                       (rw:metta-calls? $loop "waitCandidate" "(lifecycle:enabled)"))))))))))))))))
 

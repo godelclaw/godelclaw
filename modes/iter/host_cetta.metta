@@ -92,10 +92,10 @@
 (= (ih:json-seen $value $seen)
    (case $value
      (((IterListV1 $space $length)
-       (if (erv:contains $seen $space) (Error iter-json (Unsolvable circular-value))
+       (if (is-alpha-member $space $seen) (Error iter-json (Unsolvable circular-value))
          (JsonArray (map-atom (ih:values $value) $item (ih:json-seen $item (cons-atom $space $seen))))))
       ((IterObjectV1 $space)
-       (if (erv:contains $seen $space) (Error iter-json (Unsolvable circular-value))
+       (if (is-alpha-member $space $seen) (Error iter-json (Unsolvable circular-value))
          (JsonObject (map-atom (collapse (match $space (IterFieldV1 $key $item) ($key $item))) $pair
            (let ($key $item) $pair (JsonPair $key (ih:json-seen $item (cons-atom $space $seen))))))))
       ($leaf $leaf))))
@@ -624,7 +624,7 @@
      (((Error provider (Fault $text))
        (if (== (get-type $text) String)
          (or (str:starts-with $text "native provider rejected the request:")
-             (erv:contains ("native provider failed: ValueError" "native provider failed: CompletionConflict") $text))
+             (is-alpha-member $text ("native provider failed: ValueError" "native provider failed: CompletionConflict")))
          False))
       ($other False))))
 (= (ih:retry-no-tool $content)

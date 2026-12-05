@@ -24,12 +24,10 @@
 !(import! &self (library str))
 !(import! &self (library system))
 !(import! &self (library proc))
+!(import! &self ./text_cetta.metta)
 
 ;; ------------------------------------------------------------- lists
 
-(= (patch:reverse $items $out)
-   (if (== $items ()) $out (patch:reverse (cdr-atom $items) (cons-atom (car-atom $items) $out))))
-(= (patch:append $left $right) (patch:reverse (patch:reverse $left ()) $right))
 (= (patch:length $items) (if (== $items ()) 0 (+ 1 (patch:length (cdr-atom $items)))))
 (= (patch:drop $items $count)
    (if (or (<= $count 0) (== $items ())) $items (patch:drop (cdr-atom $items) (- $count 1))))
@@ -39,9 +37,6 @@
 (= (patch:map $normal $items)
    (if (== $items ()) ()
      (cons-atom (patch:normal $normal (car-atom $items)) (patch:map $normal (cdr-atom $items)))))
-(= (patch:member $item $items)
-   (if (== $items ()) False (if (== (car-atom $items) $item) True (patch:member $item (cdr-atom $items)))))
-(= (patch:replace $text $old $new) (str:join $new (str:split $old $text)))
 (= (patch:failed? $value)
    (case $value (((fs:failed $reason $operation $path $code $progress $message) True) ($other False))))
 (= (patch:why $value)
@@ -67,17 +62,17 @@
 ; lines), (PatchDelete path) and (PatchUpdate path move hunks), move being
 ; NoMove or a path; a hunk is (Hunk context lines eof).
 (= (patch:parse $text)
-   (let $lines (patch:reverse (patch:trim-front (patch:reverse (patch:trim-front
-                 (str:split "\n" (patch:replace $text "\r\n" "\n"))) ())) ())
+   (let $lines (reverse (patch:trim-front (reverse (patch:trim-front
+                 (str:split "\n" (claw-text:replace $text "\r\n" "\n"))))))
      (if (if (== $lines ()) True (!= (str:strip-python (car-atom $lines)) "*** Begin Patch"))
        (PatchFailed "a patch starts with *** Begin Patch")
-       (let $reversed (patch:reverse $lines ())
+       (let $reversed (reverse $lines)
          (if (!= (str:strip-python (car-atom $reversed)) "*** End Patch")
            (PatchFailed "a patch ends with *** End Patch")
-           (patch:parse-body (cdr-atom (patch:reverse (cdr-atom $reversed) ())) 1 ()))))))
+           (patch:parse-body (cdr-atom (reverse (cdr-atom $reversed))) 1 ()))))))
 ; Body lines start at line 2 of the patch; number is the next line's number.
 (= (patch:parse-body $lines $number $ops)
-   (if (== $lines ()) (if (== $ops ()) (PatchFailed "the patch changes nothing") (Parsed (patch:reverse $ops ())))
+   (if (== $lines ()) (if (== $ops ()) (PatchFailed "the patch changes nothing") (Parsed (reverse $ops)))
      (let $line (car-atom $lines)
        (if (str:starts-with $line "*** Add File: ")
          (patch:parse-add (patch:after $line "*** Add File: ") (cdr-atom $lines) (+ $number 1) () $ops)
@@ -90,7 +85,7 @@
                             ((+ $number 1) (repr (str:char-slice $line 0 (min 80 (str:char-length $line)))))))))))))
 (= (patch:parse-add $path $lines $number $added $ops)
    (if (patch:section-end? $lines)
-     (patch:parse-body $lines $number (cons-atom (PatchAdd $path (patch:reverse $added ())) $ops))
+     (patch:parse-body $lines $number (cons-atom (PatchAdd $path (reverse $added)) $ops))
      (let $row (car-atom $lines)
        (if (str:starts-with $row "+")
          (patch:parse-add $path (cdr-atom $lines) (+ $number 1)
@@ -123,7 +118,7 @@
 (= (patch:finish-hunks $hunks $out)
    (if (== $hunks ()) $out
      (let (Hunk $context $rows $eof) (car-atom $hunks)
-       (patch:finish-hunks (cdr-atom $hunks) (cons-atom (Hunk $context (patch:reverse $rows ()) $eof) $out)))))
+       (patch:finish-hunks (cdr-atom $hunks) (cons-atom (Hunk $context (reverse $rows) $eof) $out)))))
 
 ;; ---------------------------------------------------------- matching
 
@@ -133,7 +128,7 @@
    (patch:map-chars $text (("‐" "-") ("‑" "-") ("‒" "-") ("–" "-") ("—" "-") ("―" "-") ("−" "-") ("‘" "'") ("’" "'") ("‚" "'") ("‛" "'") ("“" "\"") ("”" "\"") ("„" "\"") ("‟" "\"") (" " " ") (" " " ") (" " " ") (" " " ") (" " " ") (" " " ") (" " " ") (" " " ") (" " " ") (" " " ") (" " " ") (" " " ") ("　" " "))))
 (= (patch:map-chars $text $pairs)
    (if (== $pairs ()) $text
-     (let ($from $to) (car-atom $pairs) (patch:map-chars (patch:replace $text $from $to) (cdr-atom $pairs)))))
+     (let ($from $to) (car-atom $pairs) (patch:map-chars (claw-text:replace $text $from $to) (cdr-atom $pairs)))))
 (= (patch:rstrip $text)
    (let $core (str:strip-python $text)
      (if (== $core "") ""
@@ -190,7 +185,7 @@
              (if (== $at None)
                (PatchFailed (format-args "{} hunk {}: the lines to change were not found" (cons-atom $name (cons-atom $number ()))))
                (let* (($new (patch:new-rows $rows (patch:drop $lines $at)))
-                      ($spliced (patch:append (patch:take $lines $at) (patch:append $new (patch:drop $lines (+ $at (patch:length $old)))))))
+                      ($spliced (append (patch:take $lines $at) (append $new (patch:drop $lines (+ $at (patch:length $old)))))))
                  (patch:hunks $name $spliced (cdr-atom $hunks) (+ $at (patch:length $new)) (+ $number 1))))))))))
 (= (patch:body $row) (str:byte-slice $row 1 (str:byte-length $row)))
 (= (patch:old-rows $rows)
@@ -225,7 +220,7 @@
 ; Planned steps are (Write target text name mode) and (Remove target name);
 ; mode is the permission bits to give the new content, or None for a new file.
 (= (patch:plan $base $ops $steps $receipt)
-   (if (== $ops ()) (Planned (patch:reverse $steps ()) (patch:reverse $receipt ()))
+   (if (== $ops ()) (Planned (reverse $steps) (reverse $receipt))
      (case (car-atom $ops)
        (((PatchAdd $name $lines)
          (let $target (patch:resolve $base $name)
@@ -261,7 +256,7 @@
    (if (== $steps ()) True
      (let ($target $name) (patch:step-key (car-atom $steps))
        (let $key (patch:key $target)
-         (if (patch:member $key $seen) (PatchFailed (str:concat "multiple operations target " $name))
+         (if (is-alpha-member $key $seen) (PatchFailed (str:concat "multiple operations target " $name))
            (patch:distinct (cdr-atom $steps) (cons-atom $key $seen)))))))
 
 ;; ----------------------------------------------------- staging, commit
@@ -294,14 +289,13 @@
                    (let $_ (fs:remove $temporary) (StageFailed (patch:why (if (patch:failed? $wrote) $wrote $moded)) $made))
                    (StageDone (Staged $temporary) $made))))))
           ((PatchFailed $why) (StageFailed $why ()))))))))
-(= (patch:basename $path) (patch:last (str:split "/" $path)))
-(= (patch:last $items) (if (== (cdr-atom $items) ()) (car-atom $items) (patch:last (cdr-atom $items))))
+(= (patch:basename $path) (last (str:split "/" $path)))
 (= (patch:stage-all $steps $staged $made)
-   (if (== $steps ()) (AllStaged (patch:reverse $staged ()) $made)
+   (if (== $steps ()) (AllStaged (reverse $staged) $made)
      (case (patch:stage (car-atom $steps))
-       (((StageDone $one $created) (patch:stage-all (cdr-atom $steps) (cons-atom $one $staged) (patch:append $created $made)))
+       (((StageDone $one $created) (patch:stage-all (cdr-atom $steps) (cons-atom $one $staged) (append $created $made)))
         ((StageFailed $why $created)
-         (let $_ (patch:discard $staged (patch:append $created $made)) (PatchFailed $why)))))))
+         (let $_ (patch:discard $staged (append $created $made)) (PatchFailed $why)))))))
 (= (patch:discard $staged $made)
    (let* (($_ (patch:remove-staged $staged)) ($_ (patch:remove-dirs $made))) True))
 (= (patch:remove-staged $staged)
@@ -326,7 +320,7 @@
          (let* (($_ (patch:remove-staged $staged))
                 ($rest (patch:names $steps)))
            (str:join "" ("Patch partly applied: " (patch:why $result) "\nApplied: "
-                         (if (== $done ()) "nothing" (str:join ", " (patch:reverse $done ())))
+                         (if (== $done ()) "nothing" (str:join ", " (reverse $done)))
                          "\nNot applied: " (str:join ", " $rest))))
          (let ($committed-target $committed-name) (patch:step-key $step)
            (patch:commit (cdr-atom $steps) (cdr-atom $staged) (cons-atom $committed-name $done)))))))

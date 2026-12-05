@@ -11,7 +11,7 @@
 (= (sse-test:frames $left $right)
    (let* (((SSEBatch $one $a) (sse:feed (sse:new) $left 65536))
           ((SSEBatch $two $b) (sse:feed $one $right 65536)))
-     (sse:reverse (sse:reverse $a ()) $b)))
+     (append $a $b)))
 (= (sse-test:split $wire $i)
    (sse-test:frames (str:char-slice $wire 0 $i) (str:char-slice $wire $i (str:char-length $wire))))
 !(let* (($wire (sse-test:wire))

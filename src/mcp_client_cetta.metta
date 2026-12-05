@@ -72,7 +72,7 @@
    (case $object (((JsonObject $pairs) (mcp:expanded-pairs $pairs)) (JsonNull ()) ($bad (mcp:failure "configuration" "headers/env must be an object")))))
 (= (mcp:env-without $defaults $extra)
    (let $keys (map-atom $extra $entry (car-atom $entry))
-     (filter-atom $defaults $entry (not (erv:contains $keys (car-atom $entry))))))
+     (filter-atom $defaults $entry (not (is-alpha-member (car-atom $entry) $keys)))))
 (= (mcp:expanded-pairs $pairs)
    (if (== $pairs ()) ()
      (let* (((JsonPair $key $value) (car-atom $pairs)) ($text (mcp:expand (erv:str $value)))
@@ -102,7 +102,7 @@
               ($_ (mcp:set $state "offset" 0)) ($_ (mcp:set $state "protocol" "2025-11-25"))
               ($_ (progress:phase "mcp-wait" $seconds))
               ($opened (if (== $transport "stdio") (mcp:open-stdio $state)
-                         (if (erv:contains ("http" "streamable-http" "sse" "http-sse") $transport)
+                         (if (is-alpha-member $transport ("http" "streamable-http" "sse" "http-sse"))
                            (mcp:open-http $state) (mcp:failure "configuration" "unsupported MCP transport")))))
          (if (mcp:failed? $opened) (let $_ (mcp:close $state) $opened) $state)))
 (= (mcp:get $state $key $default)
@@ -209,7 +209,7 @@
             ($_ (mcp:release-response $state))
             ($_ (mcp:set $state "reply-deadline" (mcp:get $state "deadline" 0)))) $answer)))
 (= (mcp:release-response $state)
-   (if (erv:contains ("stdio" "sse" "http-sse") (mcp:get $state "transport" "")) True
+   (if (is-alpha-member (mcp:get $state "transport" "") ("stdio" "sse" "http-sse")) True
      (let* (($stream (mcp:get $state "http" 0))
             ($_ (if (> $stream 0) (io:cancel $stream) True))
             ($_ (mcp:set $state "http" 0)))
@@ -240,7 +240,7 @@
                                (JsonPair "clientInfo" (JsonObject ((JsonPair "name" "mcp") (JsonPair "version" "0.1.0")))))))
      (if (mcp:failed? $reply) $reply
        (let $version (sf:get $reply "protocolVersion" "")
-         (if (not (erv:contains ("2024-11-05" "2025-03-26" "2025-06-18" "2025-11-25") $version))
+         (if (not (is-alpha-member $version ("2024-11-05" "2025-03-26" "2025-06-18" "2025-11-25")))
            (mcp:failure "protocol" "unsupported MCP protocol version")
            (let* (($_ (mcp:set $state "protocol" $version))
                   ($_ (mcp:set $state "initialized" True))

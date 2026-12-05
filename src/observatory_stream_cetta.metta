@@ -10,6 +10,7 @@
 !(import! &self (library re))
 !(import! &self (library json))
 !(import! &self (library list))
+!(import! &self ./text_cetta.metta)
 
 ; Fast SIMD prefilter for string stops (" or \) plus single-step escape-run
 ; regex when backslashes are present (avoids deep recursion on escaped JSON).
@@ -28,8 +29,6 @@
 !(bind! &obs-re-failed (new-state (re:compile "engine '(\\w+)' failed \\((.*)\\)")))
 !(bind! &obs-re-failed-raw (new-state (re:compile "engine '(\\w+)' failed \\(((?:[^\\r\\n\\\\]|\\\\[^nr])*)\\)")))
 
-(= (oscan:contains? $hay $needle)
-   (case (str:find $hay $needle) (((TextNotFound $_) False) ($at True))))
 
 (= (oscan:new)
    ; (BigJson phase depth in-str esc key-buf cur-key val-buf val-kind val-trunc seen-open done bad fields msg-tail msg-hits)
@@ -96,7 +95,7 @@
                                      (re:group-text $um $window 4)
                                      (re:group-text $um $window 5)))
                           ($no-u JsonNull))))))
-          ($trans2 (if $trans True (oscan:contains? $window "[synthetic_llm] transient")))
+          ($trans2 (if $trans True (claw-text:contains? $window "[synthetic_llm] transient")))
           ($fail2 (if (!= $fail JsonNull) $fail
                     (let $fm (re:captures (get-state &obs-re-failed-raw) $window)
                       (case $fm
@@ -104,7 +103,7 @@
                           (FailHit (re:group-text $fm $window 1)
                                    (oscan:decode-str-prefix (re:group-text $fm $window 2))))
                          ($no-f JsonNull))))))
-          ($rest2 (if $restored True (oscan:contains? $window "restoring stable engine"))))
+          ($rest2 (if $restored True (claw-text:contains? $window "restoring stable engine"))))
      (MsgHits $sys2 $usage2 $trans2 $fail2 $rest2)))
 
 (= (oscan:append-capped $buf $seg $cap $trunc)

@@ -29,8 +29,6 @@
 ; copies the list it extends).
 
 (= (model:append $front $back) (union-atom $front $back))
-(= (model:member? $item $items)
-   (if (== $items ()) False (if (== (car-atom $items) $item) True (model:member? $item (cdr-atom $items)))))
 ; ITEMS, then each of EXTRA not already there, in order (unique-atom keeps
 ; first occurrences, in linear time).
 (= (model:add-new $items $extra) (unique-atom (model:append $items $extra)))
@@ -92,7 +90,7 @@
      (if (not (model:env-set? "ANTHROPIC_API_KEY"))
        (ModelUnusable "anthropic provider not configured (ANTHROPIC_API_KEY missing)" True)
        (let $known (model:anthropic-models)
-         (if (model:member? $name $known) ModelUsable
+         (if (is-alpha-member $name $known) ModelUsable
            (ModelUnusable (str:join "" ("unknown anthropic model '" $name "'; available: " (str:join ", " $known))) False))))
      (if (model:valid-id? $name) ModelUsable
        (ModelUnusable (str:join "" ("invalid model id '" $name "'")) True))))
@@ -151,7 +149,7 @@
 ; observes only its own provider's models.
 (= (model:available (ModelCatalogsV1 $synthetic $kimi $anthropic) $name)
    (if (or (str:starts-with $name "chatgpt:") (str:starts-with $name "openai:")) None
-     (if (model:anthropic? $name) (model:member? $name $anthropic)
+     (if (model:anthropic? $name) (is-alpha-member $name $anthropic)
        (let $set (if (str:starts-with $name "kimi:") $kimi $synthetic)
          (if (== $set None) None (str:is-set-member $set $name))))))
 (= (model:in-catalog $observations $name) (model:available (model:catalogs $observations) $name))
@@ -354,7 +352,7 @@
 ; Refresh each of KINDS ("models", "quota") that is due; "models" includes
 ; Kimi Code's catalog when its credential is configured. The kinds started.
 (= (model:refresh $kinds)
-   (let $expanded (if (and (model:member? "models" $kinds) (model:env-set? "KIMI_API_KEY"))
+   (let $expanded (if (and (is-alpha-member "models" $kinds) (model:env-set? "KIMI_API_KEY"))
                     (model:add-new $kinds ("kimi-models")) $kinds)
      (model:refresh-each $expanded (system:wall-time))))
 (= (model:refresh-each $kinds $now)

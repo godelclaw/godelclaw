@@ -102,7 +102,7 @@
        (coding:patch-files (cdr-atom $lines) (if (or (== $file "") (or (str:starts-with $line "*** Begin") (str:starts-with $line "*** End")))
                                                 $out (str:concat $out $file))))))
 (= (coding:call-lines $calls $out)
-   (if (== $calls ()) (coding:reverse $out ())
+   (if (== $calls ()) (reverse $out)
      (let $line (coding:call-line (car-atom $calls)) (coding:call-lines (cdr-atom $calls) (cons-atom $line $out)))))
 (= (coding:progress $text $calls)
    (if (not (== (str:trim $text) "")) $text
@@ -110,7 +110,7 @@
        (let $joined (str:join " · " $lines)
          (if (<= (str:char-length $joined) 300) $joined (str:concat (str:char-slice $joined 0 300) " …"))))))
 (= (coding:run-calls $dir $workdir $calls $out)
-   (if (== $calls ()) (coding:reverse $out ())
+   (if (== $calls ()) (reverse $out)
      (coding:run-calls $dir $workdir (cdr-atom $calls)
        (cons-atom (coding:run-call $dir $workdir (car-atom $calls)) $out))))
 
@@ -210,7 +210,7 @@
                        256000)))
      (min $reported $ceiling)))
 (= (coding:steering $lines $index $out)
-   (if (== $lines ()) (coding:reverse $out ())
+   (if (== $lines ()) (reverse $out)
      (let (JsonObject $fields) (coding:message "user" (str:concat "From the requester, mid-task: " (coding:text (car-atom $lines))))
        (coding:steering (cdr-atom $lines) (+ $index 1)
          (cons-atom (JsonObject (cons-atom (JsonPair "_coding_input" (JsonNumber (repr $index))) $fields)) $out)))))
@@ -226,13 +226,13 @@
      (if (== $new ()) (Folded $messages $position)
        (let* (($added (coding:record-all $dir (coding:steering $new $position ()) ()))
               ($_ (display:event "steering" (repr $position) "Requester guidance applied" "applied")))
-         (Folded (coding:append-list $messages $added) (+ $position (length $new)))))))
+         (Folded (append $messages $added) (+ $position (length $new)))))))
 
 ; The compacted history keeps the instructions, the task and the requester's
 ; later messages, then the latest handoff summary; the full history is archived.
 ; Only marked generated handoffs are replaced. Unmarked legacy messages stay.
 (= (coding:requester-messages $messages $out)
-   (if (== $messages ()) (coding:reverse $out ())
+   (if (== $messages ()) (reverse $out)
      (let $message (car-atom $messages)
        (coding:requester-messages (cdr-atom $messages)
          (if (and (== (coding:text (coding:field $message "role")) "user")
@@ -256,10 +256,10 @@
                   $summary)))
                 ($handoff (JsonObject (cons-atom
                   (JsonPair "_coding_handoff" (JsonString (str:char-slice (system:uuid4-hex) 0 16))) $fields))))
-           (coding:rewrite $dir (coding:append-list $head ($handoff))))))))
+           (coding:rewrite $dir (append $head ($handoff))))))))
 (= (coding:compact $dir $messages $effort)
    (let* (($_ (display:event "maintenance" "compaction" "Compacting task history" "running"))
-          ($ask (coding:append-list $messages ((coding:message "user" (fs:read-text "identity/coding-compact.md")))))
+          ($ask (append $messages ((coding:message "user" (fs:read-text "identity/coding-compact.md")))))
           ($reply (coding:ask $dir (coding:request $ask $effort ()) 0)))
      (let $result (case $reply
        (((CallFailed $why) (CompactionFailed $why))
@@ -294,7 +294,7 @@
           ($progress (coding:text (coding:field $state "progress")))
           ($plan (if (fs:is-file (coding:file $dir "plan.json"))
                    (coding:cut (fs:read-text (coding:file $dir "plan.json"))) "none recorded"))
-          ($id (coding:last (str:split "/" $dir))))
+          ($id (last (str:split "/" $dir))))
      (str:join "" (
        "The coding session stopped before completion.\n\nReason:\n" $reason
        "\n\nLast progress:\n" (if (== $progress "") "none recorded" $progress)
@@ -345,10 +345,10 @@
                 (CodingAborted "superseded")
                 (if (== $calls ())
                   (coding:after-final $dir $workdir $effort $tools
-                    (coding:append-list $current ($message)) (+ $steps 1) $next $text)
+                    (append $current ($message)) (+ $steps 1) $next $text)
                   (let $results (coding:run-calls $dir $workdir $calls ())
                     (coding:loop $dir $workdir $effort $tools
-                      (coding:append-list $current (cons-atom $message $results)) (+ $steps 1) $next)))))))))
+                      (append $current (cons-atom $message $results)) (+ $steps 1) $next)))))))))
 
 ; Guidance can arrive while the model is answering. A no-tool reply ends only
 ; the input frontier it saw; newer guidance continues this same transcript.
@@ -380,6 +380,5 @@
             ((GuidanceFailed $why) (coding:fail $dir $canonical $why $steps $inbox)))))
         ((GuidanceFailed $why) (coding:fail $dir (system:cwd) $why $steps $inbox))))))
 
-(= (coding:last $items) (if (== (cdr-atom $items) ()) (car-atom $items) (coding:last (cdr-atom $items))))
 (= (coding:notify $dir $status)
    (let $_ (coding:announce $dir $status) (CodingNotified $status)))

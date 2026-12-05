@@ -7,6 +7,7 @@
 !(import! &self json)
 !(import! &self system)
 !(import! &self ./src/coding_values.metta)
+!(import! &self ./text_cetta.metta)
 
 (= (guidance:configuration)
    (case (catch
@@ -17,12 +18,10 @@
                     (JsonPair "root_markers" $markers) (JsonPair "fallback_filenames" $fallbacks)))))
      (((JsonObject $pairs) (guidance:check-options (JsonObject $pairs)))
       ($bad (GuidanceFailed "Invalid coding guidance configuration.")))))
-(= (guidance:contains? $text $needle)
-   (case (str:find $text $needle) (((TextNotFound $_) False) ($found True))))
 (= (guidance:filename? $name)
    (if (== (get-type $name) String)
      (if (or (== $name "") (or (== $name ".") (== $name ".."))) False
-       (if (guidance:contains? $name "/") False (not (guidance:contains? $name "\u0000")))) False))
+       (if (claw-text:contains? $name "/") False (not (claw-text:contains? $name "\u0000")))) False))
 (= (guidance:names? $items)
    (if (== $items ()) True
      (case (car-atom $items)

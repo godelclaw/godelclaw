@@ -151,7 +151,7 @@
           ($tail (sf:get $decl "arguments" (JsonArray ())))
           ((JsonArray $arguments) $tail)
           ($command (list:append $launch (cons-atom $entrypoint $arguments)))
-          ($with-mail (if (and (!= $mail "") (cli:member? $name (ci:attach-names)))
+          ($with-mail (if (and (!= $mail "") (is-alpha-member $name (ci:attach-names)))
                         (list:append $command ("--mail-script" $mail)) $command)))
      (JsonPair $name (ci:wrapper $with-mail))))
 (= (ci:record-entry $path $after $replace)
@@ -187,7 +187,7 @@
                   (ci:immutable? $binding (ci:file-index $hashes 365) (crl:encode $payload))))
        (CrFailure "immutable console release or binding differs")
        (if (and (not $attach) (and (fs:is-file (path:join (ci:selector $prefix) "godel-worklog"))
-                                 (not (cli:member? "godel-worklog" $names))))
+                                 (not (is-alpha-member "godel-worklog" $names))))
          (CrFailure "frontend would disconnect native worklog helpers; use --attach-only")
          (if (!= (filter-atom $after $snapshot (!= (sf:get $snapshot "kind" "") "file")) ())
            (CrFailure "cannot record new console launchers")
@@ -211,7 +211,7 @@
                       ($entry (sf:get $manifest "entrypoint" ""))
                       ($pairs (if $attach
                                 (filter-atom $commands $row
-                                  (let (JsonPair $name $_) $row (cli:member? $name (ci:attach-names)))) $commands))
+                                  (let (JsonPair $name $_) $row (is-alpha-member $name (ci:attach-names)))) $commands))
                       ($target (path:join (path:join (ci:home $prefix) "releases")
                                 (str:concat "console-" (sf:get $manifest "release" "")))))
                  (if (== $pairs ()) (CrFailure "release has no attach frontend commands")
@@ -338,7 +338,7 @@
 
 (= (ci:rollback-name? $name $attach)
    (if (== (get-type $name) String)
-     (and (re:is-match (get-state &ci-name) $name) (if $attach (cli:member? $name (ci:attach-names)) True)) False))
+     (and (re:is-match (get-state &ci-name) $name) (if $attach (is-alpha-member $name (ci:attach-names)) True)) False))
 (= (ci:usable-snapshot? $snapshot)
    (case (sf:get $snapshot "kind" "")
      (("absent" True)

@@ -38,4 +38,4 @@
      (case $integer
        (((ErFailure TypeError $_ $_) 0) ((ErFailure ValueError $_ $_) 0)
         ((ErFailure $_ $_ $_) $integer) ($number (max 0 $number))))))
-(= (mv:contains $items $value) (erv:contains $items $value))
+(= (mv:contains $items $value) (is-alpha-member $value $items))

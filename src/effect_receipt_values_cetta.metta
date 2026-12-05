@@ -17,12 +17,9 @@
    (if (or (<= $n 0) (== $items ())) $items (erv:drop (cdr-atom $items) (- $n 1))))
 (= (erv:slice $text $start $end)
    (erv:from-points (erv:take (erv:drop (erv:points $text) $start) (- $end $start))))
-(= (erv:contains $items $value)
-   (if (== $items ()) False
-     (if (== (car-atom $items) $value) True (erv:contains (cdr-atom $items) $value))))
 (= (erv:space? $cp)
    (or (or (and (>= $cp 9) (<= $cp 13)) (and (>= $cp 28) (<= $cp 32)))
-     (or (== $cp 133) (erv:contains ("Zs" "Zl" "Zp") (str:unicode-category $cp)))))
+     (or (== $cp 133) (is-alpha-member (str:unicode-category $cp) ("Zs" "Zl" "Zp")))))
 (= (erv:lstrip-points $points)
    (if (== $points ()) ()
      (if (erv:space? (car-atom $points)) (erv:lstrip-points (cdr-atom $points)) $points)))
@@ -61,7 +58,7 @@
        ($other (if (erv:printable? $other) (erv:from-points ($other)) (erv:escaped-point $other)))))))
 (= (erv:quote $text)
    (let* (($points (erv:points $text))
-          ($quote (if (and (erv:contains $points 39) (not (erv:contains $points 34))) 34 39))
+          ($quote (if (and (is-alpha-member 39 $points) (not (is-alpha-member 34 $points))) 34 39))
           ($mark (erv:from-points ($quote)))
           ($body (str:join "" (map-atom $points $cp (erv:repr-point $cp $quote)))))
      (str:join "" ($mark $body $mark))))
@@ -239,7 +236,7 @@
 
 (= (erv:bare-symbol-point? $cp)
    (and (> $cp 32)
-        (and (not (erv:contains (34 39 40 41 59 91 92 93) $cp))
+        (and (not (is-alpha-member $cp (34 39 40 41 59 91 92 93)))
              (erv:printable? $cp))))
 (= (erv:bare-symbol-points? $points)
    (if (== $points ()) True
@@ -315,7 +312,7 @@
 ; Legacy Python-list / JSON-array command string reader: converts historical
 ; "['shell', 'ls']" and "[['shell', 'a'], ['read-file', 'b']]" strings into
 ; MeTTa syntax "(shell \"ls\")" while leaving native MeTTa and plain strings intact.
-(= (erv:py-ws? $ch) (erv:contains (" " "\t" "\n" "\r") $ch))
+(= (erv:py-ws? $ch) (is-alpha-member $ch (" " "\t" "\n" "\r")))
 (= (erv:py-skip-ws $s $i $n)
    (if (>= $i $n) $i
      (if (erv:py-ws? (str:byte-slice $s $i (+ $i 1)))
@@ -352,7 +349,7 @@
 (= (erv:py-parse-bare $s $i $n $start)
    (if (>= $i $n) (ErPyOk (ErPyBare (str:byte-slice $s $start $i)) $i)
      (let $ch (str:byte-slice $s $i (+ $i 1))
-       (if (erv:contains ("," "]" ")" " " "\t" "\n" "\r") $ch)
+       (if (is-alpha-member $ch ("," "]" ")" " " "\t" "\n" "\r"))
          (ErPyOk (ErPyBare (str:byte-slice $s $start $i)) $i)
          (erv:py-parse-bare $s (+ $i 1) $n $start)))))
 (= (erv:py-parse-seq $s $end $i $n $acc)
@@ -419,7 +416,7 @@
 (= (erv:metta-head-scan $s $i $n $start)
    (if (>= $i $n) (str:byte-slice $s $start $i)
      (let $ch (str:byte-slice $s $i (+ $i 1))
-       (if (erv:contains (" " "\t" "\n" "\r" ")" "(" "\"" "'") $ch)
+       (if (is-alpha-member $ch (" " "\t" "\n" "\r" ")" "(" "\"" "'"))
          (str:byte-slice $s $start $i)
          (erv:metta-head-scan $s (+ $i 1) $n $start)))))
 (= (erv:metta-string-head $text)
@@ -429,7 +426,7 @@
        (let $j (erv:py-skip-ws $text (+ $i 1) $n)
          (if (>= $j $n) JsonNull
            (let $ch (str:byte-slice $text $j (+ $j 1))
-             (if (erv:contains (")" "(" "\"" "'") $ch) JsonNull
+             (if (is-alpha-member $ch (")" "(" "\"" "'")) JsonNull
                (let $head (erv:metta-head-scan $text $j $n $j)
                  (if (== $head "") JsonNull $head))))))
        JsonNull)))

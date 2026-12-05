@@ -255,7 +255,7 @@
                              (fs:write (path:join $out (str:join "" ("port/" $program ".metta"))) (str:join "" ("!(import! &self " $from $program ")\n"))))))
           ($missing (stage.missing))
           ($sites (collapse (match &self (OmegaCallSite $f $l py-call $fn $r) $fn)))
-          ($open (filter-atom $sites $site (is-member $site $missing))))
+          ($open (filter-atom $sites $site (is-alpha-member $site $missing))))
      (Staged $out (call-sites (- (size-atom $sites) (size-atom $open)) of (size-atom $sites)) (missing $missing))))
 
 !(case (system:args)

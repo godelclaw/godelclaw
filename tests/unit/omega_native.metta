@@ -3,8 +3,8 @@
 !(let* (($tools (omega-host:collect-tools (getSkills)))
         ($names (map-atom $tools $tool (sf:get (sf:get $tool "function" JsonNull) "name" "")))
         ($_ (nt:require all-seventeen-omega-tools-retained (== (size-atom $names) 17)))
-        ($_ (nt:require web-tools-advertised (and (erv:contains $names "websearch") (and (erv:contains $names "read-url") (erv:contains $names "find-in-url")))))
-        ($_ (nt:require zero-argument-tools-retained (and (erv:contains $names "version") (erv:contains $names "nop"))))
+        ($_ (nt:require web-tools-advertised (and (is-alpha-member "websearch" $names) (and (is-alpha-member "read-url" $names) (is-alpha-member "find-in-url" $names)))))
+        ($_ (nt:require zero-argument-tools-retained (and (is-alpha-member "version" $names) (is-alpha-member "nop" $names))))
         ($_ (nt:require metadata-names-are-text
               (== (filter-atom $names $name (str:starts-with $name "<internal-tag")) ())))
         ($request (JsonObject ((JsonPair "tools" (JsonArray $tools)))))

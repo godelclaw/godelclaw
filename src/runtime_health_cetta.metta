@@ -136,7 +136,7 @@
           ($turn-age (rh:age (rh:stamp $cognition "last_completed_at") $now))
           ($loops (rh:count $working "loops"))
           ($active (loop-mode:canonical (sf:get $mode "mode" "default")))
-          ($autonomous (rh:member? $active (loop-mode:names)))
+          ($autonomous (is-alpha-member $active (loop-mode:names)))
           ($upstream (or (== $active "iter") (== $active "omega")))
           ($settled (rh:stamp $cognition "last_settled_at"))
           ; Upstream modes checkpoint their own history, not the working set.
@@ -163,8 +163,6 @@
                  $working-age $turn-age $pending-age (rh:memory-mode $memory))))
 ; An age that is never None: a missing stamp counts from the epoch.
 (= (rh:age-from $stamp $now) (rh:max 0 (math:trunc (- $now $stamp))))
-(= (rh:member? $item $items)
-   (if (== $items ()) False (if (== (car-atom $items) $item) True (rh:member? $item (cdr-atom $items)))))
 (= (rh:append $front $back)
    (if (== $front ()) $back
      (let* (($head (car-atom $front)) ($rest (rh:append (cdr-atom $front) $back))) (cons-atom $head $rest))))
@@ -279,7 +277,7 @@
           (($pending $obligation) (rh:turn-stamps $cognition))
           ($active (loop-mode:canonical (sf:get $mode "mode" "default")))
           ($required (rh:required? $enabled $pending $obligation (rh:count $working "loops")
-                        (rh:member? $active (loop-mode:names)) (rh:legitimate-wait? $channel $now))))
+                        (is-alpha-member $active (loop-mode:names)) (rh:legitimate-wait? $channel $now))))
      (JsonObject
        ((JsonPair "state" (if (== $problems ()) "ok" "problem"))
         (JsonPair "lifecycle" $view) (JsonPair "problems" (JsonArray $problems))
@@ -391,12 +389,10 @@
 (= (rh:words $text)
    (str:from-python-codepoints (rh:words-of (str:python-codepoints $text) () False)))
 (= (rh:words-of $points $kept $gap)
-   (if (== $points ()) (rh:reverse $kept ())
+   (if (== $points ()) (reverse $kept)
      (let* (($point (car-atom $points)) ($rest (cdr-atom $points)))
        (if (mode-text:space? $point) (rh:words-of $rest $kept (not (== $kept ())))
          (rh:words-of $rest (cons-atom $point (if $gap (cons-atom 32 $kept) $kept)) False)))))
-(= (rh:reverse $items $done)
-   (if (== $items ()) $done (rh:reverse (cdr-atom $items) (cons-atom (car-atom $items) $done))))
 
 ; "never", or the age in seconds.
 (= (rh:since $age) (if (== $age None) "never" (rh:join ((repr $age) "s"))))
@@ -486,7 +482,7 @@
 
 ; Work in progress as the progress receipt sees it.
 (= (rh:observed (RhActivityV1 $state $wake $steps $source) $enabled $progress $checkpoint-age $pending-age)
-   (if (not (and $enabled (rh:member? $state ("working" "retrying" "recording-result"))))
+   (if (not (and $enabled (is-alpha-member $state ("working" "retrying" "recording-result"))))
      (RhActivityV1 $state $wake $steps $source)
      (if (or (== $progress "stalled") (== $progress "memory-pressure")) (RhActivityV1 $progress "supervisor" $steps $source)
        (if (== $state "recording-result") (RhActivityV1 $state $wake $steps $source)

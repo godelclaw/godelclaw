@@ -146,8 +146,6 @@
           ($other (ContextPreparationFailed "context-compaction-nontext-summary"))))
        (ContextPreparationFailed "context-compaction-incomplete-summary"))))
 
-(= (context:last $items)
-   (if (== (cdr-atom $items) ()) (car-atom $items) (context:last (cdr-atom $items))))
 (= (context:summary-fits? $view $summary $capacity $ratio)
    (case (hevidence:decode $summary)
      (((HandoffEvidenceV1 $plain $claims) (context:evidence-fits? $view $plain $claims $capacity $ratio))
@@ -159,7 +157,7 @@
           ($next (state:json-set $with-summary "claims" (JsonArray $claims)))
           ($frame (task:working-frame $view $capacity $ratio))
           ($handoff (math:ceil (/ (str:byte-length (task:checkpoint-handoff-bound $root $next)) $ratio)))
-          ($newest (task:pair-tokens (context:last (task:items $view "transcript")) $ratio)))
+          ($newest (task:pair-tokens (last (task:items $view "transcript")) $ratio)))
      (<= (+ (+ (task:working-cost $frame $ratio) $handoff) $newest) $capacity)))
 (= (context:consume $view $target $capacity $model $tokens $effort $ratio)
    (let* (($root (task:string $view "root"))
@@ -179,7 +177,7 @@
               (if (not (context:summary-fits? $view $summary $capacity $ratio))
                 (ContextPreparationFailed "context-compaction-summary-exceeds-window")
               (let $published (context:publish $root $raw (+ $offset $count) $summary $call
-                                (task:string (car-atom $batch) "id") (task:string (context:last $batch) "id")
+                                (task:string (car-atom $batch) "id") (task:string (last $batch) "id")
                                 (str:sha256 $prompt))
                 (case $published
                   ((ContextPublished

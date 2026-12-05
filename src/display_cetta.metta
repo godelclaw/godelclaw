@@ -76,9 +76,8 @@
    (case (catch (fs:read-text (str:concat "/proc/" (str:concat (repr (system:pid)) "/stat"))))
      (((Error $w $y) JsonNull)
       ($stat
-       (let $fields (str:split-whitespace (display:after-last (str:split ")" $stat)))
+       (let $fields (str:split-whitespace (last (str:split ")" $stat)))
          (if (< (size-atom $fields) 20) JsonNull (JsonString (index-atom $fields 19))))))))
-(= (display:after-last $parts) (if (== (cdr-atom $parts) ()) (car-atom $parts) (display:after-last (cdr-atom $parts))))
 (= (display:producer)
    (case (collapse (match &display-producer (DisplayProducerV1 $id $start) ($id $start)))
      ((() (let* (($id (system:uuid4-hex)) ($start (display:process-start))
@@ -300,7 +299,7 @@
    (let* (($pairs (display:pairs-of $message))
           ($answer (display:answer $attempt $epoch (display:last $pairs "content" JsonNull)))
           ($blocks (display:items-of (display:last $pairs "reasoning_details" JsonNull)))
-          ($texts (display:join $answer (display:blocks $attempt $epoch $blocks 0)))
+          ($texts (append $answer (display:blocks $attempt $epoch $blocks 0)))
           ($completed (or (== $reason "stop") (== $reason "tool_calls"))))
      (display:emit ((JsonPair "kind" (JsonString "attempt.finished")) (JsonPair "attempt" (JsonString $attempt))
                     (JsonPair "status" (JsonString (if $completed "completed" "interrupted")))
@@ -321,13 +320,11 @@
          ((JsonObject ((JsonPair "item" (JsonString "answer")) (JsonPair "channel" (JsonString "commentary"))
                        (JsonPair "text" (JsonString $text)))))))
       ($other ()))))
-(= (display:join $front $back)
-   (if (== $front ()) $back (cons-atom (car-atom $front) (display:join (cdr-atom $front) $back))))
 ; The readable reasoning of the message's blocks: a reasoning block's summary
 ; texts, a thinking block's text. Signatures and encrypted content stay out.
 (= (display:blocks $attempt $epoch $blocks $index)
    (if (== $blocks ()) ()
-     (display:join (display:block $attempt $epoch (car-atom $blocks) $index)
+     (append (display:block $attempt $epoch (car-atom $blocks) $index)
                    (display:blocks $attempt $epoch (cdr-atom $blocks) (+ $index 1)))))
 (= (display:block $attempt $epoch $block $index)
    (case $block
@@ -349,7 +346,7 @@
       ($other (str:concat "reasoning-" (repr $index))))))
 (= (display:summaries $attempt $epoch $item $summaries $part)
    (if (== $summaries ()) ()
-     (display:join
+     (append
        (case (car-atom $summaries)
          (((JsonObject $pairs)
            (if (== (display:last $pairs "type" JsonNull) (JsonString "summary_text"))

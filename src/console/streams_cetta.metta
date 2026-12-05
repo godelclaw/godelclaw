@@ -30,7 +30,7 @@
 (= (cc:prime-files $names $recent)
    (if (== $names ()) True
      (let* (($name (car-atom $names))
-            ($_ (if (cli:member? $name $recent) (cc:read-stream $name True 4)
+            ($_ (if (is-alpha-member $name $recent) (cc:read-stream $name True 4)
                   (case (fs:metadata-v2 (path:join (cc:stream-directory) $name) no-follow)
                     (((fs:info-v2 regular $size $identity $_ $_ $_ $_)
                       (cc:file-set $name (ConsoleFileCursorV1 $identity $size (buffer:new 33554432 bytes) 0)))
@@ -80,7 +80,7 @@
         ($pending True))))))
 (= (cc:queue-stream $name)
    (let $queue (cc:get "stream-work" ())
-     (if (cli:member? $name $queue) True (cc:set "stream-work" (list:append $queue ($name))))))
+     (if (is-alpha-member $name $queue) True (cc:set "stream-work" (list:append $queue ($name))))))
 (= (cc:streams-step)
    (let* (($watch (cc:get "stream-watch" ConsoleNoWatchV1))
           ($changes (host:changes $watch))

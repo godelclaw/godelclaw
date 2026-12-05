@@ -23,10 +23,7 @@
 (= (ng:keys? $pairs $allowed)
    (if (== $pairs ()) True
      (let (JsonPair $key $_) (car-atom $pairs)
-       (and (ng:member? $key $allowed) (ng:keys? (cdr-atom $pairs) $allowed)))))
-(= (ng:member? $key $items)
-   (if (== $items ()) False
-     (if (== $key (car-atom $items)) True (ng:member? $key (cdr-atom $items)))))
+       (and (is-alpha-member $key $allowed) (ng:keys? (cdr-atom $pairs) $allowed)))))
 (= (ng:object? $value) (case $value (((JsonObject $_) True) ($other False))))
 (= (ng:array-strings? $value)
    (case $value (((JsonArray $items) (ng:arguments? $items)) ($bad False))))
@@ -113,6 +110,6 @@
    (case $command
      (((JsonArray ($python "-m" "execution_gateway.read_tools" $name))
        (if (and (re:is-match (get-state &ng-python-re) (sf:basename $python))
-                (ng:member? $name ("project-status" "vitals" "read-lines" "ls-tree" "grep-files")))
+                (is-alpha-member $name ("project-status" "vitals" "read-lines" "ls-tree" "grep-files")))
          (GatewayNativeReadV1 $name) GatewayExternalToolV1))
       ($external GatewayExternalToolV1))))

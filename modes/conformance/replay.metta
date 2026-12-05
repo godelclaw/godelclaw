@@ -59,7 +59,7 @@
           ($result (if $failed ".failure" (rl:join ("(.calls " (rl:lit (JsonArray $calls)) ")"))))
           ($predicted (rl:join ("(IterArchitecture.observedCycle " (rl:pace $initial) " " $origin " " $result ")")))
           ($wait (if $failed False
-                   (or (cli:member? "nop" $calls)
+                   (or (is-alpha-member "nop" $calls)
                        (>= (if $has-event 0 (+ (rl:get $initial "steps") 1)) 50))))
           ($after-request (if $failed (".recover")
                             (list:append (map-atom $calls $name (str:concat ".dispatch " (rl:lit $name)))
@@ -232,7 +232,7 @@
                (RlFailure "trace contains a malformed JSON record"))))))
       ($bad (RlFailure "cannot read trace")))))
 (= (rl:skip $scenario)
-   (cli:member? $scenario ("last-nop-only" "budget-49" "nine-call-cap" "duplicate-rearms" "inclusive-wake" "no-decrement")))
+   (is-alpha-member $scenario ("last-nop-only" "budget-49" "nine-call-cap" "duplicate-rearms" "inclusive-wake" "no-decrement")))
 (= (rl:emit-case $directory $info)
    (case (rl:load (path:join $directory "trace.jsonl"))
      (((RlRows $rows)
@@ -284,7 +284,7 @@
       ("--output" (rl:args $tail $traces $value))
       ($unknown (RlFailure "unknown replay option")))))
 !(let* (($args (cli:strings (system:args)))
-        ($result (if (cli:member? $args (("--help") ("-h"))) RlUsage
+        ($result (if (is-alpha-member $args (("--help") ("-h"))) RlUsage
                    (rl:args $args () ""))))
    (system:exit (case $result
      (((RlWritten $count $path)

@@ -21,15 +21,13 @@
 !(import! &self (library list))
 !(import! &self ./state_file_cetta.metta)
 
-(= (rpl:member? $x $xs)
-   (if (== $xs ()) False (if (== (car-atom $xs) $x) True (rpl:member? $x (cdr-atom $xs)))))
-(= (rpl:adjoin $x $xs) (if (rpl:member? $x $xs) $xs (cons-atom $x $xs)))
+(= (rpl:adjoin $x $xs) (if (is-alpha-member $x $xs) $xs (cons-atom $x $xs)))
 (= (rpl:max $a $b) (if (> $a $b) $a $b))
 (= (rpl:sum $xs) (foldl-atom $xs 0 $acc $x (+ $acc $x)))
 (= (rpl:largest $xs) (foldl-atom $xs 0 $acc $x (rpl:max $acc $x)))
 ; A JSON value's truth as Python reads it.
 (= (rpl:truthy? $value)
-   (not (rpl:member? $value (false JsonNull 0 0.0 ""))))
+   (not (is-alpha-member $value (false JsonNull 0 0.0 ""))))
 ; A field as text the way Python's str() writes the values a replay holds.
 (= (rpl:text $value)
    (if (== (get-type $value) String) $value
@@ -73,7 +71,7 @@
                             $contexts $recovered $required $pending $latencies)
              (let* (($key (rpl:text (if (rpl:has? $event "effect_key") (rpl:field $event "effect_key")
                                       (sf:get $event "action_id" ""))))
-                    ($redundant2 (if (and (not (== $key "")) (rpl:member? $key $effects)) (+ $redundant 1) $redundant))
+                    ($redundant2 (if (and (not (== $key "")) (is-alpha-member $key $effects)) (+ $redundant 1) $redundant))
                     ($effects2 (if (== $key "") $effects (rpl:adjoin $key $effects)))
                     ($receipt (rpl:field $event "receipt"))
                     ($receipts2 (if (rpl:truthy? $receipt) (rpl:adjoin (rpl:text $receipt) $receipts) $receipts)))
@@ -92,14 +90,14 @@
         ("claim"
          (if (not (== (rpl:field $event "claim") "completed")) $state
            (let* (($support (rpl:text (sf:get $event "supported_by" "")))
-                  ($unsupported2 (if (or (== $support "") (not (rpl:member? $support $receipts)))
+                  ($unsupported2 (if (or (== $support "") (not (is-alpha-member $support $receipts)))
                                      (+ $unsupported 1) $unsupported)))
              (ReplayState $revision $effects $receipts $phases $redundant $stale $lost $unsupported2
                           $contexts $recovered $required $pending $latencies))))
         ("recovery"
          (let* (($needed (rpl:distinct (rpl:texts (sf:get $event "required_sources" (JsonArray ())))))
                 ($found (rpl:distinct (rpl:texts (sf:get $event "recovered_sources" (JsonArray ())))))
-                ($hits (size-atom (filter-atom $needed $source (rpl:member? $source $found)))))
+                ($hits (size-atom (filter-atom $needed $source (is-alpha-member $source $found)))))
            (ReplayState $revision $effects $receipts $phases $redundant $stale $lost $unsupported
                         $contexts (+ $recovered $hits) (+ $required (size-atom $needed)) $pending $latencies)))
         ($other $state)))))

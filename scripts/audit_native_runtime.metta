@@ -10,9 +10,6 @@
 
 (= (audit:fail $detail)
    (progn (println! (NATIVE_DEPENDENCY_FAILURE $detail)) (system:exit 1)))
-(= (audit:member? $value $items)
-   (if (== $items ()) False
-     (if (== $value (car-atom $items)) True (audit:member? $value (cdr-atom $items)))))
 (= (audit:array $object $key)
    (case (sf:get $object $key JsonNull)
      (((JsonArray $values) $values) ($bad (audit:fail (missing-list $key))))))
@@ -40,13 +37,13 @@
             ($computed (or (str:starts-with $target "$") (== $target "("))))
        (if $computed
          (if (and (== $target "(") (== (car-atom (cdr-atom (cdr-atom $tail))) "library")) True
-           (if (audit:member? $file $dynamic) True (audit:fail (unadmitted-dynamic-import $file))))
+           (if (is-alpha-member $file $dynamic) True (audit:fail (unadmitted-dynamic-import $file))))
          (if (str:ends-with $target ".py") (audit:fail (python-import $file $target))
            (if (or (== $target "lib_llm") (== $target "lib_python"))
              (audit:fail (foreign-library $file $target))
              (if (str:starts-with $target ".")
                (let $resolved (audit:resolve $root (path:dirname (path:join $root $file)) $target)
-                 (if (or (audit:member? $resolved $files) (== $target "./config/channel.metta")) True
+                 (if (or (is-alpha-member $resolved $files) (== $target "./config/channel.metta")) True
                    (audit:fail (unselected-import $file $target $resolved))))
                True)))))))
 (= (audit:scan $root $file $tokens $files $dynamic)
@@ -54,7 +51,7 @@
      (let $rest (cdr-atom $tokens)
        (if (and (== (car-atom $tokens) "(") (not (== $rest ())))
          (let* (($head (car-atom $rest)) ($tail (cdr-atom $rest))
-                ($_ (if (or (audit:member? $head ("py-call" "py-dot" "py-eval"))
+                ($_ (if (or (is-alpha-member $head ("py-call" "py-dot" "py-eval"))
                             (str:starts-with $head "py:"))
                       (audit:fail (foreign-call $file $head)) True))
                 ($_ (if (== $head "import!") (audit:import $root $file $tail $files $dynamic) True)))

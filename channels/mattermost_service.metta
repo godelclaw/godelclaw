@@ -185,9 +185,7 @@
 (= (mm:mentions? $mentions $bot)
    (if (or (== $bot "") (not (== (get-type $mentions) String))) False
      (case (catch (json:parse $mentions))
-       (((JsonArray $ids) (mm:member? $bot $ids)) ($other False)))))
-(= (mm:member? $x $items)
-   (if (== $items ()) False (if (== (car-atom $items) $x) True (mm:member? $x (cdr-atom $items)))))
+       (((JsonArray $ids) (is-alpha-member $bot $ids)) ($other False)))))
 
 ; A post id not seen before is remembered: the last 4096, oldest forgotten first.
 (= (mm:seen-limit) 4096)

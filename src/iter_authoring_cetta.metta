@@ -7,7 +7,7 @@
 (= (author:valid? $name)
    (and (!= $name "") (and (str:ends-with $name ".metta")
      (and (not (str:starts-with $name "_")) (and (== (sf:basename $name) $name)
-       (not (erv:contains (tuple:from (str:python-codepoints $name)) 0)))))))
+       (not (is-alpha-member 0 (tuple:from (str:python-codepoints $name)))))))))
 (= (author:error $operation $name $detail)
    (JsonObject ((JsonPair "schema" 1) (JsonPair "operation" $operation) (JsonPair "name" $name)
                 (JsonPair "state" "error") (JsonPair "error" (diagnostic:text $detail 600)))))

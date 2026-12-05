@@ -110,9 +110,8 @@
 
 ; The update number a key ends with, or none.
 (= (jr:update $key)
-   (case (catch (str:string->number (jr:last (str:split "/" $key))))
+   (case (catch (str:string->number (last (str:split "/" $key))))
      (((Error $where $why) none) ($n (if (== (get-type $n) Number) $n none)))))
-(= (jr:last $items) (if (== (cdr-atom $items) ()) (car-atom $items) (jr:last (cdr-atom $items))))
 (= (jr:take $items $n) (if (or (== $items ()) (<= $n 0)) () (cons-atom (car-atom $items) (jr:take (cdr-atom $items) (- $n 1)))))
 (= (jr:min-update $keys $best)
    (if (== $keys ()) $best
@@ -203,7 +202,7 @@
                  (((JrArchived $file $digest $bytes)
                    (let* (($_ (jr:manifest $archive
                                 ((JsonPair "bytes" $bytes) (JsonPair "file" $file) (JsonPair "first" (car-atom (car-atom $old)))
-                                 (JsonPair "journal" $name) (JsonPair "last" (car-atom (jr:last $old)))
+                                 (JsonPair "journal" $name) (JsonPair "last" (car-atom (last $old)))
                                  (JsonPair "records" (size-atom $old)) (JsonPair "revision" $revision)
                                  (JsonPair "sha256" $digest) (JsonPair "time" (jr:now)))))
                           ($removed (jr:remove $cetta $journal $epoch $revision $old)))

@@ -40,7 +40,7 @@
             ($payload (JsonObject (list:append
               ((JsonPair "query" $query) (JsonPair "max_results" $count))
               (list:append
-                (if (erv:contains ("1" "true" "yes") (str:lower (system:getenv-or-default "TAVILY_INCLUDE_ANSWER" "")))
+                (if (is-alpha-member (str:lower (system:getenv-or-default "TAVILY_INCLUDE_ANSWER" "")) ("1" "true" "yes"))
                   ((JsonPair "include_answer" True)) ())
                 (list:append (if (== $depth "") () ((JsonPair "search_depth" $depth)))
                              (if (== $topic "") () ((JsonPair "topic" $topic))))))))
@@ -74,9 +74,9 @@
 ; Providers: the local metasearch (searxng, local), DuckDuckGo through it
 ; (ddg), Tavily (tavily, api), or auto: the metasearch, then Tavily.
 (= (search:run $provider $query)
-   (if (erv:contains ("tavily" "api") $provider) (search:public (search:tavily $query 10))
-     (if (erv:contains ("searxng" "local") $provider) (search:public (search:searxng $query 10 ""))
-       (if (erv:contains ("ddg" "duckduckgo" "html") $provider) (search:public (search:searxng $query 10 "duckduckgo"))
+   (if (is-alpha-member $provider ("tavily" "api")) (search:public (search:tavily $query 10))
+     (if (is-alpha-member $provider ("searxng" "local")) (search:public (search:searxng $query 10 ""))
+       (if (is-alpha-member $provider ("ddg" "duckduckgo" "html")) (search:public (search:searxng $query 10 "duckduckgo"))
          (if (!= $provider "auto") (search:public (search:failure "configured" "unknown-provider" ()))
            (search:batch ($query)))))))
 ; One query per line: one line is one query (with any provider prefix);
@@ -147,7 +147,7 @@
 (= (search:dedup-keep $seen $rows)
    (if (== $rows ()) ()
      (let* (($row (car-atom $rows)) ($key (search:key $row)))
-       (if (erv:contains $seen $key) (search:dedup-keep $seen (cdr-atom $rows))
+       (if (is-alpha-member $key $seen) (search:dedup-keep $seen (cdr-atom $rows))
          (cons-atom $row (search:dedup-keep (cons-atom $key $seen) (cdr-atom $rows)))))))
 (= (search:merge $lists) (search:dedup-keep () (search:rounds (search:total $lists) $lists)))
 

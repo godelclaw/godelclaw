@@ -47,7 +47,7 @@
        (math:floor (* 1000 $number)) (Error host-native:settings invalid-model-wait))))
 (= (host-native:bounded-number? $number $minimum $maximum)
    (if (not (== (get-type $number) Number)) False
-     (if (erv:contains (NumberNaN NumberInf) (lp:number-kind $number)) False
+     (if (is-alpha-member (lp:number-kind $number) (NumberNaN NumberInf)) False
        (and (>= $number $minimum) (<= $number $maximum)))))
 (= (host-native:wait-settings)
    (let* (($soft (host-native:milliseconds "METTACLAW_LLM_SOFT_SECONDS"
@@ -84,14 +84,14 @@
 (= (host-native:origin)
    (let* (($source (turn:trigger))
           ($known (and (not (== (turn:get "turn" "") ""))
-                   (erv:contains ("operator-event" "channel-event" "heartbeat-event" "autonomous-trigger" "continuation-tick" "scheduled-command") $source)))
+                   (is-alpha-member $source ("operator-event" "channel-event" "heartbeat-event" "autonomous-trigger" "continuation-tick" "scheduled-command"))))
           ($trigger (if $known $source "unspecified"))
           ($turn (if $known (turn:get "turn" "") "")))
      (JsonObject ((JsonPair "trigger" $trigger) (JsonPair "turn_id" $turn)))))
 (= (host-native:purpose? $kind $purpose)
    (and (or (not (== (system:getenv-or-default "METTACLAW_CODING_CHECK" "0") "1")) (== $purpose "turn"))
      (or (and (== $kind "command") (or (== $purpose "turn") (== $purpose "compaction")))
-         (and (== $kind "structured") (erv:contains ("turn" "coding" "compaction") $purpose)))))
+         (and (== $kind "structured") (is-alpha-member $purpose ("turn" "coding" "compaction"))))))
 (= (host-native:refused-seed $kind $purpose $provider $error)
    (let $facts (JsonObject
        ((JsonPair "ready" False) (JsonPair "kind" (JsonString $kind)) (JsonPair "purpose" (JsonString $purpose))
@@ -187,7 +187,7 @@
          (if (or (not (== (get-type $ready) String)) (== (str:trim $ready) "")) (host-native:failure "EmptyResponse" False)
            ("completed" $ready (str:byte-length $ready)))))))
 (= (host-native:structured-failed $status $type)
-   (Error provider (Fault (if (and (>= $status 400) (and (< $status 500) (not (erv:contains (408 409 425 429) $status))))
+   (Error provider (Fault (if (and (>= $status 400) (and (< $status 500) (not (is-alpha-member $status (408 409 425 429)))))
                             (str:concat "native provider rejected the request: HTTP " (repr $status))
                             (str:concat "native provider failed: " (turn:text $type))))))
 (= (host-native:request-allowed) (if (rejection:blocked?) "false" "true"))

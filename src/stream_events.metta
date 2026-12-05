@@ -50,7 +50,7 @@
                  ((stream:event "text.delta" $id $index "reasoning-summary" (stream:field $block "thinking"))) ()))))
          ()))))
 (= (stream:chat-tools $calls $out)
-   (if (== $calls ()) (sse:reverse $out ())
+   (if (== $calls ()) (reverse $out)
      (let* (($call (car-atom $calls)) ($function (stream:get $call "function"))
             ($id (json-stringify (stream:get $call "index"))))
        (stream:chat-tools (cdr-atom $calls)

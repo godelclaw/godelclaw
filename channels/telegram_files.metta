@@ -34,6 +34,7 @@
 !(import! &self (library system))
 !(import! &self ./src/state_file_cetta.metta)
 !(import! &self ./src/effect_receipt_values_cetta.metta)
+!(import! &self ./src/text_cetta.metta)
 
 !(bind! &tgf (new-space))
 !(bind! &tgf-unsafe-name (new-state (re:compile "[^A-Za-z0-9._-]")))
@@ -124,8 +125,7 @@
           ($safe (re:replace-template (get-state &tgf-unsafe-name) $base "_"))
           ($trimmed (str:strip-python $safe "._")))
      (str:char-slice (if (== $trimmed "") $fallback $trimmed) 0 120)))
-(= (tgf:basename $text) (tgf:last (str:split "/" $text)))
-(= (tgf:last $items) (if (== (cdr-atom $items) ()) (car-atom $items) (tgf:last (cdr-atom $items))))
+(= (tgf:basename $text) (last (str:split "/" $text)))
 
 ; RFC 3986 percent-encoding of a query value: unreserved characters stay.
 !(import! &self ../src/uri_cetta.metta)
@@ -240,11 +240,10 @@
      (let $records (tgf:attachment-records (str:split "\n" (fs:read-text $ledger)) ())
        (tgf:newest (sort-atom (tgf:open-dispatches $records ())) $limit))))
 (= (tgf:attachment-records $lines $kept)
-   (if (== $lines ()) (tgf:reverse $kept ())
+   (if (== $lines ()) (reverse $kept)
      (let* (($line (car-atom $lines))
-            ($record (if (tgf:contains? $line "attachment_") (tgf:record $line) None)))
+            ($record (if (claw-text:contains? $line "attachment_") (tgf:record $line) None)))
        (tgf:attachment-records (cdr-atom $lines) (if (== $record None) $kept (cons-atom $record $kept))))))
-(= (tgf:contains? $text $part) (case (str:find $text $part) (((TextNotFound $missing) False) ($at True))))
 (= (tgf:record $line)
    (case (catch (json-parse $line)) (((JsonObject $pairs) (JsonObject $pairs)) ($other None))))
 ; Fold the records in order: a dispatch with its update opens a key (chat id
@@ -276,7 +275,6 @@
      (map-atom (tgf:drop-first $sorted $extra) $entry (let ($uid $raw $provenance) $entry ($raw $provenance)))))
 (= (tgf:drop-first $items $count)
    (if (or (<= $count 0) (== $items ())) $items (tgf:drop-first (cdr-atom $items) (- $count 1))))
-(= (tgf:reverse $items $done) (if (== $items ()) $done (tgf:reverse (cdr-atom $items) (cons-atom (car-atom $items) $done))))
 
 ;; ------------------------------------------------------------- uploads
 
@@ -290,19 +288,17 @@
        (if (== $token "") "send failed: no bot token configured"
          (if (== $chat "")
            "send failed: no chat to send to — pass one explicitly, e.g. (send-image \"/path.svg\" \"caption\" \"123456789\")"
-           (if (and (not (== $allowed ())) (and (not (tgf:member? $chat $allowed)) (not (== $chat $primary))))
+           (if (and (not (== $allowed ())) (and (not (is-alpha-member $chat $allowed)) (not (== $chat $primary))))
              "send failed: target chat is not allowed"
              (let $size (fs:size $path)
                (if (not (== (get-type $size) Number)) (str:concat "send failed: cannot read " $path)
                  (if (> $size (tgf:upload-limit))
                    (tgf:join ("send failed: " $path " is " (repr $size) " bytes; Telegram's limit is 50MB"))
                    (tgf:post $config $method $field $path $name $caption $chat $size))))))))))
-(= (tgf:member? $item $items)
-   (if (== $items ()) False (if (== (car-atom $items) $item) True (tgf:member? $item (cdr-atom $items)))))
 (= (tgf:post $config $method $field $path $name $caption $chat $size)
    (let* (($caption-part (if (== $caption "") ()
                             ((http:field "caption" (str:char-slice (str:join "\n" (str:split "\\n" $caption)) 0 1024)))))
-          ($parts (cons-atom (http:field "chat_id" $chat) (tgf:append $caption-part ((http:file $field $path $name)))))
+          ($parts (cons-atom (http:field "chat_id" $chat) (append $caption-part ((http:file $field $path $name)))))
           ($handle (tgf:submit (http:request "POST" (tgf:method-url $config $method) () (cons-atom http:multipart $parts)
                                              0 1048576 False (http:timeouts 120000 120000 120000)))))
      (if (== $handle None) "send failed (request refused)"
@@ -316,8 +312,6 @@
    (case (io:wait $handle 10000)
      (((io:idle) (tgf:await $handle))
       ($done $done))))
-(= (tgf:append $front $back)
-   (if (== $front ()) $back (cons-atom (car-atom $front) (tgf:append (cdr-atom $front) $back))))
 (= (tgf:sent $result $field $name $caption $chat $size)
    (case $result
      (((http:response $status $body)
@@ -335,7 +329,7 @@
 ; An SVG drawn as PNG at OUT: True when one of the tools wrote it.
 (= (tgf:rasterizers $path $out)
    (let $python (tgf:env "PYTHONHOME" "")
-     (tgf:append (if (== $python "") () (((path:join (path:join $python "bin") "cairosvg") $path "-o" $out "--output-width" "1400")))
+     (append (if (== $python "") () (((path:join (path:join $python "bin") "cairosvg") $path "-o" $out "--output-width" "1400")))
        (("cairosvg" $path "-o" $out "--output-width" "1400")
         ("rsvg-convert" "-w" "1400" "-o" $out $path)
         ("inkscape" "--export-type=png" "--export-width=1400" (str:concat "--export-filename=" $out) $path)

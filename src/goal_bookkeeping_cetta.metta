@@ -28,7 +28,7 @@
       ((JsonObject $_) "dict") ((JsonArray $_) "list")
       ($other (if (== (get-type $other) String) "str"
         (if (== (get-type $other) Number)
-          (if (or (sv:contains (repr $other) ".") (sv:contains (repr $other) "e")) "float" "int") "object"))))))
+          (if (or (claw-text:contains? (repr $other) ".") (claw-text:contains? (repr $other) "e")) "float" "int") "object"))))))
 (= (gk:no-get $value) (GkErr (str:join "" ("'" (gk:pytype $value) "' object has no attribute 'get'"))))
 (= (gk:text $value)
    (case $value
@@ -124,7 +124,7 @@
              (if (or (str:starts-with $stripped "(goal ") (str:starts-with $stripped "(goal-budget"))
                (GkErr (str:concat "malformed goal record at line " (repr $number)))
                (gk:parse-lines (cdr-atom $lines) (+ $number 1) $goals $flags $budget
-                 (sv:append $other ($line))))))))))
+                 (append $other ($line))))))))))
 
 (= (gk:fmt (GkGoal $name $area $_ $_ $vibes $blocked $verified $note $_) $sti $lti)
    (str:join "" ("(goal " $name " " $area " sti:" $sti " lti:" $lti " vibes:(" $vibes
@@ -138,10 +138,10 @@
 (= (gk:emit $goals $flags $budget $other $mood)
    (let* (($prefix (if (== $other ()) $other
                     (if (!= (sv:strip (index-atom $other (- (size-atom $other) 1))) "")
-                      (sv:append $other ("")) $other)))
-          ($lines (sv:append $prefix (cons-atom (str:join "" ("(goal-budget " (gk:r $budget) ")"))
-            (sv:append (map-atom $goals $goal (gk:goal-line $goal))
-              (sv:append (map-atom (sort-atom $flags) $flag
+                      (append $other ("")) $other)))
+          ($lines (append $prefix (cons-atom (str:join "" ("(goal-budget " (gk:r $budget) ")"))
+            (append (map-atom $goals $goal (gk:goal-line $goal))
+              (append (map-atom (sort-atom $flags) $flag
                 (let ($name $kind) $flag (str:join "" ("(goal-flag " $name " " $kind ")"))))
                 (if (sv:truth $mood) ((gk:mood-line $mood)) ())))))))
      (str:concat (str:join "\n" $lines) "\n")))
@@ -195,7 +195,7 @@
               (let $text (sv:field $record "text" "")
                 (if (== (get-type $text) String)
                   (let $next (gk:traces $text)
-                    (gk:sample-lines (cdr-atom $lines) (sv:append $samples $next) $offset))
+                    (gk:sample-lines (cdr-atom $lines) (append $samples $next) $offset))
                   (GkErr (str:join "" ("expected string or bytes-like object, got '" (gk:pytype $text) "'")))))
               (gk:sample-lines (cdr-atom $lines) $samples $offset))))
         ((JsonArray $_) (GkErr "'list' object has no attribute 'get'"))
@@ -233,7 +233,7 @@
           ($head (car-atom (str:split "." $absolute)))
           ($whole (if (== $head "") 0 (str:string->number $head))))
      (if (>= $whole 2) GkaAbsent
-       (let $value (gv:float-digits (if (sv:contains $digits ".") $digits (str:concat $digits ".0")))
+       (let $value (gv:float-digits (if (claw-text:contains? $digits ".") $digits (str:concat $digits ".0")))
          (if (and (>= $value -1.0) (<= $value 1.0)) $value GkaAbsent)))))
 (= (gk:mood-vector $mood)
    (map-atom (gk:dims) $dim (gv:float (sv:field $mood $dim 0.0))))
@@ -298,10 +298,10 @@
    (let* (((GkDecayed $decayed $updated $marks) (gk:decay-goals $goals $streaks $flags ()))
           ($scaled (gk:scale $decayed $budget))
           ($names (map-atom $scaled $goal (gk:name $goal)))
-          ($pruned-flags (filter-atom $marks $pair (sv:member (car-atom $pair) $names)))
+          ($pruned-flags (filter-atom $marks $pair (is-alpha-member (car-atom $pair) $names)))
           ((JsonObject $all-streaks) $updated)
           ($pruned-streaks (JsonObject (filter-atom $all-streaks $pair
-            (let (JsonPair $name $_) $pair (sv:member $name $names)))))
+            (let (JsonPair $name $_) $pair (is-alpha-member $name $names)))))
           ($mood (sv:field $state "mood" (JsonObject ())))
           ($offset (sv:int (sv:field $state "log_offset" 0)))
           ($observations (if (== $log "") (GkSamples () $offset) (gk:mood-samples $log $offset))))
@@ -376,7 +376,7 @@
 (= (gk:normalize $text)
    (let $joined (gk:normalize-vibes (gk:join-fields
      ("vibes:" "blocked-by:" "last-verified:" "note:" "sti:" "lti:") (sv:strip $text)) 0)
-     (if (and (str:starts-with $joined "(goal ") (not (sv:contains $joined "vibes:")))
+     (if (and (str:starts-with $joined "(goal ") (not (claw-text:contains? $joined "vibes:")))
        (case (re:find (gv:regex "\\s+blocked-by:") $joined)
          ((re:no-match $joined)
           ($match (let (re:span $from $_) (re:group-span $match 0)
@@ -402,7 +402,7 @@
                ($next (if (== $limit GkNoBudget) (gk:put $goal $goals) $goals))
                ($verdict (if (!= $limit GkNoBudget) (str:concat "budget set to " (gk:r $limit))
                  (str:join "" ("goal " (gk:name $goal)
-                   (if (sv:member (gk:name $goal) (map-atom $goals $g (gk:name $g))) " updated" " added")))))
+                   (if (is-alpha-member (gk:name $goal) (map-atom $goals $g (gk:name $g))) " updated" " added")))))
                ($state (gk:state $path)))
           (case $state
             (((JsonObject $_)

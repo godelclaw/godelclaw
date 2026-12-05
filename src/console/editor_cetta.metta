@@ -421,7 +421,7 @@
           (progn (cc:set "undo-group" "")
             (case (buffer:edit $editor "down") ((HostAtBoundary (cc:history-move 1)) ($moved True)))))
          ($other
-          (if (cli:member? $name ("left" "right" "home" "line-end" "word-left" "word-right"))
+          (if (is-alpha-member $name ("left" "right" "home" "line-end" "word-left" "word-right"))
             (progn (cc:set "undo-group" "") (buffer:edit $editor $name))
             True)))))))
 (= (cc:kill $editor $operation)

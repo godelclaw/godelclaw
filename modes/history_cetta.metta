@@ -61,7 +61,7 @@
 (= (mode-history:intent)
    (case (mode-history:object-at (mode-history:intent-path))
      ((none none) (unknown unknown)
-      ($record (if (erv:contains ("pending" "settled" "abandoned") (sf:get $record "status" "")) $record unknown)))))
+      ($record (if (is-alpha-member (sf:get $record "status" "") ("pending" "settled" "abandoned")) $record unknown)))))
 (= (mode-history:write-intent $record)
    (sf:replace (mode-history:intent-path) (turn:json $record) 384 True))
 ; The history file's identity, as an intent records it; none when it does not

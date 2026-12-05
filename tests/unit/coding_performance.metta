@@ -14,7 +14,7 @@
 (= (cp:result $dir $cwd $name $id) (coding:tool $dir $cwd $name (cp:id-args $id)))
 (= (cp:write $path $text) (fs:write $path $text))
 (= (cp:spawn $home $script $arguments)
-   (let $argv (coding:append-list ("sh" "-c" $script "fixture") $arguments)
+   (let $argv (append ("sh" "-c" $script "fixture") $arguments)
      (proc:spawn $argv ((env (nt:environment $home)) (max-bytes 4096) (lifetime owner)))))
 (= (cp:case-directory $home $name)
    (let $dir (path:join $home $name) (progn (fs:make-directories $dir 448) $dir)))
@@ -120,7 +120,7 @@
 !(let* (($tools (coding:tools))
         ($first ((coding:message "system" "stable instructions") (coding:message "user" "stable request")))
         ($a (coding:request $first "high" $tools))
-        ($b (coding:request (coding:append-list $first ((coding:tool-message "completed" "retained result"))) "high" $tools))
+        ($b (coding:request (append $first ((coding:tool-message "completed" "retained result"))) "high" $tools))
         ($ma (coding:items (coding:field $a "messages")))
         ($mb (coding:items (coding:field $b "messages")))
         ($_ (nt:require a-tool-result-appends-after-identical-cacheable-request-items

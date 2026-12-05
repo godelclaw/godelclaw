@@ -54,8 +54,8 @@
    (activity-source:classify (if (== $text "") () (str:split "," $text)) () ()))
 (= (activity-source:classify $ids $runtime $updates)
    (if (== $ids ())
-     (let* (($in-order (activity-source:reversed $runtime ()))
-            ($distinct (unique-atom (activity-source:reversed $updates ()))))
+     (let* (($in-order (reverse $runtime))
+            ($distinct (unique-atom (reverse $updates))))
        (ActivityBatchV1 $in-order $distinct))
      (let* (($id (car-atom $ids)) ($rest (cdr-atom $ids)))
        (if (str:starts-with $id "runtime:")
@@ -65,11 +65,9 @@
          (if (activity-source:update-id? $id)
            (activity-source:classify $rest $runtime (cons-atom $id $updates))
            ActivityBatchRefusedV1)))))
-(= (activity-source:reversed $items $out)
-   (if (== $items ()) $out (activity-source:reversed (cdr-atom $items) (cons-atom (car-atom $items) $out))))
 
 (= (activity-source:nonempty $items $out)
-   (if (== $items ()) (activity-source:reversed $out ())
+   (if (== $items ()) (reverse $out)
      (let $item (car-atom $items)
        (activity-source:nonempty (cdr-atom $items) (if (== $item "") $out (cons-atom $item $out))))))
 

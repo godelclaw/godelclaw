@@ -27,7 +27,7 @@
 (= (omega-host:replace-chars $text $separators $replacement)
    (let $set (tuple:from (str:python-codepoints $separators))
      (str:join "" (map-atom (str:python-codepoints (turn:text $text)) $point
-       (if (erv:contains $set $point) $replacement (str:from-python-codepoints ($point)))))))
+       (if (is-alpha-member $point $set) $replacement (str:from-python-codepoints ($point)))))))
 (= (omega-host:true $value) (case $value ((True True) (true True) ("true" True) ($other False))))
 (= (exists-directory $path) (mode-tool:directory? $path))
 (= (omega-host:normalize $value) (erv:str (erv:cross $value)))

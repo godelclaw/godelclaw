@@ -16,10 +16,10 @@
           ($_ (fs:write (path:join $dir "state.json") $state)))
      $dir))
 (= (ces:runtime $root $binary $sha $phase)
-   (json-stringify (JsonObject (cio:append-list
+   (json-stringify (JsonObject (append
      ((JsonPair "root" (JsonString $root)) (JsonPair "digest" (JsonString "0123456789abcdef"))
       (JsonPair "binary" (JsonString $binary)))
-     (cio:append-list (if (== $sha "") () ((JsonPair "binary_sha256" (JsonString $sha))))
+     (append (if (== $sha "") () ((JsonPair "binary_sha256" (JsonString $sha))))
                       (if (== $phase "") () ((JsonPair "phase" (JsonString $phase)))))))))
 (= (ces:verdict $base $id)
    (let (EstateView $facts $session) (estate:session-view $base $id) (estate:classify $facts $session)))
@@ -73,10 +73,10 @@
 ; A pin as the coding worker records it; an empty hash leaves the engine unrecorded.
 (= (ces:pin $world $bundle $sha)
    (let (CesWorld $base $engine $hash $current $old $fixed) $world
-     (cio:append-list
+     (append
        ((JsonPair "root" (JsonString $bundle)) (JsonPair "digest" (JsonString (cio:basename $bundle)))
         (JsonPair "binary" (JsonString $engine)))
-       (cio:append-list (if (== $sha "") () ((JsonPair "binary_sha256" (JsonString $sha))))
+       (append (if (== $sha "") () ((JsonPair "binary_sha256" (JsonString $sha))))
                         ((JsonPair "phase" (JsonString "ended")))))))
 ; A session's files: task.json, state.json (unless the status is "") updated
 ; at the fixed time, and runtime.json when pinned.

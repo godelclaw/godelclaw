@@ -189,16 +189,13 @@
    (let* (($layout (call:fact $owner "cache_layout" JsonNull))
           ((JsonObject $origin) (call:fact $owner "origin" (JsonObject ()))))
      (if (== $layout JsonNull) (JsonObject $origin)
-       (let $extended (call:append $origin ((JsonPair "cache_layout" $layout))) (JsonObject $extended)))))
+       (let $extended (append $origin ((JsonPair "cache_layout" $layout))) (JsonObject $extended)))))
 (= (call:with-origin $pairs $origin)
    (if (== $pairs ()) ()
      (let* (((JsonPair $key $value) (car-atom $pairs))
             ($pair (if (== $key "origin") (JsonPair "origin" $origin) (JsonPair $key $value)))
             ($rest (call:with-origin (cdr-atom $pairs) $origin)))
        (cons-atom $pair $rest))))
-(= (call:append $front $back)
-   (if (== $front ()) $back
-     (let $rest (call:append (cdr-atom $front) $back) (cons-atom (car-atom $front) $rest))))
 
 ; The reply of a structured call or a compaction, built from the decoded
 ; result: the first choice's message, its finish reason, usage and the call id.

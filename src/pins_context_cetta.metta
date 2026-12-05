@@ -44,10 +44,8 @@
 ; everything up to the last "/", then drops trailing "/" unless all are.
 !(bind! &pinsctx-slashes (new-state (re:compile "\\A/+\\z")))
 !(bind! &pinsctx-trailing (new-state (re:compile "/+\\z")))
-(= (pinsctx:last $parts)
-   (if (== (cdr-atom $parts) ()) (car-atom $parts) (pinsctx:last (cdr-atom $parts))))
 (= (pinsctx:dirname $path)
-   (let* (($tail (pinsctx:last (str:split "/" $path)))
+   (let* (($tail (last (str:split "/" $path)))
           ($head (str:byte-slice $path 0 (- (str:byte-length $path) (str:byte-length $tail)))))
      (if (or (== $head "") (re:is-match (get-state &pinsctx-slashes) $head)) $head
        (re:replace-literal (get-state &pinsctx-trailing) $head ""))))

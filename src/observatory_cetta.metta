@@ -190,14 +190,14 @@
              (JsonPair "cache_read" (cli:number (obs:group $usage $message 3) 0))
              (JsonPair "cache_write" (cli:number (obs:group $usage $message 4) 0))
              (JsonPair "out" (cli:number (obs:group $usage $message 5) 0)))))
-           (if (oscan:contains? $message "[synthetic_llm] transient")
+           (if (claw-text:contains? $message "[synthetic_llm] transient")
              (obs:append "llm.jsonl" (JsonObject ((JsonPair "t" $time) (JsonPair "engine" $comm) (JsonPair "transient" True))))
              (let $failed (re:captures (get-state &obs-re-failed) $message)
                (if (obs:matched? $failed)
                  (let $why (obs:group $failed $message 2)
                    (obs:append "lifecycle.jsonl" (JsonObject ((JsonPair "t" $time) (JsonPair "event" "engine_failed")
                      (JsonPair "engine" (obs:group $failed $message 1)) (JsonPair "why" (str:char-slice $why 0 (min 80 (str:char-length $why))))))))
-                 (if (oscan:contains? $message "restoring stable engine")
+                 (if (claw-text:contains? $message "restoring stable engine")
                    (obs:append "lifecycle.jsonl" (JsonObject ((JsonPair "t" $time) (JsonPair "event" "engine_restored_petta")))) True))))))))))
 
 ; Unrestricted O(1)-memory chunked line framer: lines <= &obs-fast-frame-bytes

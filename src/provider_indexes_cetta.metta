@@ -49,11 +49,8 @@
 
 (= (provider-index:known-column? $kind $name)
   (if (== $kind ProviderEventV1)
-    (if (== $name "identity") True (provider-index:listed? (provider-index:columns $kind) $name))
-    (provider-index:listed? (provider-index:columns $kind) $name)))
-(= (provider-index:listed? $columns $name)
-  (if (== $columns ()) False
-    (if (== (car-atom $columns) $name) True (provider-index:listed? (cdr-atom $columns) $name))))
+    (if (== $name "identity") True (is-alpha-member $name (provider-index:columns $kind)))
+    (is-alpha-member $name (provider-index:columns $kind))))
 
 (= (provider-index:prefix $kind $name $value)
   (if (provider-index:known-column? $kind $name)
@@ -118,9 +115,9 @@
 (= (provider-index:changed-fields $before $after $old $new)
   (if (== $before ())
     (ProviderIndexFieldChangesV1 (provider-store:reverse $old ())
-      (provider-index:append (provider-store:reverse $new ()) $after))
+      (append (provider-store:reverse $new ()) $after))
     (if (== $after ())
-      (ProviderIndexFieldChangesV1 (provider-index:append (provider-store:reverse $old ()) $before)
+      (ProviderIndexFieldChangesV1 (append (provider-store:reverse $old ()) $before)
         (provider-store:reverse $new ()))
       (let* (((ProviderIndexFieldV1 $old-name $old-value) (car-atom $before))
              ((ProviderIndexFieldV1 $new-name $new-value) (car-atom $after)))
@@ -132,13 +129,9 @@
                       ($new-next (cons-atom (car-atom $after) $new)))
                  (provider-index:changed-fields (cdr-atom $before) (cdr-atom $after) $old-next $new-next)))
              ($error $error)))
-          (ProviderIndexFieldChangesV1 (provider-index:append (provider-store:reverse $old ()) $before)
-            (provider-index:append (provider-store:reverse $new ()) $after)))))))
+          (ProviderIndexFieldChangesV1 (append (provider-store:reverse $old ()) $before)
+            (append (provider-store:reverse $new ()) $after)))))))
 
-(= (provider-index:append $first $second)
-  (if (== $first ()) $second
-    (let $tail (provider-index:append (cdr-atom $first) $second)
-      (cons-atom (car-atom $first) $tail))))
 
 ; Qualification entry. This module neither selects a live backend nor writes.
 (= (provider-index:call (Entries $row)) (provider-index:entries $row))

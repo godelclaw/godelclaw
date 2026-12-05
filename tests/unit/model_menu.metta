@@ -94,7 +94,7 @@
           ; Pinned subscription choices are not observed, so not unavailable.
           ($_ (nt:require menu-unavailable (nt:equal $unavailable ("unit-configured-model"))))
           ($_ (nt:require menu-status
-                (model:member? $status
+                (is-alpha-member $status
                   (map-atom (100 101 102) $a
                     (str:join "" ("Synthetic catalog observed " (repr $a) "s ago; Kimi Code catalog observed " (repr (- $a 93))
                                   "s ago; pinned ChatGPT subscription choices (availability unverified)"))))))
@@ -154,7 +154,7 @@
                                              (mm:attempted "quota") "}"))))
           ((ModelMenuV1 $ids $current $unavailable $status) (model:menu-state))
           ($_ (nt:require unkeyed-ids (nt:equal $ids ("syn-a" "unit-configured-model"))))
-          ($_ (nt:require unkeyed-status (model:member? $status ("Synthetic catalog observed 0s ago" "Synthetic catalog observed 1s ago"))))
+          ($_ (nt:require unkeyed-status (is-alpha-member $status ("Synthetic catalog observed 0s ago" "Synthetic catalog observed 1s ago"))))
           ($_ (nt:require quota-without-observation
                 (nt:equal (model:quota) "model=unit-configured-model (Synthetic) | quota refreshing; no cached observation")))
           ($_ (nt:require no-anthropic-key

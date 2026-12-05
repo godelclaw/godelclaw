@@ -76,7 +76,7 @@
      (((JsonObject $pairs)
        (let* (($names (map-atom $parameters $name (turn:text $name)))
               ($missing (filter-atom $names $name (!= (get-type (sf:get $arguments $name JsonNull)) String)))
-              ($extra (filter-atom $pairs $pair (not (erv:contains $names (case $pair (((JsonPair $key $_) $key))))))))
+              ($extra (filter-atom $pairs $pair (not (is-alpha-member (case $pair (((JsonPair $key $_) $key))) $names)))))
          (if (or (!= $missing ()) (!= $extra ())) (Error component-call (Unsolvable invalid-tool-arguments)) True)))
       ($bad (Error component-call (Unsolvable arguments-must-be-object))))))
 (= (component:invoke $set $name $arguments)

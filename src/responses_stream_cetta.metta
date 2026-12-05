@@ -5,8 +5,6 @@
 !(import! &self llm)
 !(import! &self str)
 
-(= (responses:reverse $xs $out)
-   (if (== $xs ()) $out (responses:reverse (cdr-atom $xs) (cons-atom (car-atom $xs) $out))))
 (= (responses:field-value $line $prefix)
    (let $value (str:char-slice $line (str:char-length $prefix) (str:char-length $line))
      (if (str:starts-with $value " ") (str:char-slice $value 1 (str:char-length $value)) $value)))
@@ -74,7 +72,7 @@
           ($progress (ResponsesPending $items)))))))
 (= (responses:dispatch $event $data $state)
    (if (== $data ()) $state
-     (let $text (str:join "\n" (responses:reverse $data ()))
+     (let $text (str:join "\n" (reverse $data))
        (if (== $text "[DONE]")
          (case $state (((ResponsesComplete $response) $state) ($other (ResponsesStreamError missing-completion))))
          (case (llm:v1:parse $text)

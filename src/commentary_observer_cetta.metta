@@ -230,7 +230,7 @@
           ($scan (observer:scan $text (- 16384 $size) $quoted (if $escaped 0 -1) (observer:starts $found))))
      (case $scan
        (((ScanCutV1 $at)
-         (PrefixCutV1 (str:concat (str:join "" (observer:reverse $parts ())) (str:byte-slice $text 0 (+ $at 1)))))
+         (PrefixCutV1 (str:concat (str:join "" (reverse $parts)) (str:byte-slice $text 0 (+ $at 1)))))
         ((ScanOpenV1 $open $escape-at)
          (if (> (+ $size $length) 16384) PrefixOverV1
            (PrefixGoingV1 (PrefixV1 (+ $size $length) $open (== $escape-at $length) (cons-atom $text $parts)))))
@@ -255,8 +255,6 @@
      (if (== $byte ",") (ScanCutV1 $at)
        (if (== $byte "\"") (observer:scan $text $budget True -1 $rest)
          (observer:scan $text $budget False -1 $rest)))))
-(= (observer:reverse $items $out)
-   (if (== $items ()) $out (observer:reverse (cdr-atom $items) (cons-atom (car-atom $items) $out))))
 
 ; The commentary of a cut prefix, or none: {"commentary": "<text>", with
 ; Python's str.lstrip() whitespace around each part, as the host observer's

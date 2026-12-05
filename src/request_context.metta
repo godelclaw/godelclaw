@@ -18,9 +18,6 @@
 (= (request:message $role $text)
    (JsonObject ((JsonPair "role" (JsonString $role))
                 (JsonPair "content" (JsonString (request:text $text))))))
-(= (request:append-list $left $right)
-   (if (== $left ()) $right
-     (cons-atom (car-atom $left) (request:append-list (cdr-atom $left) $right))))
 (= (request:initial-messages $system $activity)
    (case $system
      (((InstructionContext $instructions $evidence)
@@ -77,9 +74,9 @@
 (= (request:partition (coding-message-list (coding-message $role $text) $tail) $instructions $conversation)
    (if (or (== $role system) (== $role developer))
      (request:partition $tail
-       (request:append-list $instructions ((request:message (repr $role) $text))) $conversation)
+       (append $instructions ((request:message (repr $role) $text))) $conversation)
      (RequestParts $instructions
-       (request:append-list $conversation
+       (append $conversation
          (request:conversation (coding-message-list (coding-message $role $text) $tail))))))
 ; Cache points index the rendered messages (the policy is message 0). Only the
 ; Anthropic route reads them: it reuses a cached prefix only at a marked block,
@@ -105,9 +102,9 @@
               ($past (request:data-messages $history))
               ($requests (request:data-messages (request:index-list $index)))
               ($current (request:data-messages ($observations $data)))
-              ($evidence (request:append-list $past (request:append-list $requests $current)))
-              ($all (cons-atom $policy (request:append-list $trusted
-                       (request:append-list $evidence $conversation))))
+              ($evidence (append $past (append $requests $current)))
+              ($all (cons-atom $policy (append $trusted
+                       (append $evidence $conversation))))
               ($points (request:cache-points (length $trusted) (length $past) (length $requests))))
          (json-stringify (JsonObject ((JsonPair "kind" (JsonString "role-context-v1"))
                                      (JsonPair "messages" (JsonArray $all))

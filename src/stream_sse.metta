@@ -2,9 +2,6 @@
 ; a complete line/event is joined once, never once per received character.
 !(import! &self str)
 
-(= (sse:reverse $items $out)
-   (if (== $items ()) $out
-     (sse:reverse (cdr-atom $items) (cons-atom (car-atom $items) $out))))
 (= (sse:new) (SSEState () 0 "" () 0 False True))
 (= (sse:field $line $prefix)
    (let $value (str:byte-slice $line (str:byte-length $prefix) (str:byte-length $line))
@@ -13,7 +10,7 @@
    (if (== $line "")
      (SSELine "" () 0
        (if (== $data ()) $out
-         (cons-atom (SSEEvent $event (str:join "\n" (sse:reverse $data ()))) $out)))
+         (cons-atom (SSEEvent $event (str:join "\n" (reverse $data))) $out)))
      (if (str:starts-with $line "data:")
        (let* (($value (sse:field $line "data:"))
               ($next (+ $size (+ 1 (str:byte-length $value)))))
@@ -30,8 +27,8 @@
      (if (> $total $limit) (SSEError "line exceeds observation limit")
        (if (== $tail ())
          (SSEBatch (SSEState $pieces $total $event $data $size $cr False)
-                   (sse:reverse $out ()))
-         (let* (($line (str:join "" (sse:reverse $pieces ())))
+                   (reverse $out))
+         (let* (($line (str:join "" (reverse $pieces)))
                 ($result (sse:line $line $event $data $size $out $limit)))
            (case $result
              (((SSELine $next-event $next-data $next-size $next-out)

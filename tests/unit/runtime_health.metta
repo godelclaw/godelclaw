@@ -30,7 +30,7 @@
 (= (rhu:problems (RhStatusV1 $problems $poll $control $control-age $loop $working $turn $pending $memory)) $problems)
 (= (rhu:ages (RhStatusV1 $problems $poll $control $control-age $loop $working $turn $pending $memory))
    ($control-age $working $turn $pending))
-(= (rhu:member? $item $items) (rh:member? $item $items))
+(= (rhu:member? $item $items) (is-alpha-member $item $items))
 ; A progress receipt of this process, alive, at AT with the monotonic deadline WAIT.
 (= (rhu:receipt $at $wait)
    (rhu:put "progress.json"

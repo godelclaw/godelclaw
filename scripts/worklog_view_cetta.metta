@@ -179,7 +179,7 @@
    (if (== $entries ()) ()
      (let* ((($entry $rest) (decons-atom $entries))
             (($_ $name) $entry))
-       (if (cli:member? $name $seen)
+       (if (is-alpha-member $name $seen)
          (cv:dedup-entries $rest $seen)
          (cons-atom $entry (cv:dedup-entries $rest (cons-atom $name $seen)))))))
 

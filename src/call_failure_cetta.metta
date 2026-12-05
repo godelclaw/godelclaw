@@ -57,7 +57,7 @@
     "gate-refused"))
 (= (failure:line $cause $provider $kind $status $sent $elapsed $deadline $stated)
    (let* (($text (failure:text $kind))
-          ($named (if (failure:member? $text (failure:known-kinds)) $text "provider-error"))
+          ($named (if (is-alpha-member $text (failure:known-kinds)) $text "provider-error"))
           ($shown (failure:provider (failure:text $provider)))
           ($code (if (and (>= $status 100) (<= $status 599)) $status 0))
           ($flag (if $sent "true" "false")))
@@ -67,9 +67,7 @@
 ; A subscription call is shown as the OpenAI call it is.
 (= (failure:provider $name)
    (if (== $name "chatgpt") "openai"
-     (if (failure:member? $name ("synthetic" "anthropic" "openai" "kimi")) $name "unknown")))
-(= (failure:member? $item $items)
-   (if (== $items ()) False (if (== (car-atom $items) $item) True (failure:member? $item (cdr-atom $items)))))
+     (if (is-alpha-member $name ("synthetic" "anthropic" "openai" "kimi")) $name "unknown")))
 (= (failure:detail none) "")
 (= (failure:detail (CallDenied $reason $retry)) (str:concat "; reason=" (failure:text $reason)))
 (= (failure:detail (CallTransport $transport $code))
@@ -103,7 +101,7 @@
        none)))
 (= (failure:refused-cause $reason $bound)
    (let $text (failure:text $reason)
-     (if (failure:member? $text ("response-too-large" "response-budget-exceeded" "non-text-response" "credential-in-response"))
+     (if (is-alpha-member $text ("response-too-large" "response-budget-exceeded" "non-text-response" "credential-in-response"))
        (CallRefusedResponse $text (if (failure:whole? $bound) $bound 0))
        none)))
 ; A transport code is a whole number from 1 to 65535; a bound is any positive

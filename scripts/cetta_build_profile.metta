@@ -22,7 +22,7 @@
              (CettaBuildFlags $libs)))))))
 
 !(bind! &cbp-version (new-state (re:compile "\\A[0-9]+\\.[0-9]+\\z")))
-(= (cbp:python-build? $build) (cli:member? $build ("BUILD=python" "BUILD=main" "BUILD=full")))
+(= (cbp:python-build? $build) (is-alpha-member $build ("BUILD=python" "BUILD=main" "BUILD=full")))
 (= (cbp:one-flag? $flags $prefix)
    (== (size-atom (filter-atom $flags $flag (str:starts-with $flag $prefix))) 1))
 (= (cbp:declared $manifest $build)
@@ -30,7 +30,7 @@
           ($declared (sf:get $manifest "python_enabled" $enabled))
           ($prefix (sf:get $manifest "python_prefix" JsonNull))
           ($version (sf:get $manifest "python_version" JsonNull)))
-     (if (or (not (or $enabled (cli:member? $build ("BUILD=core" "BUILD=mork" "BUILD=pathmap"))))
+     (if (or (not (or $enabled (is-alpha-member $build ("BUILD=core" "BUILD=mork" "BUILD=pathmap"))))
               (!= $enabled $declared))
        (CettaProfileRefused "Python declaration contradicts the bundle build mode")
        (if $enabled
@@ -54,7 +54,7 @@
        (let* (((JsonArray $features) (sf:get $manifest "features" JsonNull))
               ($expected ("BUILD=core" "ENABLE_HTTP=1" "ENABLE_SIWC=1"
                            "ENABLE_MANAGED_SYMBOLS=1" "ENABLE_LIB_PROLOG=0"))
-              ($missing (filter-atom $expected $value (not (cli:member? $value $features))))
+              ($missing (filter-atom $expected $value (not (is-alpha-member $value $features))))
               ($prefixes ("BUILD=" "ENABLE_HTTP=" "ENABLE_SIWC=" "ENABLE_MANAGED_SYMBOLS=" "ENABLE_LIB_PROLOG="))
               ($ambiguous (filter-atom $prefixes $prefix (not (cbp:one-flag? $features $prefix)))))
          (if (and (== (sf:get $manifest "runtime_profile" "") "native-agent")

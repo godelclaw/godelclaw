@@ -79,7 +79,7 @@
      (and (and (== $replies ("model set to 'claude-opus-5-5' (anthropic); persists across restarts"
                              "model set to 'claude-fable-5-2' (anthropic); persists across restarts"
                              "model set to 'claude-haiku-5-5' (anthropic); persists across restarts"))
-               (and (model:member? "claude-opus-5-5" $ids) (model:member? "claude-fable-5-2" $ids)))
+               (and (is-alpha-member "claude-opus-5-5" $ids) (is-alpha-member "claude-fable-5-2" $ids)))
           (and (== $current "claude-haiku-5-5") (nt:contains $unknown "unknown anthropic model")))))
 
 ; The quota the menu shows beside a ChatGPT subscription is the Synthetic

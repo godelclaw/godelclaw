@@ -31,7 +31,7 @@
         ((ErFailure $_ $_ $_) $value)
         ($other (ErFailure NativeCapabilityError "missing writer owner" $other))))))
 (= (erio:mkdir $path $mode)
-   (let $value (if (erv:contains (erv:points $path) 0)
+   (let $value (if (is-alpha-member 0 (erv:points $path))
        (erv:fail ValueError "mkdir: embedded null character in path")
        (erio:single (collapse (catch (fs:make-directories $path $mode)))))
      (case $value ((() ()) ((ErFailure $_ $_ $_) $value)
@@ -40,11 +40,11 @@
 ; Preserve the native errno/progress diagnostic instead of making denied paths
 ; indistinguishable from a missing receipt/log.
 (= (erio:metadata $path)
-   (if (erv:contains (erv:points $path) 0) ErMissing
+   (if (is-alpha-member 0 (erv:points $path)) ErMissing
      (let $value (erio:single (collapse (catch (fs:metadata $path follow))))
        (case $value
          (((ErFailure $_ $_ (fs:failed $_ $_ $_ $errno $_ $_))
-           (if (erv:contains (2 20 9 40) $errno) ErMissing $value))
+           (if (is-alpha-member $errno (2 20 9 40)) ErMissing $value))
           ($other $other))))))
 (= (erio:exists $path)
    (case (erio:metadata $path)

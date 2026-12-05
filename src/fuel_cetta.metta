@@ -30,15 +30,12 @@
 (= (fuel:description "unlimited") "turns do not spend the burst; nop, rest or operator stop ends it")
 
 (= (fuel:path) (system:getenv-or-default "METTACLAW_FUEL_MODE_PATH" "memory/fuel_mode.json"))
-(= (fuel:member $name $names)
-   (if (== $names ()) False
-     (if (== (car-atom $names) $name) True (fuel:member $name (cdr-atom $names)))))
 (= (fuel:text $value)
    (erv:str (erv:cross $value)))
 (= (fuel:known $name)
    (if (== (get-type $name) String)
      (let $clean (mode-text:name $name)
-       (if (fuel:member $clean (fuel:names)) $clean (fuel:default)))
+       (if (is-alpha-member $clean (fuel:names)) $clean (fuel:default)))
      ; Parsed JSON non-strings stringify to None/booleans/numbers/containers,
      ; none of which is a member of this finite ASCII fuel-name domain.
      (fuel:default)))
@@ -117,7 +114,7 @@
 (= (fuel:set $name)
    (let $requested (mv:requested $name)
      (if (mv:failed? $requested) (mv:raise $requested)
-       (if (fuel:member $requested (fuel:names))
+       (if (is-alpha-member $requested (fuel:names))
          (let $previous (fuel:current-result)
            (if (mv:failed? $previous) (mv:raise $previous)
              (if (mio:save-json (fuel:path) (JsonObject ((JsonPair "fuel" $requested))) "fuel")

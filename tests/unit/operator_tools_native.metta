@@ -293,20 +293,20 @@
                       (rw:has-lifecycle-authority-sources (ot:rev-responder))))))
           ; Missing or inert authority must be refused on both source layouts.
           ($stop "(\"/stop\" (tc:lifecycle-stop (lifecycle:stop)))")
-          ($n1 (sf:put (ot:rev-responder) "channels/telegram_control.metta" (rw:replace (ot:nat-cmds) $stop (str:concat "; " (str:concat $stop "\n")))))
-          ($n2 (sf:put (ot:rev-responder) "channels/telegram_control.metta" (rw:replace (ot:nat-cmds) $stop "")))
+          ($n1 (sf:put (ot:rev-responder) "channels/telegram_control.metta" (claw-text:replace (ot:nat-cmds) $stop (str:concat "; " (str:concat $stop "\n")))))
+          ($n2 (sf:put (ot:rev-responder) "channels/telegram_control.metta" (claw-text:replace (ot:nat-cmds) $stop "")))
           ($n3 (sf:put (ot:rev-responder) "channels/telegram_control.metta"
-                 (str:concat (rw:replace (ot:nat-cmds) $stop "") (str:concat "(= (tc:other $name) (case $name (" (str:concat $stop ")))\n")))))
+                 (str:concat (claw-text:replace (ot:nat-cmds) $stop "") (str:concat "(= (tc:other $name) (case $name (" (str:concat $stop ")))\n")))))
           ($n4 (sf:put (ot:rev-native) "src/loop.metta"
                  "(= (turnCandidate $p) $p)\n!(lifecycle:enabled)\n(= (waitCandidate $p) (case (lifecycle:enabled) (($x $x))))\n"))
-          ($n5 (sf:put (ot:rev-native) "channels/telegram.py" (rw:replace (ot:py-cmds) "cmd in" "cmd !=")))
-          ($n6 (sf:put (ot:rev-native) "src/lifecycle_cetta.metta" (rw:replace (ot:nat-life) "(= (lifecycle-native:stop) \"stopped\")" "")))
+          ($n5 (sf:put (ot:rev-native) "channels/telegram.py" (claw-text:replace (ot:py-cmds) "cmd in" "cmd !=")))
+          ($n6 (sf:put (ot:rev-native) "src/lifecycle_cetta.metta" (claw-text:replace (ot:nat-life) "(= (lifecycle-native:stop) \"stopped\")" "")))
           ($n7 (sf:put (ot:rev-native) "src/mode_state.metta" ""))
           ($n8 (sf:put (ot:rev-native) "src/loop.metta"
                  "(= (turnCandidate $p) (case (lifecycle:other) (($x $x))))\n(= (waitCandidate $p) (case (lifecycle:enabled) (($x $x))))\n"))
-          ($n9 (sf:put (ot:rev-native) "src/loop.metta" (rw:replace (ot:nat-loop) "(case (lifecycle:enabled)" "; (case (lifecycle:enabled)")))
-          ($n10 (sf:put (ot:rev-native) "src/loop.metta" (rw:replace (ot:nat-loop) "(case (lifecycle:enabled)" "\"(case (lifecycle:enabled)\"")))
-          ($n11 (sf:put (ot:rev-legacy) "src/lifecycle.py" (rw:replace (ot:leg-life) "def stop():" "def retired_stop():")))
+          ($n9 (sf:put (ot:rev-native) "src/loop.metta" (claw-text:replace (ot:nat-loop) "(case (lifecycle:enabled)" "; (case (lifecycle:enabled)")))
+          ($n10 (sf:put (ot:rev-native) "src/loop.metta" (claw-text:replace (ot:nat-loop) "(case (lifecycle:enabled)" "\"(case (lifecycle:enabled)\"")))
+          ($n11 (sf:put (ot:rev-legacy) "src/lifecycle.py" (claw-text:replace (ot:leg-life) "def stop():" "def retired_stop():")))
           ($n12 (sf:put (ot:rev-legacy) "src/loop.metta"
                   "(= (turnCandidate $p) (case (py-call (lifecycle.retired)) (($x $x))))\n(= (waitCandidate $p) (case (py-call (lifecycle.cognition_enabled)) (($x $x))))\n"))
           ($n13 (sf:put (ot:rev-native) "channels/telegram.py" "# if cmd in (\"/start\", \"/stop\"): pass\n"))

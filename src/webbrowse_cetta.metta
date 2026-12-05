@@ -248,7 +248,7 @@
                  (browse:bad "press takes a key name, like Enter, Tab or Control+a")))
       ("back" (browse:act "evaluate" (browse:script "history.back()")))
       ("scroll" (let $direction (if (== $first "") "down" $first)
-                  (if (erv:contains ("up" "down" "left" "right") $direction)
+                  (if (is-alpha-member $direction ("up" "down" "left" "right"))
                     (browse:act "evaluate" (browse:script (browse:scroll-script $direction)))
                     (browse:bad "scroll takes up, down, left or right"))))
       ("close" (browse:close))

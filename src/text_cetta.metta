@@ -2,6 +2,8 @@
 !(import! &self (library str))
 !(import! &self (library math))
 
+(= (claw-text:contains? $text $needle)
+   (case (str:find $text $needle) (((TextNotFound $_) False) ($at True))))
 (= (claw-text:replace $text $old $new)
    (str:join $new (str:split $old $text)))
 (= (claw-text:decode-safe $value)

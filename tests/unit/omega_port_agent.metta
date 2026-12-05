@@ -14,8 +14,8 @@
         ($tools (mode-host:array $wire "tools"))
         ($names (map-atom $tools $tool (sf:get (sf:get $tool "function" JsonNull) "name" "")))
         ($_ (nt:require all-twenty-omega-tools-advertised (== (size-atom $names) 20)))
-        ($_ (nt:require web-tools-advertised (and (erv:contains $names "websearch") (and (erv:contains $names "read-url") (erv:contains $names "browse")))))
-        ($_ (nt:require zero-argument-tools-advertised (and (erv:contains $names "version") (erv:contains $names "nop"))))
+        ($_ (nt:require web-tools-advertised (and (is-alpha-member "websearch" $names) (and (is-alpha-member "read-url" $names) (is-alpha-member "browse" $names)))))
+        ($_ (nt:require zero-argument-tools-advertised (and (is-alpha-member "version" $names) (is-alpha-member "nop" $names))))
         ($_ (nt:require request-limits-and-effort
               (and (== (sf:get $wire "max_tokens" 0) 6000) (== (sf:get (sf:get $wire "reasoning" JsonNull) "effort" "") "medium"))))
         ($arguments "{\"channel\": \"telegram\", \"content\": \"literal (nop)\"}")

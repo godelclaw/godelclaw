@@ -4,6 +4,7 @@
 !(import! &self (library math))
 !(import! &self (library proc))
 !(import! &self (library host_io))
+!(import! &self ../../src/text_cetta.metta)
 
 (= (rr:here) (system:entry-directory))
 (= (rr:usage)
@@ -108,7 +109,7 @@
          (let* (($_ (fs:write (path:join $output (str:concat $mode ".stdout")) $out))
                 ($_ (fs:write (path:join $output (str:concat $mode ".stderr")) $err))
                 (True (rr:expect (and (== $code 0) (== $err "")) "The scheduling program failed."))
-                (True (rr:expect (not (rr:contains? $out "Error")) "The scheduling program reported an error."))
+                (True (rr:expect (not (claw-text:contains? $out "Error")) "The scheduling program reported an error."))
                 ($client (rr:trace-read $trace))
                 ($wire (rr:wire-rows $slow $fast (rr:read-number $clock)))
                 ($rows (list:sort-by rr:ordered (list:append $client $wire)))
@@ -118,8 +119,6 @@
            (ReplayMeasured $stats (sf:get (sf:native-object $measure) "peak_rss_kib" 0))))
         ($bad (let $_ (rr:expect False "The scheduling program did not return normally.") $bad))))))
 
-(= (rr:contains? $haystack $needle)
-   (case (str:find $haystack $needle) (((TextNotFound $_) False) ($found True))))
 
 (= (rr:run-mode $peer $binary $output $fixture $scratch $mode)
    (let* (((ReplayFixture $delay $_ $_ $fast-ms) $fixture)

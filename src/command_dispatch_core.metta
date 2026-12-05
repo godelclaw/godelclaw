@@ -9,7 +9,6 @@
 (: dispatch:command (-> %Undefined% Atom %Undefined%))
 (: dispatch:forget (-> Atom %Undefined%))
 (: dispatch:new (-> %Undefined% Atom Atom %Undefined%))
-(= (dispatch:append $first $second) (if (== $first ()) $second (cons-atom (car-atom $first) (dispatch:append (cdr-atom $first) $second))))
 
 (= (dispatch:receipt $turn $status $command $result) (eval (dispatch:record $turn $status (quote $command) $result)))
 
@@ -67,7 +66,7 @@
          (let* (((dispatch:one (quote $record) (quote $errors)) $outcome)
                 ((dispatch:ran (quote $records) (quote $rest-errors)) (dispatch:list $turn (cdr-atom $commands)))
                 ($joined-records (cons-atom $record $records))
-                ($joined-errors (dispatch:append $errors $rest-errors)))
+                ($joined-errors (append $errors $rest-errors)))
            (dispatch:ran (quote $joined-records) (quote $joined-errors)))))))
 
 (= (dispatch:forget $cache) (case $cache ((((dispatch:cached $turn $commands $records $errors)) (remove-atom &self (dispatch:cache $turn $commands $records $errors))) ($other ()))))

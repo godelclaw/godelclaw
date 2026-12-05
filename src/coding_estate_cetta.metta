@@ -223,11 +223,9 @@
              ("done" "failed" "stopped" "interrupted" "running" "launching" "unknown" "held" "archived")))
           ($verdicts (estate:verdict-parts $items
              ("needs-current" "unverified" "resumable" "unpinned")))
-          ($parts (str:join " · " (estate:append (estate:append $status $verdicts)
+          ($parts (str:join " · " (append (append $status $verdicts)
              ((estate:runtime-part $snapshot $items))))))
      (str:join "" ("CODING_SESSIONS " (repr (size-atom $sessions)) ": " $parts))))
-(= (estate:append $left $right)
-   (if (== $left ()) $right (cons-atom (car-atom $left) (estate:append (cdr-atom $left) $right))))
 (= (estate:session-lines $snapshot $items)
    (if (== $items ()) ()
      (let* (((EstateItem $session $verdict $reason $status) (car-atom $items))
@@ -241,12 +239,12 @@
    (if (< $kept 0) (str:join "" ($summary "\n" (estate:verbs)))
      (let* (($omitted (- (size-atom $lines) $kept))
             ($more (str:join "" ("… " (repr $omitted) " more: (work-status)")))
-            ($candidate (str:join "\n" (estate:append ($summary)
-              (estate:append (estate:take $lines $kept) ($more (estate:verbs)))))))
+            ($candidate (str:join "\n" (append ($summary)
+              (append (estate:take $lines $kept) ($more (estate:verbs)))))))
        (if (<= (str:char-length $candidate) 2000) $candidate
          (estate:bounded $summary $lines (- $kept 1))))))
 (= (estate:render-open $summary $lines)
-   (let $full (str:join "\n" (estate:append ($summary) (estate:append $lines ((estate:verbs)))))
+   (let $full (str:join "\n" (append ($summary) (append $lines ((estate:verbs)))))
      (if (<= (str:char-length $full) 2000) $full
        (estate:bounded $summary $lines (- (size-atom $lines) 1)))))
 (= (estate:render $snapshot)

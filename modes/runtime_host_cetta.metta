@@ -259,7 +259,7 @@
          (if (== $name $destination) $value (Error managed-channel (Forbidden invalid-route)))))))
 (= (mode-host:send $text $destination)
    (if (mode-host:standalone?)
-     (if (erv:contains ("telegram" "terminal") $destination)
+     (if (is-alpha-member $destination ("telegram" "terminal"))
        (let $_ (println! $text) "SUCCESS") (Error managed-channel (Forbidden unknown-terminal-channel)))
      (let $route (mode-host:route $destination)
        (if (turn:failed? $route) $route
@@ -298,7 +298,7 @@
            (if (turn:failed? $pending) $pending
              (let* (($already (mode-host:array (mode-host:record-read) "tasks"))
                     ($new (filter-atom (list:append (mode-host:handover) $pending) $row
-                            (not (erv:contains $already (car-atom $row))))))
+                            (not (is-alpha-member (car-atom $row) $already)))))
                (mode-host:offer $new () ()))))))))
 (= (mode-host:offer $rows $capture $texts)
    (if (== $rows ())

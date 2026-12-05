@@ -6,7 +6,7 @@
 !(import! &self ../tests/native_test_support.metta)
 !(import! &self ../src/apply_patch_cetta.metta)
 
-(= (apt:patch $rows) (str:join "\n" (patch:append ("*** Begin Patch") (patch:append $rows ("*** End Patch")))))
+(= (apt:patch $rows) (str:join "\n" (append ("*** Begin Patch") (append $rows ("*** End Patch")))))
 (= (apt:workspace $root $name)
    (let* (($dir (path:join $root $name)) ($_ (fs:make-directories $dir 504))
           ($_ (fs:write (path:join $dir "a.py") "one\ntwo\n")))
@@ -25,7 +25,7 @@
           ($binary (nt:join (nt:required-env "NATIVE_TEST_CORE") "cetta")))
      (nt:exit-ok (proc:run ("sh" "-c" (str:join "" ($shell-prefix " exec \"$0\" --lang petta --import-mode ancestor-walk --quiet \"$1\""))
                             $binary $script)
-                           $root (patch:append (nt:environment $root) $env) 60000 65536))))
+                           $root (append (nt:environment $root) $env) 60000 65536))))
 
 (= (apt:distinct-targets $root)
    (let* (($d (apt:workspace $root "distinct"))

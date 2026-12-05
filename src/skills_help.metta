@@ -9,6 +9,7 @@
 !(import! &self (library str))
 !(import! &self ./src/command_arity.metta)
 !(import! &self ./src/small_views_unicode.metta)
+!(import! &self ./text_cetta.metta)
 
 !(bind! &help-pages (new-state HelpPagesUnloadedV1))
 !(bind! &help-nonprintable (new-state HelpRegexUnloadedV1))
@@ -18,8 +19,6 @@
        (let $compiled (re:compile (sv:nonprintable-pattern))
          (progn (change-state! &help-nonprintable $compiled) $compiled)))))
 
-(= (help:contains $text $part)
-   (case (str:find $text $part) (((TextNotFound $_) False) ($at True))))
 (= (help:hex $number $width)
    (if (== $width 0) ""
      (let* (($quotient (math:floor (/ $number 16)))
@@ -37,8 +36,8 @@
               (if (< $code 65536) (str:concat "\\u" (help:hex $code 4))
                 (str:concat "\\U" (help:hex $code 8))))) $char))))))
 (= (help:repr-string $text)
-   (let $quote (if (and (help:contains $text "'")
-                        (not (help:contains $text "\""))) "\"" "'")
+   (let $quote (if (and (claw-text:contains? $text "'")
+                        (not (claw-text:contains? $text "\""))) "\"" "'")
      (str:join "" ($quote
        (str:join "" (map-atom (str:codepoints $text) $char
                       (help:repr-char $char $quote))) $quote))))
@@ -91,8 +90,8 @@
      (str:concat (str:char-slice $text 0 90) "…")))
 (= (help:parse-error? $rendered $low)
    (or (str:starts-with $low "(error")
-     (or (help:contains $low "syntax_error")
-         (help:contains $low "parse error"))))
+     (or (claw-text:contains? $low "syntax_error")
+         (claw-text:contains? $low "parse error"))))
 (= (help:verdict $original $raw-rendered)
    (let* (($rendered (str:strip-python $raw-rendered))
           ($low (str:python-lower $rendered)))

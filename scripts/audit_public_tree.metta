@@ -2,6 +2,7 @@
 !(import! &self ../src/cli_values_cetta.metta)
 !(import! &self (library list))
 !(import! &self (library proc))
+!(import! &self ../src/text_cetta.metta)
 
 (= (pt:emit $reason)
    (system:write stderr (str:join "" ("public-tree audit failed: " $reason "\n"))))
@@ -17,13 +18,13 @@
 (= (pt:nonempty $delimiter $bytes)
    (filter-atom (str:split $delimiter $bytes) $entry (!= $entry "")))
 (= (pt:private? $path)
-   (or (cli:member? $path (".env" "config/local.toml" "config/secrets.env"
+   (or (is-alpha-member $path (".env" "config/local.toml" "config/secrets.env"
                             "telegram_offset.txt" "telegram_updates.jsonl"))
        (or (!= (filter-atom ("archive/" "chat/" "chroma_db/" "episodes/" "memory/" "recovery/" "repos/" "to-claws/")
                             $prefix (str:starts-with $path $prefix)) ())
            (!= (filter-atom (".log" ".sqlite" ".sqlite3") $suffix (str:ends-with $path $suffix)) ()))))
 (= (pt:identity? $key)
-   (cli:member? $key ("METTACLAW_TELEGRAM_ALLOWED_CHAT_IDS" "METTACLAW_TELEGRAM_LIGHT_ARM_IDS"
+   (is-alpha-member $key ("METTACLAW_TELEGRAM_ALLOWED_CHAT_IDS" "METTACLAW_TELEGRAM_LIGHT_ARM_IDS"
                        "METTACLAW_TELEGRAM_OPERATOR_IDS" "METTACLAW_TELEGRAM_SENDER_NAMES")))
 !(bind! &pt-key-pattern (new-state (re:compile "(?:KEY|TOKEN|SECRET|PASSWORD)$")))
 !(bind! &pt-id-pattern (new-state (re:compile "-?\\p{Nd}{6,}")))
@@ -48,7 +49,7 @@
         ((double 34) (pt:words $rest bare True $current $words))
         ((double 92) (pt:escape $rest double $current $words))
         ($other
-          (if (and (== $state bare) (cli:member? $c (9 10 13 32)))
+          (if (and (== $state bare) (is-alpha-member $c (9 10 13 32)))
             (pt:words $rest bare False () (pt:push-word $seen $current $words))
             (pt:words $rest $state True (cons-atom $c $current) $words)))))))
 (= (pt:escape $rest $state $current $words)
@@ -99,11 +100,9 @@
         ((fs:failed fs:missing $_ $_ $_ $_ $_) ())
         ($bad (pt:stop "The local comparison file could not be inspected"))))))
 
-(= (pt:contains? $bytes $needle)
-   (case (str:find $bytes $needle) (((TextNotFound $_) False) ($found True))))
 (= (pt:matches? $bytes $values)
    (if (== $values ()) False
-     (if (pt:contains? $bytes (car-atom $values)) True (pt:matches? $bytes (cdr-atom $values)))))
+     (if (claw-text:contains? $bytes (car-atom $values)) True (pt:matches? $bytes (cdr-atom $values)))))
 (= (pt:path-display $path $values)
    (if (pt:matches? $path $values) "[redacted path]" (repr $path)))
 (= (pt:blob-failure $label $bytes $values)

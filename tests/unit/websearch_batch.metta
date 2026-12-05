@@ -17,7 +17,7 @@
         ; Fairness at r = 1: each list's first key among the first 3 * 1 results.
         ($first (wsb:keys (list:take 3 $merged)))
         ($_ (nt:require merge-fair-first-results
-              (and (erv:contains $first "https://a.example") (erv:contains $first "https://b.example"))))
+              (and (is-alpha-member "https://a.example" $first) (is-alpha-member "https://b.example" $first))))
         ($_ (nt:require merge-empty (== (search:merge (() ())) ())))
         ($_ (nt:require query-lines (== (search:query-lines " a \n\n b\nc\nd\ne\nf\ng ") ("a" "b" "c" "d" "e" "f"))))
         ($_ (nt:require one-line-is-one-query (== (search:query-lines "only one") ("only one")))))
@@ -150,7 +150,7 @@
           ($jail (web:jail ("--bind" "/s" "/s") "/s" ("tool" "arg")))
           ($_ (nt:require jail-shape
                 (and (== (car-atom $jail) "bwrap")
-                     (and (erv:contains $jail "--new-session")
+                     (and (is-alpha-member "--new-session" $jail)
                           (== (list:take 7 (list:drop (- (size-atom $jail) 10) $jail))
                               ("--bind" "/s" "/s" "env" "-i" "PATH=/usr/bin:/bin" "HOME=/s")))))))
      (println! UNIT_WEB_BROWSE_OK)))

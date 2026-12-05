@@ -37,6 +37,7 @@
 !(import! &self ./src/mail)
 ; The native idle provider initializes native memory.
 !(import! &self ./src/idle_cetta)
+!(import! &self ./src/text_cetta.metta)
 
 ;; ---------------------------------------------------------------- lists
 ;; A list built by cons-atom onto a computed tail may be an open PeTTa cell.
@@ -1318,15 +1319,11 @@
 (= (tg:chats-named $lines $by-id $by-title $found)
    (if (== $lines ()) $found
      (let ($line $rest) (tg:uncons $lines)
-       (let $hit (or (tg:contains? $line $by-id) (tg:contains? $line $by-title))
+       (let $hit (or (claw-text:contains? $line $by-id) (claw-text:contains? $line $by-title))
          (if (not $hit) (tg:chats-named $rest $by-id $by-title $found)
            (let $chat (tg:str (tg:at (json-parse $line) "chat_id"))
              (tg:chats-named $rest $by-id $by-title
                (if (or (== $chat "") (tg:member $chat $found)) $found (cons-atom $chat $found)))))))))
-(= (tg:contains? $text $needle)
-   (case (str:find $text $needle)
-     (((TextNotFound $n) False)
-      ($at True))))
 
 ;; --------------------------------------------------- conversation history
 ;; Her recent conversation as her context shows it: the ledger up to the
@@ -1497,7 +1494,7 @@
          $needle $snippet (if (== $entry "") $chosen (cons-atom $entry $chosen))))))
 ; Escaped titles and ids always reach the parser.
 (= (tg:recent-candidate? $line $needle)
-   (or (tg:contains? $line "\\") (tg:contains? (str:lower $line) $needle)))
+   (or (claw-text:contains? $line "\\") (claw-text:contains? (str:lower $line) $needle)))
 (= (tg:recent-line $reader $remaining $needle $snippet $chosen $line)
    (let $entry (tg:recent-entry $line $needle $snippet)
      (if (== $entry "")
@@ -1531,7 +1528,7 @@
                           (str:concat (str:char-slice $flat 0 $snippet) "…") $flat))
                 ($from (tg:str (tg:at $record "from"))))
            (if (or (not (tg:truthy (tg:at $record "allowed"))) (== $text "")) ""
-             (if (not (or (tg:contains? (str:lower $title) $needle)
+             (if (not (or (claw-text:contains? (str:lower $title) $needle)
                           (== $needle (tg:str (tg:at $record "chat_id"))))) ""
                (format-args "[{} {} {}: {}]" ($clock $title $from $short))))))
         ($bad "")))))

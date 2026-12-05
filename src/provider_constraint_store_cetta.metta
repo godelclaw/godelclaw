@@ -41,9 +41,6 @@
       (if (== $value JsonNull) (ProviderConstraintViolationV1 not-null $table $column)
         (provider-constraint:not-null $table (cdr-atom $fields))))))
 
-(= (provider-constraint:prepend $items $tail)
-  (if (== $items ()) $tail
-    (cons-atom (car-atom $items) (provider-constraint:prepend (cdr-atom $items) $tail))))
 
 ; Keep only the most recent state of a touched primary key. Tombstones must
 ; shadow the original snapshot, including when a unique value is reused.
@@ -94,7 +91,7 @@
         $page $reads $rows $next $scopes)
   (case (provider-constraint:base-conflict $rows $overlay $key)
     ((ProviderConstraintValidV1
-      (let $combined (provider-constraint:prepend $scopes $reads)
+      (let $combined (append $scopes $reads)
         (if (== $next ProviderIndexDoneV1) (ProviderConstraintReadsV1 $combined)
           (provider-constraint:query-unique $view $epoch $revision $overlay $key $kind $name $value $next $page $combined))))
      ($error $error))))
@@ -163,7 +160,7 @@
     (((ProviderConstraintReadsV1 $checked)
       (case (provider-index:plan-mutations $view $mutations)
         (((ProviderIndexDeltaV1 $operations $reads $writes)
-          (let $combined (provider-constraint:prepend $checked (cdr-atom $reads))
+          (let $combined (append $checked (cdr-atom $reads))
             (ProviderConstraintDeltaV1 $operations (cons-atom reads $combined) $writes)))
          ($error $error))))
      ($error $error))))
@@ -180,7 +177,7 @@
 (= (provider-constraint:commit-ready $owner $view $epoch $revision $transition-reads $mutations $page)
   (case (provider-constraint:plan-view $view $epoch $revision $mutations $page)
     (((ProviderConstraintDeltaV1 $operations $reads $writes)
-      (let $combined (provider-constraint:prepend (cdr-atom $transition-reads) (cdr-atom $reads))
+      (let $combined (append (cdr-atom $transition-reads) (cdr-atom $reads))
         (case (store:commit-scoped $owner $view (cons-atom reads $combined) $writes $operations)
           (((StoreSnapshot $updated $same-epoch $after)
             (let $closed (store:close $updated) (ProviderConstraintCommittedV1 $same-epoch $after)))

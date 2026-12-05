@@ -11,16 +11,13 @@
 
 (= (coding:now) (system:wall-time))
 (= (coding:file $dir $name) (path:join $dir $name))
-(= (coding:reverse $items $out)
-   (if (== $items ()) $out (coding:reverse (cdr-atom $items) (cons-atom (car-atom $items) $out))))
-(= (coding:append-list $first $second) (coding:reverse (coding:reverse $first ()) $second))
 (= (coding:drop $items $count)
    (if (or (<= $count 0) (== $items ())) $items (coding:drop (cdr-atom $items) (- $count 1))))
 
 (= (coding:json-file $path $default)
    (if (fs:is-file $path) (json-parse (fs:read-text $path)) $default))
 (= (coding:parse-lines $lines $out)
-   (if (== $lines ()) (coding:reverse $out ())
+   (if (== $lines ()) (reverse $out)
      (let $line (car-atom $lines)
        (if (== (str:trim $line) "") (coding:parse-lines (cdr-atom $lines) $out)
          (coding:parse-lines (cdr-atom $lines) (cons-atom (json-parse $line) $out))))))
@@ -37,7 +34,7 @@
           ($_ (cio:append-line $path $line)))
      $message))
 (= (coding:record-all $dir $messages $out)
-   (if (== $messages ()) (coding:reverse $out ())
+   (if (== $messages ()) (reverse $out)
      (coding:record-all $dir (cdr-atom $messages) (cons-atom (coding:record $dir (car-atom $messages)) $out))))
 
 ; A restart can find a recorded assistant call without its result. Retain
@@ -50,18 +47,18 @@
 (= (coding:pending-calls $messages $pending)
    (if (== $messages ()) $pending
      (let* (($message (car-atom $messages)) ($role (coding:text (coding:field $message "role")))
-            ($next (if (== $role "assistant") (coding:append-list $pending (coding:items (coding:field $message "tool_calls")))
+            ($next (if (== $role "assistant") (append $pending (coding:items (coding:field $message "tool_calls")))
                      (if (== $role "tool") (coding:remove-call $pending (coding:text (coding:field $message "tool_call_id"))) $pending))))
        (coding:pending-calls (cdr-atom $messages) $next))))
 (= (coding:uncertain-results $dir $calls $out)
-   (if (== $calls ()) (coding:reverse $out ())
+   (if (== $calls ()) (reverse $out)
      (let* (($id (coding:text (coding:field (car-atom $calls) "id")))
             ($record (coding:record $dir (coding:tool-message $id
               "Interrupted; outcome unknown. This call was not automatically replayed. Inspect the existing evidence before deciding what to do next."))))
        (coding:uncertain-results $dir (coding:remove-call (cdr-atom $calls) $id) (cons-atom $record $out)))))
 (= (coding:repair-inflight $dir $messages)
    (let $results (coding:uncertain-results $dir (coding:pending-calls $messages ()) ())
-     (coding:append-list $messages $results)))
+     (append $messages $results)))
 
 (= (coding:message-lines $messages)
    (if (== $messages ()) ()
@@ -108,7 +105,7 @@
 (= (coding:begin $dir $task $workdir $guidance)
    (let* (($instructions (fs:read-text "identity/coding-instructions.md"))
           ($system (coding:message "system" (str:join "" ($instructions "\nWorkspace: " $workdir))))
-          ($tail (coding:append-list $guidance ((coding:message "user" $task)))))
+          ($tail (append $guidance ((coding:message "user" $task)))))
      (coding:publish-initial $dir (cons-atom $system $tail))))
 (= (coding:restore-guidance $dir $messages $guidance)
    (if (== $guidance ())
@@ -118,7 +115,7 @@
        ((GuidancePresent (CodingPrepared $messages))
         (GuidanceConflict (GuidanceFailed "The saved guidance and conversation disagree."))
         (GuidanceAbsent
-         (let* (($merged (coding:append-list $messages $guidance))
+         (let* (($merged (append $messages $guidance))
                 ($written (coding:rewrite $dir $merged)))
            (case $written
              (((Compacted $saved) (CodingPrepared $saved))
