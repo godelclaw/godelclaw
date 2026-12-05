@@ -138,6 +138,12 @@
 (= (exists_file $path) (prolog.holds (== (fs:is-file (prolog.text $path)) True)))
 (= (exists_directory $path)
    (prolog.holds (py.os-path-isdir (prolog.text $path))))
+; absolute_file_name/2 for a path: from the working directory, "." and ".." resolved
+; by name, as an atom; upstream's tests ask it for the project root.
+(= (absolute_file_name $spec $absolute)
+   (let* (($text (prolog.text $spec))
+          ($path (prolog.atom (py.normpath (if (path:is-absolute $text) $text (path:join (system:cwd) $text))))))
+     (if (prolog.unbound? $absolute) (let $absolute $path True) (prolog.holds (== $path $absolute)))))
 (= (make_directory $path)
    (let $made (py.os-mkdir (prolog.text $path) 511) (if (py.raised? $made) (let (Error $error $_) $made (raise $error)) True)))
 (= (read_file_to_string $path $text $options) (let $text (fs:read-text (prolog.text $path)) True))
