@@ -1,7 +1,7 @@
 # Omega port
 
-Upstream Omega's MeTTa core runs as authored. Its Python helpers are ported to
-MeTTa here, module by module.
+Upstream Omega's MeTTa core runs from its own files, which `stage.metta` stages
+for CeTTa. Its Python helpers are ported to MeTTa here, module by module.
 
 - `records/` is generated from an upstream pin and never edited by hand: one
   record per Python function, class and module initialization (signature,
@@ -16,6 +16,19 @@ MeTTa here, module by module.
 - On a new upstream pin, the functions whose source hash changed are the ones
   to port again; their points say what to recheck.
 - Where the port differs from upstream on purpose, the point says `Deviation` and why.
+
+## Where it differs from upstream
+
+- A setting that comes from a variable the launcher protects is logged by name, not by
+  value; upstream logs every resolved value (`src/config.py`).
+- An IRC character whose bytes arrive in two reads is kept whole; upstream decodes each
+  read alone and drops it (`channels/irc.py`).
+- The authentication proxy answers an error with its status and no HTML page, and drops a
+  request that has not arrived within 30 seconds (`proxy/auth_state.py`).
+- A YAML date, time, binary value, set or ordered map keeps the YAML library's value
+  rather than a Python object; Omega's configuration holds none (`src/config.py`).
+- A plugin list that fails to parse is reported in libyaml's words, with line and column,
+  rather than in PyYAML's exception text (`src/plugin.py`).
 
 ## Running it
 
