@@ -645,6 +645,10 @@
           ($pty (path:join $artifacts "native-pty"))
           ($_ (nt:exit-ok (proc:run ("cc" "-std=c11" "-O2" "-Wall" "-Wextra" "-Werror"
                         "tests/fixtures/native_pty.c" "-o" $pty) $root (nt:environment $artifacts) 30000 65536)))
+          ; units that name "{run}/native-http-peer" talk to this fixture
+          ($http (path:join $artifacts "native-http-peer"))
+          ($_ (nt:exit-ok (proc:run ("cc" "-std=c11" "-O2" "-Wall" "-Wextra" "-Werror"
+                        "tests/fixtures/native_http_peer.c" "-o" $http) $root (nt:environment $artifacts) 30000 65536)))
           ($only (system:getenv-or-default "NATIVE_UNIT" ""))
           ($cases (units:selected (units:from (units:all) (system:getenv-or-default "NATIVE_UNIT_START" "")) $only))
           ($_ (nt:require unit-selection-nonempty (not (== $cases ())))))
