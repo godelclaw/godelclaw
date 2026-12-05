@@ -12,6 +12,8 @@
     ("tests/unit/mode_checkpoint.metta" "UNIT_NATIVE_MODE_CHECKPOINT_OK"
      (("METTACLAW_MODE_RUNTIME" "{home}/mode") ("METTACLAW_MODE_PROFILE" "standalone")))
     ("tests/unit/omega_native.metta" "UNIT_OMEGA_NATIVE_OK")
+    ("tests/unit/omega_text_recall.metta" "UNIT_OMEGA_TEXT_RECALL_OK"
+     (("METTACLAW_MODE_RUNTIME" "{home}/omega")))
     ("tests/unit/omega_results.metta" "UNIT_OMEGA_RESULT_LINES_OK" (("OMEGA_RESULTS_HOME" "{home}")))
     ("tests/unit/omega_results.metta" "UNIT_OMEGA_RESULT_STATES_OK" (("OMEGA_RESULTS_HOME" "{home}")))
     ("tests/unit/omega_results.metta" "UNIT_OMEGA_HISTORY_VIEW_OK" (("OMEGA_RESULTS_HOME" "{home}")))
