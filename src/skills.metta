@@ -1,3 +1,6 @@
+!(import! &self (library fs))
+!(import! &self (library path))
+!(import! &self (library system))
 !(import! &self ./src/state_ledger.metta)
 !(import! &self ./src/gateway_client_cetta.metta)
 !(import! &self ./src/mcp_bridge_cetta.metta)
@@ -87,7 +90,13 @@
     "- Man page for any skill (usage, example, common failure): (help \"skill-name\")"
     "- Dry-run a command string through the real parser, nothing executes: (check \"(shell \\\"ls /tmp\\\")\")"))
 
-(= (getSkills) (union-atom (getLegacySkills) (api:prompt-lines)))
+; A code search that only some machines have: listed where its command is installed.
+(= (skills:code-search)
+   (if (fs:is-file (path:join (system:getenv-or-default "HOME" "") ".local/bin/mycode"))
+     ("- Search your own running code, callers and recent changes via shell: (shell \"mycode search|get|uses|calls|changed|status ...\"); see (help \"mycode\")")
+     ()))
+
+(= (getSkills) (union-atom (union-atom (getLegacySkills) (skills:code-search)) (api:prompt-lines)))
 
 ;; Background jobs return immediately, and the
 ;; runtime wakes the agent when a job ends.  Vitals are read on demand.
