@@ -29,6 +29,8 @@ for CeTTa. Its Python helpers are ported to MeTTa here, module by module.
   rather than a Python object; Omega's configuration holds none (`src/config.py`).
 - A plugin list that fails to parse is reported in libyaml's words, with line and column,
   rather than in PyYAML's exception text (`src/plugin.py`).
+- A logged exception keeps its traceback's last line, which names the exception; the
+  Python frames before it have no counterpart (`src/logger.py`).
 
 ## Running it
 

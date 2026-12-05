@@ -235,7 +235,8 @@
 ; The channels of an Omega on its own; an agent's is the agent's.
 (= (stage.channels) ("irc" "telegram" "slack" "mattermost" "wschat" "mockchannel" "mockprovider"))
 (= (stage.stage $upstream $out $profile)
-   (let* (($_ (stage.run! ("cp" "-r" $upstream $out)))
+   (let* (($_ (fs:make-directories (path:dirname $out) 493))
+          ($_ (stage.run! ("cp" "-r" $upstream $out)))
           ($_ (stage.run! ("rm" "-rf" (path:join $out ".git") (path:join $out "tests") (path:join $out "Autotests"))))
           ((fs:glob-matches $paths) (fs:glob (path:join $out "**/*.metta") True False))
           ($_ (stage.rewrite-files $paths))

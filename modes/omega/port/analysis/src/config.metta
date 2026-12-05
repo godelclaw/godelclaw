@@ -21,7 +21,7 @@
   (Test "tests/unit/omega_port_config.metta" config-matches-upstream))
 (OmegaPoint "src/config.py" "config_get_by_key" protected-environment
   "Upstream logs every resolved value, a token from the environment included. A variable protected by the launcher's dotenv stays on the host side: the setting is (system:env-protected NAME), and that is what is logged."
-  (Reviewed "A deliberate difference: a secret never reaches a log line"))
+  (Deviation "a secret never reaches a log line"))
 (OmegaPoint "src/config.py" "init_config" yaml-objects
   "safe_load gives a date, a time, binary data, a set or an ordered map as a Python object; the port keeps the library's value for it (YamlTemporalV1 ...), which str() in a log line would not write as Python does."
   (Reviewed "Omega's configuration holds no such value"))
