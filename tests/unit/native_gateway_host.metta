@@ -43,6 +43,8 @@
      True))
 (= (gtest:run)
    (let* (($config (gn:config)) ($server (gn:start $config))
+          ($_ (nt:require a-second-gateway-on-the-same-state-exits
+                (case (gn:run-second $config) (((proc:exited 78 $_ $_) True) ($other False)))))
           ($tools (sf:get (gn:call "tools" ()) "value" JsonNull))
           ($_ (nt:require advertised-native-and-external-tools
                 (case $tools (((JsonObject $pairs) (== (size-atom $pairs) 10)) ($bad False)))))

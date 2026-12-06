@@ -40,6 +40,13 @@
              (JsonPair "large-json" (gn:fixture-tool "large-json" "read" "json"))
              (JsonPair "invalid-json" (gn:fixture-tool "invalid-json" "write" "json"))))))
      (JsonObject ((JsonPair "agent" "test-agent") (JsonPair "state_directory" (gn:root)) (JsonPair "tools" (JsonObject $tools))))))
+;; A second gateway on the same state directory, run to its end: it must find
+;; the first one's worker lock held and exit at once (code 78).
+(= (gn:run-second $config)
+   (let* (($root (nt:required-env "TEST_REPOSITORY")) ($path (path:join (nt:required-env "HOME") "gateway.json"))
+          ($entry (path:join $root "scripts/execution_gateway_cetta.metta")))
+     (proc:run ((system:executable) "--no-results" "--lang" "petta" "--profile" "extended" "--import-mode" "ancestor-walk"
+                $entry "--config" $path) $root inherit 10000 65536)))
 (= (gn:start $config)
    (let* (($root (nt:required-env "TEST_REPOSITORY")) ($path (path:join (nt:required-env "HOME") "gateway.json"))
           ($_ (sf:replace $path (json:stringify-python $config) 384 True)) ($binary (system:executable))

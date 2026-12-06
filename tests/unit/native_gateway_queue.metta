@@ -63,4 +63,18 @@
           ($ended (ngq:close)))
      True))
 !(nt:require native-queue-quiet-controls-completed (queue-test:quiet-controls))
+;; A queue has one owner: while this process holds it, another process that
+;; opens the same queue is refused.
+(= (queue-test:second-owner)
+   (let* (($path (path:join (nt:required-env "HOME") "owned.db"))
+          ($opened (ngq:open $path "unit-agent"))
+          ($repo (nt:required-env "TEST_REPOSITORY"))
+          ($peer (path:join (nt:required-env "HOME") "second-owner.metta"))
+          ($_ (fs:write $peer (str:join "" ("!(import! &self " (repr (path:join $repo "src/execution_gateway/native_queue_cetta.metta")) ")\n"
+                                            "!(println! (SECOND (ngq:open " (repr $path) " \"unit-agent\")))\n"))))
+          ($child (nt:exit-ok (proc:run ((system:executable) "--lang" "petta" "--profile" "extended" "--import-mode" "ancestor-walk" "--quiet" $peer)
+                                $repo inherit 15000 65536)))
+          ($closed (ngq:close)))
+     (and (== $opened GatewayReadyV1) (nt:contains $child "queue-already-owned"))))
+!(nt:require a-second-process-cannot-open-an-owned-queue (queue-test:second-owner))
 !(println! UNIT_NATIVE_GATEWAY_QUEUE_OK)

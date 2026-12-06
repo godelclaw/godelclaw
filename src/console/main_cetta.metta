@@ -164,7 +164,7 @@
 (= (cc:interactive)
    (let* (($path (path:join (cc:client) "native-editor.lock"))
           ($lock (fs:open-write $path ("create" "append") 384)) ($held (fs:lock $lock exclusive-nowait)))
-     (if (or (sf:failed? $lock) (sf:failed? $held))
+     (if (or (sf:failed? $lock) (!= $held fs:locked))
        (progn (fs:close $lock) (system:write stderr "This client state already has an attached native editor.\n") 1)
        (let* (($signals (host:signals)) ($terminal (terminal:open "/dev/tty")))
          (if (or (cc:buffer-failed? $terminal) (cc:buffer-failed? $signals))

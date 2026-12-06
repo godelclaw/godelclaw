@@ -506,4 +506,4 @@
            (let $lock (fs:open-write $lock-path ("create" "append") 384)
              (if (sf:failed? $lock) 78
                (let $held (fs:lock $lock exclusive-nowait)
-                 (if (sf:failed? $held) (progn (fs:close $lock) 78) (ng:run-held $config $lock))))))))))
+                 (if (== $held fs:locked) (ng:run-held $config $lock) (progn (fs:close $lock) 78))))))))))
