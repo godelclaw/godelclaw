@@ -1187,11 +1187,11 @@ Unknown states remain `GcModelInapplicableV2`; no catch-all transition is
 generated. As in the Python reference, output files are written separately,
 not as a multi-file transaction.
 
-Codex's next slice should review the deliberate CLI difference: the native
-entrypoint takes only optional `--check`, because the current process is already
-the selected engine and no temporary export directory is needed. It does not
-regenerate `src/retry_wake_model.py`. The Python checker, its callers and the
-stream-event generator are unchanged by this compiler slice.
+Unlike the Python generator, the native entrypoint takes only an optional
+`--check`: the running process is already the selected engine, so it needs no
+`--cetta` argument and no temporary export directory. It does not regenerate
+`src/retry_wake_model.py`. The Python checker, its callers and the stream-event
+generator are unchanged.
 
 The Python checker command checks the actual encoded transition function in HOL,
 checks Megalodon conversion where supported, and compares all module rows with
