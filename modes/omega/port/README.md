@@ -32,6 +32,20 @@ for CeTTa. Its Python helpers are ported to MeTTa here, module by module.
 - A logged exception keeps its traceback's last line, which names the exception; the
   Python frames before it have no counterpart (`src/logger.py`).
 
+## How it is checked against upstream
+
+- Upstream's own agent tests (`Autotests/mock` and `Autotests/mock_websocket`), unchanged: 72 of
+  77 pass. Four of the others test upstream's Python `policy.py` directly, which the port
+  replaces; one needs a GitHub token. The Slack and Telegram suites talk to the real services
+  through bot accounts and are not run.
+- Upstream's own MeTTa tests (`tests/*.metta`), staged as the core is: 107 of 109 pass. The
+  re-load test in `src_plugin` needs PeTTa 1.0.4's re-import, where current PeTTa, like CeTTa,
+  imports a file once; its failure ends the file before the error-plugin test, which passes on
+  its own. `tests_mettta_py_metta.metta` tests PeTTa's Python bridge, which the port does not have.
+- Upstream's Python unit tests (`Autotests/unit`, `tests/*.py`) test its Python directly.
+- Ten scripted scenarios give the log upstream wrote for them, line for line
+  (`tests/unit/omega_port_turn.metta`).
+
 ## Running it
 
 As one of godelclaw's modes it starts with `OMEGA_CORE=upstream` (`modes/README.md`). By itself
