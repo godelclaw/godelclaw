@@ -39,6 +39,8 @@ repos/
 !/identity/*.md
 # Verbatim upstream prompt baselines, kept with their licences.
 !/identity/upstream/**/*.md
+# Upstream Omega's workflow instructions, which its workflow plugin reads.
+!/modes/omega/port/upstream/plugins/workflow/instructions/*/SKILL.md
 selfmodel/
 to-*.md
 *.sed
