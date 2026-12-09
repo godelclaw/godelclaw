@@ -17,27 +17,30 @@
     {
       "path": "channels/_example.py",
       "classification": "core",
-      "vendored": true,
-      "sha256": "4da50a1260e076ebc6cd3e2a7ac1638a2f47de13255ca6e42690f9095ee72be0"
+      "vendored": false,
+      "sha256": "4da50a1260e076ebc6cd3e2a7ac1638a2f47de13255ca6e42690f9095ee72be0",
+      "reason": "Python; removed from this repository after tag omega-port-2026-12-09, where the vendored copy remains."
     },
     {
       "path": "channels/terminal.py",
       "classification": "core",
-      "vendored": true,
-      "sha256": "7be809f8131b844ddc1ad75186167b86d5f039037629d6d896778ccd22f289c7"
+      "vendored": false,
+      "sha256": "7be809f8131b844ddc1ad75186167b86d5f039037629d6d896778ccd22f289c7",
+      "reason": "Python; removed from this repository after tag omega-port-2026-12-09, where the vendored copy remains."
     },
     {
       "path": "iter.py",
       "classification": "core",
-      "vendored": true,
-      "sha256": "b086aada12efa054dc559cb0b9942f3d082ab8123bf046002ac47bd71b4ffa0f"
+      "vendored": false,
+      "sha256": "b086aada12efa054dc559cb0b9942f3d082ab8123bf046002ac47bd71b4ffa0f",
+      "reason": "Python; removed from this repository after tag omega-port-2026-12-09, where the vendored copy remains."
     },
     {
       "path": "log.py",
       "classification": "non-core",
-      "vendored": true,
+      "vendored": false,
       "sha256": "b7902922f417a7722ae796a00fdfe19fa8e32dc28ce25e4baa4e0fba10ad3e58",
-      "reason": "Python curses TUI and terminal logger; godelclaw's Iter runs headless under the agent service and uses the native console. Vendored unmodified so the pinned upstream reference executes intact."
+      "reason": "Python; removed from this repository after tag omega-port-2026-12-09, where the vendored copy remains."
     },
     {
       "path": "prompt.txt",
@@ -54,39 +57,44 @@
     {
       "path": "tools/nop.py",
       "classification": "core",
-      "vendored": true,
-      "sha256": "ca79cca46193bd726326df3e43a3680bb314364af92df5e2b3cb46b37bf09c58"
+      "vendored": false,
+      "sha256": "ca79cca46193bd726326df3e43a3680bb314364af92df5e2b3cb46b37bf09c58",
+      "reason": "Python; removed from this repository after tag omega-port-2026-12-09, where the vendored copy remains."
     },
     {
       "path": "tools/python.py",
       "classification": "core",
-      "vendored": true,
-      "sha256": "cefd54978b57ae5f90722dca29c510c4062b7a249ae81949ddd7d5bccd1c5572"
+      "vendored": false,
+      "sha256": "cefd54978b57ae5f90722dca29c510c4062b7a249ae81949ddd7d5bccd1c5572",
+      "reason": "Python; removed from this repository after tag omega-port-2026-12-09, where the vendored copy remains."
     },
     {
       "path": "tools/send.py",
       "classification": "core",
-      "vendored": true,
-      "sha256": "da4dd1a414babdcef6cea95f65e20aa6d2c9428d4afbb7629cabfff82ac6acc5"
+      "vendored": false,
+      "sha256": "da4dd1a414babdcef6cea95f65e20aa6d2c9428d4afbb7629cabfff82ac6acc5",
+      "reason": "Python; removed from this repository after tag omega-port-2026-12-09, where the vendored copy remains."
     },
     {
       "path": "tools/shell.py",
       "classification": "core",
-      "vendored": true,
-      "sha256": "a7bc41169e7edd3268b480ce0b7a81f143b9bbcb68427bb531d4e9cb1a33ea2d"
+      "vendored": false,
+      "sha256": "a7bc41169e7edd3268b480ce0b7a81f143b9bbcb68427bb531d4e9cb1a33ea2d",
+      "reason": "Python; removed from this repository after tag omega-port-2026-12-09, where the vendored copy remains."
     },
     {
       "path": "tools/ui.py",
       "classification": "non-core",
-      "vendored": true,
+      "vendored": false,
       "sha256": "3af77d29a34f9a8f89ef7682496dd03a2277b75daec0f133db65efbbdbfa0f75",
-      "reason": "Optional curses TUI side-panel pin tool; not ported because godelclaw's Iter runs headless under the agent service and uses the native console."
+      "reason": "Python; removed from this repository after tag omega-port-2026-12-09, where the vendored copy remains."
     },
     {
       "path": "utils.py",
       "classification": "core",
-      "vendored": true,
-      "sha256": "31d3b0d5c9011daa527d05c2562b4eb493ff2d041384e0a0d962c860557284b4"
+      "vendored": false,
+      "sha256": "31d3b0d5c9011daa527d05c2562b4eb493ff2d041384e0a0d962c860557284b4",
+      "reason": "Python; removed from this repository after tag omega-port-2026-12-09, where the vendored copy remains."
     }
   ],
   "patches": [

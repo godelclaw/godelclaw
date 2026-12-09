@@ -32,11 +32,7 @@
   "reference_patterns": [
     "modes/omega/upstream/tests/*",
     "modes/omega/upstream/Autotests/*",
-    "modes/conformance/*",
-    "modes/omega/fixture_host.py",
-    "modes/omega/offline.py",
-    "modes/iter/iter_fixture.py",
-    "modes/iter/offline.py"
+    "modes/conformance/*"
   ],
   "launchers": [
     "run.sh"
@@ -165,7 +161,6 @@
         "modes/launch.py",
         "modes/runtime_host.py",
         "modes/tool_protocol.py",
-        "modes/iter/iter_host.py",
         "scripts/config_ctl.py",
         "scripts/config_to_env.py",
         "src/cognitive_health.py",
@@ -175,31 +170,7 @@
         "src/loop_modes.py",
         "src/process_supervision.py",
         "src/runtime_health.py",
-        "scripts/usage_report.py",
-        "modes/iter/upstream/channels/_example.py",
-        "modes/iter/upstream/channels/terminal.py",
-        "modes/iter/upstream/iter.py",
-        "modes/iter/upstream/tools/nop.py",
-        "modes/iter/upstream/tools/python.py",
-        "modes/iter/upstream/tools/send.py",
-        "modes/iter/upstream/tools/shell.py",
-        "modes/omega/upstream/channels/mockchannel.py",
-        "modes/omega/upstream/providers/lib_llm_ext.py",
-        "modes/omega/upstream/providers/mockprovider.py",
-        "modes/omega/upstream/providers/openai.py",
-        "modes/omega/upstream/providers/openaiapi.py",
-        "modes/omega/upstream/src/channels.py",
-        "modes/omega/upstream/src/config.py",
-        "modes/omega/upstream/src/embedding_models.py",
-        "modes/omega/upstream/src/fileio.py",
-        "modes/omega/upstream/src/helper.py",
-        "modes/omega/upstream/src/logger.py",
-        "modes/omega/upstream/src/memory_export.py",
-        "modes/omega/upstream/src/plugin.py",
-        "modes/omega/upstream/src/providers.py",
-        "modes/omega/upstream/src/rag.py",
-        "modes/omega/upstream/src/utils.py",
-        "modes/omega/upstream/src/websearch.py"
+        "scripts/usage_report.py"
       ]
     },
     {

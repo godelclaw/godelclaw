@@ -61,8 +61,10 @@ State is outside the checkout and survives restart. Use `--state-dir PATH`
 for a separate instance, and `--prompt FILE` to append your own instructions
 when seeding new state. Existing prompts, tools, channels and memory files
 are retained. Add-on experimentation should use a separate state directory.
-The retired Python launcher and host remain available at `cefcf3dc74` for
-historical comparisons. The independent core fixtures stay under `conformance/`.
+The retired Python launcher remains available at `cefcf3dc74`, and the
+independent core fixtures with upstream's Python at tag `omega-port-2026-12-09`,
+for historical comparisons. `conformance/scenarios.json` keeps the frozen
+specifications.
 
 Direct launcher calls accept `--profile standalone` or `--profile supervised`.
 Without an explicit profile, a configured Telegram socket selects supervised
@@ -270,14 +272,21 @@ operator-controlled storage outside the published source tree.
 | Production mode integration | Runtime `main` |
 
 The per-mode `upstream-manifest.json` lists **every tracked upstream file**, its
-classification, whether it was vendored, and its digest or exclusion reason.
-All vendored bytes are unchanged and verified before conformance. MIT and
-Apache licenses remain beside the respective upstream copies.
+classification, whether it is vendored, and its digest or exclusion reason.
+The vendored bytes are unchanged. Upstream's Python files are no longer vendored
+here; the manifest keeps their digests, and they remain at tag
+`omega-port-2026-12-09`. MIT and Apache licenses remain beside the respective
+upstream copies.
 
-## Exact offline verification command
+## Differential qualification against upstream
 
-From this repository, using the pinned reference and the corresponding CeTTa
-and Lean branches above. Set the paths for your own checkouts and interpreter:
+The offline qualification runs these modes beside upstream's own Python and the
+PeTTa reference evaluator. It needs upstream's Python, the vendored copies and
+the Python fixtures, which left `main` after tag `omega-port-2026-12-09`; check
+out that tag to run it. On `main` the modes are checked by their native tests
+and the release gate. At the tag, using the pinned reference and the
+corresponding CeTTa and Lean branches above, set the paths for your own
+checkouts and interpreter:
 
 ```sh
 python3 modes/conformance/qualify.py \
@@ -333,12 +342,14 @@ isolated working directory containing `prompt.txt`, `tools/`, `channels/`,
 `memory/`, `transformations/` and `experience.json`. MeTTa owns control flow,
 retry selection, dispatch policy, cleanup boundaries, checkpointing and pacing.
 `host_cetta.metta` owns JSON and filesystem adapters. Tool workers execute
-through `lib/proc`. `iter_host.py` remains with the offline reference fixtures.
+through `lib/proc`. The retired Python host and the offline reference fixtures
+remain at tag `omega-port-2026-12-09`.
 
 Omega's native entrypoint calls `(omega)` through `omega/native/bootstrap.metta`.
 The adapted loop uses namespaced host operations and a private
-`repos/Omega/memory/` directory. `omega/offline.py` loads a historical comparison
-with explicit fixture bindings. The vendored source stays available unchanged.
+`repos/Omega/memory/` directory. The vendored MeTTa and configuration stay here
+unchanged; the historical comparison loader and the vendored Python remain at tag
+`omega-port-2026-12-09`.
 
 The production launcher uses distinct per-agent `modes/iter` and `modes/omega`
 state roots. The fixture adapters remain isolated from production adapters.
