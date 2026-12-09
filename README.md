@@ -472,8 +472,19 @@ working aids; there is no pending-command or resolution chore.
 background model results remain readable with `model-jobs` and `model-result`;
 the unused background execution and adoption machinery has been removed.
 
-The agent chooses its next goal. `(goal-retire "name" "reason")` records retirement
-separately from achievement and preserves it across restart. A delivered answer
+The agent chooses its goals. A task it takes on beyond the conversation is a goal,
+written with `(goal-write ...)`, and `(goal-focus "name")` chooses the one being
+worked on. At each wake the goal kernel decays every goal's short-term importance
+and, when a command other than rest or nop was dispatched since the last wake
+(failed attempts included: attention follows effort, not success), raises the
+focused goal inside the goal budget, so current work stays above what is idle. Such
+a command counts whatever it served, so the agent changes the focus when it
+switches work. Decay alone cannot do
+that: whatever is worked on, attention evolves the same way, and no work lifts a
+goal over one that is ignored ([MeTTapedia](https://github.com/godelclaw/MeTTapedia),
+`CognitiveArchitecture/GoalAttention.lean`). `(goal-drop "name" "reason")` retires a
+goal separately from achievement (reason `solved`, which needs a verified date) and
+keeps it in the compost log across restart. A delivered answer
 settles an unambiguously corresponding arrival automatically and resumes its waiting parent;
 this is conversation workflow, not proof that the underlying task was achieved.
 Replies do not settle unrelated arrivals combined in the same request.

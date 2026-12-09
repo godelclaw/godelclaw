@@ -215,10 +215,19 @@
           ($active (gv:or-none (gv:section $ranked $flags $note-chars False)))
           ($blocked (gv:or-none (gv:section $ranked $flags $note-chars True)))
           ($done (gv:or-none (gv:compost $path)))
-          ($text (str:join "\n" (append ("Active (by last self-reported check, newest first):")
-                   (append $active (append ("Blocked:") (append $blocked (cons-atom "Completed:" $done))))))))
+          ($text (str:join "\n" (append (gv:focus-line $path $goals)
+                   (append ("Active (by last self-reported check, newest first):")
+                   (append $active (append ("Blocked:") (append $blocked (cons-atom "Completed:" $done)))))))))
      (if (> (str:char-length $text) $max-chars)
        (str:concat (str:char-slice $text 0 (gv:slice-end (str:char-length $text) (- $max-chars 1))) "…") $text)))
+; The goal being worked on, as the kernel state names it, while it is a goal:
+; one line, or none when nothing is focused.
+(= (gv:focus-line $path $goals)
+   (let* (($value (sv:field (gv:kernel $path) "focus" ""))
+          ($focus (if (== (get-type $value) String) $value ""))
+          ($names (map-atom $goals $goal (let (GvGoal $name $_ $_ $_ $_ $_ $_ $_) $goal $name))))
+     (if (and (!= $focus "") (is-alpha-member $focus $names))
+       (cons-atom (str:concat "Focus: " $focus) ()) ())))
 (= (gv:slice-end $length $end) (if (< $end 0) (math:max 0 (+ $length $end)) $end))
 (= (gv:work $path) (gv:work $path 6000 180))
 ; Python text crosses py-call as a String on CeTTa (a symbol on older

@@ -298,7 +298,11 @@
    (let* (((GkDecayed $decayed $updated $marks) (gk:decay-goals $goals $streaks $flags ()))
           ($scaled (gk:scale $decayed $budget))
           ($names (map-atom $scaled $goal (gk:name $goal)))
-          ($pruned-flags (filter-atom $marks $pair (is-alpha-member (car-atom $pair) $names)))
+          ($focus (gk:live-focus $state $names))
+          ($worked (and (!= $focus "") (gk:focus-worked? $state)))
+          ($focused (if $worked (gk:reserve (gk:stimulate-focus $scaled $focus) $focus $budget) $scaled))
+          ($pruned-flags (filter-atom $marks $pair
+            (and (is-alpha-member (car-atom $pair) $names) (not (== $pair ($focus "cull-review"))))))
           ((JsonObject $all-streaks) $updated)
           ($pruned-streaks (JsonObject (filter-atom $all-streaks $pair
             (let (JsonPair $name $_) $pair (is-alpha-member $name $names)))))
@@ -308,12 +312,109 @@
      (case $observations
        (((GkSamples $samples $next-offset)
          (let* (($next-mood (gk:ema $samples (gk:mood-vector $mood) (sv:truth $mood)))
-                ($base (JsonObject ((JsonPair "streaks" $pruned-streaks)
+                ($kept (JsonObject ((JsonPair "streaks" $pruned-streaks)
                   (JsonPair "log_offset" $next-offset) (JsonPair "mood" $next-mood))))
+                ($base (if (== $focus "") $kept (gk:with-focus $kept $focus)))
                 ($next-state (if (!= $wake GkNoWake) (gk:set $base "last_human_wake" $wake)
                                (if (sv:truth $previous) (gk:set $base "last_human_wake" $previous) $base))))
-           (GkReady $scaled $pruned-flags $budget $other $next-state (gk:status $scaled $pruned-flags $budget))))
+           (GkReady $focused $pruned-flags $budget $other $next-state (gk:status $focused $pruned-flags $budget))))
         ($failure $failure)))))
+; The goal being worked on is named in the kernel state; "focus_worked" is set
+; when a turn since the last pass ran a command other than rest or nop. Both keys
+; are absent when nothing is focused. The focus says what is chosen; the mark is
+; the evidence of work, though not that the turn served the focus. A pass raises
+; the focused goal only on that evidence, inside the budget (gk:reserve), clears
+; the mark, and never flags the focus for culling. The focus lapses when its goal
+; leaves the inventory (MeTTapedia, CognitiveArchitecture/GoalAttention.lean).
+(= (gk:focus-of $state)
+   (let $value (sv:field $state "focus" "") (if (== (get-type $value) String) $value "")))
+(= (gk:focus-worked? $state) (== (sv:field $state "focus_worked" False) True))
+(= (gk:live-focus $state $names)
+   (let $wanted (gk:focus-of $state) (if (is-alpha-member $wanted $names) $wanted "")))
+(= (gk:with-focus $state $focus) (gk:set (gk:without-focus $state) "focus" $focus))
+(= (gk:without-focus $state)
+   (let (JsonObject $pairs) $state
+     (JsonObject (filter-atom $pairs $pair
+       (let (JsonPair $key $_) $pair (not (is-alpha-member $key ("focus" "focus_worked"))))))))
+; A turn's execution records from the dispatcher, as the text the loop renders
+; them to (never the command values, which must not be evaluated outside the
+; broker): a dispatched command, (COMMAND_RETURN: (<command> <text>)), with a head
+; other than rest or nop is work, whether it returned, gave no result, raised or
+; had its arguments rejected: attention follows effort on the focus, not success.
+; Withheld or refused commands (COMMAND_NOT_RUN:,
+; COMMAND_BATCH_WITHHELD:) are not, and only the top-level head counts, so a
+; command a timed rest carries is not work until it runs. String arguments are
+; blanked first. Such a turn counts whatever it served; the agent changes the
+; focus when it switches work. Noting it never fails the turn.
+!(bind! &gk-strings (new-state (re:compile "\"(?:[^\"\\\\]|\\\\.)*\"")))
+!(bind! &gk-rest-heads (new-state (re:compile "\\(COMMAND_RETURN: \\(\\((?:rest|nop)(?=[\\s)])")))
+!(bind! &gk-any-head (new-state (re:compile "\\(COMMAND_RETURN: \\(\\([^\\s()\"]")))
+(= (gk:work-text? $text)
+   (let* (($pattern (get-state &gk-strings)) ($bare (re:replace-literal $pattern $text "\"\""))
+          ($heads (get-state &gk-rest-heads)) ($kept (re:replace-literal $heads $bare ""))
+          ($any (get-state &gk-any-head)))
+     (re:is-match $any $kept)))
+(= (gk:note-work $text) (gk:note-work $text (gv:path)))
+(= (gk:note-work $text $path)
+   (if (not (gk:work-text? $text)) ok
+     (case (catch (gk:state $path))
+       (((JsonObject $pairs)
+         (let $state (JsonObject $pairs)
+           (if (or (== (gk:focus-of $state) "") (gk:focus-worked? $state)) ok
+             (case (gk:json (gk:set $state "focus_worked" True))
+               (((GkOk $json) (let $_ (gk:atomic (gk:kernel-path $path) $json) ok))
+                ($bad ok))))))
+        ($bad ok)))))
+(= (gk:stimulate-focus $goals $focus)
+   (map-atom $goals $goal
+     (let (GkGoal $name $area $sti $lti $vibes $blocked $verified $note $canonical) $goal
+       (if (== $name $focus)
+         (GkGoal $name $area (gka:stimulate $sti) $lti $vibes $blocked $verified $note $canonical)
+         $goal))))
+; The stimulus is a transfer inside the budget, not inflation: the focused goal
+; keeps its value, at most the budget, and when the total is over the budget the
+; other goals shrink to fit what is left.
+(= (gk:reserve $goals $focus $budget)
+   (if (<= $budget 0) $goals
+     (let* (($mine (math:min (gk:goal-sti $goals $focus) $budget))
+            ($others (gka:total (gk:pairs (filter-atom $goals $g (!= (gk:name $g) $focus))) 0))
+            ($scale (if (and (> $others 0) (> (+ $mine $others) $budget)) (/ (- $budget $mine) $others) 1)))
+       (map-atom $goals $goal
+         (let (GkGoal $name $area $sti $lti $vibes $blocked $verified $note $canonical) $goal
+           (GkGoal $name $area (if (== $name $focus) $mine (* $sti $scale))
+                   $lti $vibes $blocked $verified $note $canonical))))))
+(= (gk:goal-sti $goals $focus)
+   (let (GkGoal $_ $_ $sti $_ $_ $_ $_ $_ $_) (car-atom (filter-atom $goals $g (== (gk:name $g) $focus))) $sti))
+; (goal-focus "name") chooses the goal being worked on and raises it once, inside
+; the budget; (goal-focus "") clears the choice.
+(= (gk:goal-focus $name) (gk:goal-focus $name (gv:path)))
+(= (gk:goal-focus $name $path) (gk:focus-text (sv:strip (gk:text $name)) $path))
+(= (gk:focus-text $name $path)
+   (case (gk:inventory $path ())
+     (((GkErr $why) (str:concat "goal-focus rejected: " $why))
+      ((GkReadErr $why) (Error UnicodeDecodeError $why))
+      ((GkParsed $goals $flags $budget $other)
+        (if (and (!= $name "") (not (is-alpha-member $name (map-atom $goals $goal (gk:name $goal)))))
+          (str:join "" ("goal-focus rejected: no goal named " $name
+                        "; (goals) lists them, (goal-write ...) adds one"))
+          (case (gk:state $path)
+            (((JsonObject $pairs)
+              (if (== $name "") (gk:focus-cleared $path (gk:without-focus (JsonObject $pairs)))
+                (gk:focus-chosen $path $name $goals $flags (gk:budget $budget) $other (JsonObject $pairs))))
+             ($failure (str:concat "goal-focus failed: " (gk:detail $failure))))))))))
+(= (gk:focus-cleared $path $state)
+   (case (gk:json $state)
+     (((GkOk $json)
+       (case (gk:atomic (gk:kernel-path $path) $json)
+         (((GkOk $_) "goal-focus cleared") ((GkErr $why) (str:concat "goal-focus failed: " $why)))))
+      ((GkErr $why) (str:concat "goal-focus failed: " $why)))))
+(= (gk:focus-chosen $path $name $goals $flags $budget $other $state)
+   (let* (($raised (gk:reserve (gk:stimulate-focus (gk:scale $goals $budget) $name) $name $budget))
+          ($kept-flags (filter-atom $flags $pair (not (== $pair ($name "cull-review")))))
+          ($next (gk:with-focus $state $name)))
+     (case (gk:persist $path (GkReady $raised $kept-flags $budget $other $next (str:concat "goal-focus: " $name)))
+       (((GkStatus True $message) $message)
+        ($failure (str:concat "goal-focus failed: " (gk:detail $failure)))))))
 (= (gk:persist $path (GkReady $goals $flags $budget $other $state $message))
    (case (gk:emit-result $goals $flags $budget $other (sv:field $state "mood" (JsonObject ())))
      (((GkOk $text)
@@ -451,6 +552,14 @@
          (let $written (gk:write-emitted $path (filter-atom $goals $g (!= (gk:name $g) $name))
              (filter-atom $flags $pair (!= (car-atom $pair) $name)) $budget $other
              (sv:field $state "mood" (JsonObject ())) GkDropped)
-           (if (== $written GkDropped)
-             (str:join "" ("goal " $name " composted (" $reason ") — remember a compost note")) $written)))
+           (if (== $written GkDropped) (gk:dropped $path $state $name $reason) $written)))
         ((GkErr $why) (Error gk:goal-drop $why))))))
+(= (gk:dropped $path $state $name $reason)
+   (let $message (str:join "" ("goal " $name " composted (" $reason ") — remember a compost note"))
+     (if (!= (gk:focus-of $state) $name) $message
+       (case (gk:json (gk:without-focus $state))
+         (((GkOk $json)
+           (case (gk:atomic (gk:kernel-path $path) $json)
+             (((GkOk $_) (str:concat $message "; focus cleared"))
+              ((GkErr $why) (str:concat $message (str:concat "; focus not cleared: " $why))))))
+          ((GkErr $why) (str:concat $message (str:concat "; focus not cleared: " $why))))))))

@@ -306,4 +306,104 @@
      (gs:and3 (nt:contains $pass "goal-kernel error: 'list' object has no attribute 'get'")
               (== (gs:view $path) $before) (not (fs:exists (gs:file $path "goals_kernel.json"))))))
 
+; The focus (MeTTapedia, CognitiveArchitecture/GoalAttention.lean). Without it the
+; kernel cannot see the work: the goal worked on decays like any other and stays
+; below one that is ignored. Choosing a focus raises it once; a pass raises it
+; again only after a command other than rest or nop ran, inside the budget.
+(= (gs:focus $name $path) (str:join "" ("(gk:goal-focus " (gs:lit $name) " " (gs:lit $path) ")")))
+(= (gs:note $text $path) (str:join "" ("(gk:note-work " (gs:lit $text) " " (gs:lit $path) ")")))
+(= (gs:ran $command) (str:join "" ("(COMMAND_RETURN: (" $command " \"\"))")))
+(= (gs:held $command) (str:join "" ("(COMMAND_NOT_RUN: (" $command " \"operator stopped cognition\"))")))
+(= (gs:records $items) (str:join "" ("(" (str:join " " $items) ")")))
+(= (gs:work $path) (gs:note (gs:records ((gs:ran "(shell \"ls\")") (gs:ran "(rest)"))) $path))
+(= (gs:is-work $text) (str:join "" ("(gk:work-text? " (gs:lit $text) ")")))
+(= (gs:shows $path $text)
+   (str:join "" ("(case (str:find (gv:work " (gs:lit $path) ") " (gs:lit $text) ") (((TextNotFound $m) False) ($i True)))")))
+(= (gs:worked) "(goal worked Work sti:0.3 lti:0.0 vibes:() blocked-by:none last-verified:never note:the-task)")
+(= (gs:idle) "(goal idle Work sti:0.6 lti:0.5 vibes:() blocked-by:none last-verified:never note:another)")
+(= (gs:full $name) (str:join "" ("(goal " $name " Work sti:1.0 lti:0.5 vibes:() blocked-by:none last-verified:never note:full)")))
+(= (gs:sti-of $path $name) (gs:sti (gs:goal-line (gs:view $path) $name)))
+
+!(let* (($repo (nt:required-env "TEST_REPOSITORY")) ($home (nt:required-env "HOME"))
+        ($path (gs:stack $home "work-text" ((gs:idle))))
+        (($a $b $c $d $e $f $g $h $i)
+          (gs:run $repo $path ((gs:is-work (gs:records ((gs:ran "(pin \"x\")") (gs:ran "(rest)"))))
+                               (gs:is-work (gs:records ((gs:ran "(rest)"))))
+                               (gs:is-work (gs:records ((gs:ran "(nop)") (gs:ran "(rest 60)"))))
+                               (gs:is-work (gs:records ((gs:ran "(rest 60 (quote (shell \"ls\")))"))))
+                               (gs:is-work (gs:records ((gs:held "(shell \"ls\")"))))
+                               (gs:is-work (gs:records ((gs:ran "(rest 60 \"(COMMAND_RETURN: ((shell y\")"))))
+                               (gs:is-work "((COMMAND_BATCH_WITHHELD: \"withheld\"))")
+                               (gs:is-work (gs:records ((gs:ran "(restart-later)"))))
+                               (gs:is-work "((COMMAND_RETURN: ((shell \"x\") (Error command_failed \"exit 1\"))))")))))
+   (nt:require only-commands-beyond-rest-and-nop-that-ran-are-work
+     (gs:and4 (and (nt:contains $a "true") (and (nt:contains $h "true") (nt:contains $i "true")))
+              (and (nt:contains $b "false") (nt:contains $c "false"))
+              (and (nt:contains $d "false") (nt:contains $e "false"))
+              (and (nt:contains $f "false") (nt:contains $g "false")))))
+(= (gs:state $path) (fs:read-text (gs:file $path "goals_kernel.json")))
+
+!(let* (($repo (nt:required-env "TEST_REPOSITORY")) ($home (nt:required-env "HOME"))
+        ($path (gs:stack $home "no-focus" ((gs:worked) (gs:idle))))
+        (($w1 $p1 $w2 $p2) (gs:run $repo $path ((gs:work $path) (gs:pass $path) (gs:work $path) (gs:pass $path)))))
+   (nt:require without-a-focus-the-worked-goal-decays-and-stays-below-an-idle-one
+     (gs:and3 (< (gs:sti-of $path "worked") 0.28) (< (gs:sti-of $path "idle") 0.55)
+              (< (gs:sti-of $path "worked") (gs:sti-of $path "idle")))))
+
+!(let* (($repo (nt:required-env "TEST_REPOSITORY")) ($home (nt:required-env "HOME"))
+        ($path (gs:stack $home "focus-work" ((gs:worked) (gs:idle))))
+        (($set $w1 $p1 $w2 $p2 $view)
+          (gs:run $repo $path ((gs:focus "worked" $path) (gs:work $path) (gs:pass $path) (gs:work $path) (gs:pass $path)
+                               (gs:shows $path "Focus: worked")))))
+   (nt:require work-on-the-focused-goal-raises-it-and-it-overtakes-an-idle-one
+     (gs:and5 (nt:contains $set "goal-focus: worked")
+              (> (gs:sti-of $path "worked") 0.8) (< (gs:sti-of $path "idle") 0.55)
+              (nt:contains $view "true") (nt:contains (gs:state $path) "\"focus\": \"worked\""))))
+
+!(let* (($repo (nt:required-env "TEST_REPOSITORY")) ($home (nt:required-env "HOME"))
+        ($path (gs:stack $home "focus-rest" ((gs:worked) (gs:idle))))
+        (($set $r1 $p1 $r2 $p2)
+          (gs:run $repo $path ((gs:focus "worked" $path) (gs:note (gs:records ((gs:ran "(rest)"))) $path) (gs:pass $path)
+                               (gs:note (gs:records ((gs:ran "(nop)") (gs:held "(shell \"ls\")"))) $path) (gs:pass $path)))))
+   (nt:require turns-that-only-rest-do-not-raise-the-focus
+     (gs:and3 (< (gs:sti-of $path "worked") 0.5) (> (gs:sti-of $path "worked") 0.4)
+              (not (nt:contains (gs:state $path) "focus_worked")))))
+
+!(let* (($repo (nt:required-env "TEST_REPOSITORY")) ($home (nt:required-env "HOME"))
+        ($path (gs:stack $home "focus-idle" ((gs:worked) (gs:idle))))
+        (($set $p1 $p2) (gs:run $repo $path ((gs:focus "worked" $path) (gs:pass $path) (gs:pass $path)))))
+   (nt:require a-focus-without-work-is-raised-only-when-chosen
+     (gs:and3 (< (gs:sti-of $path "worked") 0.5) (> (gs:sti-of $path "worked") 0.4)
+              (not (nt:contains (gs:view $path) "cull-review")))))
+
+!(let* (($repo (nt:required-env "TEST_REPOSITORY")) ($home (nt:required-env "HOME"))
+        ($path (gs:stack $home "focus-budget" ("(goal-budget 1)" (gs:full "a") (gs:full "b"))))
+        (($set) (gs:run $repo $path ((gs:focus "a" $path))))
+        ($chosen (gs:sti-sum (gs:view $path)))
+        (($w $p) (gs:run $repo $path ((gs:work $path) (gs:pass $path)))))
+   (nt:require the-focus-stimulus-stays-inside-the-budget
+     (gs:and4 (<= $chosen 1.0001) (<= (gs:sti-sum (gs:view $path)) 1.0001)
+              (> (gs:sti-of $path "a") (gs:sti-of $path "b")) (nt:contains $set "goal-focus: a"))))
+
+!(let* (($repo (nt:required-env "TEST_REPOSITORY")) ($home (nt:required-env "HOME"))
+        ($plain (gs:stack $home "weak-plain" ((gs:weak))))
+        ($kept (gs:stack $home "weak-focus" ((gs:weak))))
+        (($p) (gs:run $repo $plain ((gs:pass $plain))))
+        (($set $k) (gs:run $repo $kept ((gs:focus "probmetta" $kept) (gs:pass $kept)))))
+   (nt:require the-focus-is-never-flagged-for-culling
+     (gs:and3 (nt:contains (gs:view $plain) "(goal-flag probmetta cull-review)")
+              (not (nt:contains (gs:view $kept) "cull-review"))
+              (> (gs:sti-of $kept "probmetta") 0.15))))
+
+!(let* (($repo (nt:required-env "TEST_REPOSITORY")) ($home (nt:required-env "HOME"))
+        ($path (gs:stack $home "focus-lapse" ((gs:worked) (gs:idle))))
+        (($unknown $set $drop $again $w $pass $clear)
+          (gs:run $repo $path ((gs:focus "nope" $path) (gs:focus "worked" $path) (gs:drop "worked" "retire" $path)
+                               (gs:write (gs:worked) $path) (gs:work $path) (gs:pass $path) (gs:focus "" $path)))))
+   (nt:require a-focus-names-a-goal-and-dropping-the-goal-clears-it
+     (gs:and5 (nt:contains $unknown "goal-focus rejected: no goal named nope")
+              (nt:contains $set "goal-focus: worked") (nt:contains $drop "; focus cleared")
+              (< (gs:sti-of $path "worked") 0.3)
+              (and (nt:contains $clear "goal-focus cleared") (not (nt:contains (gs:state $path) "focus"))))))
+
 !(println! UNIT_GOAL_STACK_OK)

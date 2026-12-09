@@ -57,6 +57,7 @@
 (ArityBaseV1 "pins" 0 0)
 (ArityBaseV1 "goals" 0 0)
 (ArityBaseV1 "goal-write" 1 1)
+(ArityBaseV1 "goal-focus" 1 1)
 (ArityBaseV1 "goal-drop" 2 2)
 (ArityBaseV1 "rest" 0 2)
 (ArityBaseV1 "nop" 0 0)

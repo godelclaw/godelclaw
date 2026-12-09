@@ -98,6 +98,16 @@ PAGES = {
         'Updates the inventory; it does not create a timer or schedule a review.\n'
         'Use (rest seconds) to choose your next wake.\n'
         'Notes and timestamps are self-reports, not verified completion.'),
+    "goal-focus": (
+        'usage: (goal-focus "name")  |  (goal-focus "")\n'
+        'Chooses the goal you are working on; one goal at a time. Choosing it raises\n'
+        'it by 0.2 STI, capped at 1. At each wake the kernel decays every goal and,\n'
+        'if a command other than rest or nop was dispatched since the last wake,\n'
+        'failed attempts included, raises the focused one by 0.2 again, inside the\n'
+        'goal budget: the others shrink when the total is over it. Any such command\n'
+        'counts, whatever it served, so change the focus when you switch work.\n'
+        'The focus is never flagged for culling. "" clears it; dropping the goal\n'
+        'clears it too.'),
 
     "goal-drop": (
         'usage: (goal-drop "name" "reason")\n'

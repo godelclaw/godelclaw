@@ -373,6 +373,10 @@
               ($results (RESULTS: $commandResults))
               ($_ (instance-after-broker $iteration (quote $results)))
               ($_ (eval (attention-complete $iteration $parseOutcome)))
+              ;; A dispatched command other than rest or nop, failed or not, is
+              ;; evidence of work for the focused goal (src/goal_bookkeeping_cetta.metta). Only the
+              ;; rendered execution records cross, never the command values.
+              ($_ (gk:note-work (repr (quote $commandResults))))
               ($_ (println! $results))
               ;; Input is acknowledged only after the successful turn has crossed
               ;; the effect boundary and its exact message/response pair is in
@@ -552,6 +556,7 @@
 (: finishRestContinuation (-> %Undefined% Number Atom Atom %Undefined%))
 (= (finishRestContinuation $periphery $turn $continuation $records)
    (let* (($results (CONTINUATION_RESULTS: $records))
+          ($_ (gk:note-work (repr (quote $records))))
           ($_ (println! $results))
           ($_ (hierarchy:begin $turn timed-continuation (turn:view)))
           ($_ (hierarchy:record $turn timed-continuation "" (quote $continuation) (quote $records)))

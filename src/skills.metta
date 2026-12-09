@@ -23,10 +23,11 @@
     "- Hierarchical memory (CeTTa): (memory-open \"id\" [depth]) expands summaries to sources; (memory-find \"phrase\" [\"root\"]) also searches original episodes."
     "- Write a task/topic/project node: (memory-node \"id\" kind \"title\" \"text\" [children] [sources]); link it with (memory-link \"parent\" \"child\"); retain an interpretation with (memory-summary \"id\" \"text\")."
     "- Recover an old version: (memory-original \"id\" revision). (memory-focus \"id\" [depth]) selects prompt context; empty id follows the active task. (memory-window characters) changes its excerpt size; 0 is unlimited. Turns are captured automatically."
-    "- Pin a working-memory line — persists across restarts: (pin \"string\"). Read all pins: (pins)"
+    "- Pin a note — persists across restarts: (pin \"string\"). Pins are notes, not tasks. Read all pins: (pins)"
     "- Remove pins containing a fragment: (unpin \"fragment\")"
-    "- Goal stack + mood (kernel decays STI, consolidates LTI, flags stuck/cull-review at each wake): (goals)"
+    "- Goals are your work. A task you take on beyond this conversation — anything the operator asks you to do or oversee — must be a goal: write it with goal-write, then focus it. At each wake the kernel decays every goal, raises the focused one when a command other than rest or nop was dispatched since the last wake, and flags stuck/cull-review goals: (goals)"
     "- Add/update one goal (liberal format, see (help \"goal-write\")): (goal-write (goal name Area sti:0.8 lti:0.3 vibes:(a b) blocked-by:none last-verified:never note:why it matters))"
+    "- Choose the goal you are working on, one at a time, and change it when you switch work; \"\" clears it: (goal-focus \"name\")"
     "- Retire a goal with a reason, or close it with reason solved once last-verified is set; it goes to the compost log and goal-write can bring it back: (goal-drop \"name\" \"reason\")"
     "- Rest now, ending this burst until the next incoming activity: (rest)"
     "- Wait for new activity without spending inference on idle clock ticks: (rest)"
@@ -240,6 +241,7 @@
 !(import! &self ./src/goal_bookkeeping.metta)
 (= (goals) (goal-view:skill))
 (= (goal-write $atom) (gk:goal-write $atom))
+(= (goal-focus $name) (gk:goal-focus $name))
 (= (goal-drop $name $reason) (gk:goal-drop $name $reason))
 (= (goal-review-save $digest $entries)
    (turn:goal-review-save $digest (utils:decode-safe $entries)))

@@ -19,6 +19,13 @@
 (= (gka:decay $pair)
    (let* ((($sti $lti) $pair) ($next (* $sti 0.95)))
      ($next (+ $lti (* 0.05 (math:max 0.0 (- $next $lti)))))))
+; Decay alone cannot see the work: whatever is worked on, every goal decays the
+; same way, and no work lifts a goal over one that is ignored. The focused goal
+; therefore gains this stimulus, capped at 1, when it is chosen and at each pass
+; after work on it, inside the budget; a goal worked on at every pass overtakes
+; the goals left idle (MeTTapedia, CognitiveArchitecture/GoalAttention.lean).
+(= (gka:focus-stimulus) 0.2)
+(= (gka:stimulate $sti) (math:min 1.0 (+ $sti (gka:focus-stimulus))))
 (= (gka:advance $pairs $budget)
    (let* (($decayed (map-atom $pairs $pair (gka:decay $pair)))
           ($total (gka:total $decayed 0)))
