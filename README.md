@@ -481,9 +481,13 @@ Replies do not settle unrelated arrivals combined in the same request.
 `(rest 60 (shell "printf ready"))` schedules the command without a model call.
 The quoted form `(rest 60 (quote (shell "printf ready")))` remains accepted.
 `(rest 60 "review the result")` retains a note for the next waking. Rest banks
-remaining burst energy. Timers survive restart; an action interrupted while
-running is reported as unknown and is not replayed. The life heartbeat can wake
-without prematurely firing a later timer.
+remaining burst energy. A bare `(rest)` ends on the next activity that can wake
+the agent or at the next life heartbeat, whichever comes first: every 30 minutes
+unless `METTACLAW_HEARTBEAT_INTERVAL_SECONDS` sets another interval, and never
+when it is 0. A timed rest keeps its deadline across earlier heartbeats. Timers
+survive restart. A due command withheld by an operator stop stays pending and
+runs once after start; an action interrupted while running is reported as
+unknown and is not replayed.
 
 ## Get started
 
