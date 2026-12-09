@@ -54,7 +54,7 @@
 (HelpPageV1 "request-read" "usage: (request-read \"id\" \"offset\")\nRead the next 4000 characters of the retained original input.")
 (HelpPageV1 "request-status" "usage: (request-status \"id\")\nRead kind, workflow status, processing flag and original input excerpt. next_offset continues with request-read.")
 (HelpPageV1 "requests" "usage: (requests)\nCompact retained work and receipt view with counts. Input processing settles delivery, not task achievement. Use request-page for older records.")
-(HelpPageV1 "rest" "usage: (rest) — until the next human message | (rest seconds)\nEnds the burst. The operator's message or /wake ends a timed rest;\nother activity queues. Rest remains yours to choose.")
+(HelpPageV1 "rest" "usage: (rest) | (rest seconds)\nEnds the burst. Bare rest ends on activity eligible to wake it fully\nor on the next enabled life heartbeat, whichever comes first.\nTimed rest keeps its deadline across earlier heartbeats; the operator's\nmessage or /wake may end it early. Rest remains yours to choose.")
 (HelpPageV1 "search" "usage: (search \"query\") returns plain TITLE/URL/SNIPPET rows; (search \"q1\" \"q2\" ...) or one query per line runs up to six queries together, merged, each result tagged with its query (Q1, Q2, ...). Each argument is one query. Local metasearch first, Tavily when it finds nothing; also (search-tavily ...), (search-ddg ...).")
 (HelpPageV1 "search-ddg" "")
 (HelpPageV1 "search-tavily" "")

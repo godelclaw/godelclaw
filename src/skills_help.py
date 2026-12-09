@@ -185,9 +185,11 @@ PAGES = {
         'Discover first: (mcp-servers), (mcp-tools "server"),\n'
         '(mcp-tool-info "server" "tool") for the argument schema.'),
     "rest": (
-        'usage: (rest) — until the next human message | (rest seconds)\n'
-        'Ends the burst. The operator\'s message or /wake ends a timed rest;\n'
-        'other activity queues. Rest remains yours to choose.'),
+        'usage: (rest) | (rest seconds)\n'
+        'Ends the burst. Bare rest ends on activity eligible to wake it fully\n'
+        'or on the next enabled life heartbeat, whichever comes first.\n'
+        'Timed rest keeps its deadline across earlier heartbeats; the operator\'s\n'
+        'message or /wake may end it early. Rest remains yours to choose.'),
     "claude-code": (
         'usage: (claude-code "one clear question or task")\n'
         'Runs Claude Code headless; the reply comes back as the result.\n'
