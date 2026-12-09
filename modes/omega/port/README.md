@@ -1,7 +1,8 @@
 # Omega port
 
-Upstream Omega's MeTTa core runs from its own files, which `stage.metta` stages
-for CeTTa. Its Python helpers are ported to MeTTa here, module by module.
+Upstream [Omega](https://github.com/BGI-Foundry/Omega) at `88c84bee21` runs here on CeTTa,
+without Python. Its MeTTa core runs from its own files, which `stage.metta` stages for CeTTa.
+Its Python helpers are ported to MeTTa here, module by module.
 
 - `records/` is generated from an upstream pin and never edited by hand: one
   record per Python function, class and module initialization (signature,
@@ -34,9 +35,9 @@ for CeTTa. Its Python helpers are ported to MeTTa here, module by module.
 
 ## How it is checked against upstream
 
-- Upstream's own agent tests (`Autotests/mock` and `Autotests/mock_websocket`), unchanged: 72 of
-  77 pass. Four of the others test upstream's Python `policy.py` directly, which the port
-  replaces; one needs a GitHub token. The Slack and Telegram suites talk to the real services
+- Upstream's own agent tests, unchanged: 78 of 83 pass, 65 of 70 in `Autotests/mock` and all 13
+  in `Autotests/mock_websocket`. Four of the others test upstream's Python `policy.py` directly,
+  which the port replaces; one needs a GitHub token. The Slack and Telegram suites talk to the real services
   through bot accounts and are not run.
 - Upstream's own MeTTa tests (`tests/*.metta`), staged as the core is: 107 of 109 pass. The
   re-load test in `src_plugin` needs PeTTa 1.0.4's re-import, where current PeTTa, like CeTTa,
@@ -48,8 +49,17 @@ for CeTTa. Its Python helpers are ported to MeTTa here, module by module.
 
 ## Running it
 
-As one of godelclaw's modes it starts with `OMEGA_CORE=upstream` (`modes/README.md`). By itself
-it runs from a staged copy of an upstream checkout:
+Build godelclaw as [its README](../../../README.md) describes, natively or with the Dockerfile;
+both are tested from a clean Ubuntu 24.04. Then
+
+```sh
+OMEGA_CORE=upstream ./run.sh --mode omega
+```
+
+runs this port, with the provider settings in [the mode guide](../../README.md). Without
+`OMEGA_CORE=upstream`, the `omega` mode runs godelclaw's lighter Omega profile instead.
+
+By itself the port runs from a staged copy of an upstream checkout:
 
 ```sh
 metta="cetta --lang petta --profile extended --import-mode ancestor-walk --quiet"
@@ -61,3 +71,6 @@ It reads upstream's `config/config.yaml` and settings on the command line as ups
 keeps its memories in the store that `METTACLAW_MEMORY_BACKEND_CONFIG` names. A channel runs in a
 process of its own (`src/background.metta`), as does background indexing of the knowledge.
 `proxy/nginx.sh` starts `port/proxy.metta` where it started `auth_state.py`.
+
+A plug-in written in MeTTa loads as it does upstream. CeTTa runs no Python, so a plug-in that
+brings Python of its own runs once that Python is ported, as Omega's own was.

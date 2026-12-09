@@ -652,8 +652,7 @@ METTACLAW_ENGINE=cetta ./run.sh smoketest.metta
 ```
 
 The smoke check imports the library and exits without starting the cognitive
-loop. It can fetch the `petta_lib_chromadb` dependency into `repos/` on its first
-run. Embedding-backed memory needs additional configuration; see
+loop. Embedding-backed memory needs additional configuration; see
 [Memory](#memory).
 
 ### 4. Run the framework or set up supervised modes
