@@ -26,6 +26,9 @@
                  ("METTACLAW_STRATEGY_PATH" (nq:path $world "state"))) $extra))
 (= (ctx:guest $world $forms $extra)
    (nq:output (nq:guest $world "fixture-model" "petta" (str:join "" ((ctx:prelude $world) $forms)) (ctx:env $world $extra))))
+; A guest whose work grows with its input, allowed TIMEOUT ms.
+(= (ctx:guest-within $world $forms $extra $timeout)
+   (nq:output (nq:guest-long $world "fixture-model" (str:join "" ((ctx:prelude $world) $forms)) (ctx:env $world $extra) $timeout)))
 ; A world for one claim: its ledger holds the task "guide", and the parent
 ; turn's records are in place.
 (= (ctx:world $root $sdk $core $artifacts $fixture $name)
@@ -65,14 +68,17 @@
 (= (ctx:tokens $text) (/ (str:byte-length $text) 2.5))
 
 ; N turns of findings on REQUEST, after the conversation's window record is
-; in place, as a running continuity installation has it.
+; in place, as a running continuity installation has it. Each turn costs about
+; the same however long the history is, so the guard grows with the turns: it
+; catches a hang, not a slow machine.
+(= (ctx:populate-guard $count) (+ 30000 (* 1000 $count)))
 (= (ctx:populate $world $count $request)
-   (ctx:guest $world (str:join "" (
+   (ctx:guest-within $world (str:join "" (
      "!(let* (($owner (tcf:owner)) ($key (str:concat \"task_window:conversation:\" $owner))\n"
      "        ($kept (tcf:call \"meta-prefix\" ($key))))\n"
      "   (if (== $kept ()) (tcf:call \"meta-put\" ($key \"{\\\"version\\\": 1, \\\"start\\\": 0, \\\"summary\\\": \\\"\\\"}\" (system:uuid4-hex))) ok))\n"
      "!(map-atom (list:range 0 " (repr $count) ") $n (tcf:turn ((\"read-file\" (repr $n))) ((tcf:repeat (str:join \"\" (\"FINDING_\" (repr $n) \" λ \")) 200)) "
-     (preq:repr $request) " True))\n")) ()))
+     (preq:repr $request) " True))\n")) () (ctx:populate-guard $count)))
 ; The context prepared for FOCUS within CAPACITY tokens, or "WITHHELD: why".
 (= (ctx:render $world $name $capacity $focus $extra)
    (let* (($out (nq:path $world (str:concat $name ".txt")))
