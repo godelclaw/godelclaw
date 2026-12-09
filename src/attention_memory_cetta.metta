@@ -14,6 +14,7 @@
 !(import! &self (library math))
 !(bind! &am-state (new-state Unopened))
 !(bind! &am-used (new-state ()))
+!(bind! &am-turn (new-state 0))
 !(bind! &am-last (new-state (AttentionQuery none ())))
 
 (= (am:path)
@@ -189,8 +190,8 @@
                               (remove-atom $bank (AttentionLink $from $id $w)))))
               ($_ (collapse (match $bank (AttentionBootstrapped $id $r $n $m $w)
                               (remove-atom $bank (AttentionBootstrapped $id $r $n $m $w)))))
-              ($_ (collapse (match $bank (AttentionGoalPrior $node $id $w)
-                              (remove-atom $bank (AttentionGoalPrior $node $id $w)))))) (am:save)))
+              ($goals (unique-atom (collapse (match $bank (AttentionGoalPrior $node $id $w) $node))))
+              ($_ (collapse (let $node (superpose $goals) (am:clear-priors $bank $node))))) (am:save)))
       ($error $error))))
 (= (am:read $id)
    (case (am:open)
@@ -620,7 +621,9 @@
 
 ; Co-use means two explicitly read/stimulated memories in one model turn,
 ; not two search results. Each pair is observed once per turn; no agent chore.
-(= (am:begin-turn) (let $_ (change-state! &am-used ()) True))
+(= (am:begin-turn)
+   (let* (($_ (change-state! &am-used ())) ($_ (change-state! &am-turn (+ 1 (get-state &am-turn))))) True))
+(= (am:turn) (get-state &am-turn))
 (= (am:learn-use $bank $id)
    (let $used (get-state &am-used)
      (if (== (size-atom (unique-atom (cons-atom $id $used))) (size-atom $used)) True
@@ -700,7 +703,7 @@
        (let* (($live (map-atom $goals $goal (am:goal-node (car-atom $goal))))
               ($dead (filter-atom (am:goal-nodes $bank) $node (not (is-alpha-member $node $live))))
               ($_ (collapse (let $node (superpose $dead) (am:forget-node $bank $node))))
-              ($stale (filter-atom $goals $goal (am:stale-goal? $bank $goal)))
+              ($stale (am:rotate (filter-atom $goals $goal (am:stale-goal? $bank $goal)) (am:next-rotation)))
               ($linked (if (== $stale ()) 0
                          (case (am:goal-view)
                            (((GoalView $profile $dim)
@@ -709,6 +712,14 @@
                             ($unavailable 0))))))
          (if (> (+ (size-atom $dead) $linked) 0) (am:save) True)))
       ($error $error))))
+; Each pass starts one goal further on, so a goal that is never linked in time
+; cannot keep the others waiting.
+!(bind! &am-goal-rotation (new-state 0))
+(= (am:next-rotation) (let $k (get-state &am-goal-rotation) (let $_ (change-state! &am-goal-rotation (+ $k 1)) $k)))
+(= (am:rotate $items $k)
+   (if (== $items ()) $items
+     (let $step (% $k (size-atom $items))
+       (if (== $step 0) $items (am:rotate (am:concat (cdr-atom $items) ((car-atom $items))) (- $step 1))))))
 (= (am:goal-nodes $bank)
    (unique-atom (am:concat
      (collapse (match $bank (AttentionLink $from $to $w) (if (am:goal-node? $from) $from (empty))))
@@ -769,13 +780,15 @@
 (= (am:set-priors $bank $node $rows $weight $stamp)
    (let* (($_ (am:clear-priors $bank $node))
           ($_ (am:add-priors $bank $node $rows $weight))
-          ($_ (collapse (match $bank (AttentionBootstrapped $node $r $n $m $w)
-                          (remove-atom $bank (AttentionBootstrapped $node $r $n $m $w)))))
           ($_ (add-atom $bank $stamp)))
      1))
+; Clearing a goal's priors also clears its stamp, so the goal is linked again
+; at the next pass; the count of what went says whether anything changed.
 (= (am:clear-priors $bank $node)
-   (let $old (collapse (match $bank (AttentionGoalPrior $node $memory $w) (AttentionGoalPrior $node $memory $w)))
-     (let $_ (collapse (let $prior (superpose $old) (remove-atom $bank $prior))) (size-atom $old))))
+   (let $old (am:concat
+               (collapse (match $bank (AttentionGoalPrior $node $memory $w) (AttentionGoalPrior $node $memory $w)))
+               (collapse (match $bank (AttentionBootstrapped $node $r $n $m $w) (AttentionBootstrapped $node $r $n $m $w))))
+     (let $_ (collapse (let $atom (superpose $old) (remove-atom $bank $atom))) (size-atom $old))))
 (= (am:add-priors $bank $node $rows $weight)
    (if (== $rows ()) True
      (let* ((($cos $memory) (car-atom $rows)) ($w (* $weight $cos))

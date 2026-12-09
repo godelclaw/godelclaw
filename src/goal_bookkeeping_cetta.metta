@@ -459,6 +459,8 @@
    (let (GkStatus $_ $message) (gk:kernel-status (gv:path) (gk:default-log) GkNoWake) $message))
 (= (gk:human-wake $token) (gk:human-wake $token (gv:path) (gk:default-log)))
 (= (gk:human-wake $token $path $log) (gk:human-wake $token $path $log ()))
+(= (gk:wake-repeat? $token)
+   (== (str:sha256 (if (sv:truth $token) (gk:text $token) "")) (get-state &gk-last-wake)))
 (= (gk:human-wake $token $path $log $stimulus)
    (let* (($text (if (sv:truth $token) (gk:text $token) ""))
           ($digest (str:sha256 $text)))

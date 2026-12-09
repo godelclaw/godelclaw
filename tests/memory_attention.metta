@@ -359,7 +359,8 @@
 !(println! (RECALL (semantic:query \"alpha\" 0 \"attention\")))
 !(println! (DETAIL (attention-last)))
 !(println! (FORGET (am:goal-graph ((\"other\" \"other task\")))))
-!(println! (LEFT (am:graph-state (am:bank))))" $env))
+!(println! (LEFT (am:graph-state (am:bank))))
+!(println! (ROTATED (am:rotate (1 2 3) 1) (am:rotate (1 2 3) 4) (am:rotate () 2)))" $env))
           ($priors (mc:line $out "(PRIORS "))
           ($replaced (mc:line $out "(REPLACED "))
           ($z (mat:zero))
@@ -384,6 +385,8 @@
                 (and (nt:contains (mc:line $out "(RECALL ") "(MemoryHit \"a\"")
                 (and (not (nt:contains (mc:line $out "(RECALL ") "goal:"))
                      (not (nt:contains (mc:line $out "(DETAIL ") "goal:"))))))
+          ($_ (nt:require each-pass-starts-linking-one-goal-further-on
+                (nt:contains $out "(ROTATED (2 3 1) (2 3 1) ())")))
           ($_ (nt:require a-goal-off-the-stack-is-forgotten
                 (and (not (nt:contains (mc:line $out "(LEFT ") "goal:served"))
                      (mc:has-all (mc:line $out "(LEFT ") ("(AttentionLink \"goal:other\" \"a\" 1" "(AttentionGoalPrior \"goal:other\" \"a\" 0.1)"))))))
@@ -403,18 +406,26 @@
           ($second (mc:guest $world $root "
 !(semantic:query \"alpha\" 0)
 !(println! (FOUND (am:goal-graph ((\"late\" \"late task\")))))
-!(println! (NOW (am:graph-state (am:bank))))" $env))
+!(println! (NOW (am:graph-state (am:bank))))
+!(forget \"c\")
+!(semantic:query \"alpha\" 0)
+!(println! (RETIRED (am:graph-state (am:bank))))" $env))
           ($_ (nt:require a-goal-nothing-is-near-is-tried-again
                 (and (not (nt:contains (mc:line $first "(NONE ") "goal:late"))
-                     (nt:contains (mc:line $second "(NOW ") "(AttentionGoalPrior \"goal:late\" \"c\" 0.1)")))))
+                     (nt:contains (mc:line $second "(NOW ") "(AttentionGoalPrior \"goal:late\" \"c\" 0.1)"))))
+          ($_ (nt:require a-retired-memory-takes-the-goal-mark-with-its-prior
+                (not (nt:contains (mc:line $second "(RETIRED ") "goal:late")))))
      (mc:stop $server)))
 
 ; The kernel pass as the loop runs it (src/goal_attention_cetta.metta), one
-; process per turn. Both goals' texts embed next to "a": using "a" lifts both
-; above what decay leaves (0.3 to 0.31, not 0.285), using "b" lifts neither
-; (0.2945). Work on the chosen focus is credited to it at the turn, raises it,
-; and still sends the other goal a share through "a" (0.2839, not 0.2798).
-; A goal dropped and written again starts from its priors alone.
+; process per stretch of turns, each turn opened by am:begin-turn. Both goals'
+; texts embed next to "a": using "a" lifts both above what decay leaves (0.3 to
+; 0.31, not 0.285), using "b" lifts neither (0.2945). Work on a focus that held
+; through the turn is credited to it, raises it, and still sends the other goal
+; a share through "a" (0.2839, not 0.2798). A goal dropped and written again
+; starts afresh: its first use is credited again, with weight 1. A turn that
+; switches the focus credits nobody, and a continuation after the pass adds no
+; seed the turn already gave.
 (= (mat:goal-line $name) (str:join "" ("(goal " $name " Work sti:0.3 lti:0.0 vibes:() blocked-by:none last-verified:never note:\"" $name " task\")")))
 (= (mat:goal-turn $world $root $env $forms)
    (mc:guest $world $root (str:join "" ("!(import! &self " (repr (path:join $root "src/goal_attention_cetta.metta")) ")\n" $forms)) $env))
@@ -423,18 +434,25 @@
           ($goals (path:join (mc:case-dir $world "at-goal-pass") "goals.metta"))
           ($_ (fs:write $goals (str:join "\n" (";; test stack" (mat:goal-line "served") (mat:goal-line "other") ""))))
           ($env (cons-atom ("METTACLAW_GOALS_PATH" $goals) $base))
+          ($turn "!(am:begin-turn)\n")
           ($note "!(println! (NOTED (ga:note-work \"((COMMAND_RETURN: ((attention-use \\\"x\\\") \\\"\\\")))\")))\n")
-          ($work (str:concat $note "!(println! (PASSED (ga:kernel-pass)))"))
-          ($first (mat:goal-turn $world $root $env (str:concat "!(attention-use \"a\")\n" $work)))
+          ($pass "!(println! (PASSED (ga:kernel-pass)))\n")
+          ($first (mat:goal-turn $world $root $env (str:join "" ($turn "!(attention-use \"a\")\n" $note $pass))))
           ($one (fs:read-text $goals))
-          ($second (mat:goal-turn $world $root $env (str:concat "!(attention-use \"b\")\n" $work)))
+          ($second (mat:goal-turn $world $root $env (str:join "" ($turn "!(attention-use \"b\")\n" $note $pass))))
           ($two (fs:read-text $goals))
-          ($third (mat:goal-turn $world $root $env (str:concat "!(println! (FOCUSED (gk:goal-focus \"served\")))\n!(attention-use \"a\")\n"
-                     (str:concat $work "\n!(println! (LINKED (am:graph-state (am:bank))))"))))
+          ($third (mat:goal-turn $world $root $env (str:join "" ($turn "!(println! (FOCUSED (gk:goal-focus \"served\")))\n" $note
+                     $turn "!(attention-use \"a\")\n" $note $pass "!(println! (LINKED (am:graph-state (am:bank))))\n"))))
           ($three (fs:read-text $goals))
-          ($fourth (mat:goal-turn $world $root $env (str:join "" ("!(println! (DROPPED (gk:goal-drop \"served\" \"retired\")))\n" $note
-                     "!(println! (GONE (am:graph-state (am:bank))))\n!(println! (AGAIN (gk:goal-write " (repr (mat:goal-line "served")) ")))\n"
-                     "!(println! (PASSED (ga:kernel-pass)))\n!(println! (FRESH (am:graph-state (am:bank))))"))))
+          ($fourth (mat:goal-turn $world $root $env (str:join "" ($turn $note $turn "!(attention-use \"a\")\n" $note
+                     $turn "!(println! (DROPPED (gk:goal-drop \"served\" \"retired\")))\n" $note
+                     "!(println! (GONE (am:graph-state (am:bank))))\n"
+                     "!(println! (AGAIN (gk:goal-write " (repr (mat:goal-line "served")) ")))\n"
+                     "!(println! (REFOCUSED (gk:goal-focus \"served\")))\n" $note
+                     $turn "!(attention-use \"a\")\n" $note $pass "!(println! (FRESH (am:graph-state (am:bank))))\n"))))
+          ($fifth (mat:goal-turn $world $root $env (str:join "" ($turn $note $turn "!(attention-use \"b\")\n"
+                     "!(println! (SWITCHED (gk:goal-focus \"other\")))\n" $note "!(println! (UNCREDITED (am:graph-state (am:bank))))\n"
+                     $pass $note "!(println! (CARRIED (get-state &ga-used)))\n"))))
           ($_ (nt:require using-a-memory-that-serves-the-goals-lifts-them
                 (and (nt:contains $first "(PASSED \"goal-kernel: 2 goals")
                 (and (nt:contains $one "(goal served Work sti:0.31 ") (nt:contains $one "(goal other Work sti:0.31 ")))))
@@ -448,8 +466,13 @@
           ($_ (nt:require a-dropped-goal-is-forgotten-and-written-again-starts-afresh
                 (and (nt:contains $fourth "(DROPPED \"goal served composted")
                 (and (not (nt:contains (mc:line $fourth "(GONE ") "goal:served"))
-                (and (nt:contains (mc:line $fourth "(FRESH ") "(AttentionGoalPrior \"goal:served\" \"a\" 0.1)")
-                     (not (nt:contains (mc:line $fourth "(FRESH ") "(AttentionLink \"goal:served\""))))))))
+                     (mc:has-all (mc:line $fourth "(FRESH ") ("(AttentionLink \"goal:served\" \"a\" 1)" "(AttentionGoalPrior \"goal:served\" \"a\" 0.1)"))))))
+          ($_ (nt:require a-turn-that-switches-the-focus-credits-nobody
+                (and (nt:contains $fifth "(SWITCHED \"goal-focus: other")
+                (and (not (nt:contains (mc:line $fifth "(UNCREDITED ") "(AttentionLink \"goal:other\" \"b\""))
+                     (not (nt:contains (mc:line $fifth "(UNCREDITED ") "(AttentionLink \"goal:served\" \"b\""))))))
+          ($_ (nt:require a-continuation-after-the-pass-adds-no-seed-already-given
+                (nt:contains $fifth "(CARRIED ())"))))
      (mc:stop $server)))
 
 ; A stalled embedder costs a pass its embedding budget, not the request

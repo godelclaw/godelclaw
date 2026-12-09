@@ -1,8 +1,9 @@
 ; SPDX-License-Identifier: MIT
 ; Goals inside the attention graph (MeTTapedia,
-; CognitiveArchitecture/GoalAttentionSpreading.lean). After each turn the
-; memories it used join the next kernel pass's seeds and are credited once, by
-; co-use, to the goal that was the focus when they were used; a goal dropped in
+; CognitiveArchitecture/GoalAttentionSpreading.lean). After each turn, or timed
+; continuation, the memories it newly used join the next kernel pass's seeds;
+; when the focus held through the turn they are also credited once, by co-use,
+; to that goal (a turn that changed the focus credits nobody). A goal dropped in
 ; the turn is forgotten. The pass brings every goal's links to the memories
 ; nearest its name and note up to date, then spreads the seeds, with the focus
 ; if it was worked, over memories and goals: every goal but the focus gains the
@@ -16,18 +17,28 @@
 
 !(bind! &ga-used (new-state ()))
 !(bind! &ga-credited (new-state ()))
+!(bind! &ga-seen (new-state (GaSeen -1 ())))
+!(bind! &ga-last-focus (new-state GaUnknown))
 
 (= (ga:note-work $text)
    (let* (($noted (gk:note-work $text))
           ($_ (collapse (ga:forget-dropped)))
-          ($used (am:used-ids))
-          ($_ (if (== $used ()) () (collapse (ga:take-used $used)))))
+          ($_ (collapse (ga:take-used (am:turn) (am:used-ids)))))
      $noted))
-(= (ga:take-used $used)
-   (let* (($_ (change-state! &ga-used (unique-atom (union-atom (get-state &ga-used) $used))))
+; A timed continuation shares its turn's uses: only those not yet seen count.
+(= (ga:take-used $turn $used)
+   (let* (((GaSeen $seen-turn $seen) (get-state &ga-seen))
+          ($fresh (if (== $seen-turn $turn) (filter-atom $used $id (not (is-alpha-member $id $seen))) $used))
+          ($_ (change-state! &ga-seen (GaSeen $turn $used)))
+          ($before (get-state &ga-last-focus))
           ($focus (ga:focus-now))
-          ($done (get-state &ga-credited))
-          ($new (if (== $focus "") () (filter-atom $used $id (not (is-alpha-member ($focus $id) $done))))))
+          ($_ (change-state! &ga-last-focus $focus)))
+     (if (== $fresh ()) True
+       (let $_ (change-state! &ga-used (unique-atom (union-atom (get-state &ga-used) $fresh)))
+         (if (or (== $focus "") (!= $focus $before)) True (ga:credit $focus $fresh))))))
+(= (ga:credit $focus $ids)
+   (let* (($done (get-state &ga-credited))
+          ($new (filter-atom $ids $id (not (is-alpha-member ($focus $id) $done)))))
      (if (== $new ()) True
        (let* (($_ (am:goal-co-use $focus $new))
               ($_ (change-state! &ga-credited (unique-atom (union-atom $done (map-atom $new $id ($focus $id)))))))
@@ -36,7 +47,11 @@
    (case (catch (gk:state (gv:path))) (((JsonObject $pairs) (gk:focus-of (JsonObject $pairs))) ($bad ""))))
 (= (ga:forget-dropped)
    (let $names (gk:take-dropped)
-     (if (== $names ()) True (collapse (let $name (superpose $names) (am:forget-goal $name))))))
+     (if (== $names ()) True
+       (let* (($_ (collapse (let $name (superpose $names) (am:forget-goal $name))))
+              ($_ (change-state! &ga-credited (filter-atom (get-state &ga-credited) $pair
+                    (not (is-alpha-member (car-atom $pair) $names))))))
+         True))))
 
 (= (ga:kernel-pass)
    (let* (($path (gv:path)) ((GaPlan $stimulus $focus $worked) (ga:plan $path))
@@ -44,6 +59,8 @@
           ($_ (if $applied (collapse (ga:after $focus $worked)) ())))
      $message))
 (= (ga:human-wake $token)
+   (if (gk:wake-repeat? $token) (gk:human-wake $token) (ga:fresh-wake $token)))
+(= (ga:fresh-wake $token)
    (let* (($path (gv:path)) ((GaPlan $stimulus $focus $worked) (ga:plan $path))
           ((GoalWake $fresh $applied $message) (gk:human-wake $token $path (gk:default-log) $stimulus))
           ($_ (if (== $applied 1) (collapse (ga:after $focus $worked)) ())))
