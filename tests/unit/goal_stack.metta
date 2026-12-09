@@ -406,4 +406,34 @@
               (< (gs:sti-of $path "worked") 0.3)
               (and (nt:contains $clear "goal-focus cleared") (not (nt:contains (gs:state $path) "focus"))))))
 
+; The attention the work sends a goal through the memory graph
+; (src/goal_attention_cetta.metta) arrives as a stimulus: it lifts that goal
+; after decay, leaves the others exactly as decay made them, never reaches the
+; focus (which has its own), and stays inside the budget.
+(= (gs:fed-pass $path $stimulus)
+   (str:join "" ("(gk:kernel-status " (gs:lit $path) " \"\" GkNoWake " $stimulus ")")))
+(= (gs:even $name) (str:join "" ("(goal " $name " Work sti:0.3 lti:0.0 vibes:() blocked-by:none last-verified:never note:even)")))
+(= (gs:near $a $b) (< (abs-math (- $a $b)) 0.0001))
+
+!(let* (($repo (nt:required-env "TEST_REPOSITORY")) ($home (nt:required-env "HOME"))
+        ($path (gs:stack $home "fed" ((gs:even "fed") (gs:even "plain"))))
+        (($p) (gs:run $repo $path ((gs:fed-pass $path "((\"fed\" 0.05) (\"gone\" 0.5))")))))
+   (nt:require the-attention-the-work-sends-lifts-that-goal-alone
+     (gs:and3 (gs:near (gs:sti-of $path "fed") 0.335) (gs:near (gs:sti-of $path "plain") 0.285)
+              (nt:contains $p "goal-kernel: 2 goals"))))
+
+!(let* (($repo (nt:required-env "TEST_REPOSITORY")) ($home (nt:required-env "HOME"))
+        ($path (gs:stack $home "fed-focus" ((gs:even "fed") (gs:even "plain"))))
+        (($set $p) (gs:run $repo $path ((gs:focus "fed" $path) (gs:fed-pass $path "((\"fed\" 0.05))")))))
+   (nt:require the-focus-takes-its-own-stimulus-not-the-spread
+     (gs:and3 (nt:contains $set "goal-focus: fed") (gs:near (gs:sti-of $path "fed") 0.475)
+              (gs:near (gs:sti-of $path "plain") 0.285))))
+
+!(let* (($repo (nt:required-env "TEST_REPOSITORY")) ($home (nt:required-env "HOME"))
+        ($path (gs:stack $home "fed-budget" ("(goal-budget 1)" (gs:full "a") (gs:full "b"))))
+        (($p) (gs:run $repo $path ((gs:fed-pass $path "((\"b\" 0.5))")))))
+   (nt:require the-spread-stimulus-stays-inside-the-budget
+     (gs:and3 (<= (gs:sti-sum (gs:view $path)) 1.0001) (> (gs:sti-of $path "b") (gs:sti-of $path "a"))
+              (gs:near (+ (gs:sti-of $path "a") (gs:sti-of $path "b")) 1.0))))
+
 !(println! UNIT_GOAL_STACK_OK)

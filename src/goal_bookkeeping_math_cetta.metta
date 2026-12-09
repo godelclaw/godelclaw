@@ -26,6 +26,12 @@
 ; the goals left idle (MeTTapedia, CognitiveArchitecture/GoalAttention.lean).
 (= (gka:focus-stimulus) 0.2)
 (= (gka:stimulate $sti) (math:min 1.0 (+ $sti (gka:focus-stimulus))))
+; Every other goal gains the same stimulus per unit of attention that spreading
+; from the work delivers to it (MeTTapedia,
+; CognitiveArchitecture/GoalAttentionSpreading.lean); with no attention it is
+; left exactly as decay made it.
+(= (gka:goal-stimulus $mass) (* (gka:focus-stimulus) $mass))
+(= (gka:feed $sti $amount) (if (> $amount 0) (math:min 1.0 (+ $sti $amount)) $sti))
 (= (gka:advance $pairs $budget)
    (let* (($decayed (map-atom $pairs $pair (gka:decay $pair)))
           ($total (gka:total $decayed 0)))

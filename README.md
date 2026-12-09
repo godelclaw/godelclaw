@@ -482,7 +482,15 @@ a command counts whatever it served, so the agent changes the focus when it
 switches work. Decay alone cannot do
 that: whatever is worked on, attention evolves the same way, and no work lifts a
 goal over one that is ignored ([MeTTapedia](https://github.com/godelclaw/MeTTapedia),
-`CognitiveArchitecture/GoalAttention.lean`). `(goal-drop "name" "reason")` retires a
+`CognitiveArchitecture/GoalAttention.lean`). Goals are also nodes of the memory
+attention graph: each links to the memories nearest its name and note, and the focus
+links to the memories used while it is focused, so that link strengthens with use.
+Each wake spreads the memories used since the last one, with the focus if it was
+worked, over memories and goals with restart, and every other goal gains the
+attention that reaches it. A goal that no used memory reaches gains nothing. The
+worked focus pays its memories one exposure, which keeps them warm in recall. Recall
+itself never passes through a goal (`CognitiveArchitecture/GoalAttentionSpreading.lean`).
+`(goal-drop "name" "reason")` retires a
 goal separately from achievement (reason `solved`, which needs a verified date) and
 keeps it in the compost log across restart. A delivered answer
 settles an unambiguously corresponding arrival automatically and resumes its waiting parent;

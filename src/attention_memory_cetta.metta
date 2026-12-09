@@ -663,3 +663,150 @@
      (let (AttentionMass $key $value) (car-atom $rows)
        (let $_ (am:add $dest $key (/ 1 $count))
          (am:uniform-seeds (cdr-atom $rows) $dest $count)))))
+
+; Goals are nodes of this graph as well (MeTTapedia,
+; CognitiveArchitecture/GoalAttentionSpreading.lean). The node "goal:<name>"
+; links, by the bootstrap rule, to the memories nearest the goal's name and
+; note, once for each text, and by co-use to the memories used while it is the
+; focus; those memories link back. Recall and the bank's pulses keep to current
+; memories (am:edges), so goal nodes change no ranking and hold no importance:
+; only the goal kernel's pass spreads through them (src/goal_attention_cetta.metta).
+(= (am:goal-node $name) (str:concat "goal:" $name))
+(= (am:goal-node? $id) (if (== (get-type $id) String) (str:starts-with $id "goal:") False))
+(= (am:used-ids) (get-state &am-used))
+
+; Bring the goal nodes in line with the stack, given ($name $text) for each
+; goal on it: nodes of goals no longer there are forgotten, and a goal is linked
+; again when its text changes. Saves only after a change.
+(= (am:goal-graph $goals)
+   (case (am:open)
+     (((AttentionReady $bank $time)
+       (let* (($live (map-atom $goals $goal (am:goal-node (car-atom $goal))))
+              ($dead (filter-atom (am:goal-nodes $bank) $node (not (is-alpha-member $node $live))))
+              ($_ (collapse (let $node (superpose $dead) (am:forget-node $bank $node))))
+              ($linked (am:link-goals $bank $goals)))
+         (if (> (+ (size-atom $dead) $linked) 0) (am:save) True)))
+      ($error $error))))
+(= (am:goal-nodes $bank)
+   (unique-atom (union-atom
+     (collapse (match $bank (AttentionLink $from $to $w) (if (am:goal-node? $from) $from (empty))))
+     (collapse (match $bank (AttentionBootstrapped $id $r $n $m $w) (if (am:goal-node? $id) $id (empty)))))))
+(= (am:forget-node $bank $id)
+   (let* (($_ (collapse (match $bank (AttentionLink $id $to $w) (remove-atom $bank (AttentionLink $id $to $w)))))
+          ($_ (collapse (match $bank (AttentionLink $from $id $w) (remove-atom $bank (AttentionLink $from $id $w)))))
+          ($_ (collapse (match $bank (AttentionBootstrapped $id $r $n $m $w)
+                          (remove-atom $bank (AttentionBootstrapped $id $r $n $m $w))))))
+     True))
+(= (am:link-goals $bank $goals)
+   (if (== $goals ()) 0
+     (let ($name $text) (car-atom $goals)
+       (+ (am:link-goal $bank $name $text) (am:link-goals $bank (cdr-atom $goals))))))
+(= (am:link-goal $bank $name $text)
+   (let* (($node (am:goal-node $name))
+          ($count (am:get $bank "bootstrap-neighbours"))
+          ($minimum (am:get $bank "bootstrap-min-similarity"))
+          ($weight (am:get $bank "bootstrap-weight"))
+          ($stamp (AttentionBootstrapped $node (str:sha256 $text) $count $minimum $weight)))
+     (if (or (== $count 0) (== $weight 0)) 0
+       (if (not (== (collapse (match $bank $stamp True)) ())) 0
+         (case (am:goal-peers $text $count)
+           (((GoalPeers $scored)
+             (let* (($_ (am:goal-links $bank $node
+                          (list:retain-top-k-keyed (am:bootstrap-options $scored $minimum) $count) $weight))
+                    ($_ (collapse (match $bank (AttentionBootstrapped $node $r $n $m $w)
+                                    (remove-atom $bank (AttentionBootstrapped $node $r $n $m $w)))))
+                    ($_ (add-atom $bank $stamp)))
+               1))
+            ($unavailable 0)))))))
+; The goal's text is embedded as a query; its candidates are scored over all
+; memories, whatever workspace is chosen, as the bootstrap scores a memory's.
+(= (am:goal-peers $text $count)
+   (case (sm:open)
+     (((MStore $space $profile $dim)
+       (case (sm:refresh $space $profile $dim)
+         ((True
+           (case (sm:embed "query" $text $dim)
+             (((MemoryVector $vector)
+               (case (view:query $profile $vector (* 2 $count) All)
+                 (((MemoryFailure $at $why) GoalPeersUnavailable)
+                  ($rows (GoalPeers (am:goal-scores $profile $vector (am:hit-ids $rows)))))))
+              ($error GoalPeersUnavailable))))
+          ($error GoalPeersUnavailable))))
+      ($error GoalPeersUnavailable))))
+(= (am:goal-scores $profile $vector $ids)
+   (if (== $ids ()) ()
+     (let $rest (am:goal-scores $profile $vector (cdr-atom $ids))
+       (case (collapse (memory:record (car-atom $ids)))
+         ((($record) (case (memory:score $profile $vector $record)
+                       ((($score (MemoryInfo $i $r $d $m)) (cons-atom ($score (MemoryInfo $i $r $d $m)) $rest))
+                        ($error $rest))))
+          ($other $rest))))))
+(= (am:goal-links $bank $node $rows $weight)
+   (if (== $rows ()) True
+     (let* ((($cos $target) (car-atom $rows)) ($initial (* $weight $cos))
+            ($_ (am:link-once $bank $node $target $initial))
+            ($_ (am:link-once $bank $target $node $initial)))
+       (am:goal-links $bank $node (cdr-atom $rows) $weight))))
+(= (am:link-once $bank $from $to $weight)
+   (if (== (collapse (match $bank (AttentionLink $from $to $old) $old)) ())
+     (add-atom $bank (AttentionLink $from $to $weight)) True))
+
+; Spread the seeds (the memories used since the last pass, and the worked
+; focus) over memories and goals with restart, as recall spreads over memories,
+; and give the attention that reaches each goal: ($name $mass) for each goal
+; reached.
+(= (am:goal-masses $seeds $names)
+   (case (am:open)
+     (((AttentionReady $bank $time)
+       (let* (($start (new-space))
+              ($_ (am:goal-seed $seeds $start (/ 1 (size-atom $seeds))))
+              ($rows (am:mass-rows $start))
+              ($spread (new-space))
+              ($_ (am:install $spread (am:goal-rounds $bank $rows $rows
+                     (am:get $bank "spread-rounds") (am:get $bank "restart")))))
+         (collapse (let $name (superpose $names)
+           (let $mass (am:mass $spread (am:goal-node $name))
+             (if (> $mass 0) ($name $mass) (empty)))))))
+      ($error ()))))
+(= (am:goal-seed $ids $dest $share)
+   (if (== $ids ()) True
+     (let $_ (am:add $dest (car-atom $ids) $share) (am:goal-seed (cdr-atom $ids) $dest $share))))
+(= (am:goal-edges $bank $id)
+   (collapse (match $bank (AttentionLink $id $target $w)
+     (if (am:goal-node? $target) ($target $w) (if (am:current? $target) ($target $w) (empty))))))
+(= (am:goal-transport $bank $rows $dest $factor)
+   (if (== $rows ()) True
+     (let* (((AttentionMass $id $v) (car-atom $rows)) ($edges (am:goal-edges $bank $id))
+            ($total (am:sum-edges $edges))
+            ($_ (if (> $total 0) (am:pay $edges $dest (* $factor $v) $total)
+                                 (am:add $dest $id (* $factor $v)))))
+       (am:goal-transport $bank (cdr-atom $rows) $dest $factor))))
+(= (am:goal-rounds $bank $seeds $current $rounds $restart)
+   (if (== $rounds 0) $current
+     (let* (($next (new-space)) ($_ (am:copy $seeds $next $restart))
+            ($_ (am:goal-transport $bank $current $next (- 1 $restart))))
+       (am:goal-rounds $bank $seeds (am:mass-rows $next) (- $rounds 1) $restart))))
+
+; Co-use, once per kernel pass: the memories used while the goal was the focus.
+(= (am:goal-co-use $name $ids)
+   (case (am:open)
+     (((AttentionReady $bank $time)
+       (let* (($amount (am:get $bank "co-use-weight"))
+              ($current (filter-atom $ids $id (am:current? $id))))
+         (if (or (== $current ()) (== $amount 0)) True
+           (let $_ (am:co-use $bank (am:goal-node $name) $current $amount) (am:save)))))
+      ($error $error))))
+; The worked focus pays its memories one exposure, by link weight, so the
+; memories that serve the goal being worked on stay warm in recall.
+(= (am:goal-pulse $name)
+   (case (am:open)
+     (((AttentionReady $bank $time)
+       (let* (($node (am:goal-node $name))
+              ($edges (collapse (match $bank (AttentionLink $node $target $w)
+                         (if (am:current? $target) ($target $w) (empty)))))
+              ($total (am:sum-edges $edges)) ($amount (am:get $bank "exposure")))
+         (if (or (<= $total 0) (<= $amount 0)) True
+           (let* (($_ (am:tick)) ($dest (new-space)) ($_ (am:pay $edges $dest $amount $total))
+                  ($_ (am:apply-pulse $bank (am:mass-rows $dest))))
+             (am:save)))))
+      ($error $error))))

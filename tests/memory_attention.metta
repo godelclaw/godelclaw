@@ -331,6 +331,87 @@
                 (nt:contains (mc:guest $world $root "!(println! (attention-focus 0))" $env) "(ECANValue \"a\""))))
      (mc:stop $server)))
 
+; Goals are nodes of the graph (src/goal_attention_cetta.metta). Every text
+; embeds as "a" does, so a goal links to "a" and back, weight 0.1, and never to
+; "b". From a used "a", two rounds with restart 0.5 bring 0.25 to its goal and
+; nothing to a goal that nothing links; co-use then links the focus to what was
+; used, and the attention moves to it. The worked focus pays its memories one
+; exposure; recall never sees a goal node; a goal off the stack is forgotten.
+(= (mat:goals $world $service $root)
+   (let* (((OpenCase $server $socket $config $env) (mc:open-case $world $service "at-goals"))
+          ($out (mc:guest $world $root "
+!(attention-policy \"sti-half-life\" 0)
+!(attention-policy \"mti-half-life\" 0)
+!(attention-policy \"lti-half-life\" 0)
+!(println! (GRAPH (am:goal-graph ((\"served\" \"served task\")))))
+!(attention-policy \"bootstrap-neighbours\" 0)
+!(println! (AGAIN (am:goal-graph ((\"served\" \"served task\") (\"other\" \"other task\")))))
+!(println! (LINKS (am:links (am:bank))))
+!(println! (MASSES (am:goal-masses (\"a\") (\"served\" \"other\"))))
+!(println! (PULSE (am:goal-pulse \"served\")))
+!(println! (FOCUS (attention-focus 0)))
+!(println! (COUSE (am:goal-co-use \"other\" (\"a\" \"missing\"))))
+!(println! (MOVED (am:goal-masses (\"a\") (\"served\" \"other\"))))
+!(attention-policy \"exposure\" 0)
+!(println! (RECALL (semantic:query \"alpha\" 0 \"attention\")))
+!(println! (DETAIL (attention-last)))
+!(println! (FORGET (am:goal-graph ((\"other\" \"other task\")))))
+!(println! (LEFT (am:links (am:bank))))" $env))
+          ($links (mc:line $out "(LINKS "))
+          ($z (mat:zero))
+          ($_ (nt:require a-goal-links-to-the-memory-nearest-its-text-and-back
+                (and (mc:has-all $links ("(AttentionLink \"goal:served\" \"a\" 0.1)" "(AttentionLink \"a\" \"goal:served\" 0.1)"))
+                (and (not (nt:contains $links "goal:other")) (not (nt:contains $links "\"b\""))))))
+          ($_ (nt:require attention-reaches-a-linked-goal-and-not-an-isolated-one
+                (and (mc:matches? (mc:line $out "(MASSES ") "\\(\\(\"served\" 0\\.25\\)\\)")
+                     (not (nt:contains (mc:line $out "(MASSES ") "other")))))
+          ($_ (nt:require the-worked-focus-pays-its-memories-one-exposure
+                (and (mc:matches? (mc:line $out "(FOCUS ") (mat:ecan "a" "0\\.1" $z $z))
+                     (not (nt:contains (mc:line $out "(FOCUS ") "goal:")))))
+          ($_ (nt:require co-use-links-the-focus-and-attention-follows-use
+                (mc:matches? (mc:line $out "(MOVED ") "\\(\"other\" 0\\.2272.*\\(\"served\" 0\\.02272|\\(\"served\" 0\\.02272.*\\(\"other\" 0\\.2272")))
+          ($_ (nt:require recall-never-sees-a-goal-node
+                (and (nt:contains (mc:line $out "(RECALL ") "(MemoryHit \"a\"")
+                (and (not (nt:contains (mc:line $out "(RECALL ") "goal:"))
+                     (not (nt:contains (mc:line $out "(DETAIL ") "goal:"))))))
+          ($_ (nt:require a-goal-off-the-stack-is-forgotten
+                (and (not (nt:contains (mc:line $out "(LEFT ") "goal:served"))
+                     (nt:contains (mc:line $out "(LEFT ") "(AttentionLink \"goal:other\" \"a\" 1")))))
+     (mc:stop $server)))
+
+; The kernel pass as the loop runs it (src/goal_attention_cetta.metta), one
+; process per turn. Both goals' texts embed next to "a": using "a" lifts both
+; above what decay leaves (0.3 to 0.31, not 0.285), using "b" lifts neither
+; (0.2945). Work on the chosen focus raises it, still sends the other goal its
+; share through "a", and leaves the focus linked to "a" by co-use (0.1 + 1).
+(= (mat:goal-line $name) (str:join "" ("(goal " $name " Work sti:0.3 lti:0.0 vibes:() blocked-by:none last-verified:never note:\"" $name " task\")")))
+(= (mat:goal-turn $world $root $env $forms)
+   (mc:guest $world $root (str:join "" ("!(import! &self " (repr (path:join $root "src/goal_attention_cetta.metta")) ")\n" $forms)) $env))
+(= (mat:goal-pass $world $service $root)
+   (let* (((OpenCase $server $socket $config $base) (mc:open-case $world $service "at-goal-pass"))
+          ($goals (path:join (mc:case-dir $world "at-goal-pass") "goals.metta"))
+          ($_ (fs:write $goals (str:join "\n" (";; test stack" (mat:goal-line "served") (mat:goal-line "other") ""))))
+          ($env (cons-atom ("METTACLAW_GOALS_PATH" $goals) $base))
+          ($work "!(println! (NOTED (ga:note-work \"((COMMAND_RETURN: ((attention-use \\\"x\\\") \\\"\\\")))\")))\n!(println! (PASSED (ga:kernel-pass)))")
+          ($first (mat:goal-turn $world $root $env (str:concat "!(attention-use \"a\")\n" $work)))
+          ($one (fs:read-text $goals))
+          ($second (mat:goal-turn $world $root $env (str:concat "!(attention-use \"b\")\n" $work)))
+          ($two (fs:read-text $goals))
+          ($third (mat:goal-turn $world $root $env (str:concat "!(println! (FOCUSED (gk:goal-focus \"served\")))\n!(attention-use \"a\")\n"
+                     (str:concat $work "\n!(println! (LINKED (am:links (am:bank))))"))))
+          ($three (fs:read-text $goals))
+          ($_ (nt:require using-a-memory-that-serves-the-goals-lifts-them
+                (and (nt:contains $first "(PASSED \"goal-kernel: 2 goals")
+                (and (nt:contains $one "(goal served Work sti:0.31 ") (nt:contains $one "(goal other Work sti:0.31 ")))))
+          ($_ (nt:require using-a-memory-that-serves-no-goal-lifts-none
+                (and (nt:contains $two "(goal served Work sti:0.2945 ") (nt:contains $two "(goal other Work sti:0.2945 "))))
+          ($_ (nt:require work-on-the-focus-raises-it-shares-the-rest-and-links-it-by-use
+                (and (nt:contains $third "(FOCUSED \"goal-focus: served")
+                (and (nt:contains $three "(goal served Work sti:0.6698 ")
+                (and (nt:contains $three "(goal other Work sti:0.3048 ")
+                     (nt:contains (mc:line $third "(LINKED ") "(AttentionLink \"goal:served\" \"a\" 1.1)")))))))
+     (mc:stop $server)))
+
 (= (mat:run $world $service $root $sdk)
    (let* (($_ (mat:modes $world $service $root))
           ($_ (mat:certified $world $service $root))
@@ -347,5 +428,7 @@
           ($_ (mat:transport $world $service $root))
           ($_ (mat:invalid-setting $world $service $root))
           ($_ (mat:bootstrap $world $service $root $sdk))
-          ($_ (mat:beside-engine-state $world $service $root)))
+          ($_ (mat:beside-engine-state $world $service $root))
+          ($_ (mat:goals $world $service $root))
+          ($_ (mat:goal-pass $world $service $root)))
      True))

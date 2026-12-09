@@ -1,6 +1,7 @@
 !(import! &self ./src/mode_state.metta)
 !(import! &self ./src/fuel_io)
 !(import! &self ./src/goal_bookkeeping.metta)
+!(import! &self ./src/goal_attention_cetta.metta)
 !(import! &self ./src/interop_flags_cetta.metta)
 !(import! &self ./src/turn_health_cetta.metta)
 !(import! &self ./src/rejection_gate_cetta.metta)
@@ -148,7 +149,7 @@
        (println! (HEARTBEAT_REARM at (get_time_as_string)
                   fuel (fuel:current) budget $refuelled
                   waiting-for-activity (coordinate-get-or rest-await-input 0 $periphery)))
-       (println! (gk:kernel-pass))
+       (println! (ga:kernel-pass))
        (if $timed-hold
            (coordinate-set banked-loops $refuelled $ticked)
            (coordinate-set sleep-interval (sleepInterval)
@@ -193,7 +194,7 @@
 
 (= (applyHumanActivity $periphery $has-activity $is-human)
    (if (and $has-activity $is-human)
-       (let* (($wake (gk:human-wake (tg:current-batch-identity)))
+       (let* (($wake (ga:human-wake (tg:current-batch-identity)))
               ($fresh (goal-bookkeeping:fresh $wake))
               ($message (goal-bookkeeping:message $wake)))
          (if (== $fresh 1)
@@ -374,9 +375,10 @@
               ($_ (instance-after-broker $iteration (quote $results)))
               ($_ (eval (attention-complete $iteration $parseOutcome)))
               ;; A dispatched command other than rest or nop, failed or not, is
-              ;; evidence of work for the focused goal (src/goal_bookkeeping_cetta.metta). Only the
+              ;; evidence of work for the focused goal (src/goal_bookkeeping_cetta.metta), and its memory
+              ;; uses seed the goals' attention (src/goal_attention_cetta.metta). Only the
               ;; rendered execution records cross, never the command values.
-              ($_ (gk:note-work (repr (quote $commandResults))))
+              ($_ (ga:note-work (repr (quote $commandResults))))
               ($_ (println! $results))
               ;; Input is acknowledged only after the successful turn has crossed
               ;; the effect boundary and its exact message/response pair is in
@@ -556,7 +558,7 @@
 (: finishRestContinuation (-> %Undefined% Number Atom Atom %Undefined%))
 (= (finishRestContinuation $periphery $turn $continuation $records)
    (let* (($results (CONTINUATION_RESULTS: $records))
-          ($_ (gk:note-work (repr (quote $records))))
+          ($_ (ga:note-work (repr (quote $records))))
           ($_ (println! $results))
           ($_ (hierarchy:begin $turn timed-continuation (turn:view)))
           ($_ (hierarchy:record $turn timed-continuation "" (quote $continuation) (quote $records)))
@@ -703,5 +705,5 @@
    (progn
      (initMemory)
      (initChannels)
-     (println! (gk:kernel-pass))
+     (println! (ga:kernel-pass))
      (processLoop (initLoop))))
