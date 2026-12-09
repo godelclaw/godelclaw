@@ -6,7 +6,7 @@
 (: dispatch:invoke (-> Atom %Undefined%))
 (: dispatch:ordinary (-> Atom %Undefined% %Undefined% %Undefined%))
 (: dispatch:effect (-> Atom %Undefined%))
-(: dispatch:command (-> %Undefined% Atom %Undefined%))
+(: dispatch:command (-> %Undefined% Atom String %Undefined%))
 (: dispatch:forget (-> Atom %Undefined%))
 (: dispatch:new (-> %Undefined% Atom Atom %Undefined%))
 
@@ -39,15 +39,21 @@
 
 (= (dispatch:effect $command) (let* (($backend (eval (dispatch:env "METTACLAW_EFFECT_BACKEND" ""))) ($state (eval (dispatch:env "METTACLAW_EFFECT_BACKEND_STATE" "")))) (if (== (eval (dispatch:compare $backend "tmux-shadow")) 0) (case (eval (dispatch:shadow (quote $command))) (((handled $value) $value) (("handled" $value) $value) ($error (Error invalid_shadow_effect_outcome $error)))) (dispatch:ordinary $command $backend $state))))
 
-(: dispatch:reserved-command (-> %Undefined% Atom %Undefined%))
-(= (dispatch:reserved-command $turn $command)
+(: dispatch:reserved-command (-> %Undefined% Atom String %Undefined%))
+(= (dispatch:reserved-command $turn $command $claim)
    (if (== (eval (dispatch:stopped)) 1)
-     (let* (($reason "operator stopped cognition") ($_ (dispatch:receipt $turn withheld $command $reason)))
-       (dispatch:one (quote (COMMAND_NOT_RUN: ($command $reason))) (quote ())))
+     (let* (($reason "operator stopped cognition")
+            ;; This branch cannot invoke the effect. Commit timer custody here,
+            ;; before any receipt/report, so restart needn't infer no effect.
+            ($deferred (if (== $claim "") 0 (eval (dispatch:rest-defer $claim $command))))
+            ($_ (dispatch:receipt $turn withheld $command $reason)))
+       (if (== $deferred 0)
+         (dispatch:one (quote (COMMAND_NOT_RUN: ($command $reason))) (quote ()))
+         (dispatch:rest-stopped $deferred (quote (COMMAND_NOT_RUN: ($command $reason))))))
      (let $answers (collapse (catch (dispatch:effect $command)))
        (let $value (if (== $answers ()) $command (car-atom $answers))
          (dispatch:result $turn $command $value)))))
-(= (dispatch:command $turn $command)
+(= (dispatch:command $turn $command $claim)
    (let $reservation
        (if (== (eval (dispatch:compare (eval (dispatch:env "METTACLAW_OBSERVED_STRATEGY" "0")) "1")) 0)
          (eval (dispatch:reserve $turn (quote $command))) 0)
@@ -55,11 +61,29 @@
        (((Error $where $reason)
          (dispatch:admission-failed (quote (COMMAND_NOT_RUN: ($command (Error $where $reason))))
                                     (quote ((command_admission_failed $command $reason)))))
-        ($accepted (dispatch:reserved-command $turn $command))))))
+        ($accepted (dispatch:reserved-command $turn $command $claim))))))
+
+;; A continuation has exactly one command and a fresh durable claim. Do not
+;; reuse an ordinary batch's cached result or authorize deferral for a batch.
+(= (dispatch:rest-command $turn $claim $commands)
+   (if (== (size-atom $commands) 1)
+     (let* (($_ (eval (dispatch:capture $turn)))
+            ($command (car-atom $commands))
+            ($outcome (dispatch:command $turn $command $claim)))
+       (case (car-atom $outcome)
+         ((dispatch:rest-stopped
+           (let (dispatch:rest-stopped $deferred (quote $record)) $outcome
+             (RestDispatchV1 $deferred (quote ($record)))))
+          (dispatch:admission-failed
+           (let (dispatch:admission-failed (quote $record) $_) $outcome
+             (RestDispatchV1 0 (quote ($record)))))
+          ($other (let (dispatch:one (quote $record) $_) $outcome
+             (RestDispatchV1 0 (quote ($record))))))))
+     (RestDispatchV1 (Error dispatch:rest-command expected-one-command) (quote ()))))
 
 (= (dispatch:list $turn $commands)
    (if (== $commands ()) (dispatch:ran (quote ()) (quote ()))
-     (let* (($command (car-atom $commands)) ($outcome (dispatch:command $turn $command)))
+     (let* (($command (car-atom $commands)) ($outcome (dispatch:command $turn $command "")))
        (if (== (car-atom $outcome) dispatch:admission-failed)
          (let (dispatch:admission-failed (quote $record) (quote $errors)) $outcome
            (dispatch:ran (quote ($record)) (quote $errors)))

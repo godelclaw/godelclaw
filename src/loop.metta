@@ -522,7 +522,8 @@
           ;; unlike a compound marker it cannot be eagerly reduced away while
           ;; crossing the MeTTa/Prolog call boundary.
           ($turn (- 0 $iteration))
-          ($claimed (working:rest-claim)))
+          ($claim (system:uuid4-hex))
+          ($claimed (working:rest-claim $claim $continuation)))
      (if (not (== $claimed 1))
        (if (turn:failed? $claimed) $claimed (Error working:rest-claim $claimed))
        (let $turnBegun (addition-effect-turn-begin $turn)
@@ -533,22 +534,33 @@
                $begun
                (let* ((($actual $ticket) $begun)
                       ($opened (strategy:open-batch $actual $ticket))
-                      ($records (run-command-batch-once $actual 1 (quote ($continuation))))
-                      ($reported (turn:broker-end $actual (quote $records)))
-                      ($closed (strategy:close-batch)))
-                 (if (turn:failed? $reported)
-                   $reported
-                   (let* (($results (CONTINUATION_RESULTS: $records))
-                          ($_ (println! $results))
-                          ($_ (hierarchy:begin $turn timed-continuation (turn:view)))
-                          ($_ (hierarchy:record $turn timed-continuation "" (quote $continuation) (quote $records)))
-                          ($finished (working:rest-finish)))
-                     (if (not (== $finished 1))
-                       (if (turn:failed? $finished) $finished (Error working:rest-finish $finished))
-                       (coordinate-set pending-continuation no-continuation
-                         (coordinate-set loops 2
-                           (coordinate-set last-results (string-safe (repr (quote $results)))
-                                           $periphery))))))))))))))
+                      ($outcomes (collapse (catch
+                        (once (dispatch:rest-command $actual $claim (quote ($continuation))))))))
+                 (case $outcomes
+                   ((((RestDispatchV1 $deferred $records))
+                     (let* (($reported (turn:broker-end $actual (quote $records)))
+                            ($_ (strategy:close-batch)))
+                       (if (turn:failed? $reported) $reported
+                         (case $deferred
+                           ((1 (RestContinuationDeferred $periphery))
+                            (0 (finishRestContinuation $periphery $turn $continuation $records))
+                            ($failed (if (turn:failed? $failed) $failed (Error working:rest-defer $failed))))))))
+                    ($other
+                     (let $_ (strategy:close-batch)
+                       (Error dispatch:rest-command invalid-outcome)))))))))))))
+
+(: finishRestContinuation (-> %Undefined% Number Atom Atom %Undefined%))
+(= (finishRestContinuation $periphery $turn $continuation $records)
+   (let* (($results (CONTINUATION_RESULTS: $records))
+          ($_ (println! $results))
+          ($_ (hierarchy:begin $turn timed-continuation (turn:view)))
+          ($_ (hierarchy:record $turn timed-continuation "" (quote $continuation) (quote $records)))
+          ($finished (working:rest-finish)))
+     (if (not (== $finished 1))
+       (if (turn:failed? $finished) $finished (Error working:rest-finish $finished))
+       (coordinate-set pending-continuation no-continuation
+         (coordinate-set loops 2
+           (coordinate-set last-results (string-safe (repr (quote $results))) $periphery))))))
 
 (= (applyTimedContinuation $periphery $timedOut)
    (let $pending (loop-pending-continuation $periphery)
@@ -594,20 +606,22 @@
           ($_ (turn:wake (get_time)))
           ($continued
             (if (and $enabled (not $recycling))
-                (applyTimedContinuation $periphery $timedOut)
+                (if (== (lifecycle:enabled) 1)
+                    (applyTimedContinuation $periphery $timedOut)
+                    (RestContinuationDeferred $periphery))
                 $periphery)))
      (case $continued
        (((Error $call $why) (Error $call $why))
+        ((RestContinuationDeferred $parked)
+         (candidate (coordinate-set autonomous-ready 0 $parked)))
         ($settled
-         (let* (($restored (if $recycling $settled (restoreAfterWait $settled $timedOut)))
-                ($continuedLoops (loop-budget $restored))
-                ($ready
-                  (if $enabled
-                      (policy-next-autonomous-ready
-                        $policy $continuedLoops $timedOut $paused)
-                      0)))
-           (candidate (coordinate-set autonomous-ready
-                        (turn:autonomous-ready $ready) $restored))))))))
+         (if (and (and $enabled (not $recycling)) (== (lifecycle:enabled) 1))
+           (let* (($restored (restoreAfterWait $settled $timedOut))
+                  ($continuedLoops (loop-budget $restored))
+                  ($ready (policy-next-autonomous-ready $policy $continuedLoops $timedOut $paused)))
+             (candidate (coordinate-set autonomous-ready
+                          (turn:autonomous-ready $ready) $restored)))
+           (candidate (coordinate-set autonomous-ready 0 $settled))))))))
 
 (= (waitProcess $periphery)
    (protectedOutcome (catch (waitCandidate $periphery))))

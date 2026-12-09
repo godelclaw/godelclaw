@@ -82,7 +82,7 @@
                    (and (pc:all $rest ("(working:rest-schedule $n (quote $continuation))" "(continuation-value $continuation)"))
                         (pc:none $rest ("(working:intent-save"))))))
         ($_ (nt:require a-due-continuation-runs-before-any-wait-without-a-model-call
-              (and (pc:all $loop ("(runRestContinuation" "(addition-effect-turn-begin $turn)" "(run-command-batch-once $actual"
+              (and (pc:all $loop ("(runRestContinuation" "(addition-effect-turn-begin $turn)" "(dispatch:rest-command $actual"
                                   "(policy-command-batch-limit"))
                    (and (pc:none $loop ("(telegram.begin_effect_turn")) (pc:before? $loop "(runRestContinuation" "(waitCandidate"))))))
    (nt:require the-weak-process-core-is-two-equations-and-nothing-else

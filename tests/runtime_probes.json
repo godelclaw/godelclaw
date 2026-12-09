@@ -171,6 +171,10 @@
     "REST_CONTINUATION_FAULT_OK"
   ],
   [
+    "tests/rest_timer_custody_probe.metta",
+    "REST_TIMER_CUSTODY_OK"
+  ],
+  [
     "tests/command_feedback_probe.metta",
     "COMMAND_FEEDBACK_OK"
   ],

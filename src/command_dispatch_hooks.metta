@@ -3,6 +3,7 @@
 !(import! &self ./src/effect_receipts.metta)
 !(import! &self ./src/skills_help.metta)
 !(import! &self ./src/lifecycle_cetta.metta)
+!(import! &self ./src/working_state_cetta.metta)
 !(import! &self ./src/shadow_effect_cetta.metta)
 ; Each command of the broker's batch is recorded as attempted before it runs
 ; (src/strategy_attempts_cetta.metta).
@@ -11,6 +12,9 @@
 ; A latch that cannot be read as running withholds them too.
 (= (dispatch:stopped)
    (case (catch (lifecycle-native:enabled)) ((1 0) ($other 1))))
+(: dispatch:rest-defer (-> String Atom %Undefined%))
+(= (dispatch:rest-defer $claim $command)
+   (once (working-state:rest-defer $claim $command)))
 (= (dispatch:shadow $command)
    (shadow-effect:dispatch $command))
 (= (dispatch:argument-error $command)

@@ -38,8 +38,8 @@
         ($other (rf:action-statuses (cdr-atom $rows)))))))
 
 (= (rf:clear-rest-claim)
-   (collapse (match &self (= (working:rest-claim) $body)
-               (remove-atom &self (= (working:rest-claim) $body)))))
+   (collapse (match &self (= (working:rest-claim $id $cmd) $body)
+               (remove-atom &self (= (working:rest-claim $id $cmd) $body)))))
 (= (rf:clear-rest-finish)
    (collapse (match &self (= (working:rest-finish) $body)
                (remove-atom &self (= (working:rest-finish) $body)))))
@@ -75,7 +75,7 @@
               (quote (shell "printf 'FIRED_AB\\n' >> \"$METTACLAW_CONTINUATION_LOG\""))) 1))
         ($boot-a (once (initLoop)))
         ($_ (rf:clear-rest-claim))
-        ($_ (add-atom &self (= (working:rest-claim)
+        ($_ (add-atom &self (= (working:rest-claim $id $cmd)
               (Error working-state (checkpoint forced-claim-refused)))))
         (($res-a $state-a) (rf:step-continuation $boot-a 1))
         ($_ (assertEqual $res-a (Error working-state (checkpoint forced-claim-refused))))
@@ -90,7 +90,8 @@
         ($_ (assertEqual (sf:get $health-a "local_failure_count" 0) 1))
         ; Restore working:rest-claim before (b).
         ($_ (rf:clear-rest-claim))
-        ($_ (add-atom &self (= (working:rest-claim) (once (working-state:rest-claim)))))
+        ($_ (add-atom &self (= (working:rest-claim $id $cmd)
+                             (once (working-state:rest-claim $id $cmd)))))
         ; ---------------------------------------------------------------------
         ; (b) Refused working:rest-finish after effect keeps receipt and must
         ;     not replay on the next iteration or after a restart.

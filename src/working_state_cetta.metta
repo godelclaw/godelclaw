@@ -121,6 +121,8 @@
       ((WorkingRestHoldV1 $seconds) (working-state:hold-transition $state $seconds $now))
       (WorkingRestReleaseV1 (working-state:remove $state "rest_until"))
       (WorkingRestClaimV1 (working-state:claim-transition $state))
+      ((WorkingRestClaimV2 $claim $command)
+       (working-state:claim-command $state $claim $command $now))
       ((WorkingIntentV1 $why) (erv:put $state "intent" $why))
       ($other (ErFailure ValueError "unknown working-state event" $other)))))
 (= (working-state:save-transition $state $loops $sleep $results $heartbeat $continuation $banked $await $now)
@@ -156,6 +158,38 @@
        (erv:put $state "rest_timer"
          (erv:put (JsonObject $pairs) "status" "running")))
       ($other $state))))
+; The serial loop owns timer writes. Bind this dispatch to the exact running
+; claim, rather than to a turn number (which can repeat) or a receipt log.
+(= (working-state:claim-command $state $claim $command $now)
+   (let $timer (erv:get $state "rest_timer" (JsonObject ()))
+     (if (if (erv:has $state "rest_timer")
+           (case $timer
+             (((JsonObject $_)
+               (and (== (working-state:rest-due-at $state 0 $now) 1)
+                    (== (erv:get $timer "command" ErMissing) $command)))
+              ($other False))) True)
+       (let $running (working-state:claim-transition $state)
+         (erv:put $running "rest_timer"
+           (erv:put (erv:get $running "rest_timer" ErMissing) "claim" $claim)))
+       (erv:fail ValueError "rest timer no longer matches the pending command"))))
+(: working-state:rest-defer (-> String Atom %Undefined%))
+(= (working-state:rest-defer $claim $command)
+   (let $state (working-state:read)
+     (if (working-state:failed? $state) (Error working-state (read $state))
+       (let $timer (erv:get $state "rest_timer" ErMissing)
+         (case $timer
+           (((JsonObject $_)
+             (if (and (== (erv:get $timer "status" "") "running")
+                      (== (erv:get $timer "claim" ErMissing) $claim))
+               (let $stored (erv:get $timer "command" ErMissing)
+                 (if (== $stored (JsonArray ())) 0 ; unscheduled continuation's barrier
+                   (if (== $stored (erv:cross $command))
+                     (working-state:one (working-state:write
+                       (erv:put $state "rest_timer"
+                         (erv:put (working-state:remove $timer "claim") "status" "waiting")) () ""))
+                     (Error working:rest-defer command-changed))))
+               (Error working:rest-defer claim-changed)))
+            ($other (Error working:rest-defer claim-changed))))))))
 (= (working-state:apply $event $now)
    (let $state (working-state:read)
      (if (working-state:failed? $state) (WorkingFailure read $state)
@@ -167,6 +201,9 @@
 (= (working-state:rest-schedule $seconds $command)
    (working-state:one (working-state:apply (WorkingRestScheduleV1 $seconds $command) (system:wall-time))))
 (= (working-state:rest-claim) (working-state:one (working-state:apply WorkingRestClaimV1 (system:wall-time))))
+(: working-state:rest-claim (-> String Atom %Undefined%))
+(= (working-state:rest-claim $claim $command)
+   (working-state:one (working-state:apply (WorkingRestClaimV2 $claim (erv:cross $command)) (system:wall-time))))
 (= (working-state:rest-finish) (working-state:rest-cancel))
 (= (working-state:rest-release)
    (let $state (working-state:read)
