@@ -201,7 +201,7 @@ selects the MeTTa evaluator. These are independent choices.
 | `godelclaw` | The framework loop: event-armed activity, persistent lifecycle state and renewal through Iter-inspired transformations. |
 | `coding` | The framework loop with a coding-oriented, high-reasoning preset. |
 | `iter` | A MeTTa port of the pinned [Iter](https://github.com/patham9/iter) core, with native tool calls, transformations and autonomous renewal. |
-| `omega` | The pinned [Omega](https://github.com/singnet/Omega) core, with command-text dispatch and explicit adapters for its evaluator and services. |
+| `omega` | The pinned [Omega](https://github.com/BGI-Foundry/Omega) core, with command-text dispatch and explicit adapters for its evaluator and services. |
 
 Use `/modes` and `/mode iter`, `/mode omega` or `/mode godelclaw` through the
 configured operator channel. `/models` and `/model` manage the LLM separately;
