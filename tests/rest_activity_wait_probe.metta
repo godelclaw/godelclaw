@@ -1,4 +1,4 @@
-; Activity waits keep inference dormant across idle polls and heartbeat grants.
+; Without input, idle polls leave bare rest parked until a due heartbeat.
 !(import! &self (library lib_import))
 !(import! &self ./src/utils)
 !(import! &self ./src/weak_process_core)
@@ -13,14 +13,21 @@
 (= (assertEqual $a $b) (assert (== $a $b)))
 !(add-atom &self (= (sleepInterval) 1))
 
-(= (wait-probe:ticks $count $state)
-   (if (== $count 0) $state
-     (wait-probe:ticks (- $count 1)
-       (restoreAfterWait
-         (heartbeatPeriphery $state $count
-           (+ 1 (coordinate-get-or banked-loops 0 $state))) 1))))
+(= (wait-probe:beat $state $now)
+   (applyHeartbeat $state $now (heartbeatDue $state $now)))
 
-!(let* (($start (coordinate loops 43
+(= (wait-probe:check-due $state $bank $now)
+   (let* (($beat (wait-probe:beat $state $now))
+          ($_ (assertEqual (loop-budget $beat) (fuel:refuel $bank 50)))
+          ($_ (assertEqual (coordinate-get-or banked-loops 0 $beat) 0))
+          ($_ (assertEqual (coordinate-get-or rest-await-input 0 $beat) 0))
+          ($_ (assertEqual (loop-last-heartbeat $beat) $now))
+          ($_ (assertEqual (loop-sleep $beat) 1))
+          ($_ (assertEqual (loop-resting $beat) 0)))
+     (assertEqual (wait-probe:beat $beat $now) $beat)))
+
+!(let* (($_ (working:rest-cancel))
+         ($start (coordinate loops 43
           (coordinate sleep-interval 1
             (coordinate active-policy godelclaw
               (coordinate banked-loops 0
@@ -32,13 +39,11 @@
          ($_ (assertEqual (coordinate-get-or banked-loops 0 $parked) 43))
          ($_ (assertEqual (loop-resting $parked) 1))
          ($_ (assertEqual (restoreAfterWait $parked 1) $parked))
-         ($later (wait-probe:ticks 128 $parked))
-         ($_ (assertEqual (loop-budget $later) 0))
-         ($_ (assertEqual (coordinate-get-or banked-loops 0 $later) 171))
-         ($_ (assertEqual (loop-resting $later) 1))
-         ($_ (assertEqual (policy-next-autonomous-ready godelclaw 0 1 (loop-resting $later)) 0))
-         ($woken (restoreAfterWait $later 0))
-         ($_ (assertEqual (loop-budget $woken) 171))
+         ($interval (heartbeatInterval))
+         ($_ (assertEqual (wait-probe:beat $parked (- $interval 1)) $parked))
+         ($_ (assertEqual (policy-next-autonomous-ready godelclaw 0 1 (loop-resting $parked)) 0))
+         ($woken (restoreAfterWait $parked 0))
+         ($_ (assertEqual (loop-budget $woken) 43))
          ($_ (assertEqual (coordinate-get-or banked-loops 0 $woken) 0))
          ($_ (assertEqual (coordinate-get-or rest-await-input 0 $woken) 0))
          ($_ (assertEqual (loop-resting $woken) 0))
@@ -49,6 +54,10 @@
          ($empty (coordinate-set banked-loops 0 $parked))
          ($_ (assertEqual (loop-resting $empty) 1))
          ($_ (assertEqual (loop-budget (restoreAfterWait $empty 1)) 0))
+         ($_ (if (> $interval 0)
+                 (progn (wait-probe:check-due $empty 0 $interval)
+                        (wait-probe:check-due $parked 43 $interval))
+                 (assertEqual (wait-probe:beat $parked 86400) $parked)))
          ($timed (coordinate-set rest-await-input 0 $parked))
          ($_ (assertEqual (loop-budget (restoreAfterWait $timed 1)) 43)))
    (println! REST_ACTIVITY_WAIT_OK))

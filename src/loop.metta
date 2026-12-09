@@ -126,38 +126,40 @@
       ($else $sexpr))))
 
 ;; Heartbeat is a replaceable life-policy transformation over the periphery.
-;; The heartbeat renews resources while an activity wait remains parked.
-;; Replenishing a budget is distinct from admitting another model call.
+;; A due heartbeat releases bare rest but only renews the bank of a timed hold.
 (= (heartbeatDue $periphery $now)
    (if (<= (heartbeatInterval) 0)
        False
        (>= (- $now (loop-last-heartbeat $periphery))
            (heartbeatInterval))))
 
-;; What a renewal does to the budget it finds is the fuel discipline's
-;; decision, not the heartbeat's: saturate replaces, accumulate adds, carry
-;; adds under a ceiling, decay keeps most. Only the grant is policy.
-(= (heartbeatPeriphery $periphery $now $refuelled)
-   (coordinate-set last-heartbeat $now
-     (if (loop-parked $periphery)
-       (coordinate-set banked-loops $refuelled $periphery)
-       (coordinate-set sleep-interval (sleepInterval)
-         (coordinate-set burst-end budget
-           (coordinate-set loops $refuelled $periphery))))))
+;; Renew bare rest's total once: an allowance wake may already have moved
+;; some of the bank into active loops. Neither the timed deadline nor a timer
+;; command is touched here. The normal checkpoint persists the new rest bit.
+(= (heartbeatPeriphery $periphery $now $timed-hold)
+   (let* (($awaiting (== (coordinate-get-or rest-await-input 0 $periphery) 1))
+          ($bank (coordinate-get-or banked-loops 0 $periphery))
+          ($loops (loop-budget $periphery))
+          ($refuelled (fuel:refuel
+             (if $timed-hold $bank (if $awaiting (+ $bank $loops) $loops))
+             (policy-burst-budget (loop-active-policy $periphery))))
+          ($ticked (coordinate-set last-heartbeat $now $periphery)))
+     (progn
+       (println! (HEARTBEAT_REARM at (get_time_as_string)
+                  fuel (fuel:current) budget $refuelled
+                  waiting-for-activity (coordinate-get-or rest-await-input 0 $periphery)))
+       (println! (gk:kernel-pass))
+       (if $timed-hold
+           (coordinate-set banked-loops $refuelled $ticked)
+           (coordinate-set sleep-interval (sleepInterval)
+             (coordinate-set burst-end budget
+               (coordinate-set loops $refuelled
+                 (if $awaiting
+                     (coordinate-set rest-await-input 0 (coordinate-set banked-loops 0 $ticked))
+                     $ticked))))))))
 (= (applyHeartbeat $periphery $now $due)
    (if $due
-       (let $refuelled
-            (fuel:refuel
-              (if (loop-parked $periphery)
-                  (coordinate-get-or banked-loops 0 $periphery)
-                  (loop-budget $periphery))
-              (policy-burst-budget (loop-active-policy $periphery)))
-         (progn
-           (println! (HEARTBEAT_REARM at (get_time_as_string)
-                      fuel (fuel:current) budget $refuelled
-                      waiting-for-activity (coordinate-get-or rest-await-input 0 $periphery)))
-           (println! (gk:kernel-pass))
-           (heartbeatPeriphery $periphery $now $refuelled)))
+       (heartbeatPeriphery $periphery $now (== (working:rest-holding) 1))
        $periphery))
 
 ;; A wake from an activity wait hands the whole bank back for the operator, a
@@ -227,8 +229,9 @@
 
 ;; A housekeeping timeout cannot end an activity wait, nor a timed rest before
 ;; its deadline: the life heartbeat caps each wait, so its timeout is not the
-;; rest's. Real incoming input, a control wake or a completed asynchronous
-;; operation can end either.
+;; rest's. Only the next enabled turn can recognize a due life heartbeat. Real
+;; incoming input, a control wake or a completed asynchronous operation can end
+;; either wait.
 (= (restoreAfterWait $periphery $timed-out)
    (if (and (== $timed-out 1) (loop-parked $periphery)) $periphery
      (applyRestRestore (coordinate-set rest-await-input 0 $periphery))))
@@ -428,11 +431,10 @@
                   (fuel:spend (loop-budget $selectedPeriphery))
                   $selectedPeriphery)))
           ($message (eval (receive)))
-          ;; A parked agent with no budget lets a quiet group batch keep
-          ;; waiting. With budget left the turn runs and presents the batch,
-          ;; so it must count as activity to be settled.
+          ($hasMessage (loop-host:nonempty? $message))
+          ;; A quiet group batch does not wake a parked agent with no budget.
           ($hasActivity
-            (and (loop-host:nonempty? $message)
+            (and $hasMessage
                  (not (and (and (loop-parked $decremented)
                                 (<= (loop-budget $decremented) 0))
                            (channel:quiet-activity?)))))
@@ -450,19 +452,27 @@
           ($heartbeat (heartbeatDue $mailApplied $now))
           ($heartbeatApplied
             (applyHeartbeat $mailApplied $now $heartbeat))
+          ($heartbeatReleasedRest
+            (and (== (coordinate-get-or rest-await-input 0 $mailApplied) 1)
+                 (== (coordinate-get-or rest-await-input 0 $heartbeatApplied) 0)))
+          ;; Observed wakes get first choice of fuel and arming. A quiet batch
+          ;; did not cause the heartbeat wake, but if presented it must cross
+          ;; history/checkpoint/ack as channel input, not as operator arming.
+          ($presentedActivity (or $hasActivity (and $heartbeatReleasedRest $hasMessage)))
           ($autonomous
-            (policy-autonomous-turn
-              (loop-active-policy $heartbeatApplied)
-              (loop-autonomous-ready $periphery)
-              $hasActivity
-              (loop-resting $heartbeatApplied)))
+            (and (not $heartbeatReleasedRest)
+                 (policy-autonomous-turn
+                   (loop-active-policy $heartbeatApplied)
+                   (loop-autonomous-ready $periphery)
+                   $hasActivity
+                   (loop-resting $heartbeatApplied))))
           ($ready (applyAutonomousBurst $heartbeatApplied $autonomous))
           ($_ (if (> (loop-budget $ready) 0)
                   (health:expect (loop-active-policy $ready) (loop-budget $ready))
                   _))
           ($afterTurn
             (if (> (loop-budget $ready) 0)
-                (cognitiveTurn $ready $message $hasActivity $isHuman
+                (cognitiveTurn $ready $message $presentedActivity (and $hasActivity $isHuman)
                                $autonomous $heartbeat)
                 $ready)))
      (case $afterTurn
