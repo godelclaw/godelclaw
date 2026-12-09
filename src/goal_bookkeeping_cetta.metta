@@ -17,6 +17,10 @@
 !(import! &self ./src/turn_frame_cetta.metta)
 
 !(bind! &gk-last-wake (new-state GkNoWake))
+; Goals dropped in this process since the attention graph last forgot them
+; (src/goal_attention_cetta.metta).
+!(bind! &gk-dropped (new-state ()))
+(= (gk:take-dropped) (let $names (get-state &gk-dropped) (let $_ (change-state! &gk-dropped ()) $names)))
 (= (gk:dims) ("Cn" "C" "Ct" "I" "J" "A" "S" "Co" "Sp"))
 (= (gk:kernel-path $path) (gv:neighbor $path "goals_kernel.json"))
 (= (gk:compost-path $path) (gv:neighbor $path "goals_compost.log"))
@@ -567,7 +571,8 @@
            (if (== $written GkDropped) (gk:dropped $path $state $name $reason) $written)))
         ((GkErr $why) (Error gk:goal-drop $why))))))
 (= (gk:dropped $path $state $name $reason)
-   (let $message (str:join "" ("goal " $name " composted (" $reason ") — remember a compost note"))
+   (let* (($_ (change-state! &gk-dropped (cons-atom $name (get-state &gk-dropped))))
+          ($message (str:join "" ("goal " $name " composted (" $reason ") — remember a compost note"))))
      (if (!= (gk:focus-of $state) $name) $message
        (case (gk:json (gk:without-focus $state))
          (((GkOk $json)
