@@ -292,7 +292,7 @@
      (if (== $flags ()) "" (str:concat ", flags " (str:join " " (map-atom (sort-atom $flags) $pair
        (let ($name $flag) $pair (str:join ":" ($name $flag))))))))))
 ; $stimulus pairs goal names with the attention the work sent them since the
-; last pass; the focus takes its own stimulus below instead.
+; last pass; a worked focus takes its own stimulus below instead.
 (= (gk:prepare $path $log $token $stimulus)
    (case (gk:inventory $path (";; goal stack — syntax in SKILLS; kernel decays/flags at each wake"))
      (((GkParsed $goals $flags $budget $other)
@@ -310,10 +310,10 @@
 (= (gk:prepare-decay $goals $flags $budget $other $state $log $wake $previous $streaks $stimulus)
    (let* (($names (map-atom $goals $goal (gk:name $goal)))
           ($focus (gk:live-focus $state $names))
-          ($fed (filter-atom $stimulus $pair (!= (car-atom $pair) $focus)))
+          ($worked (and (!= $focus "") (gk:focus-worked? $state)))
+          ($fed (if $worked (filter-atom $stimulus $pair (!= (car-atom $pair) $focus)) $stimulus))
           ((GkDecayed $decayed $updated $marks) (gk:decay-goals $goals $streaks $flags () $fed))
           ($scaled (gk:scale $decayed $budget))
-          ($worked (and (!= $focus "") (gk:focus-worked? $state)))
           ($focused (if $worked (gk:reserve (gk:stimulate-focus $scaled $focus) $focus $budget) $scaled))
           ($pruned-flags (filter-atom $marks $pair
             (and (is-alpha-member (car-atom $pair) $names) (not (== $pair ($focus "cull-review"))))))

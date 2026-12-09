@@ -307,7 +307,7 @@
           ($_ (eval (attention-begin $iteration $source
                     (loop-host:nonempty? $priorResults))))
           ($_ (addition-effect-turn-begin $iteration))
-          ($_ (am:begin-turn))
+          ($_ (ga:begin-turn))
           ($_ (addition-strategy-begin $iteration $source $message))
           ($_ (println! $lastmessage))
           ($request (turnRequest $periphery $lastmessage))
@@ -540,6 +540,8 @@
                $begun
                (let* ((($actual $ticket) $begun)
                       ($opened (strategy:open-batch $actual $ticket))
+                      ;; A continuation's memory uses are its own (src/goal_attention_cetta.metta).
+                      ($_ (ga:begin-turn))
                       ($outcomes (collapse (catch
                         (once (dispatch:rest-command $actual $claim (quote ($continuation))))))))
                  (case $outcomes

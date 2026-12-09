@@ -408,8 +408,9 @@
 
 ; The attention the work sends a goal through the memory graph
 ; (src/goal_attention_cetta.metta) arrives as a stimulus: it lifts that goal
-; after decay, leaves the others exactly as decay made them, never reaches the
-; focus (which has its own), and stays inside the budget.
+; after decay, leaves the others exactly as decay made them, and stays inside
+; the budget. A worked focus takes its own raise instead; a focus not yet worked
+; is fed like any goal.
 (= (gs:fed-pass $path $stimulus)
    (str:join "" ("(gk:kernel-status " (gs:lit $path) " \"\" GkNoWake " $stimulus ")")))
 (= (gs:even $name) (str:join "" ("(goal " $name " Work sti:0.3 lti:0.0 vibes:() blocked-by:none last-verified:never note:even)")))
@@ -424,9 +425,16 @@
 
 !(let* (($repo (nt:required-env "TEST_REPOSITORY")) ($home (nt:required-env "HOME"))
         ($path (gs:stack $home "fed-focus" ((gs:even "fed") (gs:even "plain"))))
+        (($set $w $p) (gs:run $repo $path ((gs:focus "fed" $path) (gs:work $path) (gs:fed-pass $path "((\"fed\" 0.05))")))))
+   (nt:require a-worked-focus-takes-its-own-raise-not-the-spread
+     (gs:and3 (nt:contains $set "goal-focus: fed") (gs:near (gs:sti-of $path "fed") 0.675)
+              (gs:near (gs:sti-of $path "plain") 0.285))))
+
+!(let* (($repo (nt:required-env "TEST_REPOSITORY")) ($home (nt:required-env "HOME"))
+        ($path (gs:stack $home "fed-chosen" ((gs:even "fed") (gs:even "plain"))))
         (($set $p) (gs:run $repo $path ((gs:focus "fed" $path) (gs:fed-pass $path "((\"fed\" 0.05))")))))
-   (nt:require the-focus-takes-its-own-stimulus-not-the-spread
-     (gs:and3 (nt:contains $set "goal-focus: fed") (gs:near (gs:sti-of $path "fed") 0.475)
+   (nt:require a-focus-not-yet-worked-is-fed-like-any-goal
+     (gs:and3 (nt:contains $set "goal-focus: fed") (gs:near (gs:sti-of $path "fed") 0.525)
               (gs:near (gs:sti-of $path "plain") 0.285))))
 
 !(let* (($repo (nt:required-env "TEST_REPOSITORY")) ($home (nt:required-env "HOME"))

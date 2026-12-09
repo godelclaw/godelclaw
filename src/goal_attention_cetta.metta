@@ -1,14 +1,14 @@
 ; SPDX-License-Identifier: MIT
 ; Goals inside the attention graph (MeTTapedia,
-; CognitiveArchitecture/GoalAttentionSpreading.lean). After each turn, or timed
-; continuation, the memories it newly used join the next kernel pass's seeds;
-; when the focus held through the turn they are also credited once, by co-use,
-; to that goal (a turn that changed the focus credits nobody). A goal dropped in
-; the turn is forgotten. The pass brings every goal's links to the memories
+; CognitiveArchitecture/GoalAttentionSpreading.lean). Each turn, and each timed
+; continuation, opens a fresh use scope and notes the focus it starts under.
+; After it, the memories it used join the next kernel pass's seeds; when the
+; focus held through it they are also credited once, by co-use, to that goal (a
+; turn that changed the focus credits nobody). A goal dropped in it is forgotten. The pass brings every goal's links to the memories
 ; nearest its name and note up to date, then spreads the seeds, with the focus
-; if it was worked, over memories and goals: every goal but the focus gains the
-; attention that reaches it (gka:goal-stimulus), and a goal that nothing used
-; reaches gains nothing. After the pass the worked focus pays its memories one
+; if it was worked, over memories and goals: every goal but a worked focus,
+; which has its own raise, gains the attention that reaches it
+; (gka:goal-stimulus), and a goal that nothing used reaches gains nothing. After the pass the worked focus pays its memories one
 ; exposure. A failure here costs only this stimulus; the kernel pass itself
 ; runs as before.
 !(import! &self ./src/goal_bookkeeping.metta)
@@ -18,21 +18,23 @@
 !(bind! &ga-used (new-state ()))
 !(bind! &ga-credited (new-state ()))
 !(bind! &ga-seen (new-state (GaSeen -1 ())))
-!(bind! &ga-last-focus (new-state GaUnknown))
+!(bind! &ga-start-focus (new-state GaUnknown))
+
+(= (ga:begin-turn)
+   (let* (($_ (am:begin-turn)) ($_ (change-state! &ga-start-focus (ga:focus-now)))) True))
 
 (= (ga:note-work $text)
    (let* (($noted (gk:note-work $text))
           ($_ (collapse (ga:forget-dropped)))
           ($_ (collapse (ga:take-used (am:turn) (am:used-ids)))))
      $noted))
-; A timed continuation shares its turn's uses: only those not yet seen count.
+; A scope noted twice counts only the uses not yet seen.
 (= (ga:take-used $turn $used)
    (let* (((GaSeen $seen-turn $seen) (get-state &ga-seen))
           ($fresh (if (== $seen-turn $turn) (filter-atom $used $id (not (is-alpha-member $id $seen))) $used))
           ($_ (change-state! &ga-seen (GaSeen $turn $used)))
-          ($before (get-state &ga-last-focus))
-          ($focus (ga:focus-now))
-          ($_ (change-state! &ga-last-focus $focus)))
+          ($before (get-state &ga-start-focus))
+          ($focus (if (== $fresh ()) "" (ga:focus-now))))
      (if (== $fresh ()) True
        (let $_ (change-state! &ga-used (unique-atom (union-atom (get-state &ga-used) $fresh)))
          (if (or (== $focus "") (!= $focus $before)) True (ga:credit $focus $fresh))))))
