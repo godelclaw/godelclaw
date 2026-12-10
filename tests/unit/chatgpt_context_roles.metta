@@ -74,3 +74,44 @@
         ($_ (nt:require prompt-text-joins
               (not (== (str:find $plain (str:join "\n_cache_chunk_\n" $chunks)) (TextNotFound (str:join "\n_cache_chunk_\n" $chunks)))))))
    (println! UNIT_TASK_INDEX_CHUNKS_OK))
+
+; Index chunks whose requests came before the transcript window precede the
+; transcript; later chunks follow it. A completed transcript chunk and a new
+; request then leave every message through the old transcript end unchanged.
+(= (roles-unit:step $disposition $request)
+   (JsonObject ((JsonPair "disposition" (JsonString $disposition)) (JsonPair "request" (JsonString $request)))))
+(= (roles-unit:window-messages $handoff $chunks $count $pairs)
+   (let* (($requests (roles-unit:requests $count))
+          ($base (RoleContext (coding-message-list (coding-message user "U") coding-messages-empty)
+                              "ADV" "" () "" "" ""))
+          ($placed (task:place-window $base $handoff $chunks (task:index-list $requests) $requests $pairs))
+          ($json (json-parse (request:render $placed)))
+          ((JsonArray $messages) (json-object-get $json "messages")))
+     (RenderedWindow (cdr-atom (roles-unit:contents $messages)) (json-object-get $json "cache_points"))))
+(= (roles-unit:take $n $items) (if (== $n 0) () (cons-atom (car-atom $items) (roles-unit:take (- $n 1) (cdr-atom $items)))))
+(= (roles-unit:nth $items $n) (if (== $n 0) (car-atom $items) (roles-unit:nth (cdr-atom $items) (- $n 1))))
+(= (roles-unit:requests $count) (roles-unit:requests-from 0 $count))
+(= (roles-unit:requests-from $at $count)
+   (if (>= $at $count) () (cons-atom (roles-unit:request $at) (roles-unit:requests-from (+ $at 1) $count))))
+!(let* (($chunks (task:index-list (roles-unit:requests 20)))
+        ($pairs ((roles-unit:step "ok" "") (roles-unit:step "input" "r9") (roles-unit:step "input" "r12")))
+        ($_ (nt:require first-window-request (== (task:window-first-request $pairs (roles-unit:requests 20)) 9)))
+        ((RenderedWindow $first $points) (roles-unit:window-messages "HANDOFF" ("T1" "T2") 20 $pairs))
+        ($_ (nt:require settled-chunks-precede-transcript
+              (== $first ("HANDOFF" (roles-unit:nth $chunks 0) "T1" "T2" (roles-unit:nth $chunks 1) (roles-unit:nth $chunks 2) "U"))))
+        ($_ (nt:require marks-end-history-and-index
+              (== $points (JsonArray ((JsonNumber "6") (JsonNumber "5") (JsonNumber "4") (JsonNumber "0"))))))
+        ((RenderedWindow $next $_) (roles-unit:window-messages "HANDOFF" ("T1" "T2" "T3") 21
+                                     (llm:v1:append $pairs ((roles-unit:step "input" "r20")))))
+        ($_ (nt:require append-keeps-prefix (== (roles-unit:take 4 $next) (roles-unit:take 4 $first))))
+        ($_ (nt:require new-chunk-follows-history (== (roles-unit:nth $next 4) "T3")))
+        ((RenderedWindow $quiet $_) (roles-unit:window-messages "" ("T1") 20 ((roles-unit:step "ok" ""))))
+        ($_ (nt:require no-input-step-settles-complete-chunks
+              (== $quiet ((roles-unit:nth $chunks 0) (roles-unit:nth $chunks 1) "T1" (roles-unit:nth $chunks 2) "U"))))
+        ((RenderedWindow $unknown $_) (roles-unit:window-messages "" ("T1") 20
+                                        ((roles-unit:step "input" "elsewhere") (roles-unit:step "input" "r3"))))
+        ($_ (nt:require unknown-request-skipped
+              (== $unknown ("T1" (roles-unit:nth $chunks 0) (roles-unit:nth $chunks 1) (roles-unit:nth $chunks 2) "U"))))
+        ((RenderedWindow $empty $_) (roles-unit:window-messages "" ("T1") 0 ()))
+        ($_ (nt:require empty-index-follows (== $empty ("T1" "TASK_REQUESTS []" "U")))))
+   (println! UNIT_TASK_INDEX_SPLIT_OK))

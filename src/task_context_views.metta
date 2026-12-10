@@ -701,6 +701,36 @@
        (request:place $base $chunks $index))
       ($plain (task:place-transcript-text $plain $chunks
                 (if (== $index ()) "" (str:join "\n_cache_chunk_\n" $index)))))))
+; A prompt cache reuses only an unchanged prefix, so whatever follows a growing
+; region is sent again whenever it grows. The transcript gains a chunk every
+; few steps; a request index placed whole after it was sent again each time.
+; Index chunks whose requests all came before the transcript window began
+; therefore precede the transcript (after the handoff); later chunks, where new
+; requests and their status changes land, follow it. The window's first input
+; step names the first request of the window; with none, every request came
+; before it. The split moves only when the window starts later, which renders
+; the transcript anew in any case.
+(= (task:request-position $requests $id $at)
+   (if (== $requests ()) None
+     (if (== (task:string (car-atom $requests) "id") $id) $at
+       (task:request-position (cdr-atom $requests) $id (+ $at 1)))))
+(= (task:window-first-request $pairs $requests)
+   (if (== $pairs ()) (length $requests)
+     (let $pair (car-atom $pairs)
+       (if (== (state:json-field $pair "disposition") (JsonString "input"))
+         (let $at (task:request-position $requests (task:string $pair "request") 0)
+           (if (== $at None) (task:window-first-request (cdr-atom $pairs) $requests) $at))
+         (task:window-first-request (cdr-atom $pairs) $requests)))))
+(= (task:settled-index-count $requests $pairs)
+   (math:floor (/ (task:window-first-request $pairs $requests) (task:chunk-size))))
+(= (task:history-with-index $handoff $chunks $index $settled)
+   (let $earlier (list:take $settled $index)
+     (if (== $handoff "") (list:append $earlier $chunks)
+       (cons-atom $handoff (list:append $earlier $chunks)))))
+(= (task:place-window $base $handoff $chunks $index $requests $pairs)
+   (let $settled (task:settled-index-count $requests $pairs)
+     (task:place-transcript $base (task:history-with-index $handoff $chunks $index $settled)
+       (list:drop $settled $index))))
 (= (task:place-transcript-text $base $chunks $index)
    (case (str:find $base "_cache_boundary_")
      (((TextNotFound $_) $base)
@@ -914,7 +944,8 @@
           ($available (max 0 (- (- $window (math:ceil (/ (request:bytes $base) $ratio))) 128)))
           ($root (task:string $view "root"))
           ($offset (str:string->number (state:text (state:json-field $view "offset"))))
-          ($placed (task:place-transcript $base (if (== $handoff "") $chunks (cons-atom $handoff $chunks)) $index))
+          ($placed (task:place-window $base $handoff $chunks $index $requests
+                     (list:drop (max 0 (- $start $offset)) (task:items $view "transcript"))))
           ($no-slot (== $placed $base))
           ($first (if $no-slot $start (+ $start $complete)))
           ((RenderedStepsV1 $final-recent-text $final-carried-ids)
@@ -957,8 +988,8 @@
           ($clr (task:clear-seen-space &task-temp-seen))
           ((ChunksCarriedV1 $chunks $chunk-car)
            (task:chunks-space-carried &task-temp-seen (list:take $complete $shown) $start () ()))
-          ($placed (task:place-transcript $base (if (== $handoff "") $chunks (cons-atom $handoff $chunks))
-                     $index))
+          ($placed (task:place-window $base $handoff $chunks $index $requests
+                     (list:drop (max 0 (- $start $offset)) $pairs)))
           ($no-slot (== $placed $base))
           ($recent (if $no-slot $shown (list:drop $complete $shown)))
           ($first (if $no-slot $start (+ $start $complete)))

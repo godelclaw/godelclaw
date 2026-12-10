@@ -81,9 +81,11 @@
 ; Cache points index the rendered messages (the policy is message 0). Only the
 ; Anthropic route reads them: it reuses a cached prefix only at a marked block,
 ; looking back at most 20 blocks for an earlier entry, with at most four marks
-; per request. Transcript chunks are immutable, and a new request rewrites only
-; the last chunk of the request index, so the marks go on the last two index
-; chunks, the end of the transcript and the end of the trusted instructions.
+; per request. The history (the handoff, the request-index chunks settled before
+; the transcript window, then the transcript chunks) only grows at its end while
+; the window stays, and a new request rewrites only the last chunk of the index
+; that follows it, so the marks go on the last two index chunks, the end of the
+; history and the end of the trusted instructions.
 ; Observations and data change on every call: a mark there is written at the
 ; cache-write price and never read back.
 (= (request:cache-points $trusted $past $requests)
