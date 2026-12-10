@@ -458,7 +458,7 @@
 !(let* (($repo (nt:required-env "TEST_REPOSITORY")) ($home (nt:required-env "HOME"))
         ($path (gs:stack $home "intent-work" ((gs:root "care") (gs:root "envoy") (gs:worked))))
         (($set $w $p $view) (gs:run $repo $path ((gs:intent "care 3, envoy 1" $path) (gs:did $path) (gs:pass $path)
-                              (gs:shows $path "Roots (tank): care 0.015, envoy 0.005; lowest: envoy; intent: care 0.75, envoy 0.25")))))
+                              (gs:shows $path "Roots (tank): care 0.015, envoy 0.005; intent: care 0.75, envoy 0.25")))))
    (nt:require work-under-a-stated-intent-fills-the-roots-tanks
      (gs:and3 (nt:contains $set "goal-intent: care 0.75, envoy 0.25") (nt:contains $view "true")
               (not (nt:contains (gs:state $path) "intent_credit")))))
@@ -466,7 +466,7 @@
 !(let* (($repo (nt:required-env "TEST_REPOSITORY")) ($home (nt:required-env "HOME"))
         ($path (gs:stack $home "intent-only" ((gs:root "care") (gs:root "envoy"))))
         (($set $n $p $view) (gs:run $repo $path ((gs:intent "care 1" $path) (gs:only-intent $path) (gs:pass $path)
-                              (gs:shows $path "lowest: care; intent: care 1")))))
+                              (gs:shows $path "; intent: care 1")))))
    (nt:require a-batch-that-only-states-an-intent-credits-nothing
      (gs:and3 (nt:contains $set "goal-intent: care 1") (nt:contains $view "true")
               (not (nt:contains (gs:state $path) "intent_turns")))))

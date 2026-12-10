@@ -491,7 +491,7 @@
    (case (collapse (catch (gk:inventory $path ())))
      ((((GkParsed $goals $flags $budget $other))
        (if (== (gk:roots $goals) ()) ""
-         " Intent: in each batch that does work, include (goal-intent \"root weight, root weight\") saying how much the batch is meant to serve each root goal (nonnegative weights, normalized); it only records, and your roots and their tanks are in the goal view. At a heartbeat with no other work, take the next step for the root with the lowest tank, or rest if nothing would serve it."))
+         " Intent: in each batch that does work, include (goal-intent \"root weight, root weight\") saying how much the batch is meant to serve each root goal (nonnegative weights, normalized); it only records, and your roots and their tanks are in the goal view."))
       ($other ""))))
 (= (gk:stimulate-focus $goals $focus)
    (map-atom $goals $goal

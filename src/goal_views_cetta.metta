@@ -228,8 +228,8 @@
           ($names (map-atom $goals $goal (let (GvGoal $name $_ $_ $_ $_ $_ $_ $_) $goal $name))))
      (if (and (!= $focus "") (is-alpha-member $focus $names))
        (cons-atom (str:concat "Focus: " $focus) ()) ())))
-; The root goals (area Root), each with its tank, the lowest of them, and the
-; stated intent, while there are roots.
+; The root goals (area Root), each with its tank, and the stated intent, while
+; there are roots.
 (= (gv:root-names $goals)
    (if (== $goals ()) ()
      (let* (((GvGoal $name $area $_ $_ $_ $_ $_ $_) (car-atom $goals)) ($rest (gv:root-names (cdr-atom $goals))))
@@ -245,13 +245,7 @@
                          (if (== $pairs ()) "none"
                            (str:join ", " (map-atom $pairs $pair (let (JsonPair $name $w) $pair (str:join " " ($name (gv:r-number $w))))))))
                         ($other "none")))))
-         (cons-atom (str:join "" ("Roots (tank): " (str:join ", " $levels) "; lowest: "
-                                  (gv:lowest-root (cdr-atom $roots) $tanks (car-atom $roots)) "; intent: " $said)) ())))))
-(= (gv:lowest-root $roots $tanks $best)
-   (if (== $roots ()) $best
-     (let $root (car-atom $roots)
-       (gv:lowest-root (cdr-atom $roots) $tanks
-         (if (< (sv:field $tanks $root 0) (sv:field $tanks $best 0)) $root $best)))))
+         (cons-atom (str:join "" ("Roots (tank): " (str:join ", " $levels) "; intent: " $said)) ())))))
 (= (gv:slice-end $length $end) (if (< $end 0) (math:max 0 (+ $length $end)) $end))
 (= (gv:work $path) (gv:work $path 6000 180))
 ; Python text crosses py-call as a String on CeTTa (a symbol on older

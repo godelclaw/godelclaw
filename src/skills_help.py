@@ -116,7 +116,7 @@ PAGES = {
         'Each turn that runs a command beyond rest, nop and the goal commands\n'
         'credits the intent. At each wake every root\'s tank keeps 0.98 of its level\n'
         'and gains 0.02 of its average share, so an unserved root drains. The goal\n'
-        'view shows each tank, the lowest, and the intent.'),
+        'view shows each tank and the intent.'),
 
     "goal-drop": (
         'usage: (goal-drop "name" "reason")\n'
