@@ -32,6 +32,12 @@
 ; left exactly as decay made it.
 (= (gka:goal-stimulus $mass) (* (gka:focus-stimulus) $mass))
 (= (gka:feed $sti $amount) (if (> $amount 0) (math:min 1.0 (+ $sti $amount)) $sti))
+; A root goal keeps a tank: each pass it keeps 0.98 of its level and gains 0.02
+; of the share of the pass's worked turns meant to serve it (MeTTapedia,
+; CognitiveArchitecture/IntentionalGoalTanks.lean). Unserved, it drains, halving
+; in about 34 passes; served, it fills toward its share of the work.
+(= (gka:tank-retain) 0.98)
+(= (gka:tank $level $credit) (+ (* (gka:tank-retain) $level) (* (- 1 (gka:tank-retain)) $credit)))
 (= (gka:advance $pairs $budget)
    (let* (($decayed (map-atom $pairs $pair (gka:decay $pair)))
           ($total (gka:total $decayed 0)))

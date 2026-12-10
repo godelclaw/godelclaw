@@ -28,6 +28,7 @@
     "- Goals are your work. A task you take on beyond this conversation — anything the operator asks you to do or oversee — must be a goal: write it with goal-write, then focus it. At each wake the kernel decays every goal, raises the focused one when a command other than rest or nop was dispatched since the last wake, lifts every goal that the memories you used since then are linked to (by similarity, and by use while it was focused), and flags stuck/cull-review goals: (goals)"
     "- Add/update one goal (liberal format, see (help \"goal-write\")): (goal-write (goal name Area sti:0.8 lti:0.3 vibes:(a b) blocked-by:none last-verified:never note:why it matters))"
     "- Choose the goal you are working on, one at a time, and change it when you switch work; \"\" clears it: (goal-focus \"name\")"
+    "- Root goals (area Root) are what all your work serves; write them from your soul. Say what a batch of work is meant to serve, as weights over your roots: (goal-intent \"root weight, root weight\")"
     "- Retire a goal with a reason, or close it with reason solved once last-verified is set; it goes to the compost log and goal-write can bring it back: (goal-drop \"name\" \"reason\")"
     "- Rest now, ending this burst until the next incoming activity: (rest)"
     "- Wait for new activity without spending inference on idle clock ticks: (rest)"
@@ -242,6 +243,7 @@
 (= (goals) (goal-view:skill))
 (= (goal-write $atom) (gk:goal-write $atom))
 (= (goal-focus $name) (gk:goal-focus $name))
+(= (goal-intent $text) (gk:goal-intent $text))
 (= (goal-drop $name $reason) (gk:goal-drop $name $reason))
 (= (goal-review-save $digest $entries)
    (turn:goal-review-save $digest (utils:decode-safe $entries)))

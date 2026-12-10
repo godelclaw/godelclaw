@@ -444,4 +444,54 @@
      (gs:and3 (<= (gs:sti-sum (gs:view $path)) 1.0001) (> (gs:sti-of $path "b") (gs:sti-of $path "a"))
               (gs:near (+ (gs:sti-of $path "a") (gs:sti-of $path "b")) 1.0))))
 
+; Root goals and the intent (MeTTapedia, CognitiveArchitecture/IntentionalGoalTanks.lean):
+; the intent is normalized; only turns that do other work credit it; a pass
+; moves each root's tank to 0.98 of its level plus 0.02 of its average share;
+; the view shows the tanks; the output-format line asks for the intent only
+; once there are roots.
+(= (gs:root $name) (str:join "" ("(goal " $name " Root sti:0.5 lti:0.9 vibes:() blocked-by:none last-verified:never note:root)")))
+(= (gs:intent $text $path) (str:join "" ("(gk:goal-intent " (gs:lit $text) " " (gs:lit $path) ")")))
+(= (gs:did $path) (gs:note (gs:records ((gs:ran "(shell \"ls\")"))) $path))
+(= (gs:only-intent $path) (gs:note (gs:records ((gs:ran "(goal-intent \"care 1\")") (gs:ran "(rest)"))) $path))
+(= (gs:instruction $path) (str:join "" ("(gk:intent-instruction " (gs:lit $path) ")")))
+
+!(let* (($repo (nt:required-env "TEST_REPOSITORY")) ($home (nt:required-env "HOME"))
+        ($path (gs:stack $home "intent-work" ((gs:root "care") (gs:root "envoy") (gs:worked))))
+        (($set $w $p $view) (gs:run $repo $path ((gs:intent "care 3, envoy 1" $path) (gs:did $path) (gs:pass $path)
+                              (gs:shows $path "Roots (tank): care 0.015, envoy 0.005; lowest: envoy; intent: care 0.75, envoy 0.25")))))
+   (nt:require work-under-a-stated-intent-fills-the-roots-tanks
+     (gs:and3 (nt:contains $set "goal-intent: care 0.75, envoy 0.25") (nt:contains $view "true")
+              (not (nt:contains (gs:state $path) "intent_credit")))))
+
+!(let* (($repo (nt:required-env "TEST_REPOSITORY")) ($home (nt:required-env "HOME"))
+        ($path (gs:stack $home "intent-only" ((gs:root "care") (gs:root "envoy"))))
+        (($set $n $p $view) (gs:run $repo $path ((gs:intent "care 1" $path) (gs:only-intent $path) (gs:pass $path)
+                              (gs:shows $path "lowest: care; intent: care 1")))))
+   (nt:require a-batch-that-only-states-an-intent-credits-nothing
+     (gs:and3 (nt:contains $set "goal-intent: care 1") (nt:contains $view "true")
+              (not (nt:contains (gs:state $path) "intent_turns")))))
+
+!(let* (($repo (nt:required-env "TEST_REPOSITORY")) ($home (nt:required-env "HOME"))
+        ($path (gs:stack $home "intent-mixed" ((gs:root "care") (gs:root "envoy"))))
+        (($a $w1 $b $w2 $p1 $one $p2 $two)
+          (gs:run $repo $path ((gs:intent "care 1" $path) (gs:did $path) (gs:intent "envoy 1" $path) (gs:did $path) (gs:pass $path)
+                               (gs:shows $path "Roots (tank): care 0.01, envoy 0.01;") (gs:pass $path)
+                               (gs:shows $path "Roots (tank): care 0.0098, envoy 0.0098;")))))
+   (nt:require a-pass-averages-the-intents-of-its-worked-turns-and-an-idle-pass-drains
+     (and (nt:contains $one "true") (nt:contains $two "true"))))
+
+!(let* (($repo (nt:required-env "TEST_REPOSITORY")) ($home (nt:required-env "HOME"))
+        ($none (gs:stack $home "intent-no-roots" ((gs:worked))))
+        ($path (gs:stack $home "intent-refused" ((gs:root "care") (gs:root "envoy"))))
+        (($bare $without) (gs:run $repo $none ((gs:intent "care 1" $none) (gs:instruction $none))))
+        (($unknown $zero $garbage $set $clear $with)
+          (gs:run $repo $path ((gs:intent "nope 1" $path) (gs:intent "care 0" $path) (gs:intent "hello" $path)
+                               (gs:intent "care 1" $path) (gs:intent "" $path) (gs:instruction $path)))))
+   (nt:require an-intent-names-roots-with-a-positive-weight-and-the-prompt-asks-only-with-roots
+     (gs:and5 (and (nt:contains $bare "no root goals yet") (nt:contains $without "(OUT \"\")"))
+              (nt:contains $unknown "nope is not a root goal; roots: care, envoy")
+              (and (nt:contains $zero "positive weight") (nt:contains $garbage "expected"))
+              (and (nt:contains $clear "goal-intent cleared") (not (nt:contains (gs:state $path) "\"intent\"")))
+              (nt:contains $with "Intent: in each batch that does work"))))
+
 !(println! UNIT_GOAL_STACK_OK)

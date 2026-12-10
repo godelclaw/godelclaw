@@ -108,6 +108,15 @@ PAGES = {
         'counts, whatever it served, so change the focus when you switch work.\n'
         'The focus is never flagged for culling. "" clears it; dropping the goal\n'
         'clears it too.'),
+    "goal-intent": (
+        'usage: (goal-intent "root weight, root weight")  |  (goal-intent "")\n'
+        'States what your work is meant to serve: weights over your root goals\n'
+        '(goals of area Root, written from your soul), normalized to sum 1. It only\n'
+        'records: it stays your intent until you state another, and "" clears it.\n'
+        'Each turn that runs a command beyond rest, nop and the goal commands\n'
+        'credits the intent. At each wake every root\'s tank keeps 0.98 of its level\n'
+        'and gains 0.02 of its average share, so an unserved root drains. The goal\n'
+        'view shows each tank, the lowest, and the intent.'),
 
     "goal-drop": (
         'usage: (goal-drop "name" "reason")\n'

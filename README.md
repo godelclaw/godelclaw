@@ -491,7 +491,14 @@ which has its own raise, gains the attention that reaches it. A goal that no use
 memory reaches gains nothing and fades, while one the work keeps reaching keeps a
 floor. The worked focus pays its memories one exposure, which keeps them warm in
 recall. Recall itself never passes through a goal
-(`CognitiveArchitecture/GoalAttentionSpreading.lean`, `GoalAttentionPass.lean`).
+(`CognitiveArchitecture/GoalAttentionSpreading.lean`, `GoalAttentionPass.lean`). Root goals, of area `Root`, are what all the work serves; an agent writes them from
+its soul. `(goal-intent "root weight, root weight")` states how much the agent's work
+is meant to serve each root: weights normalized to sum 1, kept until stated again.
+Each turn that runs a command beyond rest, nop and the goal commands credits the intent.
+At each wake every root's tank keeps 0.98 of its level and gains 0.02 of its average
+credited share, so an unserved root drains, and the goal view shows the tanks and the
+lowest. Once roots exist, the output format asks for the intent with each batch of work,
+beside the affect trace (`CognitiveArchitecture/IntentionalGoalTanks.lean`).
 `(goal-drop "name" "reason")` retires a
 goal separately from achievement (reason `solved`, which needs a verified date) and
 keeps it in the compost log across restart. A delivered answer

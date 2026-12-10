@@ -328,7 +328,8 @@
          (let* (($next-mood (gk:ema $samples (gk:mood-vector $mood) (sv:truth $mood)))
                 ($kept (JsonObject ((JsonPair "streaks" $pruned-streaks)
                   (JsonPair "log_offset" $next-offset) (JsonPair "mood" $next-mood))))
-                ($base (if (== $focus "") $kept (gk:with-focus $kept $focus)))
+                ($focused-state (if (== $focus "") $kept (gk:with-focus $kept $focus)))
+                ($base (gk:with-roots $focused-state $state (gk:roots $goals)))
                 ($next-state (if (!= $wake GkNoWake) (gk:set $base "last_human_wake" $wake)
                                (if (sv:truth $previous) (gk:set $base "last_human_wake" $previous) $base))))
            (GkReady $focused $pruned-flags $budget $other $next-state (gk:status $focused $pruned-flags $budget))))
@@ -373,12 +374,125 @@
    (if (not (gk:work-text? $text)) ok
      (case (catch (gk:state $path))
        (((JsonObject $pairs)
-         (let $state (JsonObject $pairs)
-           (if (or (== (gk:focus-of $state) "") (gk:focus-worked? $state)) ok
-             (case (gk:json (gk:set $state "focus_worked" True))
+         (let* (($state (JsonObject $pairs))
+                ($marked (if (or (== (gk:focus-of $state) "") (gk:focus-worked? $state)) $state
+                           (gk:set $state "focus_worked" True)))
+                ($credited (if (gk:serving-work? $text) (gk:credit-intent $marked) $marked)))
+           (if (== $credited $state) ok
+             (case (gk:json $credited)
                (((GkOk $json) (let $_ (gk:atomic (gk:kernel-path $path) $json) ok))
                 ($bad ok))))))
         ($bad ok)))))
+; Work that serves the stated intent: a command beyond rest, nop and the goal
+; commands that only choose or show (goal-intent, goal-focus, goals), so a
+; batch that only states an intent credits nothing.
+!(bind! &gk-intent-heads (new-state (re:compile "\\(COMMAND_RETURN: \\(\\((?:rest|nop|goal-intent|goal-focus|goals)(?=[\\s)])")))
+(= (gk:serving-work? $text)
+   (let* (($bare (re:replace-literal (get-state &gk-strings) $text "\"\""))
+          ($kept (re:replace-literal (get-state &gk-intent-heads) $bare "")))
+     (re:is-match (get-state &gk-any-head) $kept)))
+; The turn's intent joins the credit the next pass averages.
+(= (gk:credit-intent $state)
+   (case (sv:field $state "intent" (JsonObject ()))
+     (((JsonObject $weights)
+       (if (== $weights ()) $state
+         (gk:set (gk:set $state "intent_credit" (gk:add-weights (sv:field $state "intent_credit" (JsonObject ())) $weights))
+                 "intent_turns" (+ (sv:field $state "intent_turns" 0) 1))))
+      ($other $state))))
+(= (gk:add-weights $credit $weights)
+   (if (== $weights ()) $credit
+     (let (JsonPair $name $w) (car-atom $weights)
+       (gk:add-weights (gk:set $credit $name (+ (sv:field $credit $name 0) $w)) (cdr-atom $weights)))))
+; Root goals (area Root) are what all the work serves. Each keeps a tank in the
+; kernel state; the pass moves it by the credit the stated intent earned on
+; worked turns (gka:tank), averaged over them, and keeps the intent while its
+; roots remain. Without root goals the state is as before.
+(= (gk:roots $goals)
+   (map-atom (filter-atom $goals $goal (let (GkGoal $_ $area $_ $_ $_ $_ $_ $_ $_) $goal (== $area "Root")))
+     $goal (gk:name $goal)))
+(= (gk:with-roots $base $state $roots)
+   (if (== $roots ()) $base
+     (let* (($tanks (gk:set $base "tanks" (gk:next-tanks $state $roots)))
+            ($intent (gk:live-intent $state $roots)))
+       (if (== $intent ()) $tanks (gk:set $tanks "intent" (JsonObject $intent))))))
+(= (gk:next-tanks $state $roots)
+   (let* (($old (sv:field $state "tanks" (JsonObject ())))
+          ($credit (sv:field $state "intent_credit" (JsonObject ())))
+          ($turns (sv:field $state "intent_turns" 0)))
+     (JsonObject (map-atom $roots $root
+       (JsonPair $root (gka:tank (sv:field $old $root 0)
+                         (if (> $turns 0) (/ (sv:field $credit $root 0) $turns) 0)))))))
+(= (gk:live-intent $state $roots)
+   (case (sv:field $state "intent" (JsonObject ()))
+     (((JsonObject $weights)
+       (filter-atom $weights $pair (let (JsonPair $name $_) $pair (is-alpha-member $name $roots))))
+      ($other ()))))
+
+; (goal-intent "root weight, root weight") states what the work is meant to
+; serve: weights over the root goals, normalized to sum 1, kept until stated
+; again; "" clears it. Turns that do other work credit it (gk:note-work).
+!(bind! &gk-intent-pair (new-state (re:compile "([A-Za-z0-9_.-]+)\\s*[:= ]\\s*([0-9]*\\.?[0-9]+)")))
+(= (gk:goal-intent $text) (gk:goal-intent $text (gv:path)))
+(= (gk:goal-intent $text $path) (gk:intent-text (sv:strip (gk:text $text)) $path))
+(= (gk:intent-text $text $path)
+   (case (gk:inventory $path ())
+     (((GkErr $why) (str:concat "goal-intent rejected: " $why))
+      ((GkReadErr $why) (Error UnicodeDecodeError $why))
+      ((GkParsed $goals $flags $budget $other)
+        (let $roots (gk:roots $goals)
+          (if (== $roots ())
+            "goal-intent rejected: no root goals yet; a root is a goal of area Root, written with (goal-write (goal <name> Root ...))"
+            (case (gk:state $path)
+              (((JsonObject $pairs)
+                (if (== $text "") (gk:intent-write $path (gk:without-key (JsonObject $pairs) "intent") "goal-intent cleared")
+                  (gk:intent-check $path (JsonObject $pairs) (gk:intent-pairs $text) $roots)))
+               ($failure (str:concat "goal-intent failed: " (gk:detail $failure)))))))))))
+(= (gk:intent-pairs $text)
+   (let (re:matches $matches) (re:find-all (get-state &gk-intent-pair) $text)
+     (gk:intent-matches $matches $text)))
+(= (gk:intent-matches $matches $text)
+   (case $matches
+     ((LNil ())
+      ((LCons $match $rest)
+        (cons-atom ((re:group-text $match $text 1) (str:string->number (re:group-text $match $text 2)))
+                   (gk:intent-matches $rest $text))))))
+(= (gk:intent-check $path $state $weights $roots)
+   (if (== $weights ())
+     (str:join "" ("goal-intent rejected: expected \"root weight, root weight\"; roots: " (str:join ", " $roots)))
+     (let $unknown (filter-atom $weights $pair (not (is-alpha-member (car-atom $pair) $roots)))
+       (if (!= $unknown ())
+         (str:join "" ("goal-intent rejected: " (car-atom (car-atom $unknown)) " is not a root goal; roots: " (str:join ", " $roots)))
+         (let $total (gk:weight-sum $weights)
+           (if (<= $total 0) "goal-intent rejected: give at least one root a positive weight"
+             (let $normal (gk:normal-weights $weights $total (JsonObject ()))
+               (gk:intent-write $path (gk:set $state "intent" $normal)
+                 (str:concat "goal-intent: " (gk:intent-show $normal))))))))))
+(= (gk:weight-sum $weights)
+   (if (== $weights ()) 0 (let ($name $w) (car-atom $weights) (+ $w (gk:weight-sum (cdr-atom $weights))))))
+(= (gk:normal-weights $weights $total $out)
+   (if (== $weights ()) $out
+     (let* ((($name $w) (car-atom $weights)) ($share (/ $w $total)))
+       (gk:normal-weights (cdr-atom $weights) $total (gk:set $out $name (+ (sv:field $out $name 0) $share))))))
+(= (gk:intent-show $intent)
+   (let (JsonObject $pairs) $intent
+     (str:join ", " (map-atom $pairs $pair (let (JsonPair $name $w) $pair (str:join " " ($name (gk:r $w))))))))
+(= (gk:intent-write $path $state $message)
+   (case (gk:json $state)
+     (((GkOk $json)
+       (case (gk:atomic (gk:kernel-path $path) $json)
+         (((GkOk $_) $message) ((GkErr $why) (str:concat "goal-intent failed: " $why)))))
+      ((GkErr $why) (str:concat "goal-intent failed: " $why)))))
+(= (gk:without-key $state $key)
+   (let (JsonObject $pairs) $state
+     (JsonObject (filter-atom $pairs $pair (let (JsonPair $name $_) $pair (!= $name $key))))))
+; The output-format line asking for the intent, once there are roots.
+(= (gk:intent-instruction) (gk:intent-instruction (gv:path)))
+(= (gk:intent-instruction $path)
+   (case (collapse (catch (gk:inventory $path ())))
+     ((((GkParsed $goals $flags $budget $other))
+       (if (== (gk:roots $goals) ()) ""
+         " Intent: in each batch that does work, include (goal-intent \"root weight, root weight\") saying how much the batch is meant to serve each root goal (nonnegative weights, normalized); it only records, and your roots and their tanks are in the goal view. At a heartbeat with no other work, take the next step for the root with the lowest tank, or rest if nothing would serve it."))
+      ($other ""))))
 (= (gk:stimulate-focus $goals $focus)
    (map-atom $goals $goal
      (let (GkGoal $name $area $sti $lti $vibes $blocked $verified $note $canonical) $goal
