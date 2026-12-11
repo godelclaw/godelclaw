@@ -617,7 +617,17 @@ checks on both sides. Status 1 records a difference or failed check and status
 | `config/local.toml` | Evaluator paths, Python environment, provider endpoint/model, channel and storage locations. Seeded from [the defaults](config/default.toml). |
 | `config/secrets.env` | Provider credentials, bot token, operator IDs and allowed chats. See [the field examples](config/secrets.env.example). |
 | `memory/soul.md` | Your agent's soul: its identity, goals and operating instructions. Initialization seeds the reusable [default soul](identity/default-soul.md); customize your private copy. Coding sessions use their own prompt, `identity/coding-instructions.md`. |
+| `memory/agents.md` | How the agent works: its operating conventions, the editable part of its system prompt, shown after the soul. Initialization seeds a [blank template](identity/default-agents.md). |
+| `memory/metadata.md` | Optional. The formats of the metadata the agent writes (the affect trace and the goal intent). Without it the release's [default](identity/default-metadata.md) applies, which keeps the formats matched to the parsers that read them. |
 | `.env` | Generated settings; startup regenerates this file from `config/local.toml`. |
+
+The `[identity]` settings give the agent's authority over these three files:
+`invited` (its own to evolve), `allowed` (it may edit) or `read-only`. The
+defaults keep the soul and metadata read-only and invite the agent to evolve
+`agents.md`. The prompt tells the agent each file's authority, its file tools
+refuse a read-only file, and any change to the three files, by any route, is
+recorded in the instance's state directory (`identity/changes.jsonl`) with the
+lines it removed and added.
 
 Use the configuration command to inspect, validate or change a nonsecret
 setting while preserving the other settings:

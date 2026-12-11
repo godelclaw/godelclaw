@@ -19,6 +19,11 @@ telegram_offset_path = "$STATE_HOME/$INSTANCE/telegram/offset"
 telegram_log_path = "$STATE_HOME/$INSTANCE/telegram/updates.jsonl"
 lifecycle_path = "$STATE_HOME/$INSTANCE/lifecycle.json"
 prompt_path = "$ROOT/memory/soul.md"
+# How the agent works: the editable part of its system prompt.
+agents_path = "$ROOT/memory/agents.md"
+# The formats of the metadata the agent writes. Absent, the release's
+# identity/default-metadata.md applies, so the formats follow the parsers.
+metadata_path = "$ROOT/memory/metadata.md"
 history_path = "$ROOT/memory/history.metta"
 memory_log_dir = "$ROOT/memory/remembered"
 attachments_dir = "$ROOT/memory/attachments"
@@ -35,6 +40,14 @@ coding_guidance_dir = "$ROOT/identity"
 
 # Local Qwen3-Embedding-8B path. Fill this before using remember/query.
 embed_model = ""
+
+[identity]
+# The agent's authority over its instruction files: "invited" (its own to
+# evolve), "allowed" (it may edit) or "read-only". Every change is recorded
+# with the lines it changed.
+soul = "read-only"
+agents = "invited"
+metadata = "read-only"
 
 [agent]
 owner = "$USER"

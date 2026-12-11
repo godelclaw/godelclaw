@@ -485,14 +485,13 @@
 (= (gk:without-key $state $key)
    (let (JsonObject $pairs) $state
      (JsonObject (filter-atom $pairs $pair (let (JsonPair $name $_) $pair (!= $name $key))))))
-; The output-format line asking for the intent, once there are roots.
-(= (gk:intent-instruction) (gk:intent-instruction (gv:path)))
-(= (gk:intent-instruction $path)
+; Whether the agent has root goals: metadata.md's goal-intent section is shown
+; only then.
+(= (gk:has-roots?) (gk:has-roots? (gv:path)))
+(= (gk:has-roots? $path)
    (case (collapse (catch (gk:inventory $path ())))
-     ((((GkParsed $goals $flags $budget $other))
-       (if (== (gk:roots $goals) ()) ""
-         " Intent: in each batch that does work, include (goal-intent \"root weight, root weight\") saying how much the batch is meant to serve each root goal (nonnegative weights, normalized); it only records, and your roots and their tanks are in the goal view."))
-      ($other ""))))
+     ((((GkParsed $goals $flags $budget $other)) (not (== (gk:roots $goals) ())))
+      ($other False))))
 (= (gk:stimulate-focus $goals $focus)
    (map-atom $goals $goal
      (let (GkGoal $name $area $sti $lti $vibes $blocked $verified $note $canonical) $goal

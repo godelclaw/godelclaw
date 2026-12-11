@@ -1,6 +1,7 @@
 ; One presentation layer for native CeTTa and SWI-PeTTa file reads.
 ; Select I/O once at startup, never on the file-read hot path.
 !(import! &self ./src/file_io_cetta)
+!(import! &self ./src/identity_files_cetta.metta)
 
 (= (read-file $path)
    (file-io:present $path (file-io:read $path 2000000)))
@@ -81,9 +82,16 @@
         (("error" $detail) (file-io:join ("grep-files failed: " $detail)))
         ($other $other)))))
 
-(= (write-file $path $text) (file-io:write-present "write" (file-io:update $path "write" $text "")))
-(= (append-file $path $text) (file-io:write-present "append" (file-io:update $path "append" $text "")))
-(= (edit-file $path $old $new) (file-io:write-present "edit" (file-io:update $path "edit" $old $new)))
+; A read-only instruction file (soul, agents, metadata) refuses the write.
+(= (write-file $path $text)
+   (let $refusal (identity:refusal $path)
+     (if (== $refusal "") (file-io:write-present "write" (file-io:update $path "write" $text "")) $refusal)))
+(= (append-file $path $text)
+   (let $refusal (identity:refusal $path)
+     (if (== $refusal "") (file-io:write-present "append" (file-io:update $path "append" $text "")) $refusal)))
+(= (edit-file $path $old $new)
+   (let $refusal (identity:refusal $path)
+     (if (== $refusal "") (file-io:write-present "edit" (file-io:update $path "edit" $old $new)) $refusal)))
 (= (file-io:write-present $operation $result)
    (case $result
      ((("written" $path $bytes $hash $backup)

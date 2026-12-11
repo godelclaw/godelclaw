@@ -49,6 +49,7 @@ bash "$root/scripts/render_config_native.sh" "$root" channel "$channel_kind" \
 mv -f "$channel_tmp" "$root/config/channel.metta"
 
 prompt_path="${METTACLAW_PROMPT_PATH:-$root/memory/soul.md}"
+agents_path="${METTACLAW_AGENTS_PATH:-$root/memory/agents.md}"
 history_path="${METTACLAW_HISTORY_PATH:-$root/memory/history.metta}"
 chroma_dir="${METTACLAW_CHROMA_DIR:-$root/chroma_db}"
 memory_log_dir="${METTACLAW_MEMORY_LOG_DIR:-$root/memory/remembered}"
@@ -69,6 +70,7 @@ copy_if_missing() {
 }
 
 copy_if_missing "$root/identity/default-soul.md" "$prompt_path"
+copy_if_missing "$root/identity/default-agents.md" "$agents_path"
 
 write_manifest_if_missing() {
     local dst="$root/memory/MANIFEST.toml"

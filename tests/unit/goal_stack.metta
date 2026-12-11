@@ -453,7 +453,8 @@
 (= (gs:intent $text $path) (str:join "" ("(gk:goal-intent " (gs:lit $text) " " (gs:lit $path) ")")))
 (= (gs:did $path) (gs:note (gs:records ((gs:ran "(shell \"ls\")"))) $path))
 (= (gs:only-intent $path) (gs:note (gs:records ((gs:ran "(goal-intent \"care 1\")") (gs:ran "(rest)"))) $path))
-(= (gs:instruction $path) (str:join "" ("(gk:intent-instruction " (gs:lit $path) ")")))
+(= (gs:roots? $path) (str:join "" ("(gk:has-roots? " (gs:lit $path) ")")))
+(= (gs:said? $out $lower $upper) (or (nt:contains $out (str:join "" ("(OUT " $lower ")"))) (nt:contains $out (str:join "" ("(OUT " $upper ")")))))
 
 !(let* (($repo (nt:required-env "TEST_REPOSITORY")) ($home (nt:required-env "HOME"))
         ($path (gs:stack $home "intent-work" ((gs:root "care") (gs:root "envoy") (gs:worked))))
@@ -483,15 +484,15 @@
 !(let* (($repo (nt:required-env "TEST_REPOSITORY")) ($home (nt:required-env "HOME"))
         ($none (gs:stack $home "intent-no-roots" ((gs:worked))))
         ($path (gs:stack $home "intent-refused" ((gs:root "care") (gs:root "envoy"))))
-        (($bare $without) (gs:run $repo $none ((gs:intent "care 1" $none) (gs:instruction $none))))
+        (($bare $without) (gs:run $repo $none ((gs:intent "care 1" $none) (gs:roots? $none))))
         (($unknown $zero $garbage $set $clear $with)
           (gs:run $repo $path ((gs:intent "nope 1" $path) (gs:intent "care 0" $path) (gs:intent "hello" $path)
-                               (gs:intent "care 1" $path) (gs:intent "" $path) (gs:instruction $path)))))
-   (nt:require an-intent-names-roots-with-a-positive-weight-and-the-prompt-asks-only-with-roots
-     (gs:and5 (and (nt:contains $bare "no root goals yet") (nt:contains $without "(OUT \"\")"))
+                               (gs:intent "care 1" $path) (gs:intent "" $path) (gs:roots? $path)))))
+   (nt:require an-intent-names-roots-with-a-positive-weight-and-roots-are-known
+     (gs:and5 (and (nt:contains $bare "no root goals yet") (gs:said? $without "false" "False"))
               (nt:contains $unknown "nope is not a root goal; roots: care, envoy")
               (and (nt:contains $zero "positive weight") (nt:contains $garbage "expected"))
               (and (nt:contains $clear "goal-intent cleared") (not (nt:contains (gs:state $path) "\"intent\"")))
-              (nt:contains $with "Intent: in each batch that does work"))))
+              (gs:said? $with "true" "True"))))
 
 !(println! UNIT_GOAL_STACK_OK)

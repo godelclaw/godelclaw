@@ -35,8 +35,10 @@
                         "src/configuration_cetta.metta" "src/text_cetta.metta" "config/default.toml" "config/secrets.env.example"
                         "config/environment_fields.metta") $file (ic:copy $repo $root $file)))
          ($_ (fs:write (path:join $root "identity/default-soul.md") "prompt\n"))
+         ($_ (fs:write (path:join $root "identity/default-agents.md") "conventions\n"))
          ($_ (fs:write (path:join $root "config/local.toml") "[agent]\nllm_timeout_seconds = 300\n[channel]\nkind = \"irc\"\n"))
          ($_ (nt:require two-initializers-at-once-both-succeed-ten-times (ic:paired $root $home 10)))
+         ($_ (nt:require agents-template-is-seeded (== (fs:read-text (path:join $root "memory/agents.md")) "conventions\n")))
          ($_ (fs:write (ic:soul $root) "custom prompt\n"))
          ($_ (nt:require a-later-start-succeeds (ic:finish (ic:start $root $home ()))))
          ($_ (nt:require an-edited-soul-is-kept (== (fs:read-text (ic:soul $root)) "custom prompt\n")))

@@ -63,6 +63,14 @@
     ("tests/unit/chatgpt_context_roles.metta" "UNIT_REQUEST_INDEX_CHUNKS_OK")
     ("tests/unit/chatgpt_context_roles.metta" "UNIT_TASK_INDEX_CHUNKS_OK")
     ("tests/unit/chatgpt_context_roles.metta" "UNIT_TASK_INDEX_SPLIT_OK")
+    ("tests/unit/identity_files.metta" "UNIT_IDENTITY_METADATA_OK"
+     (("METTACLAW_PROMPT_PATH" "{home}/soul.md") ("METTACLAW_AGENTS_PATH" "{home}/agents.md") ("METTACLAW_METADATA_PATH" "{home}/metadata.md") ("METTACLAW_COGNITIVE_HEALTH_PATH" "{home}/state/health.json")))
+    ("tests/unit/identity_files.metta" "UNIT_IDENTITY_AUTHORITY_OK"
+     (("METTACLAW_PROMPT_PATH" "{home}/soul.md") ("METTACLAW_AGENTS_PATH" "{home}/agents.md") ("METTACLAW_METADATA_PATH" "{home}/metadata.md") ("METTACLAW_COGNITIVE_HEALTH_PATH" "{home}/state/health.json")))
+    ("tests/unit/identity_files.metta" "UNIT_IDENTITY_CHANGES_OK"
+     (("METTACLAW_PROMPT_PATH" "{home}/soul.md") ("METTACLAW_AGENTS_PATH" "{home}/agents.md") ("METTACLAW_METADATA_PATH" "{home}/metadata.md") ("METTACLAW_COGNITIVE_HEALTH_PATH" "{home}/state/health.json")))
+    ("tests/unit/identity_files.metta" "UNIT_IDENTITY_SETTINGS_OK"
+     (("METTACLAW_PROMPT_PATH" "{home}/soul.md") ("METTACLAW_AGENTS_PATH" "{home}/agents.md") ("METTACLAW_METADATA_PATH" "{home}/metadata.md") ("METTACLAW_COGNITIVE_HEALTH_PATH" "{home}/state/health.json")))
     ("tests/unit/iter_request.metta" "UNIT_SUBMISSION_LIMIT_OK" (("METTACLAW_COGNITIVE_HEALTH_PATH" "{home}/health.json")))
     ("tests/unit/iter_request.metta" "UNIT_ITER_SKILLS_LIMIT_OK"
      (("ITER_SKILLS_CASE" "{home}/skills-case") ("MAX_SKILLS" "2") ("MAX_CONTEXT_TRANSFORMATIONS" "1")))

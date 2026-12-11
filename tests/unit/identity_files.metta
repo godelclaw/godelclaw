@@ -1,0 +1,131 @@
+!(import! &self ../native_test_support.metta)
+!(import! &self ../../src/identity_files_cetta.metta)
+!(import! &self ../../src/goal_bookkeeping_cetta.metta)
+!(import! &self ../../src/command_arity.metta)
+!(import! &self ../../src/file_io.metta)
+!(import! &self (library list))
+!(import! &self (library re))
+
+; The agent's instruction files: soul.md, agents.md and metadata.md, with the
+; agent's authority over each. The runner sets METTACLAW_PROMPT_PATH,
+; METTACLAW_AGENTS_PATH and METTACLAW_METADATA_PATH under this unit's home,
+; and METTACLAW_COGNITIVE_HEALTH_PATH for the change records.
+(= (it:home) (nt:required-env "HOME"))
+(= (it:at $name) (path:join (it:home) $name))
+(= (it:section $name $sections)
+   (if (== $sections ()) ""
+     (let (IdentitySection $n $body) (car-atom $sections)
+       (if (== $n $name) $body (it:section $name (cdr-atom $sections))))))
+(= (it:default-section $name) (it:section $name (identity:sections (identity:text (identity:path "metadata")))))
+
+; The release's metadata.md is the former output-format text, word for word:
+; moving it out of the code changed no agent's prompt.
+(= (it:affect) " Affect trace: end the text inside each send to a human or agent with a newline and the emotive self-appraisal line formatted as in this example, ⋄⟨Cn:.5 C:.7 Ct:.8 I:.2 J:.6 A:.4 S:.6 Co:-.42 Sp:.3⟩, values ∈ [-1,1]. Dimensions: Cn connection, C curiosity, Ct contribution, I integrity, J joy, A agency, S safety, Co confidence, Sp surprise.")
+(= (it:intent) " Intent: in each batch that does work, include (goal-intent \"root weight, root weight\") saying how much the batch is meant to serve each root goal (nonnegative weights, normalized); it only records, and your roots and their tanks are in the goal view.")
+(= (it:goal-intent-form $text)
+   (case (re:find-all (re:compile "\\(goal-intent \"[^\"]*\"\\)") $text)
+     (((re:matches (LCons $match $_)) (re:group-text $match $text 0))
+      ($none ""))))
+!(let* (($_ (nt:require metadata-falls-back-to-the-release (== (identity:path "metadata") "identity/default-metadata.md")))
+        ($_ (nt:require metadata-with-roots-is-the-former-text (== (identity:metadata-text True) (str:concat (it:affect) (it:intent)))))
+        ($_ (nt:require metadata-without-roots-is-the-former-text (== (identity:metadata-text False) (it:affect))))
+        ; The examples parse with the runtime's own parsers: the affect trace
+        ; as the mood tracker reads a send, the goal intent as the dispatcher
+        ; splits a command of the arity it declares.
+        ($traces (gk:traces (it:default-section "Affect trace")))
+        ($_ (nt:require affect-example-parses
+              (case $traces ((((JsonObject $fields)) (== (size-atom $fields) 9)) ($other False)))))
+        ($form (it:goal-intent-form (it:default-section "Goal intent")))
+        ($_ (nt:require goal-intent-example-splits
+              (== (arity:split-top $form) ("goal-intent" "\"root weight, root weight\""))))
+        ($_ (nt:require goal-intent-arity-is-one
+              (== (collapse (match &self (ArityBaseV1 "goal-intent" $lo $hi) ($lo $hi))) ((1 1)))))
+        ; Sections: text before the first heading is for people, lines join,
+        ; an empty section shows nothing, Goal intent only with roots.
+        ($sections (identity:sections "notes\n## A\nx\ny\n\n## Goal intent\nz\n## Empty\n"))
+        ($_ (nt:require sections-parse
+              (== $sections ((IdentitySection "A" "x y") (IdentitySection "Goal intent" "z") (IdentitySection "Empty" "")))))
+        ($_ (nt:require goal-intent-only-with-roots
+              (and (== (identity:render $sections False) " x y") (== (identity:render $sections True) " x y z")))))
+   (println! UNIT_IDENTITY_METADATA_OK))
+
+; Authority: the soul and metadata are read-only for the agent and agents.md is
+; its own to evolve, unless configured otherwise. The prompt carries the soul,
+; agents.md when it says anything, and each file's authority.
+!(let* (($soul (it:at "soul.md")) ($agents (it:at "agents.md"))
+        ($_ (fs:write $soul "the soul"))
+        ($_ (nt:require default-authorities
+              (== (map-atom (identity:roles) $role (identity:authority $role)) ("read-only" "invited" "read-only"))))
+        ($bare (identity:prompt "S\n"))
+        ($_ (nt:require prompt-without-agents (str:starts-with $bare "S\n\nIDENTITY_FILES: ")))
+        ($_ (nt:require prompt-names-each-authority
+              (and (nt:contains $bare "(soul): read-only for you; propose changes to your operator.")
+                   (and (nt:contains $bare "(agents): yours to evolve; each change is recorded with the lines it changed.")
+                        (nt:contains $bare "identity/default-metadata.md (metadata): read-only for you")))))
+        ($_ (fs:write $agents "A conventions\n"))
+        ($_ (nt:require prompt-with-agents (str:starts-with (identity:prompt "S") "S\n\nA conventions\n\nIDENTITY_FILES: ")))
+        ; The file tools refuse a read-only file, by any spelling of its path,
+        ; and leave it as it was; other files are written as before.
+        ($_ (nt:require soul-write-refused (str:starts-with (identity:refusal $soul) "write refused: ")))
+        ($_ (nt:require soul-refused-by-another-spelling (!= (identity:refusal (it:at "sub/../soul.md")) "")))
+        ($_ (nt:require metadata-override-refused (!= (identity:refusal (it:at "metadata.md")) "")))
+        ($_ (nt:require release-metadata-refused (!= (identity:refusal "identity/default-metadata.md") "")))
+        ($_ (nt:require agents-write-allowed (== (identity:refusal $agents) "")))
+        ($_ (nt:require other-files-allowed (== (identity:refusal (it:at "notes.txt")) "")))
+        ($said (write-file $soul "rewritten"))
+        ($_ (nt:require write-file-refuses-the-soul
+              (and (str:starts-with $said "write refused: ") (== (fs:read-text $soul) "the soul"))))
+        ($_ (append-file $agents "learned"))
+        ($_ (nt:require append-file-writes-agents (nt:contains (fs:read-text $agents) "learned"))))
+   (println! UNIT_IDENTITY_AUTHORITY_OK))
+
+; Changes: the first look sets the baseline; a later change by any route is
+; recorded with the lines it removed and added, and the earlier text is kept.
+(= (it:records $dir)
+   (let $path (path:join $dir "changes.jsonl")
+     (if (identity:file? $path) (filter-atom (str:split "\n" (fs:read-text $path)) $line (!= $line "")) ())))
+!(let* (($dir (identity:state-dir)) ($agents (it:at "agents.md")) ($soul (it:at "soul.md"))
+        ($_ (nt:require state-dir-under-health (str:ends-with $dir "/identity")))
+        ($_ (identity:observe))
+        ($_ (nt:require first-look-is-a-baseline (== (it:records $dir) ())))
+        ($_ (fs:write $agents "A conventions\nlearned\nmore"))
+        ($_ (identity:observe))
+        ($_ (identity:observe))
+        ($records (it:records $dir))
+        ($_ (nt:require one-record-per-change (== (size-atom $records) 1)))
+        ($record (json-parse (car-atom $records)))
+        ($_ (nt:require record-names-file-and-lines
+              (and (== (json-object-get $record "file") (JsonString "agents"))
+                   (== (json-object-get $record "added") (JsonArray ((JsonString "more")))))))
+        ((JsonString $earlier) (json-object-get $record "earlier"))
+        ($_ (nt:require earlier-text-kept (nt:contains (fs:read-text $earlier) "learned")))
+        ($_ (fs:write $soul "the"))
+        ($_ (identity:observe))
+        ($second (json-parse (car-atom (cdr-atom (it:records $dir)))))
+        ($_ (nt:require removed-lines-recorded
+              (and (== (json-object-get $second "file") (JsonString "soul"))
+                   (== (json-object-get $second "removed") (JsonArray ((JsonString "the soul"))))))))
+   (println! UNIT_IDENTITY_CHANGES_OK))
+
+; Settings, as a fresh process reads them: an authority set in configuration,
+; an unknown value falling back, and an operator's own metadata.md.
+(= (it:run $env $calls)
+   (let* (($home (it:home)) ($program (path:join $home "settings.metta"))
+          ($_ (fs:write $program (str:join "" (cons-atom
+                (str:join "" ("!(import! &self " (path:join (system:getcwd) "src/identity_files_cetta.metta") ")\n"))
+                (map-atom $calls $call (str:join "" ("!(println! (OUT " $call "))\n"))))))))
+     (case (proc:run ((system:executable) "--lang" "petta" "--import-mode" "ancestor-walk" $program) (system:getcwd)
+                     (list:append (nt:environment $home) $env) 60000 1048576)
+       (((proc:exited 0 $out $err) (filter-atom (str:split "\n" $out) $line (str:starts-with $line "(OUT ")))
+        ($bad (($bad)))))))
+!(let* (($own (it:at "own-metadata.md"))
+        ($_ (fs:write $own "notes\n## Affect trace\nmine\n"))
+        (($agents $soul $path $text)
+          (it:run (("METTACLAW_AGENTS_AUTHORITY" "allowed") ("METTACLAW_SOUL_AUTHORITY" "bogus")
+                   ("METTACLAW_METADATA_PATH" $own))
+                  ("(identity:authority \"agents\")" "(identity:authority \"soul\")"
+                   "(identity:path \"metadata\")" "(identity:metadata-text False)")))
+        ($_ (nt:require settings-are-read
+              (and (and (nt:contains $agents "\"allowed\"") (nt:contains $soul "\"read-only\""))
+                   (and (nt:contains $path "own-metadata.md") (nt:contains $text "\" mine\""))))))
+   (println! UNIT_IDENTITY_SETTINGS_OK))
