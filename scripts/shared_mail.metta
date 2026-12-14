@@ -159,21 +159,32 @@
           ($error $error))))
       ($error $error))))
 
-; Materialize only the requested preview page, and always close its snapshot.
+; Materialize only the requested previews, and always close their snapshot.
 ; The service's exhaustive query limit fails explicitly rather than truncating.
 (= (shared-mail:select $socket $space $pattern $template $limit)
    (case (space:query $socket $space $pattern $template 65536 30000)
      (((reply $rid ok (snapshot $boot $cursor $source $rev $total $lease))
-       (let $snapshot (snapshot $boot $cursor $source $rev $total $lease)
-         (let $page (if (> $limit 0)
-                      (space:fetch $socket $snapshot 0 $limit)
-                      (reply "empty-preview" ok (page 0 0 (rows) 0 0)))
-           (let $closed (space:close $socket $snapshot)
-             (case $page
-               (((reply $page-id ok (page $a $b $rows $c $d))
-                 (shared-mail:rows $rev $total (cdr-atom $rows)))
-                ($error $error)))))))
+       (let* (($snapshot (snapshot $boot $cursor $source $rev $total $lease))
+              ($fetched (shared-mail:pages $socket $snapshot 0 (if (< $limit $total) $limit $total) ()))
+              ($closed (space:close $socket $snapshot)))
+         (case $fetched
+           (((shared-mail:fetched $refs) (shared-mail:rows $rev $total $refs))
+            ($error $error)))))
       ($error $error))))
+
+; The service serves at most 1024 rows a page, so a longer preview is fetched
+; page by page from the same snapshot, in its order.
+(= (shared-mail:page-rows) 1024)
+(= (shared-mail:pages $socket $snapshot $offset $want $fetched)
+   (if (<= $want 0) (shared-mail:fetched $fetched)
+     (case (space:fetch $socket $snapshot $offset
+             (if (< $want (shared-mail:page-rows)) $want (shared-mail:page-rows)))
+       (((reply $page-id ok (page $a $b $rows $c $d))
+         (let $got (cdr-atom $rows)
+           (if (== $got ()) (shared-mail:fetched $fetched)
+             (shared-mail:pages $socket $snapshot (+ $offset (size-atom $got))
+               (- $want (size-atom $got)) (mailbox:append $fetched $got)))))
+        ($error $error)))))
 
 (= (shared-mail:list-in $socket $space $agent $limit $rev)
    (case (shared-mail:select $socket $space (MailboxReady 1 $id $agent 0 () $id)
@@ -218,6 +229,9 @@
                       (JsonPair "state" (JsonString (repr $state)))))
          (shared-mail:items-json (cdr-atom $items))))))
 
+; A reply that never came is transient too: a read repeats safely, a repeated
+; take or ack finds the same delivery, and a send retried with its id is
+; recognized as a duplicate.
 (= (shared-mail:transport-json $id $why)
    (JsonObject ((JsonPair "status" (JsonString "error"))
                 (JsonPair "reason" (JsonString (repr $why)))
@@ -225,4 +239,5 @@
                   (JsonBool (or (== $why connect)
                             (or (== $why socket)
                               (or (== $why send)
-                                (or (== $why disconnect) (== $why timeout-or-disconnect))))))))))
+                                (or (== $why disconnect)
+                                  (or (== $why timeout) (== $why timeout-or-disconnect)))))))))))

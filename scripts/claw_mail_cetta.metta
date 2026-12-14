@@ -126,7 +126,7 @@
 (= (cm:usage "whoami") "usage: claw-mail whoami [-h]")
 (= (cm:usage "send") "usage: claw-mail send [-h] [--id ID] ARG [ARG ...]")
 (= (cm:usage "next") "usage: claw-mail next [-h] [agent]")
-(= (cm:usage "inbox") "usage: claw-mail inbox [-h] [--limit 1..100] [--count | --notice] [agent]")
+(= (cm:usage "inbox") "usage: claw-mail inbox [-h] [--limit N] [--count | --notice] [agent]")
 (= (cm:usage "wait") "usage: claw-mail wait [-h] [--timeout TIMEOUT | --forever] [--retry-limit RETRY_LIMIT] [agent]")
 (= (cm:usage "ack") "usage: claw-mail ack [-h] ARG [ARG ...]")
 (= (cm:prog $scope) (if (== $scope "global") "claw-mail" (str:concat "claw-mail " $scope)))
@@ -134,7 +134,7 @@
 (= (cm:help-text "global")
    (str:concat (cm:usage "global") "\n\nSend mail, inspect an inbox, or wait for a reply through a CeTTa shared socket.\n\ncommands:\n  whoami   show the identity authenticated by the service\n  send     send [AGENT] TO TEXT; acceptance is not a reply\n  next     read without acknowledging\n  inbox    inspect pending and ready mail without taking it\n  wait     wait without acknowledging\n  ack      ack [AGENT] ID after handling a delivery\n\noptions:\n  -h, --help       show this help message and exit\n  --config CONFIG  mail.toml (default $CLAW_MAIL_CONFIG or ~/.config/godelclaw/mail.toml)\n  --socket SOCKET  the mail service socket\n  --cetta CETTA    accepted for older configurations; the client runs on its own engine\n  --space SPACE    send namespace (default agent-mail); an explicit empty value selects the owner inbox\n  --json           JSON only, without delivery summaries"))
 (= (cm:help-text "inbox")
-   (str:concat (cm:usage "inbox") "\n\noptions:\n  -h, --help      show this help message and exit\n  --limit 1..100  previews to show (default 20)\n  --count         print only the total number\n  --notice        print a notice only when mail is waiting"))
+   (str:concat (cm:usage "inbox") "\n\noptions:\n  -h, --help      show this help message and exit\n  --limit N       previews to show, in delivery order (default 20)\n  --count         print only the total number\n  --notice        print a notice only when mail is waiting"))
 (= (cm:help-text "wait")
    (str:concat (cm:usage "wait") "\n\noptions:\n  -h, --help            show this help message and exit\n  --timeout TIMEOUT     seconds; 0 means forever (default 120)\n  --forever             wait until mail or persistent failure\n  --retry-limit RETRY_LIMIT\n                        consecutive transient failures before exit (default 8)"))
 (= (cm:help-text "send")
@@ -257,8 +257,8 @@
            (case (cm:integer $text)
              ((CmNotNumber (CmUsageError "inbox" (str:concat "argument --limit: invalid int value: '" (str:concat $text "'"))))
               ((CmNumber $n)
-               (if (and (>= $n 1) (<= $n 100)) CmOk
-                 (CmUsageError "inbox" (str:concat "argument --limit: invalid choice: " (str:concat (repr $n) " (choose from 1..100)"))))))))))))
+               (if (>= $n 1) CmOk
+                 (CmUsageError "inbox" (str:concat "argument --limit: " (str:concat (repr $n) " is not a positive count"))))))))))))
 (= (cm:check-wait $pairs)
    (let $exclusive (cm:exclusive "wait" $pairs "--timeout" "--forever")
      (if (!= $exclusive CmOk) $exclusive
@@ -456,10 +456,17 @@
                (if (== $status "inbox")
                  (progn
                    (cm:out (str:concat "INBOX " (str:concat (cm:number-text $result "count")
-                     (str:concat " unacknowledged message(s); showing " (repr (size-atom (cm:items $result)))))))
+                     (str:concat " unacknowledged message(s); showing " (cm:shown $result)))))
                    (map-atom (cm:items $result) $item (cm:out (cm:summary $item))))
                  ())))
            (cm:out (cm:json $result)))))))
+
+; The previews are the head of the queue: what next hands out first.
+(= (cm:shown $result)
+   (let $n (repr (size-atom (cm:items $result)))
+     (if (== (cm:field $result "truncated") (JsonBool True))
+       (str:concat "the first " (str:concat $n " in delivery order (--limit N shows more)"))
+       $n)))
 
 (= (cm:expected "whoami") ("identity"))
 (= (cm:expected "send") ("accepted" "duplicate"))
