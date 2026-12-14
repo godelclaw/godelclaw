@@ -59,7 +59,7 @@
    (if (ue:equal $keys ()) ()
      (let* (($key (car-atom $keys)) ($value (ue:field $object $key JsonNull))
             ($pairs (ue:count-pairs $value
-                     ("cached_tokens" "reasoning_tokens" "audio_tokens"
+                     ("cached_tokens" "reasoning_tokens" "thinking_tokens" "audio_tokens"
                       "accepted_prediction_tokens" "rejected_prediction_tokens")))
             ($rest (ue:detail-pairs $object (cdr-atom $keys))))
        (if (ue:equal $pairs ()) $rest (cons-atom (JsonPair $key (JsonObject $pairs)) $rest)))))
@@ -87,6 +87,25 @@
                     (ue:field $reported "cache_read_input_tokens" (ue:field $reported "prompt_cache_hit_tokens" JsonNull)))))
      (if (or (ue:equal $incoming JsonNull) (ue:equal $cached JsonNull)) $cached
        (if (> $cached $incoming) JsonNull $cached))))
+; The output tokens a call spent thinking, as its provider reported them:
+; Anthropic's output_tokens_details.thinking_tokens, the Responses API's
+; output_tokens_details.reasoning_tokens, Chat Completions'
+; completion_tokens_details.reasoning_tokens, or a flat reasoning_tokens.
+; JsonNull when none is reported: unknown, never zero.
+(: ue:thinking (-> %Undefined% %Undefined%))
+(= (ue:thinking $usage)
+   (let* (($output (ue:field $usage "output_tokens_details" (JsonObject ())))
+          ($completion (ue:field $usage "completion_tokens_details" (JsonObject ())))
+          ($thought (ue:field $output "thinking_tokens" JsonNull))
+          ($reasoned (ue:field $output "reasoning_tokens" JsonNull))
+          ($completed (ue:field $completion "reasoning_tokens" JsonNull))
+          ($flat (ue:field $usage "reasoning_tokens" JsonNull)))
+     (ue:first-count ($thought $reasoned $completed $flat))))
+(: ue:first-count (-> %Undefined% %Undefined%))
+(= (ue:first-count $values)
+   (if (ue:equal $values ()) JsonNull
+     (let $count (ue:count (car-atom $values))
+       (if (ue:equal $count JsonNull) (ue:first-count (cdr-atom $values)) $count))))
 (: ue:evidence (-> %Undefined% %Undefined%))
 (= (ue:evidence $object)
    (let* (($reported (ue:reported $object)) ($incoming (ue:incoming $object $reported))

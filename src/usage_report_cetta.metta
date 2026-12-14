@@ -154,12 +154,14 @@
           ($r1 (if $not-sub (sf:put $base "not_submitted_calls" 1) $base))
           ($counts (if $not-sub
                      (JsonObject ((JsonPair "input_tokens" 0) (JsonPair "cached_tokens" 0)
-                                  (JsonPair "output_tokens" 0) (JsonPair "cache_write_tokens" 0)))
+                                  (JsonPair "output_tokens" 0) (JsonPair "cache_write_tokens" 0)
+                                  (JsonPair "thinking_tokens" 0)))
                      (let* (($c0 (sf:get $usage "counts" (JsonObject ())))
                             ($rep (sf:get $usage "reported_usage" (JsonObject ())))
-                            ($cw (sf:get $rep "cache_creation_input_tokens" JsonNull)))
-                       (sf:put $c0 "cache_write_tokens" $cw)))))
-     (ur:grade-metrics $r1 $counts ("input_tokens" "cached_tokens" "output_tokens" "cache_write_tokens"))))
+                            ($cw (sf:get $rep "cache_creation_input_tokens" JsonNull))
+                            ($thinking (ue:thinking $rep)))
+                       (sf:put (sf:put $c0 "cache_write_tokens" $cw) "thinking_tokens" $thinking)))))
+     (ur:grade-metrics $r1 $counts ("input_tokens" "cached_tokens" "output_tokens" "cache_write_tokens" "thinking_tokens"))))
 
 (= (ur:ingest-rows $space $rows)
    (if (== $rows ()) True

@@ -44,12 +44,17 @@
 ; provider reports them in; unknown when none does.
 (= (et:usage $text) (json:parse $text))
 !(let* (($_ (nt:require anthropic-thinking
-              (== (effects:thinking (et:usage "{\"output_tokens\": 275, \"output_tokens_details\": {\"thinking_tokens\": 83}}")) 83)))
+              (== (ue:thinking (et:usage "{\"output_tokens\": 275, \"output_tokens_details\": {\"thinking_tokens\": 83}}")) 83)))
         ($_ (nt:require responses-reasoning
-              (== (effects:thinking (et:usage "{\"output_tokens\": 206, \"output_tokens_details\": {\"reasoning_tokens\": 155}}")) 155)))
+              (== (ue:thinking (et:usage "{\"output_tokens\": 206, \"output_tokens_details\": {\"reasoning_tokens\": 155}}")) 155)))
         ($_ (nt:require chat-reasoning
-              (== (effects:thinking (et:usage "{\"completion_tokens\": 9, \"completion_tokens_details\": {\"reasoning_tokens\": 4}}")) 4)))
-        ($_ (nt:require none-reported (== (effects:thinking (et:usage "{\"output_tokens\": 2}")) JsonNull))))
+              (== (ue:thinking (et:usage "{\"completion_tokens\": 9, \"completion_tokens_details\": {\"reasoning_tokens\": 4}}")) 4)))
+        ($_ (nt:require none-reported (== (ue:thinking (et:usage "{\"output_tokens\": 2}")) JsonNull)))
+        ; The ledger's usage evidence keeps Anthropic's spelling, so its usage
+        ; event and the usage report can count it.
+        ($kept (json:get (json:get (ue:evidence (et:usage "{\"output_tokens\": 275, \"output_tokens_details\": {\"thinking_tokens\": 83}}"))
+                                   "reported_usage") "output_tokens_details"))
+        ($_ (nt:require evidence-keeps-thinking (== (json:get $kept "thinking_tokens") 83))))
    (println! UNIT_THINKING_COUNT_OK))
 
 ; The usage line carries the thinking and the effort the call was sent (from its

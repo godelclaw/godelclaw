@@ -239,4 +239,17 @@
      (and (== (repr (llm-ledger:usage-of $usage 150 300)) "(usage 40 0 ((\"new\" \"admitted\" \"{}\" 200)))")
           (== (repr (llm-ledger:usage-of $usage 0 300)) "(usage 40 1 ((\"new\" \"admitted\" \"{}\" 200)))"))))
 
+; 18. Thinking is a metric of its own: Anthropic's spelling and OpenAI's both
+; count, and a call that reports none is unknown, never zero.
+!(let* (($anthropic (uh:call-as "thinker" "anthropic" "turn" (uh:at 18 100)))
+        ($openai (uh:call-as "reasoner" "chatgpt" "turn" (uh:at 18 100)))
+        ($silent (uh:call-as "silent" "synthetic" "turn" (uh:at 18 100)))
+        ($_ (lp:complete $anthropic (uh:usage "{\"input_tokens\": 10, \"output_tokens\": 60, \"output_tokens_details\": {\"thinking_tokens\": 50}}") "stop" (uh:at 18 101)))
+        ($_ (lp:complete $openai (uh:usage "{\"input_tokens\": 10, \"output_tokens\": 9, \"output_tokens_details\": {\"reasoning_tokens\": 7}}") "stop" (uh:at 18 101)))
+        ($_ (lp:complete $silent (uh:usage "{\"prompt_tokens\": 10, \"completion_tokens\": 3}") "stop" (uh:at 18 101)))
+        ($report (uh:report 18)))
+   (nt:require thinking-is-counted-in-either-spelling-and-unknown-when-unreported
+     (and (== (uh:total $report "known_thinking_tokens") 57)
+          (== (uh:total $report "thinking_tokens_unknown_calls") 1))))
+
 !(println! UNIT_USAGE_HISTORY_OK)

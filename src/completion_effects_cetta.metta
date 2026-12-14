@@ -17,6 +17,7 @@
 !(import! &self (library fs))
 !(import! &self (library math))
 !(import! &self ./llm_policy_cetta.metta)
+!(import! &self ./usage_evidence_cetta.metta)
 
 ; A JSON file's object, or {} when it is missing, unreadable or no object. The
 ; read is structured, so a missing file is a value in both dialects.
@@ -97,23 +98,6 @@
      (case (fs:rename $temporary $path)
        ((() True) ($failed (let $_ (fs:remove $temporary) False))))))
 
-; The output tokens a call spent thinking, as its provider counts them:
-; Anthropic's output_tokens_details.thinking_tokens, the Responses API's
-; output_tokens_details.reasoning_tokens, Chat Completions'
-; completion_tokens_details.reasoning_tokens. Unknown when none reports it.
-(= (effects:thinking $usage)
-   (let* (($output (effects:object-or-empty (effects:get $usage "output_tokens_details" JsonNull)))
-          ($completion (effects:object-or-empty (effects:get $usage "completion_tokens_details" JsonNull)))
-          ($thought (effects:get $output "thinking_tokens" JsonNull))
-          ($reasoned (effects:get $output "reasoning_tokens" JsonNull))
-          ($completed (effects:get $completion "reasoning_tokens" JsonNull))
-          ($flat (effects:get $usage "reasoning_tokens" JsonNull)))
-     (effects:first-count ($thought $reasoned $completed $flat))))
-(= (effects:first-count $values)
-   (if (== $values ()) JsonNull
-     (let $count (effects:count (car-atom $values))
-       (if (== $count JsonNull) (effects:first-count (cdr-atom $values)) $count))))
-
 ; The completion observation (llm-completion.json) and one usage line per call
 ; (llm-usage.jsonl, created 0600). No message, tool argument or credential.
 (= (effects:completion-path)
@@ -141,7 +125,7 @@
             ($made (catch (fs:make-directories $parent 511)))
             ($replaced (catch (effects:replace $path (json:stringify-python $value))))
             ($output (effects:get $usage "output_tokens" (effects:get $usage "completion_tokens" JsonNull)))
-            ($thinking (effects:thinking $usage))
+            ($thinking (ue:thinking $usage))
             ($shown ((JsonPair "observed_at" $now) (JsonPair "transport" "native")
                      (JsonPair "provider_stop" $stop) (JsonPair "output_tokens" $output)))
             ($head (if (== $thinking JsonNull) $shown (effects:append $shown ((JsonPair "thinking_tokens" $thinking)))))
