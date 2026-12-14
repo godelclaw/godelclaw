@@ -477,6 +477,40 @@
           ($_ (nt:require structured-usage-names-the-effort-sent
                 (nt:contains (fs:read-text (nq:path $world "llm-usage.jsonl")) "\"effort\": \"high\"")))
           ($_ (nq:close $world))) 3))
+; A replayed assistant message keeps its phase. A Responses model marks an
+; update written while working as commentary; the structured call's reply keeps
+; it, and a follow-up that replays the message sends it back, so the model can
+; tell the update from the end of its turn.
+(= (nq:phase-reply)
+   "{\"id\":\"r1\",\"status\":\"completed\",\"output\":[{\"type\":\"message\",\"id\":\"m1\",\"role\":\"assistant\",\"status\":\"completed\",\"phase\":\"commentary\",\"content\":[{\"type\":\"output_text\",\"text\":\"Checking.\"}]},{\"type\":\"function_call\",\"id\":\"f1\",\"call_id\":\"c1\",\"name\":\"nop\",\"arguments\":\"{}\",\"status\":\"completed\"}],\"usage\":{\"input_tokens\":10,\"output_tokens\":5}}")
+(= (nq:structured-forms $request $reply $marker)
+   (format-args "!(let* (($plan (llm:structured-plan (json-parse {}) {})) ($answer (llm:run $plan)) ($_ (llm:reply-file $answer {}))) (println! {}))"
+     ((repr $request) (repr "coding") (repr $reply) $marker)))
+(= (nq:assistant-phases $body)
+   (map-atom (filter-atom (preq:items $body "input") $item (nt:equal (preq:field $item "role") (JsonString "assistant")))
+     $item (preq:field $item "phase")))
+(: nq:structured-phase (-> %Undefined% %Undefined% %Undefined% %Undefined% %Undefined% %Undefined%))
+(= (nq:structured-phase $root $sdk $core $artifacts $fixture)
+   (let* (($world (nq:world $root $sdk $core $artifacts $fixture "structured-phase"))
+          ($_ (fs:write (nq:path $world "response-1.body") (nq:phase-reply)))
+          ($_ (nq:reply $world "responses"))
+          ($first (nq:path $world "phase-reply-1.json"))
+          ($second (nq:path $world "phase-reply-2.json"))
+          ($_ (nt:require phase-first-call
+                (nt:contains (nq:output (nq:guest $world "openai:fixture" "petta"
+                  (nq:structured-forms (nq:structured-request) $first "NATIVE_PHASE_FIRST_OK") ())) "NATIVE_PHASE_FIRST_OK")))
+          ($message (preq:field (preq:parse (fs:read-text $first)) "message"))
+          ($_ (nt:require reply-keeps-the-phase (nt:equal (preq:field $message "phase") (JsonString "commentary"))))
+          ($base (preq:parse (nq:structured-request)))
+          ($user (preq:parse "{\"role\":\"user\",\"content\":\"U\"}"))
+          ($tool (preq:parse "{\"role\":\"tool\",\"tool_call_id\":\"c1\",\"content\":\"done\"}"))
+          ($follow (preq:render (preq:put $base "messages" (preq:array ($user $message $tool)))))
+          ($_ (nt:require phase-second-call
+                (nt:contains (nq:output (nq:guest $world "openai:fixture" "petta"
+                  (nq:structured-forms $follow $second "NATIVE_PHASE_SECOND_OK") ())) "NATIVE_PHASE_SECOND_OK")))
+          ($sent (preq:parse (fs:read-text (nq:path $world "request-2.body"))))
+          ($_ (nt:require replay-sends-the-phase-back (== (nq:assistant-phases $sent) ((JsonString "commentary")))))
+          ($_ (nq:close $world))) 4))
 ; A call the display shows streams for every protocol, and a stream carries
 ; each delta's event framing: a long reasoning summary is thousands of events,
 ; past a megabyte, though its answer is small. A coding session's call on
