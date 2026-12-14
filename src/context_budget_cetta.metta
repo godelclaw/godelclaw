@@ -45,6 +45,15 @@
                  (model:refresh (if (== $catalog "kimi-models") ("models") ("model-window"))) True))
           ($configured (system:getenv-or-default "METTACLAW_CONTEXT_WINDOW_TOKENS" "")))
      (budget:capacity $configured $reported $output)))
+; The output tokens a turn may use: the selected model's own maximum, as its
+; provider reported it with the model's window, else DEFAULT. At high effort a
+; model's thinking alone can pass a smaller default and leave no reply.
+(= (turn:output-capacity $default)
+   (let* (($model (budget:model))
+          ($window (sf:get (model:record (model:observations) "model-window") "value" JsonNull))
+          ($output (if (== (sf:get $window "id" JsonNull) $model) (sf:get $window "output" JsonNull) JsonNull)))
+     ; Nested, not (and ...): both arguments of and are evaluated.
+     (if (== (get-type $output) Number) (if (> $output 0) $output $default) $default)))
 (= (turn:context-input $key) (turn:context-input $key 32768))
 (= (turn:context-input $key $tokens)
    (case $key

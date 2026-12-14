@@ -200,4 +200,9 @@
    (nt:require the-upstream-profile-keeps-its-context
      (rtc:mentions $out "(PREPARED \"upstream context\")")))
 
-!(let* (($_ (tcf:stop)) ($_ (nt:all-ran 14))) (println! UNIT_RUNTIME_CONTEXT_FACTS_OK))
+; A reply cut at the output limit before anything usable is named as such in
+; the runtime state, not as an unclassified failure.
+!(nt:require output-limit-is-a-named-failure
+   (and (== (rt:classify "output-limit") "output-limit") (== (rt:classify "emptyresponse") "unclassified-failure")))
+
+!(let* (($_ (tcf:stop)) ($_ (nt:all-ran 15))) (println! UNIT_RUNTIME_CONTEXT_FACTS_OK))

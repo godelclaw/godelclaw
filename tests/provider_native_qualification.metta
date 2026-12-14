@@ -322,6 +322,19 @@
           ($_ (nt:require remote-failure-not-resubmitted (nt:equal (nq:posts $world) 1)))
           ($_ (nt:require no-completed-result-on-remote-failure (nt:equal (nq:rows $world "results") ())))
           ($_ (nq:close $world))) 4))
+; A reply cut at the output limit before anything usable (at high effort the
+; thinking can take the whole limit) fails as output-limit, not as an empty
+; reply, and is no answer.
+(: nq:output-limit (-> %Undefined% %Undefined% %Undefined% %Undefined% %Undefined% %Undefined%))
+(= (nq:output-limit $root $sdk $core $artifacts $fixture)
+   (let* (($world (nq:world $root $sdk $core $artifacts $fixture "output-limit"))
+          ($_ (fs:write (nq:path $world "response.body")
+                "{\"id\":\"fixture\",\"type\":\"message\",\"role\":\"assistant\",\"model\":\"claude-fixture\",\"content\":[{\"type\":\"thinking\",\"thinking\":\"\",\"signature\":\"sig\"}],\"stop_reason\":\"max_tokens\",\"usage\":{\"input_tokens\":10,\"output_tokens\":42,\"output_tokens_details\":{\"thinking_tokens\":42}}}"))
+          ($forms "!(nt:require cut-reply-is-not-an-answer (nt:equal (llm:command \"claude-fixture\" 42 \"max\" \"input\") \"()\"))\n!(println! NATIVE_OUTPUT_LIMIT_OK)")
+          ($result (nq:guest $world "claude-fixture" "petta" $forms ()))
+          ($_ (nt:require output-limit-returned (nt:contains (nq:output $result) "NATIVE_OUTPUT_LIMIT_OK")))
+          ($_ (nt:require output-limit-named (nt:contains (nq:stderr $result) "output-limit")))
+          ($_ (nq:close $world))) 2))
 ; The loop's policy names a reasoning effort as a symbol. The request carries
 ; it as text and is answered; an effort no protocol knows is refused before
 ; any request, and the failure line names the refusal.

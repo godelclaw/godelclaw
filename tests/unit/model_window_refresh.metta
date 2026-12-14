@@ -66,7 +66,7 @@
         ($_ (fs:make-directories (mw:peer-dir) 448))
         ($_ (mw:peer-write "status" "200"))
         ($_ (mw:peer-write "delay-ms" "0"))
-        ($_ (mw:peer-write "response-1.body" "{\"id\":\"claude-sonnet-5-5\",\"max_input_tokens\":1000000}"))
+        ($_ (mw:peer-write "response-1.body" "{\"id\":\"claude-sonnet-5-5\",\"max_input_tokens\":1000000,\"max_tokens\":128000}"))
         ($_ (mw:peer-write "response-2.body" "{\"id\":\"claude-sonnet-5-5\",\"max_input_tokens\":1000000}"))
         ($_ (mw:peer-write "response-3.body" "{\"id\":\"claude-opus-5-5\",\"max_input_tokens\":500000}"))
         ($_ (mw:peer-write "response-4.body" "{\"error\":\"service unavailable\"}"))
@@ -107,6 +107,10 @@
         ($_ (nt:require sonnet-request-key (nt:contains $hdr1 "x-api-key: fixture-anthropic-key")))
         ($_ (nt:require sonnet-request-version (nt:contains $hdr1 "anthropic-version: 2023-06-01")))
         ($_ (nt:require sonnet-capacity-uses-1m (nt:equal (turn:context-capacity 32768) 967232)))
+        ; The provider's output maximum is recorded with the window, and a turn
+        ; may use all of it: at high effort thinking alone can pass 32768.
+        ($_ (nt:require sonnet-output-recorded (nt:equal (json:get $val1 "output") 128000)))
+        ($_ (nt:require sonnet-turn-output-is-the-model-maximum (nt:equal (turn:output-capacity 32768) 128000)))
 
         ;; 1b. Direct turn:context-capacity trigger (without model:set, e.g. after restart
         ;;     with an empty observations file) also spawns the detached child and records 1M.
@@ -134,6 +138,8 @@
         ($hdr3 (fs:read-text (mw:peer-file "request-3.headers")))
         ($_ (nt:require opus-request-path (nt:contains $hdr3 "GET /v1/models/claude-opus-5-5 ")))
         ($_ (nt:require opus-capacity-uses-500k (nt:equal (turn:context-capacity 32768) 467232)))
+        ; A window reported without an output maximum keeps the default.
+        ($_ (nt:require unreported-output-keeps-the-default (nt:equal (turn:output-capacity 32768) 32768)))
 
         ;; 4. Non-Anthropic models never spawn the Anthropic model-window child.
         ($non-anth (mw:run-script $child-env

@@ -532,8 +532,13 @@
 (= (model:value "models" $payload) (model:catalog $payload ""))
 (= (model:value "kimi-models" $payload) (model:catalog $payload "kimi:"))
 (= (model:value "quota" $payload) (model:quota-value $payload))
-(= (model:value "model-window" (ModelWindowPayloadV1 $id $capacity))
-   (JsonObject ((JsonPair "id" $id) (JsonPair "context" $capacity) (JsonPair "source" "provider-model-metadata"))))
+; The selected model's window as its provider reports it: the context, and the
+; output tokens it may produce when the provider says (Anthropic's max_tokens).
+(= (model:value "model-window" (ModelWindowPayloadV1 $id $capacity $output))
+   (if (> $output 0)
+     (JsonObject ((JsonPair "id" $id) (JsonPair "context" $capacity) (JsonPair "output" $output)
+                  (JsonPair "source" "provider-model-metadata")))
+     (JsonObject ((JsonPair "id" $id) (JsonPair "context" $capacity) (JsonPair "source" "provider-model-metadata")))))
 (= (model:window-fetch)
    (let $selected (model:current "")
      (if (or (not (model:anthropic? $selected)) (not (model:env-set? "ANTHROPIC_API_KEY")))
@@ -549,8 +554,9 @@
          (case $reply
            (((ModelObservationFailed $_) $reply)
             ($payload
-              (let $capacity (model:number (json:get $payload "max_input_tokens") 0)
-                (if (> $capacity 0) (ModelWindowPayloadV1 $selected $capacity)
+              (let* (($capacity (model:number (json:get $payload "max_input_tokens") 0))
+                     ($output (model:number (json:get $payload "max_tokens") 0)))
+                (if (> $capacity 0) (ModelWindowPayloadV1 $selected $capacity $output)
                   (ModelObservationFailed "invalid model window"))))))))))
 (= (model:clip $text $limit) (if (> (str:char-length $text) $limit) (str:char-slice $text 0 $limit) $text))
 ; Read KIND from its provider and record it whole, or note the failure and

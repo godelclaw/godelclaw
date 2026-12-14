@@ -47,6 +47,7 @@
           ($_ (nq:effort-ceiling $root $sdk $core $artifacts $fixture "ceiling-opus" "claude-fixture" "anthropic" "max" "max"))
           ($_ (nq:effort-ceiling $root $sdk $core $artifacts $fixture "ceiling-haiku" "claude-haiku-4-5-fixture" "anthropic" "max" "default"))
           ($_ (nq:structured-effort $root $sdk $core $artifacts $fixture))
+          ($_ (nq:output-limit $root $sdk $core $artifacts $fixture))
           ($_ (nq:commentary $root $sdk $core $artifacts $fixture "fixture-model" "chat-completions"))
           ($_ (nq:commentary $root $sdk $core $artifacts $fixture "kimi:k3.1-pro" "responses"))
           ($_ (nq:commentary $root $sdk $core $artifacts $fixture "claude-fixture" "anthropic"))

@@ -317,14 +317,15 @@
           ($requestObservations (coding-request-observations $request))
           ($_ (if (== $requestObservations "") _
                   (println! $requestObservations)))
-          ($send (addition-protected-request (coding-request-prompt $request) (maxOutputToken)))
+          ($output (turn:output-capacity (maxOutputToken)))
+          ($send (addition-protected-request (coding-request-prompt $request) $output))
           ;; Normal operation records shape and identity, never prompt bytes.
           ;; The prompt already lives in the owned task/history stores.
           ($_ (addition-request-observation $send))
           ($rmode (policy-reasoning (loop-active-policy $periphery)
                                     (reasoningMode)))
           ($respi (addition-model-call
-                    (LLM) (maxOutputToken) $rmode $send
+                    (LLM) $output $rmode $send
                     (policy-idle-wait (loop-active-policy $periphery))))
           ;; Provider failure is deliberately represented as (), which is
           ;; also a legitimate command list.  The provider receipt is the

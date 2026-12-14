@@ -23,7 +23,8 @@
 (= (rt:reasons)
    ("stale" "unknown-tool" "wrong-arity" "malformed-command" "no-current-capture" "paused"
     "uncertain" "exhausted" "cooldown" "authority" "request-budget" "output-token-budget"
-    "retry-budget" "provider-cooldown" "single-action-observation-boundary" "host-transition-error"))
+    "retry-budget" "provider-cooldown" "single-action-observation-boundary" "host-transition-error"
+    "output-limit"))
 
 ; ---- small helpers -------------------------------------------------------
 (= (rt:nth $items $index)

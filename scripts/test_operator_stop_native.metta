@@ -112,7 +112,11 @@
           ($at (system:wall-time))
           ($_ (ss:put $world "provider.json" (json:stringify-python (JsonObject ((JsonPair "schema" 1)
              (JsonPair "models" (JsonObject ((JsonPair "observed_at" $at) (JsonPair "attempted_at" $at)
-                  (JsonPair "value" (JsonArray ((JsonObject ((JsonPair "id" "fixture-model") (JsonPair "context" 262144))))))))))))))
+                  (JsonPair "value" (JsonArray ((JsonObject ((JsonPair "id" "fixture-model") (JsonPair "context" 262144)))))))))
+             ; The provider's window for the model reports its output maximum.
+             (JsonPair "model-window" (JsonObject ((JsonPair "observed_at" $at) (JsonPair "attempted_at" $at)
+                  (JsonPair "value" (JsonObject ((JsonPair "id" "fixture-model") (JsonPair "context" 262144)
+                                                 (JsonPair "output" 65536) (JsonPair "source" "provider-model-metadata"))))))))))))
           ($env (nq:guest-env $world "fixture-model"
             (("METTACLAW_INSTANCE" "offline-stop-fixture") ("METTACLAW_SKIP_INITIALIZE" "1") ("METTACLAW_SKIP_CONFIG" "1")
              ("METTACLAW_NATIVE_LEDGER" "1") ("METTACLAW_OBSERVED_STRATEGY" "1") ("METTACLAW_COMMAND_BATCH_LIMIT" "1")
@@ -137,6 +141,11 @@
           ($_ (nt:require first-call-is-inference-for-first-arrival
              (and (str:starts-with (fs:read-text (nq:path $world "request-1.headers")) "POST ")
                   (nt:contains (fs:read-text (nq:path $world "request-1.body")) "FIRST_FIXTURE_INPUT"))))
+          ; A turn may use the model's whole output maximum: at high effort
+          ; thinking alone can pass a smaller default and leave no reply.
+          ; (The fixture's Chat Completions route spells it max_completion_tokens.)
+          ($_ (nt:require turn-asks-for-the-model-output-maximum
+             (== (json:get (json:parse (fs:read-text (nq:path $world "request-1.body"))) "max_completion_tokens") 65536)))
           ($_ (if $recycle (ss:recycle $world $loop) (ss:pause-resume $world $loop $control $buffer)))
           ($_ (ss:stop-owner $loop)) ($_ (ss:stop-owner $control)) ($_ (host:close $buffer))
           ($_ (ss:stop-owner $cwp)) ($_ (nq:close $world)))

@@ -183,8 +183,11 @@
               ($message (state:json-field $choice "message"))
               ($content (if (== $decision "accepted") $program (sf:get $message "content" "")))
               ($reason (sf:get $choice "finish_reason" "unknown"))
-              ($ready (if (== $reason "length") (host-native:complete-prefix $content) $content)))
-         (if (or (not (== (get-type $ready) String)) (== (str:trim $ready) "")) (host-native:failure "EmptyResponse" False)
+              ($ready (if (== $reason "length") (host-native:complete-prefix $content) $content))
+              ; Nothing usable before the output limit (at high effort the
+              ; thinking can take all of it) is its own failure, not an empty one.
+              ($empty (if (== $reason "length") "output-limit" "EmptyResponse")))
+         (if (or (not (== (get-type $ready) String)) (== (str:trim $ready) "")) (host-native:failure $empty False)
            ("completed" $ready (str:byte-length $ready)))))))
 (= (host-native:structured-failed $status $type)
    (Error provider (Fault (if (and (>= $status 400) (and (< $status 500) (not (is-alpha-member $status (408 409 425 429)))))
