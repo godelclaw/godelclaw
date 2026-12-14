@@ -629,6 +629,17 @@ refuse a read-only file, and any change to the three files, by any route, is
 recorded in the instance's state directory (`identity/changes.jsonl`) with the
 lines it removed and added.
 
+`agent.reasoning_effort` sets how hard the model thinks: `default` (the
+provider's own default) or `low`, `medium`, `high`, `xhigh` or `max`. It is a
+ceiling: Claude, Kimi and Synthetic models are each sent the strongest level
+they accept up to it (current Claude models take all five and Claude Haiku 4.5
+none, Kimi K3 takes `low`, `high` and `max`, Synthetic routes stop at `high`),
+so switching among them never sends a refused level. OpenAI and ChatGPT
+models, whose levels vary by model, are sent the level as configured. Each
+call's usage line (`llm-usage.jsonl` in the state directory) records the
+effort sent and the thinking tokens the provider reports, and the agent reads
+its own recent calls with `(llm-usage)`.
+
 Use the configuration command to inspect, validate or change a nonsecret
 setting while preserving the other settings:
 

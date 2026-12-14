@@ -74,6 +74,7 @@
     ;LLM API:
     "- Check your actual embedding and retrieval path: (memory-health)"
     "- Check your LLM API budget — model in use, credits left, rate window: (llm-quota)"
+    "- See your own recent model calls — the effort sent, prompt and cached tokens, output tokens and how many were thinking: (llm-usage) or (llm-usage \"20\")"
     "- List the LLM models you can use: (llm-models)"
     "- Switch your LLM model for this session: (llm-set-model \"model-name\")"
     ;MCP:
@@ -304,6 +305,8 @@
 (= (memory-health) (semantic:health))
 !(import! &self ./src/model_menu_cetta.metta)
 (= (llm-quota) (model:quota))
+(= (llm-usage) (effects:usage-view 5))
+(= (llm-usage $count) (effects:usage-view (effects:view-count $count)))
 (= (llm-models) (model:models))
 (= (llm-set-model $name) (model:set $name))
 

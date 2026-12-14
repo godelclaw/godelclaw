@@ -31,7 +31,7 @@
           ($_ (nq:refusal $root $sdk $core $artifacts $fixture "bad-role"
                  "!(nt:require no-provider-answer (nt:equal (llm:command \"fixture-model\" 42 \"low\" \"{\\\"kind\\\":\\\"role-context-v1\\\",\\\"messages\\\":[]}\") \"()\"))\n!(println! NATIVE_REFUSAL_OK)"))
           ($_ (nq:refusal $root $sdk $core $artifacts $fixture "bad-effort"
-                 "!(nt:require no-provider-answer (nt:equal (llm:command \"fixture-model\" 42 \"xhigh\" \"input\") \"()\"))\n!(println! NATIVE_REFUSAL_OK)"))
+                 "!(nt:require no-provider-answer (nt:equal (llm:command \"fixture-model\" 42 \"extreme\" \"input\") \"()\"))\n!(println! NATIVE_REFUSAL_OK)"))
           ($_ (nq:ownership $root $sdk $core $artifacts $fixture))
           ($_ (nq:owner-contracts $root $sdk $core $artifacts $fixture))
           ($_ (nq:soft-wait $root $sdk $core $artifacts $fixture))
@@ -42,6 +42,11 @@
           ($_ (nq:failed-response $root $sdk $core $artifacts $fixture "disconnect-after-acceptance" True))
           ($_ (nq:oversized-response $root $sdk $core $artifacts $fixture))
           ($_ (nq:reasoning-effort $root $sdk $core $artifacts $fixture))
+          ($_ (nq:effort-ceiling $root $sdk $core $artifacts $fixture "ceiling-synthetic" "fixture-model" "chat-completions" "xhigh" "high"))
+          ($_ (nq:effort-ceiling $root $sdk $core $artifacts $fixture "ceiling-kimi" "kimi:k3.1-pro" "responses" "xhigh" "high"))
+          ($_ (nq:effort-ceiling $root $sdk $core $artifacts $fixture "ceiling-opus" "claude-fixture" "anthropic" "max" "max"))
+          ($_ (nq:effort-ceiling $root $sdk $core $artifacts $fixture "ceiling-haiku" "claude-haiku-4-5-fixture" "anthropic" "max" "default"))
+          ($_ (nq:structured-effort $root $sdk $core $artifacts $fixture))
           ($_ (nq:commentary $root $sdk $core $artifacts $fixture "fixture-model" "chat-completions"))
           ($_ (nq:commentary $root $sdk $core $artifacts $fixture "kimi:k3.1-pro" "responses"))
           ($_ (nq:commentary $root $sdk $core $artifacts $fixture "claude-fixture" "anthropic"))

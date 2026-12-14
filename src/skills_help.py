@@ -118,6 +118,15 @@ PAGES = {
         'and gains 0.02 of its average share, so an unserved root drains. The goal\n'
         'view shows each tank and the intent.'),
 
+    "llm-usage": (
+        'usage: (llm-usage)  |  (llm-usage "20")\n'
+        'Shows your own most recent model calls, oldest first (five by default, up\n'
+        'to 50): when, which model, the effort it was sent, the prompt tokens and\n'
+        'the share cached, the output tokens and how many of them were thinking,\n'
+        'and the call\'s purpose. Thinking is the count the provider reports;\n'
+        '"?" means it reported none. The header names your configured effort; each\n'
+        'row shows the effort that call was sent.'),
+
     "goal-drop": (
         'usage: (goal-drop "name" "reason")\n'
         'Retires the goal with your reason: it leaves the inventory and goes to the\n'

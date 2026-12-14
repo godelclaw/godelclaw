@@ -338,6 +338,25 @@
           ($_ (nt:require refusal-named
                 (nt:contains (nq:stderr $result) "; preparation=unsupported-reasoning-effort")))
           ($_ (nq:close $world))) 5))
+;  The configured effort is a ceiling: through the whole call path, each model
+; is sent the strongest level it accepts up to it, and the call's usage line
+; names the level sent ("default" when the model takes none).
+(= (nq:wire-effort $body $protocol)
+   (let* (($holder (if (nt:equal $protocol "anthropic") (preq:get $body "output_config" JsonNull)
+                     (if (nt:equal $protocol "responses") (preq:get $body "reasoning" JsonNull) $body)))
+          ($key (if (nt:equal $protocol "chat-completions") "reasoning_effort" "effort")))
+     (case (preq:get $holder $key JsonNull) (((JsonString $level) $level) ($other "default")))))
+(: nq:effort-ceiling (-> %Undefined% %Undefined% %Undefined% %Undefined% %Undefined% %Undefined% %Undefined% %Undefined% %Undefined% %Undefined% %Undefined%))
+(= (nq:effort-ceiling $root $sdk $core $artifacts $fixture $name $model $protocol $requested $expected)
+   (let* (($world (nq:world $root $sdk $core $artifacts $fixture $name))
+          ($_ (nq:reply $world $protocol))
+          ($forms (format-args "!(nt:require ceiling-answered (nt:equal (llm:command {} 42 {} \"S_cache_boundary_U\") \"(nop)\"))\n!(println! NATIVE_CEILING_OK)"
+                               ((preq:repr $model) (preq:repr $requested))))
+          ($_ (nt:require ceiling-finished (nt:contains (nq:output (nq:guest $world $model "petta" $forms ())) "NATIVE_CEILING_OK")))
+          ($_ (nt:require effort-held-to-the-model (nt:equal (nq:wire-effort (nq:request-body $world) $protocol) $expected)))
+          ($_ (nt:require usage-line-names-the-effort-sent
+                (nt:contains (fs:read-text (nq:path $world "llm-usage.jsonl")) (str:join "" ("\"effort\": \"" $expected "\"")))))
+          ($_ (nq:close $world))) 3))
 ; An answer past the call's response bound is refused by the engine and named
 ; as such, with the bound; it was once reported as a transport error with no
 ; status. The turn fails and is not resubmitted.
@@ -427,6 +446,24 @@
           ($_ (nt:require structured-advertises-tool (nt:equal (preq:size (preq:items $body "tools")) 1)))
           ($_ (nt:require structured-ledger-purpose (nt:contains (repr (nq:rows $world "calls")) $purpose)))
           ($_ (nq:close $world))) 9))
+; A structured (coding) request's effort is held the same way, before its
+; preparation: xhigh on the Synthetic route is sent as high.
+(= (nq:structured-effort-request)
+   "{\"model\":\"session\",\"max_tokens\":64,\"messages\":[{\"role\":\"user\",\"content\":\"U\"}],\"reasoning\":{\"effort\":\"xhigh\"}}")
+(: nq:structured-effort (-> %Undefined% %Undefined% %Undefined% %Undefined% %Undefined% %Undefined%))
+(= (nq:structured-effort $root $sdk $core $artifacts $fixture)
+   (let* (($world (nq:world $root $sdk $core $artifacts $fixture "structured-ceiling"))
+          ($_ (nq:reply $world "chat-completions"))
+          ($reply (nq:path $world "structured-reply.json"))
+          ($forms (format-args "!(let* (($plan (llm:structured-plan (json-parse {}) {})) ($answer (llm:run $plan)) ($_ (nt:require structured-effort-reply (case $answer (((ProviderReplyV1 $value) True) ($other False))))) ($_ (llm:reply-file $answer {}))) (println! NATIVE_STRUCTURED_EFFORT_OK))"
+                     ((repr (nq:structured-effort-request)) (repr "coding") (repr $reply))))
+          ($_ (nt:require structured-effort-finished
+                (nt:contains (nq:output (nq:guest $world "fixture-model" "petta" $forms ())) "NATIVE_STRUCTURED_EFFORT_OK")))
+          ($_ (nt:require structured-effort-held
+                (nt:equal (nq:wire-effort (nq:request-body $world) "chat-completions") "high")))
+          ($_ (nt:require structured-usage-names-the-effort-sent
+                (nt:contains (fs:read-text (nq:path $world "llm-usage.jsonl")) "\"effort\": \"high\"")))
+          ($_ (nq:close $world))) 3))
 ; A call the display shows streams for every protocol, and a stream carries
 ; each delta's event framing: a long reasoning summary is thousands of events,
 ; past a megabyte, though its answer is small. A coding session's call on

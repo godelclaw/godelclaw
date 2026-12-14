@@ -10,10 +10,12 @@
 ; cons-atom keep their arguments as written: every computed part is bound
 ; first.
 !(import! &self (library json))
+!(import! &self ./loop_host_cetta.metta)
 !(import! &self (library system))
 !(import! &self (library path))
 !(import! &self (library str))
 !(import! &self (library fs))
+!(import! &self (library math))
 !(import! &self ./llm_policy_cetta.metta)
 
 ; A JSON file's object, or {} when it is missing, unreadable or no object. The
@@ -95,6 +97,23 @@
      (case (fs:rename $temporary $path)
        ((() True) ($failed (let $_ (fs:remove $temporary) False))))))
 
+; The output tokens a call spent thinking, as its provider counts them:
+; Anthropic's output_tokens_details.thinking_tokens, the Responses API's
+; output_tokens_details.reasoning_tokens, Chat Completions'
+; completion_tokens_details.reasoning_tokens. Unknown when none reports it.
+(= (effects:thinking $usage)
+   (let* (($output (effects:object-or-empty (effects:get $usage "output_tokens_details" JsonNull)))
+          ($completion (effects:object-or-empty (effects:get $usage "completion_tokens_details" JsonNull)))
+          ($thought (effects:get $output "thinking_tokens" JsonNull))
+          ($reasoned (effects:get $output "reasoning_tokens" JsonNull))
+          ($completed (effects:get $completion "reasoning_tokens" JsonNull))
+          ($flat (effects:get $usage "reasoning_tokens" JsonNull)))
+     (effects:first-count ($thought $reasoned $completed $flat))))
+(= (effects:first-count $values)
+   (if (== $values ()) JsonNull
+     (let $count (effects:count (car-atom $values))
+       (if (== $count JsonNull) (effects:first-count (cdr-atom $values)) $count))))
+
 ; The completion observation (llm-completion.json) and one usage line per call
 ; (llm-usage.jsonl, created 0600). No message, tool argument or credential.
 (= (effects:completion-path)
@@ -122,8 +141,10 @@
             ($made (catch (fs:make-directories $parent 511)))
             ($replaced (catch (effects:replace $path (json:stringify-python $value))))
             ($output (effects:get $usage "output_tokens" (effects:get $usage "completion_tokens" JsonNull)))
-            ($head ((JsonPair "observed_at" $now) (JsonPair "transport" "native")
-                    (JsonPair "provider_stop" $stop) (JsonPair "output_tokens" $output)))
+            ($thinking (effects:thinking $usage))
+            ($shown ((JsonPair "observed_at" $now) (JsonPair "transport" "native")
+                     (JsonPair "provider_stop" $stop) (JsonPair "output_tokens" $output)))
+            ($head (if (== $thinking JsonNull) $shown (effects:append $shown ((JsonPair "thinking_tokens" $thinking)))))
             ; dict(...) then line[key] = count and line.update(context): a
             ; known key keeps its place, a new one is appended.
             ($counts (effects:known-counts (effects:pairs (effects:get $evidence "counts" (JsonObject ())))))
@@ -132,6 +153,62 @@
             ($appended (catch (effects:append-line (path:join $parent "llm-usage.jsonl") (json:stringify-python $line)))))
        True)))
 (= (effects:object-or-empty $value) (if (effects:object? $value) $value (JsonObject ())))
+
+; The agent's own recent model calls, from its usage lines, oldest first:
+; when, model, the effort sent, prompt tokens and the share cached, output
+; tokens and how many of them were thinking, and the call's purpose.
+(= (effects:usage-path)
+   (let $path (effects:completion-path)
+     (if (== $path "") "" (path:join (path:dirname $path) "llm-usage.jsonl"))))
+(= (effects:usage-view $count) (effects:usage-view-at (effects:usage-path) $count))
+(= (effects:usage-view-at $path $count)
+   (if (== $path "") "llm-usage: no usage record in this runtime"
+     (case (catch (fs:metadata $path follow))
+       (((fs:info regular $size $_)
+         (let $bytes (if (< $size 262144) $size 262144)
+           (case (catch (fs:tail-text $path $bytes))
+             (((fs:tail $actual $_ $text)
+               (let* (($lines (filter-atom (str:split "\n" $text) $line (str:starts-with $line "{")))
+                      ($recent (effects:last $count $lines))
+                      ($rows (map-atom $recent $line (effects:usage-row $line)))
+                      ($shown (size-atom $recent)) ($configured (loop-host:reasoning-effort))
+                      ($header (str:join "" ("Your last " (repr $shown) " model calls, oldest first (configured effort: "
+                                             $configured "):"))))
+                 (str:join "\n" (cons-atom $header $rows))))
+              ($unreadable "llm-usage: the usage record could not be read")))))
+        ($missing "llm-usage: no calls recorded yet")))))
+(= (effects:last $count $items)
+   (let $extra (- (size-atom $items) $count)
+     (if (<= $extra 0) $items (effects:drop-first $extra $items))))
+(= (effects:drop-first $n $items)
+   (if (== $n 0) $items (if (== $items ()) () (effects:drop-first (- $n 1) (cdr-atom $items)))))
+(= (effects:text-or $value $fallback)
+   (if (== (get-type $value) String) (if (== $value "") $fallback $value) $fallback))
+(= (effects:shown-count $value) (if (== (get-type $value) Number) (repr $value) "?"))
+(= (effects:cached-share $fraction)
+   (if (== (get-type $fraction) Number)
+     (let $percent (math:floor (* 100 $fraction)) (str:join "" (" (" (repr $percent) "% cached)")))
+     ""))
+(= (effects:usage-row $line)
+   (case (catch (json:parse $line))
+     (((JsonObject $pairs)
+       (let* (($record (JsonObject $pairs)) ($at (effects:get $record "observed_at" JsonNull))
+              ($time (if (== (get-type $at) Number) (system:format-time "%m-%d %H:%M:%S" $at "local") "?"))
+              ($model (effects:text-or (effects:get $record "model" "") "?"))
+              ($effort (effects:text-or (effects:get $record "effort" "") "unrecorded"))
+              ($prompt (effects:shown-count (effects:get $record "input_tokens" JsonNull)))
+              ($cached (effects:cached-share (effects:get $record "fraction" JsonNull)))
+              ($output (effects:shown-count (effects:get $record "output_tokens" JsonNull)))
+              ($thinking (effects:shown-count (effects:get $record "thinking_tokens" JsonNull)))
+              ($purpose (effects:text-or (effects:get $record "purpose" "") "?")))
+         (str:join "" ($time " " $model " · effort " $effort " · prompt " $prompt $cached
+                       " · output " $output " · thinking " $thinking " · " $purpose))))
+      ($other "(unreadable usage line)"))))
+; A count of calls to show: 1 to 50, five when unreadable.
+(= (effects:view-count $value)
+   (let $n (if (== (get-type $value) Number) $value
+             (let $parsed (catch (str:string->number $value)) (if (== (get-type $parsed) Number) $parsed 5)))
+     (if (< $n 1) 1 (if (> $n 50) 50 $n))))
 (= (effects:put-all $object $pairs)
    (if (== $pairs ()) $object
      (let (JsonPair $key $value) (car-atom $pairs)

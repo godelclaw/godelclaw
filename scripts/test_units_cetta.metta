@@ -123,6 +123,7 @@
     ("tests/unit/call_failure.metta" "UNIT_CALL_FAILURE_CAUSES_OK")
     ("tests/unit/structured_request.metta" "UNIT_STRUCTURED_REFUSALS_OK")
     ("tests/unit/completion_effects.metta" "UNIT_COMPLETION_EFFECTS_OK")
+    ("tests/unit/effort_and_thinking.metta" "UNIT_USAGE_LINE_AND_VIEW_OK")
     ("tests/unit/rejection_gate.metta" "UNIT_REJECTION_GATE_OK")
     ("tests/group_wake_probe.metta" "GROUP_WAKE_OK"
      (("METTACLAW_OBSERVED_STRATEGY" "0") ("METTACLAW_STRATEGY_PATH" "{home}/state.sqlite3")

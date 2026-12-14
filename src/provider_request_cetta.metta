@@ -5,6 +5,7 @@
 !(import! &self llm:command)
 !(import! &self (library math))
 !(import! &self ./llm_policy_cetta.metta)
+!(import! &self ./effort_ceiling_cetta.metta)
 
 ; Local value-taking wrappers keep construction portable across PeTTa and HE.
 (: preq:all-chunks (-> %Undefined% %Undefined%))
@@ -725,6 +726,19 @@
 (= (preq:value-wire $protocol $encoding $request)
    (if (== $encoding "default") (llm:v1:encode-command-wire $protocol $request)
      (llm:v1:encode-wire $protocol $request)))
+; A structured request's effort (reasoning.effort, before the engine moves it to
+; its protocol's own field), held to what MODEL accepts (effort:for). A model
+; that takes no effort is sent none.
+(= (preq:effort-ceiling $request $provider $model)
+   (if (not (preq:has $request "reasoning")) $request
+     (let $reasoning (preq:field $request "reasoning")
+       (if (not (preq:has $reasoning "effort")) $request
+         (case (preq:field $reasoning "effort")
+           (((JsonString $requested)
+             (let $sent (effort:for $provider $model $requested)
+               (if (== $sent "default") (preq:drop $request "reasoning")
+                 (preq:put $request "reasoning" (preq:put $reasoning "effort" (preq:string $sent))))))
+            ($other $request)))))))
 (= (preq:wire $body $provider $protocol $kind $stream $visible $cache)
    (let* (($base (if (and (== $protocol "responses") (== $kind "command")) (preq:drop $body "include") $body))
           ($adapted (if (== $provider "synthetic") (preq:synthetic $base) $base))

@@ -1,5 +1,6 @@
 ; Native request preparation bound to an existing owned provider lifecycle.
 !(import! &self ./provider_request_cetta.metta)
+!(import! &self ./effort_ceiling_cetta.metta)
 !(import! &self ./native_call_cetta.metta)
 !(import! &self ./call_gate_cetta.metta)
 !(import! &self ./display_cetta.metta)
@@ -48,6 +49,11 @@
           ($connect (pcall:fact $facts "connect")) ($first (pcall:fact $facts "first")) ($idle (pcall:fact $facts "idle")))
      (PreparedProviderTransportV1 $epoch $correlation $protocol $url $headers $wire
                                   $timeout $cap $connect $first $idle)))
+; The effort a prepared request was sent (its reasoning.effort, after the
+; ceiling), "default" when it carries none.
+(= (pcall:sent-effort $request)
+   (case (preq:get (preq:get $request "reasoning" JsonNull) "effort" JsonNull)
+     (((JsonString $level) $level) ($other "default"))))
 (= (pcall:metadata $request $encoding $profile $prompt $active $model $layout)
    (let* (($canonical (preq:canonical $request)) ($fingerprint (str:sha256 $canonical))
           ($bytes (str:byte-length $prompt))
@@ -57,7 +63,8 @@
        (preq:pair "encoding" (preq:string $encoding)) (preq:pair "prompt_layout" $profile)
        (preq:pair "prompt_bytes" (preq:number (preq:repr $bytes)))
        (preq:pair "feedback_visible" (preq:bool $feedback)) (preq:pair "footer_visible" (preq:bool $footer))
-       (preq:pair "stream" (preq:bool $active)) (preq:pair "model" $model) (preq:pair "cache_layout" $layout)))))
+       (preq:pair "stream" (preq:bool $active)) (preq:pair "model" $model) (preq:pair "cache_layout" $layout)
+       (preq:pair "effort" (preq:string (pcall:sent-effort $request)))))))
 ; A refused preparation never becomes a call owner. It keeps its seed's facts
 ; and the refusal's code, which its failure settles from (llm:refused).
 (= (pcall:refused $plan $facts $reason)
@@ -77,7 +84,8 @@
        (preq:pair "encoding" (preq:string "default")) (preq:pair "prompt_layout" JsonNull)
        (preq:pair "prompt_bytes" (preq:number "0"))
        (preq:pair "feedback_visible" (preq:bool False)) (preq:pair "footer_visible" (preq:bool False))
-       (preq:pair "stream" (preq:bool $active)) (preq:pair "model" $model) (preq:pair "cache_layout" $layout)))))
+       (preq:pair "stream" (preq:bool $active)) (preq:pair "model" $model) (preq:pair "cache_layout" $layout)
+       (preq:pair "effort" (preq:string (pcall:sent-effort $request)))))))
 ; The prepared wire is sealed and owned natively. The owner's phase is the
 ; binding: a call is bound once, to a wire for the model its seed named. The
 ; host handle takes no part; it is only what the remaining host observers hold.
@@ -105,10 +113,12 @@
           ($prompt-bytes (lp:field (JsonObject $prepared) "prompt_bytes" 0))
           ($feedback (lp:field (JsonObject $prepared) "feedback_visible" false))
           ($footer (lp:field (JsonObject $prepared) "footer_visible" false))
+          ($effort (lp:field (JsonObject $prepared) "effort" "default"))
           ($pairs (append $seed ((JsonPair "fingerprint" $fingerprint) (JsonPair "prepared_stream" $stream)
                                       (JsonPair "cache_layout" $layout) (JsonPair "prompt_layout" $prompt-layout)
                                       (JsonPair "prompt_bytes" $prompt-bytes)
-                                      (JsonPair "feedback_visible" $feedback) (JsonPair "footer_visible" $footer)))))
+                                      (JsonPair "feedback_visible" $feedback) (JsonPair "footer_visible" $footer)
+                                      (JsonPair "effort" $effort)))))
      (JsonObject $pairs)))
 (= (pcall:encoded $plan $facts $request $encoding $cache $profile $prompt $encoded)
    (case $encoded
@@ -138,7 +148,10 @@
        (if (not (== (str:utf8-error $prompt) StrUtf8WellFormedV1)) (pcall:refused $plan $facts invalid-prompt-utf8)
          (let* (($protocol (pcall:fact $facts "protocol")) ($model (pcall:fact $facts "wire_model"))
                 ($tool (preq:field $facts "tool")) ($ttl (pcall:fact $facts "ttl"))
-                ($prepared (preq:prepare-command $protocol $model $tokens $effort $prompt $tool $ttl)))
+                ; The configured effort is a ceiling: the model is sent the
+                ; strongest level it accepts up to it (effort:for).
+                ($level (effort:for (pcall:fact $facts "provider") $model (preq:effort-text $effort)))
+                ($prepared (preq:prepare-command $protocol $model $tokens $level $prompt $tool $ttl)))
            (pcall:prepared $plan $facts $prompt $prepared))))))
 ; Structured (coding and iter) requests take the command's owned route: one
 ; seed of host facts, native preparation and wire, and the native call owner.
@@ -151,8 +164,9 @@
    (let* ((($plan $text) (host-native:native-call-seed $selected (pcall:offered-tokens $request) "structured" $purpose))
           ($facts (preq:parse $text)))
      (if (not (preq:truthy (preq:field $facts "ready"))) (pcall:seed-refused $plan $facts)
-       (let* (($protocol (pcall:fact $facts "protocol")) ($model (pcall:fact $facts "wire_model")))
-         (pcall:structured-prepared $plan $facts (preq:prepare-structured $protocol $model $request))))))
+       (let* (($protocol (pcall:fact $facts "protocol")) ($model (pcall:fact $facts "wire_model"))
+              ($held (preq:effort-ceiling $request (pcall:fact $facts "provider") $model)))
+         (pcall:structured-prepared $plan $facts (preq:prepare-structured $protocol $model $held))))))
 (= (pcall:structured-prepared $plan $facts $prepared)
    (case $prepared
      (((PreparedProviderStructuredV1 $request $tokens)
