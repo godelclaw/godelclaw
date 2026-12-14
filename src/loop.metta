@@ -65,10 +65,12 @@
 ;; a separate advertisement so Iter may
 ;; transform them without receiving the command dispatcher's executable
 ;; authority.
+(= (getContextPrefix)
+   (getContextPrefix (model:current syn:large:text)))
 ; In a role-bearing request these are real strings. JSON handles the
 ; quoting. The legacy flat getContext still escapes its assembled text.
-(= (getContextPrefix)
-   (str:concat "PROMPT: " (identity:prompt (getPrompt))))
+(= (getContextPrefix $model)
+   (str:concat "PROMPT: " (identity:prompt (getPrompt) $model)))
 
 ;; One item a line, as the structured request advertises the skills.
 (= (loop:lines $items)
@@ -98,6 +100,8 @@
         )))
 
 (= (getContextObservations $periphery)
+   (getContextObservations $periphery (model:current syn:large:text)))
+(= (getContextObservations $periphery $model)
    (string-safe (utils:py-str
        (" CONTEXT_SOURCES: " (addition-context-sources)
         " " (fuel:context-view (loop-budget $periphery))
@@ -106,7 +110,7 @@
         " SETTINGS_API: " (repr (settings:context))
         " MEMORY_ATTENTION: " (repr (am:context))
         " MEMORY_WORKSPACE: " (repr (ws:context))
-        " ACTIVE_MODEL: " (model:current syn:large:text)
+        " ACTIVE_MODEL: " $model
 
         " LAST_SKILL_USE_RESULTS: "
         (loop:last-results-view (loop-last-results $periphery))
@@ -279,9 +283,11 @@
 ;; assembling the context advances its change markers, so building both would
 ;; count every turn twice and leave a structured request its markers consumed.
 (= (turnRequest $periphery $lastmessage)
+   (turnRequest $periphery $lastmessage (model:current syn:large:text)))
+(= (turnRequest $periphery $lastmessage $model)
    (let* (($policy (loop-active-policy $periphery))
-          ($instructions (str:concat (getContextPrefix) (getContextInstructions $periphery)))
-          ($evidence (getContextObservations $periphery))
+          ($instructions (str:concat (getContextPrefix $model) (getContextInstructions $periphery)))
+          ($evidence (getContextObservations $periphery $model))
           ($advertised (string-safe (utils:py-str (loop:lines (getSkills))))))
      (addition-prepare-request $policy ""
          (InstructionContext $instructions $evidence)
@@ -314,19 +320,22 @@
           ($_ (identity:observe))
           ($_ (addition-strategy-begin $iteration $source $message))
           ($_ (println! $lastmessage))
-          ($request (turnRequest $periphery $lastmessage))
+          ;; Read the selector once for the instructions and this dispatch.
+          ($selected (model:current (LLM)))
+          ($request (turnRequest $periphery $lastmessage $selected))
           ($requestObservations (coding-request-observations $request))
           ($_ (if (== $requestObservations "") _
                   (println! $requestObservations)))
           ($output (turn:output-capacity (maxOutputToken)))
-          ($send (addition-protected-request (coding-request-prompt $request) $output))
+          ($body (request:with-notes (coding-request-prompt $request) (identity:notes)))
+          ($send (addition-protected-request $body $output))
           ;; Normal operation records shape and identity, never prompt bytes.
           ;; The prompt already lives in the owned task/history stores.
           ($_ (addition-request-observation $send))
           ($rmode (policy-reasoning (loop-active-policy $periphery)
                                     (reasoningMode)))
           ($respi (addition-model-call
-                    (LLM) $output $rmode $send
+                    (TurnModel $selected) $output $rmode $send
                     (policy-idle-wait (loop-active-policy $periphery))))
           ;; Provider failure is deliberately represented as (), which is
           ;; also a legitimate command list.  The provider receipt is the

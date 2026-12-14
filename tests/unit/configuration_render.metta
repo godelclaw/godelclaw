@@ -47,6 +47,8 @@
 !(let* (($root (cr:root "render")) ($state (path:join $root "state/fixture-instance"))
          ; Defaults: transport state lives under the instance's state directory.
          ($defaults (cr:ok (cr:render $root "" ())))
+         ($_ (nt:require disabled-notes-clear-inherited-paths
+               (cr:has $defaults ("METTACLAW_MEMORY_NOTES_PATH=''" "METTACLAW_PEOPLE_PATH=''"))))
          ($_ (nt:require defaults-place-transport-state-outside-the-checkout
                (and (cr:has $defaults
                       ((str:concat "METTACLAW_TELEGRAM_OFFSET_PATH='" (str:concat $state "/telegram/offset'"))
@@ -111,6 +113,9 @@
                                              (str:concat $key "='0'"))))))))
          ($_ (nt:require names-paths-and-cache-lifetimes-are-validated
                (cr:all (map-atom ("[coding]\nproject_root_markers=[\"..\"]\n" "[coding]\nproject_doc_fallback_filenames=[\"a/b\"]\n"
+                                  "[paths]\nmemory_notes_path=12\n" "[paths]\npeople_path=false\n"
+                                  "[identity]\nmemory_notes=\"invalid\"\n" "[identity]\npeople=1\n"
+                                  "[identity]\nnote_bytes=-1\n" "[identity]\nnote_bytes=0.5\n"
                                   "[paths]\ncoding_guidance_dir=false\n" "[context]\nanthropic_cache_ttl=\"private-value\"\n") $text
                          (cr:refused? (cr:render $root $text ()))))))
          ($_ (nt:require unused-nonfinite-values-do-not-break-configuration

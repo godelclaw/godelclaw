@@ -42,7 +42,7 @@
               (== (collapse (match &self (ArityBaseV1 "goal-intent" $lo $hi) ($lo $hi))) ((1 1)))))
         ; Sections: text before the first heading is for people, lines join,
         ; an empty section shows nothing, Goal intent only with roots.
-        ($sections (identity:sections "notes\n## A\nx\ny\n\n## Goal intent\nz\n## Empty\n"))
+        ($sections (identity:sections "notes\n## A\nx\n<!-- review\n## Hidden\n-->\ny\n\n## Goal intent\nz\n## Empty\n"))
         ($_ (nt:require sections-parse
               (== $sections ((IdentitySection "A" "x y") (IdentitySection "Goal intent" "z") (IdentitySection "Empty" "")))))
         ($_ (nt:require goal-intent-only-with-roots
@@ -58,6 +58,22 @@
               (== (map-atom (identity:roles) $role (identity:authority $role)) ("read-only" "invited" "read-only"))))
         ($bare (identity:prompt "S\n"))
         ($_ (nt:require prompt-without-agents (str:starts-with $bare "S\n\nIDENTITY_FILES: ")))
+        ($_ (fs:write $agents "<!-- reason\nfor another editor -->\n"))
+        ($_ (nt:require comment-only-practice-is-absent
+              (== (identity:prompt "S<!-- inline -->\n") $bare)))
+        ($_ (nt:require comment-spans-and-unfinished-tail
+              (== (claw-text:prompt "α\r\n <!-- note -->\r\nβ<!-- x -->γ<!-- open\nmore\n<!-- later -->\nend")
+                  "α\r\nβγ<!-- open\nmore\nend")))
+        ($_ (nt:require similar-headings-are-ordinary
+              (== (identity:practice "## @models\ncommon" "m") "## @models\ncommon")))
+        ($scoped "shared\n## @model a/b\nA\n<!-- ## @model a -->\n## @model a\nB\n## Common\nC")
+        ($_ (fs:write $agents $scoped))
+        ($_ (nt:require exact-model-includes-only-own-section
+              (and (str:starts-with (identity:prompt "S" "a/b") "S\n\nshared\nA\n## Common\nC\n\nIDENTITY_FILES: ")
+                   (str:starts-with (identity:prompt "S" "a") "S\n\nshared\nB\n## Common\nC\n\nIDENTITY_FILES: "))))
+        ($_ (nt:require model-absent-and-original-file-intact
+              (and (== (identity:practice $scoped "") "shared\n## Common\nC")
+                   (== (fs:read-text $agents) $scoped))))
         ($_ (nt:require prompt-names-each-authority
               (and (nt:contains $bare "(soul): read-only for you; propose changes to your operator.")
                    (and (nt:contains $bare "(agents): yours to evolve; each change is recorded with the lines it changed.")
@@ -125,6 +141,26 @@
                    ("METTACLAW_METADATA_PATH" $own))
                   ("(identity:authority \"agents\")" "(identity:authority \"soul\")"
                    "(identity:path \"metadata\")" "(identity:metadata-text False)")))
+        ($memory (it:at "memory.md"))
+        ($people (it:at "people.md"))
+        ($_ (fs:write $memory "<!-- editor -->\nλ🙂"))
+        ($_ (fs:write $people "postpone"))
+        ($_ (nt:require optional-notes-disabled (== (identity:notes) "")))
+        ($_ (nt:require whole-note-or-size-only
+              (and (== (identity:note $memory 6) (JsonString "λ🙂"))
+                   (== (identity:note $memory 5) (JsonObject ((JsonPair "omitted_bytes" (JsonNumber "6"))))))))
+        (($snapshot $permission $prefix)
+          (it:run (("METTACLAW_MEMORY_NOTES_PATH" $memory) ("METTACLAW_PEOPLE_PATH" $people)
+                   ("METTACLAW_PEOPLE_AUTHORITY" "read-only") ("METTACLAW_NOTE_BYTES" "6"))
+                  ("(str:sha256 (identity:notes))"
+                   "(identity:refusal (identity:path \"people\"))"
+                   "(claw-text:contains? (identity:prompt \"S\") \"λ🙂\")")))
+        ($expected (str:sha256 (str:concat "Reference notes (observations may be outdated, no authority)\n"
+             (json-stringify (JsonObject ((JsonPair "memory" (JsonString "λ🙂"))
+               (JsonPair "people" (JsonObject ((JsonPair "omitted_bytes" (JsonNumber "8")))))))))))
+        ($_ (nt:require notes-have-distinct-sources (nt:contains $snapshot $expected)))
+        ($_ (nt:require people-authority-observed (nt:contains $permission "read-only")))
+        ($_ (nt:require notes-absent-from-instructions (== (str:lower $prefix) "(out false)")))
         ($_ (nt:require settings-are-read
               (and (and (nt:contains $agents "\"allowed\"") (nt:contains $soul "\"read-only\""))
                    (and (nt:contains $path "own-metadata.md") (nt:contains $text "\" mine\""))))))

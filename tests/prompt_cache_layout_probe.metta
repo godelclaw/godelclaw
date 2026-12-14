@@ -29,7 +29,7 @@
      (let* (($text (request:render $first))
             ((Packet $messages) (pc:packet $text))
             ($trusted (pc:contents (pc:with-roles $messages ("system"))))
-            ($authored (identity:prompt (getPrompt))))
+            ($authored (identity:prompt (getPrompt) (model:current syn:large:text))))
        (and (pc:layout-sound? $text (request:render $second))
             (pc:has? (str:join "\n\n" $trusted) (str:concat "PROMPT: " $authored))))))
 

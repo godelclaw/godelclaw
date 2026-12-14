@@ -259,7 +259,7 @@
            (coding:rewrite $dir (append $head ($handoff))))))))
 (= (coding:compact $dir $messages $effort)
    (let* (($_ (display:event "maintenance" "compaction" "Compacting task history" "running"))
-          ($ask (append $messages ((coding:message "user" (fs:read-text "identity/coding-compact.md")))))
+          ($ask (append $messages ((coding:message "user" (claw-text:prompt (fs:read-text "identity/coding-compact.md"))))))
           ($reply (coding:ask $dir (coding:request $ask $effort ()) 0)))
      (let $result (case $reply
        (((CallFailed $why) (CompactionFailed $why))

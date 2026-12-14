@@ -18,6 +18,15 @@
 (= (request:message $role $text)
    (JsonObject ((JsonPair "role" (JsonString $role))
                 (JsonPair "content" (JsonString (request:text $text))))))
+
+; Attach the per-turn snapshot after any Iter transformations. This keeps
+; reference material out of the system text and the transformation API.
+(= (request:with-notes $request $notes)
+   (if (== $notes "") $request
+     (case $request
+       (((RoleContext $messages $advertised $obs $history $index $data $instructions)
+         (RoleContext $messages $advertised (WithNotes $obs $notes) $history $index $data $instructions))
+        ($legacy $legacy)))))
 (= (request:initial-messages $system $activity)
    (case $system
      (((InstructionContext $instructions $evidence)
@@ -103,14 +112,22 @@
                  ((str:concat "ADVERTISED_CAPABILITIES:\n" $advertised) $instructions))))
               ($past (request:data-messages $history))
               ($requests (request:data-messages (request:index-list $index)))
-              ($current (request:data-messages ($observations $data)))
+              (($obs $notes) (case $observations
+                 (((WithNotes $ordinary $text) ($ordinary $text)) ($plain ($plain "")))))
+              ($current (request:data-messages ($obs $data)))
               ($evidence (append $past (append $requests $current)))
-              ($all (cons-atom $policy (append $trusted
-                       (append $evidence $conversation))))
+              ($prior (cons-atom $policy (append $trusted $evidence)))
+              ; The envelope marks a position, never a magic substring in
+              ; a note. Only the subscription adapter needs the position.
+              (($tail $extra) (if (== $notes "") ($conversation ())
+                ((cons-atom (request:message "assistant" $notes) $conversation)
+                 ((JsonPair "reference_at" (JsonNumber (repr (length $prior))))))))
+              ($all (append $prior $tail))
               ($points (request:cache-points (length $trusted) (length $past) (length $requests))))
-         (json-stringify (JsonObject ((JsonPair "kind" (JsonString "role-context-v1"))
-                                     (JsonPair "messages" (JsonArray $all))
-                                     (JsonPair "cache_points" (JsonArray (request:numbers $points))))))))
+         (json-stringify (JsonObject
+           (append ((JsonPair "kind" (JsonString "role-context-v1"))
+                    (JsonPair "messages" (JsonArray $all))
+                    (JsonPair "cache_points" (JsonArray (request:numbers $points)))) $extra)))))
       ($plain $plain))))
 (= (request:bytes $request) (str:byte-length (request:render $request)))
 
@@ -121,5 +138,8 @@
      (let $json (json-parse $text)
        (if (== (json-object-get $json "kind") (JsonString "role-context-v1"))
          (let (JsonArray $messages) (json-object-get $json "messages")
-           (RoleMessages $messages (json-object-get $json "cache_points"))) LegacyPrompt))
+           (let $points (json-object-get $json "cache_points")
+             (case (json-object-get $json "reference_at")
+               (((JsonNumber $at) (RoleMessagesWithNotes $messages $points (str:string->number $at)))
+                ($other (RoleMessages $messages $points)))))) LegacyPrompt))
      LegacyPrompt))

@@ -63,7 +63,7 @@
 (= (guidance:read $path $scope $kind)
    (case (fs:read-text-result $path 0 replace)
      ((("ok" $raw)
-       (let $text (if (== $kind "global") (str:trim $raw) $raw)
+       (let $text (if (== $kind "global") (str:trim (claw-text:prompt $raw)) $raw)
          (if (== (str:trim $text) "") GuidanceAbsent
            (GuidanceSource (JsonObject ((JsonPair "path" (JsonString $path))
              (JsonPair "scope" (JsonString $scope)) (JsonPair "kind" (JsonString $kind))

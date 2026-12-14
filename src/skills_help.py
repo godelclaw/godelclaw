@@ -110,11 +110,11 @@ PAGES = {
         'clears it too.'),
     "goal-intent": (
         'usage: (goal-intent "root weight, root weight")  |  (goal-intent "")\n'
-        'States what your work is meant to serve: weights over your root goals\n'
-        '(goals of area Root, written from your soul), normalized to sum 1. It only\n'
-        'records: it stays your intent until you state another, and "" clears it.\n'
-        'Each turn that runs a command beyond rest, nop and the goal commands\n'
-        'credits the intent. At each wake every root\'s tank keeps 0.98 of its level\n'
+        'Records intent as weights over goals in area Root.\n'
+        'The weights sum to 1 after normalization. Your intent\n'
+        'persists until you change it, and "" clears it.\n'
+        'Commands other than rest, nop, goals, goal-focus and goal-intent\n'
+        'credit the intent. At each wake every root\'s tank keeps 0.98 of its level\n'
         'and gains 0.02 of its average share, so an unserved root drains. The goal\n'
         'view shows each tank and the intent.'),
 

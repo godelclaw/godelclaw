@@ -103,7 +103,7 @@
        ((("written" $_ $_ $_ $_) (CodingPrepared $messages))
         ($failed (GuidanceFailed "Cannot publish the initial coding conversation."))))))
 (= (coding:begin $dir $task $workdir $guidance)
-   (let* (($instructions (fs:read-text "identity/coding-instructions.md"))
+   (let* (($instructions (claw-text:prompt (fs:read-text "identity/coding-instructions.md")))
           ($system (coding:message "system" (str:join "" ($instructions "\nWorkspace: " $workdir))))
           ($tail (append $guidance ((coding:message "user" $task)))))
      (coding:publish-initial $dir (cons-atom $system $tail))))

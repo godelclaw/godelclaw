@@ -49,7 +49,7 @@
      True))
 (= (llm:command $model $tokens $effort $prompt)
    (if (not (llm:request-allowed?)) "()"
-     (let $selected (model:current $model)
+     (let $selected (case $model (((TurnModel $name) $name) ($default (model:current $default))))
        (if (str:starts-with $selected "chatgpt:")
          (chatgpt:command $selected $tokens $effort $prompt)
          (let $plan (pcall:command-plan $selected $tokens $effort $prompt) (llm:run $plan))))))
