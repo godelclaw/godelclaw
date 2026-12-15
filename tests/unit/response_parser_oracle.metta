@@ -4,6 +4,9 @@
 ; cases, and both settings of the live normalization stage. The reference
 ; vocabulary includes the three shipped web commands. The 20,000-deep case
 ; uses the old test's iterative oracle when Python raises RecursionError.
+; Where the outer runs of parentheses hold the reader's whitespace between
+; parentheses, the answer is the historical answer for the same text without
+; that whitespace, which carries nothing between parentheses.
 !(import! &self ../native_test_support.metta)
 
 (= (rpo:verify $group $observed $count $stderr-digest)
@@ -28,7 +31,7 @@
 
 !(let* (($_ (nt:require balancing-oracle
               (rpo:verify "balance" "0" 5026
-                "99fde7f8a0f1cee217040c9dae8d036de430d737843faf10fca0b63af0256b14")))
+                "2737fb9e8a4558a5d60bf904ba118bd507bfbdbff8681c9c72a65e99b83ee13b")))
         ($_ (nt:require unbounded-response-nesting
               (rpo:verify "large" "0" 20
                 "afae9c807557447f38431fa08a20288fd03f938d7b9048098bf8de0982ede153")))
@@ -37,13 +40,13 @@
                 "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855")))
         ($_ (nt:require exact-recovery-stderr
               (rpo:verify "diagnostics" "0" 1346
-                "d8a380754680d8749f9f5f61f9f435a228667b0a09dc355a63d4034d40961eb5")))
+                "106eee43b2583820fa12ee320be9cdd29748c42e62e93fc307aee692fac158d3")))
         ($_ (nt:require plain-live-turn-stages
               (rpo:verify "turn" "0" 801
-                "cacb61c711d40f2e902344a4f62b2c31d05d8ee1ba9e3dfa3d5900426c3185e1")))
+                "f10a2a9ffa8d6adb011a1aa57da2ef4f30a5dc95005d09946ef28e78b6c420c6")))
         ($_ (nt:require observed-live-turn-stages
               (rpo:verify "turn" "1" 801
-                "f2c84fdaac299b9f455e64181cd9b075c0f9ce6f2e710fade6fa5b7188e7a34d")))
+                "a3035eb605b829fa612e66e3a1555a164eb070a946bc3b3101bd2977418abba2")))
         ($_ (nt:require observed-envelope-normalization
               (rpo:verify "envelopes" "1" 427
                 "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855")))

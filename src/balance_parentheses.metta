@@ -31,8 +31,10 @@
    (new-state (re:compile (str:concat (prose:pattern space) "*\\z"))))
 !(bind! &balance-blank
    (new-state (re:compile (str:concat "\\A" (str:concat (prose:pattern space) "*\\z")))))
-!(bind! &balance-open (new-state (re:compile "\\A\\x{28}*")))
-!(bind! &balance-close (new-state (re:compile "\\x{29}*\\z")))
+; The outer runs: "(" (or ")") and the whitespace the reader skips between
+; tokens (space, tab, line feed, carriage return), which carries nothing there.
+!(bind! &balance-open (new-state (re:compile "\\A[\\x{28}\\x{20}\\x{9}\\x{A}\\x{D}]*")))
+!(bind! &balance-close (new-state (re:compile "[\\x{29}\\x{20}\\x{9}\\x{A}\\x{D}]*\\z")))
 
 ; Read strings and the names of symbols or grounded functions. Nontext input
 ; and malformed UTF-8 produce the same explicit text error.
@@ -91,12 +93,17 @@
                          (balance:recovered $count $commands)))))))))))))))
 
 ; Without the outer parentheses the model wrote around it, as
-; ((core)): the leading "(" and trailing ")" runs are taken off, then spaces.
+; ((core)): the leading run of "(" and the trailing run of ")" are taken off,
+; the reader's whitespace between them included, then spaces. Whitespace
+; inside the runs carries nothing: "( (send x) )" and "((send x))" are one batch.
 (= (balance:normalized $s)
    (let* (($length (str:byte-length $s))
-          ($left (balance:run-end (re:find (get-state &balance-open) $s)))
-          ($right (- $length (balance:run-start (re:find (get-state &balance-close) $s))))
-          ($core (balance:strip (str:byte-slice $s $left (- $length $right)))))
+          ($opened (balance:run-end (re:find (get-state &balance-open) $s)))
+          ($closed (balance:run-start (re:find (get-state &balance-close) $s)))
+          ; Text of only parentheses and whitespace is matched by both runs,
+          ; which then overlap: its core is empty.
+          ($left (if (> $opened $closed) $closed $opened))
+          ($core (balance:strip (str:byte-slice $s $left $closed))))
      (str:concat "((" (str:concat $core "))"))))
 
 (= (balance:run-end (re:match $at $end $groups)) $end)

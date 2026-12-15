@@ -3,6 +3,10 @@
 !(import! &self ../../src/command_dispatch_cetta.metta)
 !(import! &self ../../src/command_pipeline.metta)
 
+; The command batch a response reads as, printed.
+(= (rpb:batch $text)
+   (repr (model-response-commands (model-response-read (model-response-envelope (model-response-balance $text))))))
+
 (= (rpb:nontext ($value $kind))
    (and (nt:equal (collapse (catch (model-response-balance $value)))
                   ((Error balance:parentheses (Unsolvable (ExpectedText $kind)))))
@@ -47,5 +51,14 @@
                      ($commands (model-response-commands $parsed)))
                 (and (nt:contains (repr $balanced) "\"never closed")
                      (== $commands ())))))
-        ($_ (nt:all-ran 8)))
+        ($_ (nt:require whitespace-between-outer-parentheses-carries-nothing
+              (let $seen (map-atom (("(\n(send \"a\")\n(pin \"b\")\n)" "((send \"a\") (pin \"b\"))")
+                                    ("( (send \"a\") (pin \"b\") )" "((send \"a\") (pin \"b\"))")
+                                    ("(\r\n\t(send \"a\")\r\n\t(pin \"b\")\r\n)" "((send \"a\") (pin \"b\"))")
+                                    ("((send \"a\") (pin \"b\"))" "((send \"a\") (pin \"b\"))")
+                                    ("(\n(send \"a\")\n)" "((send \"a\"))")
+                                    ("( ( send \"a\" ) )" "((send \"a\"))"))
+                             $row (let ($written $reads-as) $row (if (== (rpb:batch $written) $reads-as) True False)))
+                (== $seen (True True True True True True)))))
+        ($_ (nt:all-ran 9)))
    (println! UNIT_RESPONSE_BALANCE_BYTES_OK))
