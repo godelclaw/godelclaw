@@ -553,4 +553,27 @@
    (nt:require sparse-credit-is-local-to-the-successful-batch
      (and (nt:contains $bad "rejected") (nt:contains $view "true"))))
 
+; A standing report must be chosen explicitly. It survives a restart and
+; reselection of the same focus, but cannot come back after switching away.
+!(let* (($repo (nt:required-env "TEST_REPOSITORY")) ($home (nt:required-env "HOME"))
+        ($path (gs:stack $home "intent-bound" ((gs:root "a") (gs:root "b") (gs:worked))))
+        (($none $pick $set $w1 $pass $one)
+          (gs:run $repo $path ((gs:intent "@ a~.6" $path) (gs:focus "worked" $path)
+            (gs:intent "@ a~.6" $path) (gs:did $path) (gs:pass $path)
+            (gs:shows $path "focus relevance: a~0.6; unrated wakes: b=1"))))
+        ($_ (nt:require standing-report-needs-a-focus-and-displays-missing-evidence
+              (gs:and3 (nt:contains $none "rejected") (nt:contains $set "@ a~0.6") (nt:contains $one "true"))))
+        (($same $w2 $p2 $two $away $back $w3 $p3 $still)
+          (gs:run $repo $path ((gs:focus "worked" $path) (gs:did $path) (gs:pass $path)
+            (gs:shows $path "Roots (tank): a 0.0238, b 0; focus relevance: a~0.6; unrated wakes: b=2")
+            (gs:focus "a" $path) (gs:focus "worked" $path) (gs:did $path) (gs:pass $path)
+            (gs:shows $path "Roots (tank): a 0.0238, b 0; last relevance: a~0.6; unrated wakes: a=1 b=3"))))
+        ($_ (nt:require restart-retains-a-bound-report-but-a-focus-switch-ends-it
+              (and (nt:contains $two "true") (nt:contains $still "true"))))
+        (($start $cleared $w4 $p4 $ends)
+          (gs:run $repo $path ((gs:intent "@ b~1" $path) (gs:focus "" $path)
+            (gs:did $path) (gs:pass $path)
+            (gs:shows $path "Roots (tank): a 0.0238, b 0; last relevance: b~1")))))
+   (nt:require clearing-a-focus-before-work-ends-its-declaration (nt:contains $ends "true")))
+
 !(println! UNIT_GOAL_STACK_OK)

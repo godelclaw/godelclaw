@@ -32,6 +32,7 @@
                    (== (identity:metadata-text False) (str:concat " " $affect)))))
         ($_ (nt:require units-and-omissions-are-explicit
               (and (nt:contains $affect "[-1,1]") (nt:contains $intent "Omitted scores are unknown"))))
+        ($_ (nt:require focus-scope-example-shown (nt:contains $intent "(goal-intent \"@ name~.8\")")))
         ; The examples parse with the runtime's own parsers: the affect trace
         ; as the mood tracker reads a send, the goal intent as the dispatcher
         ; splits a command of the arity it declares.

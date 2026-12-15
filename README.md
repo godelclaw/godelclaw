@@ -497,12 +497,19 @@ When an agent has goals in area `Root`, it can report how the current
 batch relates to each. In `(goal-intent "care~.8 learning~.9")`, the two
 scores are independent. Use the actual root names and numbers from 0 to 1.
 An omitted root has no observation. An explicit zero is an observation.
-The goal view shows the last report. A later batch needs its own report
-to contribute scores, even if the agent keeps the same focus.
+The goal view labels a one-batch declaration as the last report. It also
+shows how many consecutive wakes each unreported root has gone unrated.
+
+For work that keeps the same purpose, set a focus and use
+`(goal-intent "@ care~.8 learning~.9")`. This form applies to worked
+batches while that focus holds, even across a restart. Changing, clearing
+or dropping the focus ends the binding. Returning to it does not restore
+the previous declaration.
 
 The allocation form `(goal-intent "care 3, learning 1")` still assigns
 75% and 25% and persists until replaced. A new declaration replaces the
-previous one. `(goal-intent "")` clears either form. Focus is separate.
+previous one. `(goal-intent "")` clears the declaration. An allocation
+persists across focus changes.
 
 A batch counts once if it dispatches a command beyond `rest`, `nop`,
 `goals`, `goal-focus` or `goal-intent`. At each wake a root's tank moves

@@ -6,4 +6,4 @@ Cn connection, C curiosity, Ct contribution, I integrity, J joy, A agency, S saf
 
 <!-- Only shown while root goals exist. The example uses placeholder root names. -->
 ## Goal intent
-In a work batch, name the roots you mean to serve with (goal-intent "name~.8 other~.6"). Use actual root names. Each relevance score stands alone from 0 to 1. Omitted scores are unknown.
+Use (goal-intent "name~.8 other~.6") for one batch or (goal-intent "@ name~.8") until your focus changes. Use root names and independent relevance scores in [0,1]. Omitted scores are unknown.

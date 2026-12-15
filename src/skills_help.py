@@ -109,16 +109,18 @@ PAGES = {
         'The focus is never flagged for culling. "" clears it; dropping the goal\n'
         'clears it too.'),
     "goal-intent": (
-        'usage: (goal-intent "name~.8 other~.6")  |  (goal-intent "")\n'
-        'Use actual root names. Each score is independent, from 0 to 1.\n'
-        'Only this batch contributes. Omitted roots are unknown. An explicit\n'
-        'zero counts. The goal view labels the last report as history.\n'
-        'For a persistent allocation, (goal-intent "name 3, other 1") assigns\n'
-        '75% and 25% until replaced. A new report replaces the allocation.\n'
-        'An empty string clears either form. Switching focus is separate.\n'
+        'usage: (goal-intent "a~.8 b~.6")  |  (goal-intent "@ a~.8")  |  (goal-intent "")\n'
+        'Use root names. Each score is independent, from 0 to 1.\n'
+        'An omitted score is unknown. An explicit zero counts.\n'
+        'The first form covers one batch. The @ form applies to work under the\n'
+        'current goal-focus, even across a restart. Changing or clearing focus\n'
+        'ends it. A new declaration replaces the previous one.\n'
+        'For a persistent allocation, (goal-intent "a 3, b 1") assigns 75%\n'
+        'and 25% until replaced, regardless of focus. Empty text clears intent.\n'
         'Work beyond rest, nop, goals, goal-focus and goal-intent counts once\n'
         'per batch. A wake moves each tank 2% toward its mean reported support.\n'
-        'Without evidence, a sparse tank holds and an allocation tank decays.'),
+        'Without evidence, a sparse tank holds. Unrated wakes count consecutive\n'
+        'passes without a score. A tank in allocation mode decays when idle.'),
 
     "llm-usage": (
         'usage: (llm-usage)  |  (llm-usage 20)\n'
