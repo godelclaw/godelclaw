@@ -113,7 +113,7 @@
      (case $value (((Error $where $reason) $value) ($other (task:page $id $value $offset $size))))))
 (= (task-read $id) (task-read $id 0 8192))
 (= (task-read $id $offset) (task-read $id $offset 8192))
-(= (task:argument-number $value) (str:string->number (format-args "{}" (cons-atom $value ()))))
+(= (task:argument-number $value) (turn:argument-number $value))
 (= (task-read $id $offset $size)
    (case (catch (task:read $id (task:argument-number $offset) (task:argument-number $size)))
      (((Error $where $reason) (str:concat "TASK_READ_FAILED: " (repr $reason)))
