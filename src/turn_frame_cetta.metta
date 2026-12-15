@@ -10,6 +10,10 @@
 !(bind! &turn-frame (new-state ()))
 
 (= (strategy:enabled?) (== (system:getenv-or-default "METTACLAW_OBSERVED_STRATEGY" "0") "1"))
+
+; A count or offset given to a command: a number, or the same number written
+; as text ("0"), as the capability list spells some of them.
+(= (turn:argument-number $value) (str:string->number (format-args "{}" (cons-atom $value ()))))
 (= (strategy:enabled-flag) (if (strategy:enabled?) 1 0))
 
 (= (turn:find $fields $key $default)

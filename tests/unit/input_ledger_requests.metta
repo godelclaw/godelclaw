@@ -374,9 +374,26 @@
      (if (and (and (rqu:yes? $imported) (== $created created)) (and (and (== $processed 0) (== $status "active")) (== $legacy ())))
        True (rqu:stop legacy-atom ($imported $created $processed $status $legacy)))))
 
+;; ------------------------------------------------------------ numbers written as text
+
+;; The capability list spells offsets in quotes: a quoted number reads as the
+;; same number, never as a type error.
+(= (rqu:quoted-numbers)
+   (let* (($_ (tcf:start "quoted-numbers"))
+          ($_ (tcf:accept "q:1" (rqu:repeat "z" 4500)))
+          ($_ (tcf:accept "q:2" "second"))
+          ($bare (rqu:read "q:1" 4000)) ($quoted (rqu:read "q:1" "4000"))
+          ($page (rqu:json (turn:request-page 0 1))) ($page-quoted (rqu:json (turn:request-page "0" "1")))
+          ($first (rqu:json (turn:request-page 1))) ($first-quoted (rqu:json (turn:request-page "1")))
+          ($_ (tcf:stop)))
+     (if (and (and (rqu:same? $bare $quoted) (rqu:same? (rqu:get $bare "offset") (rqu:get (rqu:json "{\"offset\": 4000}") "offset")))
+              (and (rqu:same? $page $page-quoted) (rqu:same? $first $first-quoted)))
+       True (rqu:stop quoted-numbers ($bare $quoted $page $page-quoted $first $first-quoted)))))
+
 !(nt:require only-a-message-or-an-input-settles-and-a-cancel-moves-once (rqu:settle-and-cancel))
 !(nt:require the-store-holds-exactly-what-the-readers-give (rqu:inventory))
 !(nt:require content-reads-come-in-slices-of-4000-code-points (rqu:slices))
+!(nt:require a-quoted-offset-or-count-reads-as-the-same-number (rqu:quoted-numbers))
 !(nt:require awkward-ids-contents-and-checkers-come-back-byte-for-byte (rqu:awkward-strings))
 !(nt:require a-request-id-replays-its-first-answer-and-other-arguments-collide (rqu:request-ids))
 !(nt:require a-lost-reply-of-every-request-verb-replays-the-first-answer (rqu:lost-replies))
@@ -387,4 +404,4 @@
 !(nt:require a-store-of-the-earlier-layout-is-refused-loudly (rqu:old-layout))
 !(nt:require a-stale-processed-atom-cannot-make-a-request-born-settled (rqu:legacy-atom))
 
-!(let $_ (nt:all-ran 12) (println! UNIT_INPUT_LEDGER_REQUESTS_OK))
+!(let $_ (nt:all-ran 13) (println! UNIT_INPUT_LEDGER_REQUESTS_OK))
