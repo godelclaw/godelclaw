@@ -493,14 +493,25 @@ floor. The worked focus pays its memories one exposure, which keeps them warm in
 recall. Recall itself never passes through a goal
 (`CognitiveArchitecture/GoalAttentionSpreading.lean`, `GoalAttentionPass.lean`).
 
-Goals in area `Root` can receive a share of the agent's stated intent.
-`(goal-intent "root weight, root weight")` normalizes the weights to sum to one.
-They persist until replaced or cleared. A turn credits that intent when it
-dispatches a command other than `rest`, `nop`, `goals`, `goal-focus` or
-`goal-intent`. Each root's tank keeps 98% of its level at each wake and
-gains 2% of its average credited share. The goal view shows the tanks. Once
-roots exist, the output format asks for intent with each batch of work
-(`CognitiveArchitecture/IntentionalGoalTanks.lean`).
+When an agent has goals in area `Root`, it can report how the current
+batch relates to each. In `(goal-intent "care~.8 learning~.9")`, the two
+scores are independent. Use the actual root names and numbers from 0 to 1.
+An omitted root has no observation. An explicit zero is an observation.
+The goal view shows the last report. A later batch needs its own report
+to contribute scores, even if the agent keeps the same focus.
+
+The allocation form `(goal-intent "care 3, learning 1")` still assigns
+75% and 25% and persists until replaced. A new declaration replaces the
+previous one. `(goal-intent "")` clears either form. Focus is separate.
+
+A batch counts once if it dispatches a command beyond `rest`, `nop`,
+`goals`, `goal-focus` or `goal-intent`. At each wake a root's tank moves
+2% toward the mean of its observed scores since the previous wake.
+Allocations contribute a share for every root, including zero for an
+unnamed one. With no observations the level holds in sparse mode and
+decays by 2% in allocation mode. The level measures declared support.
+Evidence of progress comes from the work itself.
+
 `(goal-drop "name" "reason")` retires a
 goal separately from achievement (reason `solved`, which needs a verified date) and
 keeps it in the compost log across restart. A delivered answer
@@ -619,7 +630,7 @@ checks on both sides. Status 1 records a difference or failed check and status
 | `config/local.toml` | Evaluator paths, Python environment, provider endpoint/model, channel and storage locations. Seeded from [the defaults](config/default.toml). |
 | `config/secrets.env` | Provider credentials, bot token, operator IDs and allowed chats. See [the field examples](config/secrets.env.example). |
 | `memory/soul.md` | Identity and values. Initialization seeds the [default soul](identity/default-soul.md). |
-| `memory/agents.md` | Working conventions. The [starter file](identity/default-agents.md) contributes no instructions. |
+| `memory/agents.md` | Working conventions. The [starter file](identity/default-agents.md) invites the agent to learn each person's preferred level of detail. |
 | `memory/memory.md` | Optional observations worth carrying between conversations. |
 | `memory/people.md` | Optional notes about people and their preferences. Include the source and circumstances when they matter. |
 | `memory/metadata.md` | Optional replacement for the [output formats](identity/default-metadata.md). |

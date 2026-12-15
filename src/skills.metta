@@ -28,7 +28,7 @@
     "- Track a continuing commitment with goal-write and goal-focus. At each wake the kernel decays every goal, raises the focused one when a command other than rest or nop was dispatched since the last wake, lifts every goal that the memories you used since then are linked to (by similarity, and by use while it was focused), and flags stuck/cull-review goals: (goals)"
     "- Add/update one goal (liberal format, see (help \"goal-write\")): (goal-write (goal name Area sti:0.8 lti:0.3 vibes:(a b) blocked-by:none last-verified:never note:why it matters))"
     "- Choose the goal you are working on, one at a time, and change it when you switch work; \"\" clears it: (goal-focus \"name\")"
-    "- Root goals are goals in area Root. To record how your work relates to them, use (goal-intent \"root weight, root weight\")"
+    "- Root goals are goals in area Root. (goal-intent \"name~.8 other~.6\") records independent relevance for this batch. (help \"goal-intent\") also explains allocations."
     "- Retire a goal with a reason, or close it with reason solved once last-verified is set; it goes to the compost log and goal-write can bring it back: (goal-drop \"name\" \"reason\")"
     "- Rest now, ending this burst until the next incoming activity: (rest)"
     "- Wait for new activity without spending inference on idle clock ticks: (rest)"
@@ -37,14 +37,14 @@
     "- Rest, then run one quoted command without another model call: (rest seconds (quote (command ...)))"
     "- Finish this fast burst without suspending autonomous renewal: (nop)"
     "- Inspect/select the persistent cognitive loop policy: (mode) | (modes) | (mode-set \"name\")"
-    "- Retained inputs and work: (requests) | (request-page \"offset\") | (request-status \"id\") | (request-read \"id\" \"offset\")"
+    "- Retained inputs and work: (requests) | (request-page 0) | (request-status \"id\") | (request-read \"id\" 0)"
     ;ITER REPROGRAMMING:
     "- List active/disabled hot-reloaded MeTTa Iter request transformations: (iter-transformations)"
     "- Directly install or replace a mutable MeTTa transformation for the next model turn; failures stutter locally: (iter-transform-write \"10_name.metta\" \"(= (iter-transform $visible) (success $visible))\")"
     "- Reversibly disable or enable one Iter transformation using the leading-underscore convention: (iter-transform-disable \"10_name.metta\") | (iter-transform-enable \"10_name.metta\")"
     "- Inspect authoritative command receipts: (command-receipts), then (command-receipts \"NEXT_CURSOR\") for more"
     "- Task view: the whole model window by default. (context-policy) shows it, (context-policy task_tokens) opts into a token budget, (context-policy \"full\") returns to the whole window. Older evidence remains retrievable."
-    "- Task evidence: the working transcript spans task frames; focus does not erase earlier work. (task-history \"request-id\" \"offset\") indexes one task; use TASK_CONTEXT.root for the conversation-wide archive. (task-read \"call-id\" \"offset\") recovers full results. (task-note \"findings, uncertainties and next steps\" \"JSON list of call IDs\") retains source references."
+    "- Task evidence: the working transcript spans task frames; focus does not erase earlier work. (task-history \"request-id\" 0) indexes one task; use TASK_CONTEXT.root for the conversation-wide archive. (task-read \"call-id\" 0) recovers full results. (task-note \"findings, uncertainties and next steps\" \"JSON list of call IDs\") retains source references."
     "- Separate topic notes, always keeping operator messages reachable: (topics) | (topic-select \"name\") | (topic-note \"notes\")"
     ;SHELL AND FILE I/O:
     "- Shell: (shell \"command\" [timeout-seconds]); default 120s, 0 for no deadline. Partial output survives timeout."
@@ -74,7 +74,7 @@
     ;LLM API:
     "- Check your actual embedding and retrieval path: (memory-health)"
     "- Check your LLM API budget — model in use, credits left, rate window: (llm-quota)"
-    "- See your own recent model calls — the effort sent, prompt and cached tokens, output tokens and how many were thinking: (llm-usage) or (llm-usage \"20\")"
+    "- See your own recent model calls — the effort sent, prompt and cached tokens, output tokens and how many were thinking: (llm-usage) or (llm-usage 20)"
     "- List the LLM models you can use: (llm-models)"
     "- Switch your LLM model for this session: (llm-set-model \"model-name\")"
     ;MCP:

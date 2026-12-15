@@ -13,6 +13,10 @@
         (($again $same $same-file) (housekeeping:review-intent "daily" 1700000001))
         ($_ (nt:require repeated-daily-firing-keeps-occurrence-id (== $id $again)))
         ($_ (nt:require daily-body-keeps-coalescing-rule (nt:contains $body "Missed firings coalesce into one review")))
+        (($test-id $test-body $test-file) (housekeeping:review-intent "qualification" 1700000000))
+        ($_ (nt:require curation-belongs-to-the-daily-review
+              (and (nt:contains $body "working guidance")
+                   (not (nt:contains $test-body "working guidance")))))
         ($_ (nt:require daily-receipt-format (== $receipt "daily-last-mail.json")))
         ($flag (path:join $root "recycle.requested"))
         ($_ (nt:require declared-recycle-options-reach-recycling

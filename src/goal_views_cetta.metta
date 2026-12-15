@@ -234,6 +234,11 @@
    (if (== $goals ()) ()
      (let* (((GvGoal $name $area $_ $_ $_ $_ $_ $_) (car-atom $goals)) ($rest (gv:root-names (cdr-atom $goals))))
        (if (== $area "Root") (cons-atom $name $rest) $rest))))
+(= (gv:live-degrees $pairs $roots)
+   (filter-atom $pairs $pair (let (JsonPair $name $_) $pair (is-alpha-member $name $roots))))
+(= (gv:degree-text $pairs)
+   (str:join " " (map-atom $pairs $pair
+     (let (JsonPair $name $value) $pair (str:join "" ($name "~" (gv:r-number $value)))))))
 (= (gv:roots-line $path $goals)
    (let $roots (gv:root-names $goals)
      (if (== $roots ()) ()
@@ -245,7 +250,12 @@
                          (if (== $pairs ()) "none"
                            (str:join ", " (map-atom $pairs $pair (let (JsonPair $name $w) $pair (str:join " " ($name (gv:r-number $w))))))))
                         ($other "none")))))
-         (cons-atom (str:join "" ("Roots (tank): " (str:join ", " $levels) "; intent: " $said)) ())))))
+         (let $label (case (sv:field $state "relevance" JsonNull)
+                        (((JsonObject $scores)
+                          (let $live (gv:live-degrees $scores $roots)
+                            (str:concat "; last relevance: " (if (== $live ()) "none" (gv:degree-text $live)))))
+                         ($other (str:concat "; intent: " $said))))
+           (cons-atom (str:join "" ("Roots (tank): " (str:join ", " $levels) $label)) ()))))))
 (= (gv:slice-end $length $end) (if (< $end 0) (math:max 0 (+ $length $end)) $end))
 (= (gv:work $path) (gv:work $path 6000 180))
 ; Python text crosses py-call as a String on CeTTa (a symbol on older

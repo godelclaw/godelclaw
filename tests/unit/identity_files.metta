@@ -18,26 +18,35 @@
        (if (== $n $name) $body (it:section $name (cdr-atom $sections))))))
 (= (it:default-section $name) (it:section $name (identity:sections (identity:text (identity:path "metadata")))))
 
-; The release's metadata.md is the former output-format text, word for word:
-; moving it out of the code changed no agent's prompt.
-(= (it:affect) " Affect trace: end the text inside each send to a human or agent with a newline and the emotive self-appraisal line formatted as in this example, ⋄⟨Cn:.5 C:.7 Ct:.8 I:.2 J:.6 A:.4 S:.6 Co:-.42 Sp:.3⟩, values ∈ [-1,1]. Dimensions: Cn connection, C curiosity, Ct contribution, I integrity, J joy, A agency, S safety, Co confidence, Sp surprise.")
-(= (it:intent) " Intent: in each batch that does work, include (goal-intent \"root weight, root weight\") saying how much the batch is meant to serve each root goal (nonnegative weights, normalized); it only records, and your roots and their tanks are in the goal view.")
+; Assert the format that reaches a model, including every field read by
+; the mood tracker and the actual declaration passed to the goal parser.
 (= (it:goal-intent-form $text)
    (case (re:find-all (re:compile "\\(goal-intent \"[^\"]*\"\\)") $text)
      (((re:matches (LCons $match $_)) (re:group-text $match $text 0))
       ($none ""))))
 !(let* (($_ (nt:require metadata-falls-back-to-the-release (== (identity:path "metadata") "identity/default-metadata.md")))
-        ($_ (nt:require metadata-with-roots-is-the-former-text (== (identity:metadata-text True) (str:concat (it:affect) (it:intent)))))
-        ($_ (nt:require metadata-without-roots-is-the-former-text (== (identity:metadata-text False) (it:affect))))
+        ($affect (it:default-section "Affect trace"))
+        ($intent (it:default-section "Goal intent"))
+        ($_ (nt:require metadata-includes-just-the-applicable-sections
+              (and (== (identity:metadata-text True) (str:join "" (" " $affect " " $intent)))
+                   (== (identity:metadata-text False) (str:concat " " $affect)))))
+        ($_ (nt:require units-and-omissions-are-explicit
+              (and (nt:contains $affect "[-1,1]") (nt:contains $intent "Omitted scores are unknown"))))
         ; The examples parse with the runtime's own parsers: the affect trace
         ; as the mood tracker reads a send, the goal intent as the dispatcher
         ; splits a command of the arity it declares.
         ($traces (gk:traces (it:default-section "Affect trace")))
         ($_ (nt:require affect-example-parses
-              (case $traces ((((JsonObject $fields)) (== (size-atom $fields) 9)) ($other False)))))
+              (case $traces ((((JsonObject $fields)) (and (== (size-atom $fields) 9)
+                       (== (map-atom $fields $pair (let (JsonPair $name $_) $pair $name))
+                           ("Cn" "C" "Ct" "I" "J" "A" "S" "Co" "Sp")))) ($other False)))))
         ($form (it:goal-intent-form (it:default-section "Goal intent")))
         ($_ (nt:require goal-intent-example-splits
-              (== (arity:split-top $form) ("goal-intent" "\"root weight, root weight\""))))
+              (== (arity:split-top $form) ("goal-intent" "\"name~.8 other~.6\""))))
+        ($_ (nt:require example-preserves-independent-degrees
+              (let (goal-intent $spec) (sread $form)
+                (nt:contains (gk:sparse-intent (it:at "goals.metta") (JsonObject ()) $spec ("name" "other"))
+                             "name~0.8 other~0.6"))))
         ($_ (nt:require goal-intent-arity-is-one
               (== (collapse (match &self (ArityBaseV1 "goal-intent" $lo $hi) ($lo $hi))) ((1 1)))))
         ; Sections: text before the first heading is for people, lines join,

@@ -66,9 +66,9 @@ PAGES = {
 
 
     "requests": 'usage: (requests)\nCompact retained work and receipt view with counts. Input processing settles delivery, not task achievement. Use request-page for older records.',
-    "request-page": 'usage: (request-page "offset")\nRead eight retained request headlines, including processed messages and deferred work. next_offset continues the listing.',
+    "request-page": 'usage: (request-page offset [count])\nRead eight retained request headlines, including processed messages and deferred work. next_offset continues the listing.',
     "request-status": 'usage: (request-status "id")\nRead kind, workflow status, processing flag and original input excerpt. next_offset continues with request-read.',
-    "request-read": 'usage: (request-read "id" "offset")\nRead the next 4000 characters of the retained original input.',
+    "request-read": 'usage: (request-read "id" offset)\nRead the next 4000 characters of the retained original input.',
     "request-disposition": 'usage: (request-disposition "id" "keep|waiting-user|defer|addressed|reopen" "reason")\nkeep promotes an input to explicit ongoing work; include its closing condition. waiting-user and defer retain work for later. addressed is your reviewed workflow disposition, never checker-certified achievement. Goals and configured exact-output checkers retain their own completion rules.',
     "shell": ('usage: (shell "command") or (shell "command" timeout_seconds)\n'
               'Run under sh; default timeout is 120 seconds, or METTACLAW_SHELL_TIMEOUT_SECONDS. '
@@ -109,17 +109,19 @@ PAGES = {
         'The focus is never flagged for culling. "" clears it; dropping the goal\n'
         'clears it too.'),
     "goal-intent": (
-        'usage: (goal-intent "root weight, root weight")  |  (goal-intent "")\n'
-        'Records intent as weights over goals in area Root.\n'
-        'The weights sum to 1 after normalization. Your intent\n'
-        'persists until you change it, and "" clears it.\n'
-        'Commands other than rest, nop, goals, goal-focus and goal-intent\n'
-        'credit the intent. At each wake every root\'s tank keeps 0.98 of its level\n'
-        'and gains 0.02 of its average share, so an unserved root drains. The goal\n'
-        'view shows each tank and the intent.'),
+        'usage: (goal-intent "name~.8 other~.6")  |  (goal-intent "")\n'
+        'Use actual root names. Each score is independent, from 0 to 1.\n'
+        'Only this batch contributes. Omitted roots are unknown. An explicit\n'
+        'zero counts. The goal view labels the last report as history.\n'
+        'For a persistent allocation, (goal-intent "name 3, other 1") assigns\n'
+        '75% and 25% until replaced. A new report replaces the allocation.\n'
+        'An empty string clears either form. Switching focus is separate.\n'
+        'Work beyond rest, nop, goals, goal-focus and goal-intent counts once\n'
+        'per batch. A wake moves each tank 2% toward its mean reported support.\n'
+        'Without evidence, a sparse tank holds and an allocation tank decays.'),
 
     "llm-usage": (
-        'usage: (llm-usage)  |  (llm-usage "20")\n'
+        'usage: (llm-usage)  |  (llm-usage 20)\n'
         'Shows your own most recent model calls, oldest first (five by default, up\n'
         'to 50): when, which model, the effort it was sent, the prompt tokens and\n'
         'the share cached, the output tokens and how many of them were thinking,\n'

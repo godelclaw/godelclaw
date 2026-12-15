@@ -32,12 +32,15 @@
 ; left exactly as decay made it.
 (= (gka:goal-stimulus $mass) (* (gka:focus-stimulus) $mass))
 (= (gka:feed $sti $amount) (if (> $amount 0) (math:min 1.0 (+ $sti $amount)) $sti))
-; A root goal keeps a tank: each pass it keeps 0.98 of its level and gains 0.02
-; of the share of the pass's worked turns meant to serve it (MeTTapedia,
-; CognitiveArchitecture/IntentionalGoalTanks.lean). Unserved, it drains, halving
-; in about 34 passes; served, it fills toward its share of the work.
+; A reported root keeps 98% of its level and gains 2% of its mean
+; observation. Normalized allocations include zeros for unserved roots
+; (MeTTapedia, CognitiveArchitecture/IntentionalGoalTanks.lean). Sparse
+; reports distinguish an unknown degree from a measured zero.
 (= (gka:tank-retain) 0.98)
 (= (gka:tank $level $credit) (+ (* (gka:tank-retain) $level) (* (- 1 (gka:tank-retain)) $credit)))
+(= (gka:observed-tank $level $sparse $sum $count)
+   (if (> $count 0) (gka:tank $level (/ $sum $count))
+     (if $sparse $level (gka:tank $level 0))))
 (= (gka:advance $pairs $budget)
    (let* (($decayed (map-atom $pairs $pair (gka:decay $pair)))
           ($total (gka:total $decayed 0)))

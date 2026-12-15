@@ -21,7 +21,7 @@
 !(bind! &ga-start-focus (new-state GaUnknown))
 
 (= (ga:begin-turn)
-   (let* (($_ (am:begin-turn)) ($_ (change-state! &ga-start-focus (ga:focus-now)))) True))
+   (let* (($_ (gk:begin-batch)) ($_ (am:begin-turn)) ($_ (change-state! &ga-start-focus (ga:focus-now)))) True))
 
 (= (ga:note-work $text)
    (let* (($noted (gk:note-work $text))
