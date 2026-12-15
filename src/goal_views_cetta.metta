@@ -263,7 +263,7 @@
                         ($other "none")))))
          (let $label (case (sv:field $state "relevance" JsonNull)
                         (((JsonObject $scores) (gv:sparse-line $state $roots $scores))
-                         ($other (str:concat "; intent: " $said))))
+                         ($no-report (str:concat "; intent: " $said))))
            (cons-atom (str:join "" ("Roots (tank): " (str:join ", " $levels) $label)) ()))))))
 (= (gv:slice-end $length $end) (if (< $end 0) (math:max 0 (+ $length $end)) $end))
 (= (gv:work $path) (gv:work $path 6000 180))

@@ -576,4 +576,10 @@
             (gs:shows $path "Roots (tank): a 0.0238, b 0; last relevance: b~1")))))
    (nt:require clearing-a-focus-before-work-ends-its-declaration (nt:contains $ends "true")))
 
+!(let* (($repo (nt:required-env "TEST_REPOSITORY")) ($home (nt:required-env "HOME"))
+        ($path (gs:stack $home "intent-fallback" ((gs:root "a"))))
+        ($_ (fs:write (gs:file $path "goals_kernel.json") "{\"intent\":\"unknown\",\"tanks\":{\"a\":0.4}}"))
+        (($seen) (gs:run $repo $path ((gs:shows $path "Roots (tank): a 0.4; intent: none")))))
+   (nt:require an-unrecognized-intent-preserves-the-goal-view (nt:contains $seen "true")))
+
 !(println! UNIT_GOAL_STACK_OK)
