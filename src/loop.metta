@@ -288,10 +288,12 @@
    (let* (($policy (loop-active-policy $periphery))
           ($instructions (str:concat (getContextPrefix $model) (getContextInstructions $periphery)))
           ($evidence (getContextObservations $periphery $model))
-          ($advertised (string-safe (utils:py-str (loop:lines (getSkills))))))
-     (addition-prepare-request $policy ""
-         (InstructionContext $instructions $evidence)
-         (string-safe (utils:py-str $lastmessage)) $advertised)))
+          ($lines (utils:py-str (loop:lines (getSkills))))
+          ($advertised (string-safe $lines))
+          ($request (addition-prepare-request $policy ""
+                       (InstructionContext $instructions $evidence)
+                       (string-safe (utils:py-str $lastmessage)) $advertised)))
+     (coding-with-catalogue $request $advertised $lines)))
 
 
 ;; One model-and-tools episode.  It returns a candidate periphery; rest and nop
