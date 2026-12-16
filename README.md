@@ -668,6 +668,27 @@ Zero includes the whole file. An oversized note yields a size notice and
 the file stays intact. The notes have separate source labels and use the
 `identity.memory_notes` and `identity.people` settings.
 
+An agent can keep a question open across turns. To opt in, create
+`memory/inquiry/cues.json` in the private instance before starting it.
+Use neutral IDs. Keep the question and its evidence in separate notes.
+
+```json
+[{"id":"Q17","state":"open","when":[["blue lantern","west gate"],["east arch"]],"unless":[["rehearsal"]]}]
+```
+
+In this example a single message must contain both “blue lantern” and
+“west gate”, or “east arch”. “Rehearsal” excludes that message. Matching
+ignores case and separates words at punctuation. `(inquiry-match)` checks
+the index. `(inquiry-match "East arch")` previews IDs and group numbers.
+Invalid rows and duplicate IDs disable matching until corrected.
+
+Only the default local console and direct messages from the primary
+Telegram operator can trigger cues. Groups, Telegram forwards, mixed
+batches, peer mail and timers are excluded. The turn receives each
+matching ID once in `possible_inquiries` alongside the reference notes.
+The matcher never opens the underlying notes or infers an outcome.
+Changing a state to `muted` or `resolved` takes effect on the next turn.
+
 Use `<!-- reason -->` beside a line or on its own in any of the five files.
 The prompt reader omits complete non-nested HTML comments. An unmatched
 opener remains literal. Comments stay in the source and its change history.

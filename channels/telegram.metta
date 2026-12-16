@@ -534,7 +534,8 @@
        (+ (if (== $head $x) 1 0) (tg:count-of $x $tail)))))
 
 (= (tg:forget-meta $uid)
-   (let $notes (collapse (match &self (tg:item-meta $uid $kind $wake) (tg:item-meta $uid $kind $wake)))
+   (let* (($_ (iq:forget operator-event $uid))
+          ($notes (collapse (match &self (tg:item-meta $uid $kind $wake) (tg:item-meta $uid $kind $wake)))))
      (tg:remove-notes $notes)))
 (= (tg:remove-notes $notes)
    (if (== $notes ()) ()
@@ -907,6 +908,16 @@
                          (let $l (tg:log-update $update $mkind $message False False "access_dropped")
                            (tg:acknowledge $task))))))))))))))
 
+; Capture only a primary operator's own words. Forwarding, quoted context,
+; display names and the message envelope cannot supply a cue.
+(= (tg:inquiry-input $uid $kind $message $chat $sender $bot $text)
+   (if (and (iq:enabled?) (and (== $kind "message") (not $bot)))
+     (if (and (== $chat $sender) (and (== $chat (tg:primary)) (tg:operator? $sender)))
+       (if (and (== (tg:str (tg:at (tg:at $message "chat") "type")) "private")
+                (not (tg:any-field? $message ("forward_origin" "forward_date" "forward_from"
+                                              "forward_from_chat" "forward_sender_name" "via_bot" "sender_chat"))))
+         (iq:prepare operator-event $uid $text) ()) ()) ()))
+
 ; A message the access policy records, with how it may wake her (NOTE and
 ; REASON), her arming TIER for it ("" for its sender's own) and its sender's
 ; PROVENANCE.
@@ -925,8 +936,10 @@
            (let $l (tg:log-update $update $mkind $message True True "" $provenance)
              (let $formatted (tg:format-message $update $mkind $message $text $provenance)
                (let $bot (tg:truthy (tg:at (tg:at $message "from") "is_bot"))
-                 (let $added (tg:activity-add-noted $note (tg:count-kind $mkind $message $text) $task $chat-id
-                                                    $formatted $bot $arming (tg:str (tg:at $update "update_id")) $reason)
+                 (let* (($uid (tg:str (tg:at $update "update_id")))
+                        ($added (tg:activity-add-noted $note (tg:count-kind $mkind $message $text) $task $chat-id
+                                                      $formatted $bot $arming $uid $reason))
+                        ($_ (collapse (catch (tg:inquiry-input $uid $mkind $message $chat-id $sender-id $bot $text)))))
                    (let $notice (if (== $note sender-wake) () (tg:maybe-rest-notice $chat-id $sender-id))
                      (tg:publish-counts)))))))))))
 

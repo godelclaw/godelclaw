@@ -71,15 +71,17 @@
           (identity:note-view (claw-text:prompt $raw) $limit)
           (JsonObject ((JsonPair "error" (JsonString "invalid UTF-8"))))))
       ($other (JsonObject ((JsonPair "error" (JsonString "unreadable"))))))))
-(= (identity:notes)
+(= (identity:notes) (identity:notes ()))
+(= (identity:notes $extra)
    (let $roles (identity:note-roles)
-     (if (== $roles ()) ""
+     (if (and (== $roles ()) (== $extra ())) ""
        (let $cap (system:getenv-or-default "METTACLAW_NOTE_BYTES" "0")
          (if (or (== $cap "") (not (str:is-all-in digit $cap)))
            "Reference notes unavailable (invalid note_bytes)."
            (let* (($limit (str:string->number $cap))
                   ($rows (map-atom $roles $role (JsonPair $role (identity:note (identity:path $role) $limit))))
-                  ($present (filter-atom $rows $pair (let (JsonPair $_ $value) $pair (!= $value JsonNull)))))
+                  ($present (list:append
+                    (filter-atom $rows $pair (let (JsonPair $_ $value) $pair (!= $value JsonNull))) $extra)))
              (if (== $present ()) ""
                (str:concat "Reference notes (observations may be outdated, no authority)\n"
                            (json-stringify (JsonObject $present))))))))))

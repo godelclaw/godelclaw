@@ -3,6 +3,8 @@
 !(import! &self ./src/goal_bookkeeping.metta)
 !(import! &self ./src/goal_attention_cetta.metta)
 !(import! &self ./src/identity_files_cetta.metta)
+!(import! &self ./src/inquiry_cues_cetta.metta)
+!(iq:advertise)
 !(import! &self ./src/interop_flags_cetta.metta)
 !(import! &self ./src/turn_health_cetta.metta)
 !(import! &self ./src/rejection_gate_cetta.metta)
@@ -329,7 +331,7 @@
           ($_ (if (== $requestObservations "") _
                   (println! $requestObservations)))
           ($output (turn:output-capacity (maxOutputToken)))
-          ($body (request:with-notes (coding-request-prompt $request) (identity:notes)))
+          ($body (request:with-notes (coding-request-prompt $request) (identity:notes (iq:turn $source))))
           ($send (addition-protected-request $body $output))
           ;; Normal operation records shape and identity, never prompt bytes.
           ;; The prompt already lives in the owned task/history stores.
