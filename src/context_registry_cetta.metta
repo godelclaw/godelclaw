@@ -6,6 +6,7 @@
 !(import! &self ./pins_context_cetta.metta)
 !(import! &self ./action_window_cetta.metta)
 !(import! &self ./turn_frame_cetta.metta)
+!(import! &self ./text_cetta.metta)
 
 !(bind! &ctx-blank (new-state
    (re:compile (str:join "" ("\\A" (prose:pattern space) "*\\z")))))
@@ -77,9 +78,10 @@
      (let* (($subject (turn:focus))
             ($workspace (ctx:project-root))
             ($path (system:getenv-or-default "METTACLAW_PROMPT_PATH" "memory/soul.md"))
-            ($read (catch (fs:sha256-file $path)))
+            ; Editing only an annotation must not reset all change markers.
+            ($read (catch (fs:read-text-result $path 0 "raw")))
             ($instructions (case $read
-               (((fs:hashed-v1 $hex $_) $hex)
+               ((("ok" $text) (str:sha256 (claw-text:prompt $text)))
                 ($unavailable (str:concat "unavailable:" (system:uuid4-hex))))))
             ($body (json:stringify-python-with (JsonArray
                      ((JsonString $subject) (JsonString $workspace) (JsonString $instructions))) ((ensure-ascii True)))))

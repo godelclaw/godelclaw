@@ -5,7 +5,6 @@
 !(import! &self (library str))
 (= (pc:has? $text $part) (case (str:find $text $part) (((TextNotFound $_) False) ($at True))))
 (= (pc:count $text $part) (- (size-atom (str:split $part $text)) 1))
-(= (pc:sum $numbers) (if (== $numbers ()) 0 (+ (car-atom $numbers) (pc:sum (cdr-atom $numbers)))))
 (= (pc:member? $x $items) (if (== $items ()) False (if (== (car-atom $items) $x) True (pc:member? $x (cdr-atom $items)))))
 (= (pc:text $value) (if (== (get-type $value) String) $value (utils:py-str ($value))))
 
@@ -26,21 +25,16 @@
 (= (pc:with-roles $messages $roles) (filter-atom $messages $m (pc:member? (car-atom $m) $roles)))
 (= (pc:contents $messages) (map-atom $messages $m (index-atom $m 1)))
 
-; The advertisement separates every skill by exactly one line break.
+; Compare the exact decoded catalogue, including quotes and real line
+; breaks. Counting escaped separators would accept a printed MeTTa term.
 (= (pc:one-skill-a-line $prompt $skills)
-   (let $text (case (pc:packet $prompt)
-                (((Packet $messages) (str:join "\n\n" (pc:contents (pc:with-roles $messages ("system")))))
-                 (Plain $prompt)))
-     (case (str:find $text "ADVERTISED_CAPABILITIES:")
-       (((TextNotFound $_) False)
-        ($start
-          ; str:find answers a byte offset.
-          (let* (($rest (str:byte-slice $text $start (str:byte-length $text)))
-                 ($section (case (str:find $rest "\n\n") (((TextNotFound $_) $rest) ($end (str:byte-slice $rest 0 $end)))))
-                 ($names (map-atom $skills $s (pc:text $s)))
-                 ($inner (pc:sum (map-atom $names $s (pc:count (string-safe $s) "_newline_")))))
-            (and (> (size-atom $names) 1)
-                 (== (pc:count $section "_newline_") (+ (- (size-atom $names) 1) $inner)))))))))
+   (case (pc:packet $prompt)
+     (((Packet $messages)
+       (let* (($names (map-atom $skills $s (pc:text $s)))
+              ($expected (str:join "" ("ADVERTISED_CAPABILITIES:\n" (str:join "\n" $names) "\n\n")))
+              ($system (pc:contents (pc:with-roles $messages ("system")))))
+          (and (> (size-atom $names) 1) (str:starts-with (car-atom $system) $expected))))
+      ($other False))))
 
 ; Two consecutive requests: the second shows the pins unchanged for exactly
 ; one turn, and the first shows no streak yet.

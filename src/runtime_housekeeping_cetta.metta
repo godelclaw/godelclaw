@@ -42,7 +42,8 @@
         "qualification-last-mail.json")
        ((str:concat "godel-memory-recon-" $day)
         (str:join "" ("[scheduled-memory-reconsolidation] Daily review due " $day
-          ". If LAST RECON is not " $day ", perform the pinned memory-review procedure, record what changed, and update the review receipt. Missed firings coalesce into one review for " $day "."))
+          ". If LAST RECON is not " $day ", perform the pinned memory-review procedure, record what changed, and update the review receipt. Missed firings coalesce into one review for " $day "."
+          " When reviewing working guidance, ask where the opposite response would help. Keep one-off corrections with their task. Check stale pointers against the current source before suggesting a change."))
         "daily-last-mail.json"))))
 (= (housekeeping:review $options)
    (let* (($mode (sf:get $options "--mode" "daily"))

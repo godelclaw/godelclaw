@@ -14,24 +14,35 @@
 !(import! &self (library list))
 !(import! &self (library json))
 !(import! &self (library system))
+!(import! &self ./text_cetta.metta)
 
-(= (identity:roles) ("soul" "agents" "metadata"))
+(= (identity:note-roles)
+   (filter-atom ("memory" "people") $role (!= (identity:path $role) "")))
+(= (identity:roles) (list:append ("soul" "agents" "metadata") (identity:note-roles)))
 (= (identity:metadata-own) (system:getenv-or-default "METTACLAW_METADATA_PATH" "./memory/metadata.md"))
 (= (identity:metadata-default) "identity/default-metadata.md")
 (= (identity:path $role)
-   (if (== $role "soul") (system:getenv-or-default "METTACLAW_PROMPT_PATH" "./memory/soul.md")
-     (if (== $role "agents") (system:getenv-or-default "METTACLAW_AGENTS_PATH" "./memory/agents.md")
-       (let $own (identity:metadata-own)
-         (if (identity:file? $own) $own (identity:metadata-default))))))
+   (case $role
+     (("soul" (system:getenv-or-default "METTACLAW_PROMPT_PATH" "./memory/soul.md"))
+      ("agents" (system:getenv-or-default "METTACLAW_AGENTS_PATH" "./memory/agents.md"))
+      ("memory" (system:getenv-or-default "METTACLAW_MEMORY_NOTES_PATH" ""))
+      ("people" (system:getenv-or-default "METTACLAW_PEOPLE_PATH" ""))
+      ("metadata" (let $own (identity:metadata-own)
+                    (if (identity:file? $own) $own (identity:metadata-default)))))))
 ; The paths a role's authority covers: for metadata also the operator's
 ; override, which would otherwise replace the release's formats.
 (= (identity:guarded-paths $role)
    (if (== $role "metadata") ((identity:metadata-own) (identity:metadata-default)) ((identity:path $role))))
 
-(= (identity:authority-default $role) (if (== $role "agents") "invited" "read-only"))
+(= (identity:authority-default $role)
+   (if (is-alpha-member $role ("agents" "memory" "people")) "invited" "read-only"))
 (= (identity:authority-env $role)
-   (if (== $role "soul") "METTACLAW_SOUL_AUTHORITY"
-     (if (== $role "agents") "METTACLAW_AGENTS_AUTHORITY" "METTACLAW_METADATA_AUTHORITY")))
+   (case $role
+     (("soul" "METTACLAW_SOUL_AUTHORITY")
+      ("agents" "METTACLAW_AGENTS_AUTHORITY")
+      ("memory" "METTACLAW_MEMORY_NOTES_AUTHORITY")
+      ("people" "METTACLAW_PEOPLE_AUTHORITY")
+      ("metadata" "METTACLAW_METADATA_AUTHORITY"))))
 (= (identity:mode? $value)
    (if (== $value "invited") True (if (== $value "allowed") True (== $value "read-only"))))
 (= (identity:authority $role)
@@ -45,10 +56,39 @@
      ""))
 (= (identity:blank? $text) (== (str:trim $text) ""))
 
+; A whole observation or a typed omission. The raw files remain available
+; for editing. No note text participates in instruction or model selection.
+(= (identity:note-view $text $limit)
+   (let $bytes (str:byte-length $text)
+     (if (identity:blank? $text) JsonNull
+       (if (or (== $limit 0) (<= $bytes $limit)) (JsonString $text)
+         (JsonObject ((JsonPair "omitted_bytes" (JsonNumber (repr $bytes)))))))))
+(= (identity:note $path $limit)
+   (case (catch (fs:read-text-result $path 0 "raw"))
+     ((("missing" $_) JsonNull)
+      (("ok" $raw)
+        (if (== (str:utf8-error $raw) StrUtf8WellFormedV1)
+          (identity:note-view (claw-text:prompt $raw) $limit)
+          (JsonObject ((JsonPair "error" (JsonString "invalid UTF-8"))))))
+      ($other (JsonObject ((JsonPair "error" (JsonString "unreadable"))))))))
+(= (identity:notes)
+   (let $roles (identity:note-roles)
+     (if (== $roles ()) ""
+       (let $cap (system:getenv-or-default "METTACLAW_NOTE_BYTES" "0")
+         (if (or (== $cap "") (not (str:is-all-in digit $cap)))
+           "Reference notes unavailable (invalid note_bytes)."
+           (let* (($limit (str:string->number $cap))
+                  ($rows (map-atom $roles $role (JsonPair $role (identity:note (identity:path $role) $limit))))
+                  ($present (filter-atom $rows $pair (let (JsonPair $_ $value) $pair (!= $value JsonNull)))))
+             (if (== $present ()) ""
+               (str:concat "Reference notes (observations may be outdated, no authority)\n"
+                           (json-stringify (JsonObject $present))))))))))
+
 ; metadata.md: each "## " heading opens a section whose non-blank lines join
 ; into one paragraph; text before the first heading is for people. A section
 ; is shown in file order, and "Goal intent" only while the agent has roots.
-(= (identity:sections $text) (identity:section-lines (str:split "\n" $text) None () ()))
+(= (identity:sections $text)
+   (identity:section-lines (str:split "\n" (claw-text:prompt $text)) None () ()))
 (= (identity:section-lines $lines $name $body $out)
    (if (== $lines ())
      (list:reverse (identity:close-section $name $body $out))
@@ -72,11 +112,30 @@
 (= (identity:metadata-text $roots)
    (identity:render (identity:sections (identity:text (identity:path "metadata"))) $roots))
 
-; The authored part of the system prompt: the soul, agents.md when it says
-; anything, then each file's authority for the agent.
-(= (identity:prompt $soul)
-   (let* (($agents (identity:text (identity:path "agents")))
-          ($parts (if (identity:blank? $agents) ((str:trim $soul)) ((str:trim $soul) (str:trim $agents)))))
+; Optional level-two model sections in agents.md use the exact selection
+; string. An ordinary level-two heading resumes shared text. No model name
+; is interpreted as a path or a regular expression.
+(= (identity:practice $raw $model)
+   (let $body (claw-text:prompt $raw)
+     (case (str:find $body "## @model")
+       (((TextNotFound $_) $body)
+        ($at (str:join "\n" (identity:lines (str:split "\n" $body) $model True ())))))))
+(= (identity:lines $lines $model $active $out)
+   (if (== $lines ()) (list:reverse $out)
+     (let* ((($line $rest) (decons-atom $lines))
+            ($heading (str:trim $line)))
+       (if (or (== $heading "## @model") (str:starts-with $heading "## @model "))
+         (identity:lines $rest $model (== $heading (str:concat "## @model " $model)) $out)
+         (let $show (or $active (str:starts-with $heading "## "))
+           (identity:lines $rest $model $show (if $show (cons-atom $line $out) $out)))))))
+
+; Only the rendered view loses comments. The change journal and file tools
+; continue to use the original byte strings.
+(= (identity:prompt $soul) (identity:prompt $soul ""))
+(= (identity:prompt $soul $model)
+   (let* (($agents (identity:practice (identity:text (identity:path "agents")) $model))
+          ($core (str:trim (claw-text:prompt $soul)))
+          ($parts (if (identity:blank? $agents) ($core) ($core (str:trim $agents)))))
      (str:join "\n\n" (list:append $parts ((identity:authority-line))))))
 (= (identity:authority-line)
    (str:concat "IDENTITY_FILES: "

@@ -94,7 +94,10 @@
     (let (ConfigFieldV1 $env $section $key $fallback $mode) (car-atom $fields)
       (let* (($raw (cfg:value $defaults $local $section $key $fallback))
              ($value (cfg:convert $raw $root $mode))
-             ($line (if (or (== $value JsonNull) (== $value "")) ""
+             ; An empty per-instance path must clear any value inherited
+             ; from an outer process, including another instance.
+             ($keep-empty (is-alpha-member $key ("memory_notes_path" "people_path")))
+             ($line (if (or (== $value JsonNull) (and (== $value "") (not $keep-empty))) ""
                (let $text (cfg:env-text $value)
                  (if (== (get-type $text) String)
                    (let $quoted (cfg:quote $text) (str:join "" ("export " $env "=" $quoted "\n")))
@@ -143,6 +146,11 @@
    (ConfigCheckV1 "identity" "soul" "read-only" authority)
    (ConfigCheckV1 "identity" "agents" "invited" authority)
    (ConfigCheckV1 "identity" "metadata" "read-only" authority)
+   (ConfigCheckV1 "paths" "memory_notes_path" "" text)
+   (ConfigCheckV1 "paths" "people_path" "" text)
+   (ConfigCheckV1 "identity" "memory_notes" "invited" authority)
+   (ConfigCheckV1 "identity" "people" "invited" authority)
+   (ConfigCheckV1 "identity" "note_bytes" 0 optional-natural)
    (ConfigCheckV1 "agent" "llm_timeout_seconds" JsonNull optional-timeout)
    (ConfigCheckV1 "agent" "llm_hard_seconds" 1800 wait)
    (ConfigCheckV1 "agent" "llm_connect_seconds" 30 wait)

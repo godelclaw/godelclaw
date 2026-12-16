@@ -26,7 +26,12 @@
               (turnRequest $second-turn (NEW_ACTIVITY: second))))
           ;; As in the loop, a cut ends the renderers' residual choice points.
           ($_ (cut)))
-     (pc:layout-sound? (request:render $first) (request:render $second))))
+     (let* (($text (request:render $first))
+            ((Packet $messages) (pc:packet $text))
+            ($trusted (pc:contents (pc:with-roles $messages ("system"))))
+            ($authored (identity:prompt (getPrompt) (model:current syn:large:text))))
+       (and (pc:layout-sound? $text (request:render $second))
+            (pc:has? (str:join "\n\n" $trusted) (str:concat "PROMPT: " $authored))))))
 
 !(let* (($_ (assertEqual (layout-sound "godelclaw") True))
         ($_ (assertEqual (layout-sound "coding") True)))

@@ -1,5 +1,6 @@
 ; Prepare persistent mode data without replacing an existing identity or memory.
 !(import! &self ./tool_io_cetta.metta)
+!(import! &self ../src/text_cetta.metta)
 (= (mode-prepare:copy $source $destination)
    (case (fs:read-text-result $source 0 "raw")
      ((("ok" $bytes) (sf:replace $destination $bytes 432 True))
@@ -21,8 +22,9 @@
                    (system:getenv-or-default "METTACLAW_PROMPT_PATH" (path:join $agent "memory/soul.md"))))
           ($fallback (path:join $agent "identity/default-soul.md")))
      (if (and (mode-host:standalone?) (== $addition "")) ""
-       (if (fs:is-file $path) (fs:read-text $path)
-         (if (fs:is-file $fallback) (fs:read-text $fallback) "")))))
+       (claw-text:prompt
+         (if (fs:is-file $path) (fs:read-text $path)
+           (if (fs:is-file $fallback) (fs:read-text $fallback) ""))))))
 (= (mode-prepare:prompt $source $destination)
    (mode-prepare:prompt $source $destination ""))
 (= (mode-prepare:prompt $source $destination $channel-note)

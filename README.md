@@ -491,14 +491,34 @@ which has its own raise, gains the attention that reaches it. A goal that no use
 memory reaches gains nothing and fades, while one the work keeps reaching keeps a
 floor. The worked focus pays its memories one exposure, which keeps them warm in
 recall. Recall itself never passes through a goal
-(`CognitiveArchitecture/GoalAttentionSpreading.lean`, `GoalAttentionPass.lean`). Root goals, of area `Root`, are what all the work serves; an agent writes them from
-its soul. `(goal-intent "root weight, root weight")` states how much the agent's work
-is meant to serve each root: weights normalized to sum 1, kept until stated again.
-Each turn that runs a command beyond rest, nop and the goal commands credits the intent.
-At each wake every root's tank keeps 0.98 of its level and gains 0.02 of its average
-credited share, so an unserved root drains, and the goal view shows the tanks and the
-lowest. Once roots exist, the output format asks for the intent with each batch of work,
-beside the affect trace (`CognitiveArchitecture/IntentionalGoalTanks.lean`).
+(`CognitiveArchitecture/GoalAttentionSpreading.lean`, `GoalAttentionPass.lean`).
+
+When an agent has goals in area `Root`, it can report how the current
+batch relates to each. In `(goal-intent "care~.8 learning~.9")`, the two
+scores are independent. Use the actual root names and numbers from 0 to 1.
+An omitted root has no observation. An explicit zero is an observation.
+The goal view labels a one-batch declaration as the last report. It also
+shows how many consecutive wakes each unreported root has gone unrated.
+
+For work that keeps the same purpose, set a focus and use
+`(goal-intent "@ care~.8 learning~.9")`. This form applies to worked
+batches while that focus holds, even across a restart. Changing, clearing
+or dropping the focus ends the binding. Returning to it does not restore
+the previous declaration.
+
+The allocation form `(goal-intent "care 3, learning 1")` still assigns
+75% and 25% and persists until replaced. A new declaration replaces the
+previous one. `(goal-intent "")` clears the declaration. An allocation
+persists across focus changes.
+
+A batch counts once if it dispatches a command beyond `rest`, `nop`,
+`goals`, `goal-focus` or `goal-intent`. At each wake a root's tank moves
+2% toward the mean of its observed scores since the previous wake.
+Allocations contribute a share for every root, including zero for an
+unnamed one. With no observations the level holds in sparse mode and
+decays by 2% in allocation mode. The level measures declared support.
+Evidence of progress comes from the work itself.
+
 `(goal-drop "name" "reason")` retires a
 goal separately from achievement (reason `solved`, which needs a verified date) and
 keeps it in the compost log across restart. A delivered answer
@@ -616,18 +636,48 @@ checks on both sides. Status 1 records a difference or failed check and status
 |---|---|
 | `config/local.toml` | Evaluator paths, Python environment, provider endpoint/model, channel and storage locations. Seeded from [the defaults](config/default.toml). |
 | `config/secrets.env` | Provider credentials, bot token, operator IDs and allowed chats. See [the field examples](config/secrets.env.example). |
-| `memory/soul.md` | Your agent's soul: its identity, goals and operating instructions. Initialization seeds the reusable [default soul](identity/default-soul.md); customize your private copy. Coding sessions use their own prompt, `identity/coding-instructions.md`. |
-| `memory/agents.md` | How the agent works: its operating conventions, the editable part of its system prompt, shown after the soul. Initialization seeds a [blank template](identity/default-agents.md). |
-| `memory/metadata.md` | Optional. The formats of the metadata the agent writes (the affect trace and the goal intent). Without it the release's [default](identity/default-metadata.md) applies, which keeps the formats matched to the parsers that read them. |
-| `.env` | Generated settings; startup regenerates this file from `config/local.toml`. |
+| `memory/soul.md` | Identity and values. Initialization seeds the [default soul](identity/default-soul.md). |
+| `memory/agents.md` | Working conventions. The [starter file](identity/default-agents.md) invites the agent to learn each person's preferred level of detail. |
+| `memory/memory.md` | Optional observations worth carrying between conversations. |
+| `memory/people.md` | Optional notes about people and their preferences. Include the source and circumstances when they matter. |
+| `memory/metadata.md` | Optional replacement for the [output formats](identity/default-metadata.md). |
+| `.env` | Generated settings. Edit `config/local.toml` to change them. |
 
-The `[identity]` settings give the agent's authority over these three files:
-`invited` (its own to evolve), `allowed` (it may edit) or `read-only`. The
-defaults keep the soul and metadata read-only and invite the agent to evolve
-`agents.md`. The prompt tells the agent each file's authority, its file tools
-refuse a read-only file, and any change to the three files, by any route, is
-recorded in the instance's state directory (`identity/changes.jsonl`) with the
-lines it removed and added.
+The default `[identity]` settings give the agent read-only access to the
+soul and metadata. The agent can evolve its working conventions and any
+enabled notes. Each file accepts `invited`, `allowed` or `read-only`.
+The file tools enforce these settings. The instance records changes it
+observes at turn boundaries in `identity/changes.jsonl`, keeping the previous
+text locally.
+
+To enable either reference file, give its path under `[paths]` in
+`config/local.toml`. Leave a path empty to disable it.
+
+```toml
+[paths]
+memory_notes_path = "$ROOT/memory/memory.md"
+people_path = "$ROOT/memory/people.md"
+```
+
+In structured Gödelclaw turns the model receives the current observations
+in a separate assistant message after the cached history. These notes are
+instance-wide. Include only material suitable for every conversation and
+provider used by that instance. Empty or absent notes contribute nothing.
+`identity.note_bytes` sets an optional limit per file after comment removal.
+Zero includes the whole file. An oversized note yields a size notice and
+the file stays intact. The notes have separate source labels and use the
+`identity.memory_notes` and `identity.people` settings.
+
+Use `<!-- reason -->` beside a line or on its own in any of the five files.
+The prompt reader omits complete non-nested HTML comments. An unmatched
+opener remains literal. Comments stay in the source and its change history.
+In `agents.md`, `## @model exact-name` starts guidance for that exact model
+selection. The next level-two heading ends the section. An ordinary
+level-two heading resumes shared guidance.
+
+Coding sessions use `identity/coding-instructions.md` and coding guidance.
+New Iter and Omega prompts receive the comment-filtered personal soul when
+the selected mode uses one. Existing mode prompts stay in their own state.
 
 `agent.reasoning_effort` sets how hard the model thinks: `default` (the
 provider's own default) or `low`, `medium`, `high`, `xhigh` or `max`. It is a
@@ -684,11 +734,9 @@ Configuration, credentials, conversations and runtime state are ignored by Git.
 Keep each instance's files separate. Public prompts and examples belong in the
 source tree only when they are intended for reuse.
 
-The framework default prompt combines Iter's attention to ongoing work
-with Omega's goal and memory discipline. It contains no operator identity, chat IDs,
-credentials or deployment paths. Initialization preserves an existing private
-prompt unless explicitly forced. The pinned standalone Iter/Omega prompts
-remain unchanged; their own protocols and pacing belong to those modes.
+Ordinary initialization preserves existing private files. Explicit
+`initialize.sh --force` restores the soul and working template after
+saving edited copies beside them.
 
 ### 3. Install dependencies and check imports
 

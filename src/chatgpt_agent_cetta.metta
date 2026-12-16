@@ -198,15 +198,17 @@
 ; items, consecutive 550k-token turns reused 0.6% of their input; as developer
 ; items, one per chunk, 97%. Evidence before the first user message therefore
 ; travels as developer here. It never becomes system, and the conversation
-; keeps its roles.
+; keeps its roles. A marked reference is a fallible note on every route.
 (= (chatgpt:evidence-roles $messages $conversation)
+   (chatgpt:evidence-roles $messages $conversation -1))
+(= (chatgpt:evidence-roles $messages $conversation $reference)
    (if (== $messages ()) ()
      (let* (($message (car-atom $messages)) ($rest (cdr-atom $messages))
             ($role (llm:v1:get $message "role"))
             ($started (or $conversation (== $role (JsonString "user"))))
-            ($tail (chatgpt:evidence-roles $rest $started)))
+            ($tail (chatgpt:evidence-roles $rest $started (- $reference 1))))
        (cons-atom
-         (if (and (not $started) (== $role (JsonString "assistant")))
+         (if (and (!= $reference 0) (and (not $started) (== $role (JsonString "assistant"))))
            (llm:v1:with $message "role" (JsonString "developer")) $message)
          $tail))))
 ; A subscription call is prepared natively and owned like an API-key call.
@@ -227,6 +229,7 @@
           ($system-messages (chatgpt:system-messages $stable))
           ($messages (case $frame
              (((RoleMessages $explicit $_) (chatgpt:evidence-roles $explicit False))
+              ((RoleMessagesWithNotes $explicit $_ $at) (chatgpt:evidence-roles $explicit False $at))
               ($legacy (llm:v1:append $system-messages
                 ((JsonObject ((JsonPair "role" (JsonString "user"))
                               (JsonPair "content" (JsonString $user))))))))))

@@ -24,6 +24,10 @@ agents_path = "$ROOT/memory/agents.md"
 # The formats of the metadata the agent writes. Absent, the release's
 # identity/default-metadata.md applies, so the formats follow the parsers.
 metadata_path = "$ROOT/memory/metadata.md"
+# Optional per-instance observations. An empty path disables that source.
+# Set to "$ROOT/memory/memory.md" or "$ROOT/memory/people.md" to opt in.
+memory_notes_path = ""
+people_path = ""
 history_path = "$ROOT/memory/history.metta"
 memory_log_dir = "$ROOT/memory/remembered"
 attachments_dir = "$ROOT/memory/attachments"
@@ -48,6 +52,11 @@ embed_model = ""
 soul = "read-only"
 agents = "invited"
 metadata = "read-only"
+memory_notes = "invited"
+people = "invited"
+# Maximum visible UTF-8 bytes per note file. Zero admits the whole file.
+# An oversized file yields a size notice instead of a partial observation.
+note_bytes = 0
 
 [agent]
 owner = "$USER"

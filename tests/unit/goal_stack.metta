@@ -495,4 +495,91 @@
               (and (nt:contains $clear "goal-intent cleared") (not (nt:contains (gs:state $path) "\"intent\"")))
               (gs:said? $with "true" "True"))))
 
+; A sparse report belongs to one batch. Only a named observation enters
+; that root's average. A missing observation and an explicit zero differ.
+!(let* (($repo (nt:required-env "TEST_REPOSITORY")) ($home (nt:required-env "HOME"))
+        ($path (gs:stack $home "intent-sparse" ((gs:root "a") (gs:root "b") (gs:root "c"))))
+        (($set $work $next $second $pass $view $last)
+          (gs:run $repo $path ((gs:intent "a~0.6 b~.9" $path) (gs:did $path)
+            (gs:intent "b~.5, c~1.0" $path) (gs:did $path) (gs:pass $path)
+            (gs:shows $path "Roots (tank): a 0.012, b 0.014, c 0.02;")
+            (gs:shows $path "last relevance: b~0.5 c~1"))))
+        ($_ (nt:require independent-degrees-reach-only-the-reported-roots
+              (gs:and3 (nt:contains $set "a~0.6 b~0.9") (nt:contains $view "true") (nt:contains $last "true"))))
+        (($w $no $idle $held $zero $worked $p $changed)
+          (gs:run $repo $path ((gs:did $path) (gs:pass $path) (gs:pass $path)
+            (gs:shows $path "Roots (tank): a 0.012, b 0.014, c 0.02;")
+            (gs:intent "a~0" $path) (gs:did $path) (gs:pass $path)
+            (gs:shows $path "Roots (tank): a 0.0118, b 0.014, c 0.02;")))))
+   (nt:require restart-and-omission-keep-evidence-while-zero-is-observed
+     (and (nt:contains $held "true") (nt:contains $changed "true"))))
+
+!(let* (($repo (nt:required-env "TEST_REPOSITORY")) ($home (nt:required-env "HOME"))
+        ($path (gs:stack $home "intent-batch" ((gs:root "a") (gs:root "b"))))
+        (($decl $only $work $again $w $w2 $pass $read)
+          (gs:run $repo $path ((gs:intent "b~1" $path) (gs:only-intent $path) (gs:did $path)
+            (gs:intent "a~.6" $path) (gs:did $path) (gs:did $path) (gs:pass $path)
+            (gs:shows $path "Roots (tank): a 0.012, b 0;"))))
+        ($_ (nt:require no-credit-for-report-alone-or-later-batches (nt:contains $read "true")))
+        (($old $credited $new $w3 $p $r $clear)
+          (gs:run $repo $path ((gs:intent "b 1" $path) (gs:did $path) (gs:intent "a~.6" $path)
+            (gs:did $path) (gs:pass $path) (gs:shows $path "Roots (tank): a 0.0178, b 0.02;")
+            (gs:intent "" $path)))))
+   (nt:require switching-formats-keeps-already-earned-credit-and-clears-both-forms
+     (gs:and3 (nt:contains $r "true") (nt:contains $clear "cleared")
+              (not (nt:contains (gs:state $path) "\"relevance\"")))))
+
+!(let* (($repo (nt:required-env "TEST_REPOSITORY")) ($home (nt:required-env "HOME"))
+        ($path (gs:stack $home "intent-invalid" ((gs:root "a") (gs:root "b"))))
+        ($_ (gs:run $repo $path ((gs:intent "a~.3" $path))))
+        ($saved (gs:state $path))
+        ($inputs ("a~1.1" "a~-.5" "a~1 a~.3" "x~.3" "a~1 b 2" "a~.7 junk" "a~.5," "a~" "a~.5e2"))
+        ($replies (gs:run $repo $path (map-atom $inputs $x (gs:intent $x $path))))
+        ($rejected (filter-atom $replies $line (nt:contains $line "goal-intent rejected"))))
+   (nt:require malformed-mixed-duplicate-and-unknown-scores-preserve-the-last-declaration
+     (gs:and3 (nt:contains $saved "\"relevance\"") (== $saved (gs:state $path))
+              (== (size-atom $rejected) (size-atom $inputs)))))
+
+; A later batch cannot spend an aborted or failed report. Counting the first
+; successful report twice would change the mean from .5 to .4 here.
+!(let* (($repo (nt:required-env "TEST_REPOSITORY")) ($home (nt:required-env "HOME"))
+        ($path (gs:stack $home "intent-stale" ((gs:root "a") (gs:root "b"))))
+        (($d1 $w1 $w2 $d2 $w3 $abort $restart $w4 $bad $w5 $pass $view)
+          (gs:run $repo $path ((gs:intent "a~.2" $path) (gs:did $path) (gs:did $path)
+            (gs:intent "a~.8" $path) (gs:did $path)
+            (gs:intent "b~1" $path) "(gk:begin-batch)" (gs:did $path)
+            (gs:intent "b~2" $path) (gs:did $path) (gs:pass $path)
+            (gs:shows $path "Roots (tank): a 0.01, b 0;")))))
+   (nt:require sparse-credit-is-local-to-the-successful-batch
+     (and (nt:contains $bad "rejected") (nt:contains $view "true"))))
+
+; A standing report must be chosen explicitly. It survives a restart and
+; reselection of the same focus, but cannot come back after switching away.
+!(let* (($repo (nt:required-env "TEST_REPOSITORY")) ($home (nt:required-env "HOME"))
+        ($path (gs:stack $home "intent-bound" ((gs:root "a") (gs:root "b") (gs:worked))))
+        (($none $pick $set $w1 $pass $one)
+          (gs:run $repo $path ((gs:intent "@ a~.6" $path) (gs:focus "worked" $path)
+            (gs:intent "@ a~.6" $path) (gs:did $path) (gs:pass $path)
+            (gs:shows $path "focus relevance: a~0.6; unrated wakes: b=1"))))
+        ($_ (nt:require standing-report-needs-a-focus-and-displays-missing-evidence
+              (gs:and3 (nt:contains $none "rejected") (nt:contains $set "@ a~0.6") (nt:contains $one "true"))))
+        (($same $w2 $p2 $two $away $back $w3 $p3 $still)
+          (gs:run $repo $path ((gs:focus "worked" $path) (gs:did $path) (gs:pass $path)
+            (gs:shows $path "Roots (tank): a 0.0238, b 0; focus relevance: a~0.6; unrated wakes: b=2")
+            (gs:focus "a" $path) (gs:focus "worked" $path) (gs:did $path) (gs:pass $path)
+            (gs:shows $path "Roots (tank): a 0.0238, b 0; last relevance: a~0.6; unrated wakes: a=1 b=3"))))
+        ($_ (nt:require restart-retains-a-bound-report-but-a-focus-switch-ends-it
+              (and (nt:contains $two "true") (nt:contains $still "true"))))
+        (($start $cleared $w4 $p4 $ends)
+          (gs:run $repo $path ((gs:intent "@ b~1" $path) (gs:focus "" $path)
+            (gs:did $path) (gs:pass $path)
+            (gs:shows $path "Roots (tank): a 0.0238, b 0; last relevance: b~1")))))
+   (nt:require clearing-a-focus-before-work-ends-its-declaration (nt:contains $ends "true")))
+
+!(let* (($repo (nt:required-env "TEST_REPOSITORY")) ($home (nt:required-env "HOME"))
+        ($path (gs:stack $home "intent-fallback" ((gs:root "a"))))
+        ($_ (fs:write (gs:file $path "goals_kernel.json") "{\"intent\":\"unknown\",\"tanks\":{\"a\":0.4}}"))
+        (($seen) (gs:run $repo $path ((gs:shows $path "Roots (tank): a 0.4; intent: none")))))
+   (nt:require an-unrecognized-intent-preserves-the-goal-view (nt:contains $seen "true")))
+
 !(println! UNIT_GOAL_STACK_OK)

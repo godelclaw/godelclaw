@@ -346,11 +346,14 @@
 (= (gk:focus-worked? $state) (== (sv:field $state "focus_worked" False) True))
 (= (gk:live-focus $state $names)
    (let $wanted (gk:focus-of $state) (if (is-alpha-member $wanted $names) $wanted "")))
-(= (gk:with-focus $state $focus) (gk:set (gk:without-focus $state) "focus" $focus))
+(= (gk:with-focus $state $focus)
+   (if (== $focus (gk:focus-of $state))
+     (gk:without-key $state "focus_worked")
+     (gk:set (gk:without-focus $state) "focus" $focus)))
 (= (gk:without-focus $state)
    (let (JsonObject $pairs) $state
      (JsonObject (filter-atom $pairs $pair
-       (let (JsonPair $key $_) $pair (not (is-alpha-member $key ("focus" "focus_worked"))))))))
+       (let (JsonPair $key $_) $pair (not (is-alpha-member $key ("focus" "focus_worked" "relevance_focus"))))))))
 ; A turn's execution records from the dispatcher, as the text the loop renders
 ; them to (never the command values, which must not be evaluated outside the
 ; broker): a dispatched command, (COMMAND_RETURN: (<command> <text>)), with a head
@@ -369,15 +372,24 @@
           ($heads (get-state &gk-rest-heads)) ($kept (re:replace-literal $heads $bare ""))
           ($any (get-state &gk-any-head)))
      (re:is-match $any $kept)))
+; A one-batch declaration must be written in this evaluator. Only an
+; explicit focus binding can keep a report active between batches.
+!(bind! &gk-batch-report (new-state GkNoReport))
+(= (gk:begin-batch) (change-state! &gk-batch-report GkNoReport))
 (= (gk:note-work $text) (gk:note-work $text (gv:path)))
 (= (gk:note-work $text $path)
+   (let* (($report (get-state &gk-batch-report))
+          ($_ (gk:begin-batch)))
+     (gk:note-batch $text $path $report)))
+(= (gk:note-batch $text $path $report)
    (if (not (gk:work-text? $text)) ok
      (case (catch (gk:state $path))
        (((JsonObject $pairs)
          (let* (($state (JsonObject $pairs))
                 ($marked (if (or (== (gk:focus-of $state) "") (gk:focus-worked? $state)) $state
                            (gk:set $state "focus_worked" True)))
-                ($credited (if (gk:serving-work? $text) (gk:credit-intent $marked) $marked)))
+                ($credited (if (and (gk:serving-work? $text) (!= $report (GkRejected $path)))
+                             (gk:credit-batch $marked (== $report (GkReported $path))) $marked)))
            (if (== $credited $state) ok
              (case (gk:json $credited)
                (((GkOk $json) (let $_ (gk:atomic (gk:kernel-path $path) $json) ok))
@@ -391,7 +403,17 @@
    (let* (($bare (re:replace-literal (get-state &gk-strings) $text "\"\""))
           ($kept (re:replace-literal (get-state &gk-intent-heads) $bare "")))
      (re:is-match (get-state &gk-any-head) $kept)))
-; The turn's intent joins the credit the next pass averages.
+; Allocations count every root, including implicit zeroes. A sparse
+; observation only enters the denominator of the roots explicitly named.
+(= (gk:credit-batch $state $fresh)
+   (case (sv:field $state "relevance" JsonNull)
+     (((JsonObject $degrees)
+       (if (not (or $fresh (gv:held-relevance? $state))) $state
+         (let* (($observed (map-atom $degrees $pair (let (JsonPair $name $_) $pair (JsonPair $name 1))))
+                ($sum (gk:add-weights (sv:field $state "relevance_sum" (JsonObject ())) $degrees))
+                ($count (gk:add-weights (sv:field $state "relevance_count" (JsonObject ())) $observed)))
+           (gk:set (gk:set $state "relevance_sum" $sum) "relevance_count" $count))))
+      ($other (gk:credit-intent $state)))))
 (= (gk:credit-intent $state)
    (case (sv:field $state "intent" (JsonObject ()))
      (((JsonObject $weights)
@@ -403,37 +425,57 @@
    (if (== $weights ()) $credit
      (let (JsonPair $name $w) (car-atom $weights)
        (gk:add-weights (gk:set $credit $name (+ (sv:field $credit $name 0) $w)) (cdr-atom $weights)))))
-; Root goals (area Root) are what all the work serves. Each keeps a tank in the
-; kernel state; the pass moves it by the credit the stated intent earned on
-; worked turns (gka:tank), averaged over them, and keeps the intent while its
-; roots remain. Without root goals the state is as before.
+; The tank tracks declared support on worked turns, not achieved progress.
 (= (gk:roots $goals)
    (map-atom (filter-atom $goals $goal (let (GkGoal $_ $area $_ $_ $_ $_ $_ $_ $_) $goal (== $area "Root")))
      $goal (gk:name $goal)))
 (= (gk:with-roots $base $state $roots)
    (if (== $roots ()) $base
-     (let* (($tanks (gk:set $base "tanks" (gk:next-tanks $state $roots)))
-            ($intent (gk:live-intent $state $roots)))
-       (if (== $intent ()) $tanks (gk:set $tanks "intent" (JsonObject $intent))))))
+     (let $tanks (gk:set $base "tanks" (gk:next-tanks $state $roots))
+       (case (sv:field $state "relevance" JsonNull)
+         (((JsonObject $degrees)
+           (gk:carry-relevance $state $tanks $degrees $roots))
+          ($other (let $intent (gk:live-intent $state $roots)
+                    (if (== $intent ()) $tanks (gk:set $tanks "intent" (JsonObject $intent))))))))))
+; A missing observation cannot lower a rating. Keep its age visible instead.
+; Every allocation is an observation of all roots, including implicit zeroes.
+(= (gk:carry-relevance $state $base $degrees $roots)
+   (let* (($scores (gv:live-degrees $degrees $roots))
+          ($with-score (gk:set $base "relevance" (JsonObject $scores)))
+          ($focus (gk:focus-of $base))
+          ($held (if (and (!= $focus "") (== $focus (sv:field $state "relevance_focus" "")))
+                   (gk:set $with-score "relevance_focus" $focus) $with-score))
+          ($counts (sv:field $state "relevance_count" (JsonObject ())))
+          ($ages (sv:field $state "unrated_wakes" (JsonObject ())))
+          ($missing (if (> (sv:field $state "intent_turns" 0) 0) ()
+                      (filter-atom $roots $root (== (sv:field $counts $root 0) 0)))))
+     (if (== $missing ()) $held
+       (gk:set $held "unrated_wakes" (JsonObject (map-atom $missing $root
+          (JsonPair $root (+ 1 (sv:field $ages $root 0)))))))))
 (= (gk:next-tanks $state $roots)
    (let* (($old (sv:field $state "tanks" (JsonObject ())))
           ($credit (sv:field $state "intent_credit" (JsonObject ())))
-          ($turns (sv:field $state "intent_turns" 0)))
+          ($turns (sv:field $state "intent_turns" 0))
+          ($sparse (!= (sv:field $state "relevance" JsonNull) JsonNull))
+          ($sum (sv:field $state "relevance_sum" (JsonObject ())))
+          ($counts (sv:field $state "relevance_count" (JsonObject ()))))
      (JsonObject (map-atom $roots $root
-       (JsonPair $root (gka:tank (sv:field $old $root 0)
-                         (if (> $turns 0) (/ (sv:field $credit $root 0) $turns) 0)))))))
+       (JsonPair $root (gka:observed-tank (sv:field $old $root 0) $sparse
+         (+ (sv:field $credit $root 0) (sv:field $sum $root 0))
+         (+ $turns (sv:field $counts $root 0))))))))
 (= (gk:live-intent $state $roots)
    (case (sv:field $state "intent" (JsonObject ()))
      (((JsonObject $weights)
        (filter-atom $weights $pair (let (JsonPair $name $_) $pair (is-alpha-member $name $roots))))
       ($other ()))))
 
-; (goal-intent "root weight, root weight") states what the work is meant to
-; serve: weights over the root goals, normalized to sum 1, kept until stated
-; again; "" clears it. Turns that do other work credit it (gk:note-work).
+; "name~.6" grades one batch. The older "name weight" form keeps a
+; normalized allocation until replaced. Empty text clears either form.
 !(bind! &gk-intent-pair (new-state (re:compile "([A-Za-z0-9_.-]+)\\s*[:= ]\\s*([0-9]*\\.?[0-9]+)")))
 (= (gk:goal-intent $text) (gk:goal-intent $text (gv:path)))
-(= (gk:goal-intent $text $path) (gk:intent-text (sv:strip (gk:text $text)) $path))
+(= (gk:goal-intent $text $path)
+   (let $_ (change-state! &gk-batch-report (GkRejected $path))
+     (gk:intent-text (sv:strip (gk:text $text)) $path)))
 (= (gk:intent-text $text $path)
    (case (gk:inventory $path ())
      (((GkErr $why) (str:concat "goal-intent rejected: " $why))
@@ -444,9 +486,41 @@
             "goal-intent rejected: no root goals yet; a root is a goal of area Root, written with (goal-write (goal <name> Root ...))"
             (case (gk:state $path)
               (((JsonObject $pairs)
-                (if (== $text "") (gk:intent-write $path (gk:without-key (JsonObject $pairs) "intent") "goal-intent cleared")
-                  (gk:intent-check $path (JsonObject $pairs) (gk:intent-pairs $text) $roots)))
+                (let* (($record (gk:without-key (JsonObject $pairs) "relevance_focus"))
+                       ($cleared (gk:without-key (gk:without-key $record "intent") "relevance")))
+                  (if (== $text "") (gk:intent-write $path $cleared "goal-intent cleared")
+                    (if (str:starts-with $text "@ ")
+                      (let $focus (gk:focus-of $cleared)
+                        (if (or (== $focus "") (not (is-alpha-member $focus (map-atom $goals $goal (gk:name $goal)))))
+                          "goal-intent rejected: choose a goal-focus before using @"
+                          (gk:sparse-intent $path (gk:set $cleared "relevance_focus" $focus)
+                            (sv:strip (str:byte-slice $text 2 (str:byte-length $text))) $roots)))
+                      (if (claw-text:contains? $text "~")
+                        (gk:sparse-intent $path $cleared $text $roots)
+                        (gk:intent-check $path $cleared (gk:intent-pairs $text) $roots))))))
                ($failure (str:concat "goal-intent failed: " (gk:detail $failure)))))))))))
+
+; Match the entire sparse declaration before extracting any pair. A partial
+; parse could silently turn a typo into the omission of a different root.
+(= (gk:degree-pattern) "([^\\s,~]+)~(0?\\.[0-9]+|1(?:\\.0+)?|0)")
+!(bind! &gk-degree (new-state (re:compile (gk:degree-pattern))))
+!(bind! &gk-degrees (new-state (re:compile
+   (str:join "" ("\\A" (gk:degree-pattern) "(?:(?:\\s*,\\s*|\\s+)" (gk:degree-pattern) ")*\\z")))))
+(= (gk:sparse-intent $path $state $text $roots)
+   (if (not (re:is-match (get-state &gk-degrees) $text))
+     "goal-intent rejected: use name~score with each score between 0 and 1"
+     (let* (((re:matches $matches) (re:find-all (get-state &gk-degree) $text))
+            ($pairs (gk:intent-matches $matches $text))
+            ($names (map-atom $pairs $pair (car-atom $pair)))
+            ($unknown (filter-atom $names $name (not (is-alpha-member $name $roots)))))
+       (if (!= $unknown ())
+         (str:join "" ("goal-intent rejected: " (car-atom $unknown) " is not a root goal; roots: " (str:join ", " $roots)))
+         (if (!= (size-atom $names) (size-atom (unique-atom $names)))
+           "goal-intent rejected: give each root one relevance score"
+           (let $degrees (map-atom $pairs $pair (let ($name $value) $pair (JsonPair $name $value)))
+             (gk:intent-write $path (gk:set $state "relevance" (JsonObject $degrees))
+               (str:join "" ("goal-intent: " (if (gv:held-relevance? $state) "@ " "")
+                                  (gv:degree-text $degrees))))))))))
 (= (gk:intent-pairs $text)
    (let (re:matches $matches) (re:find-all (get-state &gk-intent-pair) $text)
      (gk:intent-matches $matches $text)))
@@ -458,7 +532,7 @@
                    (gk:intent-matches $rest $text))))))
 (= (gk:intent-check $path $state $weights $roots)
    (if (== $weights ())
-     (str:join "" ("goal-intent rejected: expected \"root weight, root weight\"; roots: " (str:join ", " $roots)))
+     (str:join "" ("goal-intent rejected: expected \"root weight, root weight\" or \"name~.8 other~.6\"; roots: " (str:join ", " $roots)))
      (let $unknown (filter-atom $weights $pair (not (is-alpha-member (car-atom $pair) $roots)))
        (if (!= $unknown ())
          (str:join "" ("goal-intent rejected: " (car-atom (car-atom $unknown)) " is not a root goal; roots: " (str:join ", " $roots)))
@@ -480,7 +554,9 @@
    (case (gk:json $state)
      (((GkOk $json)
        (case (gk:atomic (gk:kernel-path $path) $json)
-         (((GkOk $_) $message) ((GkErr $why) (str:concat "goal-intent failed: " $why)))))
+         (((GkOk $_) (let $_ (change-state! &gk-batch-report
+            (if (gv:held-relevance? $state) GkNoReport (GkReported $path))) $message))
+          ((GkErr $why) (str:concat "goal-intent failed: " $why)))))
       ((GkErr $why) (str:concat "goal-intent failed: " $why)))))
 (= (gk:without-key $state $key)
    (let (JsonObject $pairs) $state

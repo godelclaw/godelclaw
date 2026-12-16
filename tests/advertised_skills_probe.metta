@@ -23,6 +23,19 @@
           ($_ (cut)))
      (pc:one-skill-a-line $prompt (getSkills))))
 
-!(let* (($_ (assertEqual (skills-a-line "godelclaw") True))
-        ($_ (assertEqual (skills-a-line "coding") True)))
-    (println! ADVERTISED_SKILLS_OK))
+!(assertEqual (skills-a-line "godelclaw") True)
+!(assertEqual (skills-a-line "coding") True)
+
+;; The display must respect an Iter transformation that replaced the
+;; advertisement. A literal marker in a tool description is also data.
+!(let* (($lines "one's _newline_\n(request-read \"id\" 0)")
+        ($encoded (string-safe $lines))
+        ($original (coding-prepared-request (iter-process-prepare-request system activity $encoded 0)))
+        ($custom (coding-prepared-request (iter-process-prepare-request system activity "replacement" 0)))
+        ($wrapped (coding-with-catalogue $custom $encoded $lines))
+        ($_ (assertEqual (coding-request-prompt $wrapped) (coding-request-prompt $custom)))
+        ($_ (assertEqual (coding-request-observations $wrapped) (coding-request-observations $custom)))
+        ((RoleContext $_ $actual $_ $_ $_ $_ $_)
+          (coding-request-prompt (coding-with-catalogue $original $encoded $lines))))
+   (assertEqual $actual $lines))
+!(println! ADVERTISED_SKILLS_OK)

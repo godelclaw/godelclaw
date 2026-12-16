@@ -105,6 +105,8 @@
         ($on (change-state! &cp-env (("METTACLAW_OBSERVED_STRATEGY" "1") ("METTACLAW_PROJECT_ROOT" "/") ("METTACLAW_PROMPT_PATH" $prompt))))
         ($empty (let $_ (fs:write $prompt "") (ctx:native-epoch)))
         ($fixture (let $_ (fs:write $prompt "Context fixture instructions\n") (ctx:native-epoch)))
+        ($annotated (let $_ (fs:write $prompt "<!-- editorial note -->\nContext fixture instructions\n") (ctx:native-epoch)))
+        ($_ (nt:require editorial-change-keeps-context-epoch (== $fixture $annotated)))
         ($unicode (let $_ (fs:write $prompt "λ 🙂\n") (ctx:native-epoch)))
         ($gone (fs:remove $prompt))
         ($first (ctx:native-epoch))
