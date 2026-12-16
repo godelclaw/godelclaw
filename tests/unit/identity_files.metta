@@ -95,6 +95,11 @@
         ; and leave it as it was; other files are written as before.
         ($_ (nt:require soul-write-refused (str:starts-with (identity:refusal $soul) "write refused: ")))
         ($_ (nt:require soul-refused-by-another-spelling (!= (identity:refusal (it:at "sub/../soul.md")) "")))
+        ($_ (nt:require home-spelling-preserves-file-authority
+              (and (str:starts-with (write-file "~/soul.md" "new") "write refused: ")
+                   (and (str:starts-with (append-file "~/soul.md" "more") "write refused: ")
+                        (and (str:starts-with (edit-file "~/soul.md" "the" "new") "write refused: ")
+                             (== (read-file "~/soul.md") "the soul"))))))
         ($_ (nt:require metadata-override-refused (!= (identity:refusal (it:at "metadata.md")) "")))
         ($_ (nt:require release-metadata-refused (!= (identity:refusal "identity/default-metadata.md") "")))
         ($_ (nt:require agents-write-allowed (== (identity:refusal $agents) "")))

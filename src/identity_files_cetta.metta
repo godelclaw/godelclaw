@@ -149,7 +149,9 @@
 
 ; The file tools ask before writing: "" when the agent may write the path,
 ; otherwise why not.
-(= (identity:absolute $path)
+(= (identity:absolute $reference)
+   (identity:canonical (system:expanduser $reference)))
+(= (identity:canonical $path)
    (case (fs:try-canonical-path $path)
      (((FS:CanonicalPath $real) $real)
       ($fault (path:normalize (if (path:is-absolute $path) $path (path:join (system:getcwd) $path)))))))

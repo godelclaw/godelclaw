@@ -55,4 +55,25 @@
    (== (read-lines (fr:path "large") 1 1)
        (str:join "" ((fr:path "large") ": showing 1-1; end of file\n    1\t" (fs:read-text (fr:path "large"))))))
 
+; The fixture is in HOME, while the guest runs in the repository.
+!(nt:require home-read-and-absolute-read-agree
+   (and (== (read-file "~/read/boundary") "abc")
+        (== (file-io:exists "~/read/boundary") True)))
+!(nt:require home-window-refers-to-the-file-in-home
+   (nt:contains (read-lines "~/read/boundary" 1 1) "1\tabc"))
+!(nt:require home-search-and-tree-resolve-the-same-directory
+   (and (nt:contains (ls-tree "~/read" 1) "boundary")
+        (nt:contains (grep-files "abc" "~/read/boundary") "abc")))
+!(nt:require missing-relative-file-only-suggests-an-explicit-home-reference
+   (and (nt:contains (read-file "read/boundary") "\"~/read/boundary\"")
+        (and (nt:contains (read-lines "read/boundary" 1 1) "\"~/read/boundary\"")
+             (not (nt:contains (read-file "read/boundary") "abc")))))
+!(nt:require literal-tilde-and-explicit-working-path-are-preserved
+   (and (== (file-io:path "./~/abc") "./~/abc")
+        (and (== (file-io:path "read/boundary") "read/boundary")
+             (== (file-io:path "~") (nt:required-env "HOME")))))
+!(nt:require home-write-and-read-use-the-same-file
+   (and (str:starts-with (write-file "~/read/next" "again") "WROTE ")
+        (== (read-file "~/read/next") "again")))
+
 !(println! UNIT_FILE_READ_OK)

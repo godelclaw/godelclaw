@@ -8,6 +8,16 @@
 (= (read-file $path $max-bytes)
    (file-io:present $path (file-io:read $path $max-bytes)))
 
+; A failed relative lookup can suggest one exact home reference. Never
+; substitute its contents or search other directories on the caller's behalf.
+(= (file-io:home-hint $path)
+   (if (or (path:is-absolute $path) (or (str:starts-with $path "~")
+           (or (str:starts-with $path "./") (is-alpha-member ".." (str:split "/" $path)))))
+     ""
+     (let $alias (str:concat "~/" $path)
+       (if (== (catch (file-io:exists $alias)) True)
+         (str:concat " — a file also exists at " (repr $alias)) ""))))
+
 (= (file-io:present $path $result)
    (case $result
      ((("ok" $text)
@@ -19,7 +29,7 @@
          (file-io:join ("read failed: " $path " exceeds " $number
                        " bytes — use read-lines for a window, or supply a larger max_bytes (0 means unlimited)"))))
       (("missing" $cwd)
-       (file-io:join ("read failed: no such file: " $path " (cwd " $cwd ")")))
+       (file-io:join ("read failed: no such file: " $path " (cwd " $cwd ")" (file-io:home-hint $path))))
       (("directory" $_)
        (let $quoted (repr $path)
          (file-io:join ("read failed: " $path " is a directory — use (ls-tree " $quoted " 1)"))))
@@ -46,7 +56,8 @@
                   ($next-text (file-io:number (+ $last 1)))
                   ($suffix (if $more (file-io:join ("; next start " $next-text)) "; end of file")))
              (file-io:join ($path ": showing " $first-text "-" $last-text $suffix "\n" $body)))))
-      (("error" $detail) (file-io:join ("read-lines failed: " $detail)))
+      (("error" $detail) (file-io:join ("read-lines failed: " $detail
+           (if (str:starts-with $detail "[Errno 2]") (file-io:home-hint $path) ""))))
       ($other $other))))
 (= (file-io:no-lines $path $start)
    (let $number (file-io:number $start)
@@ -84,14 +95,16 @@
 
 ; A read-only instruction file (soul, agents, metadata) refuses the write.
 (= (write-file $path $text)
-   (let $refusal (identity:refusal $path)
-     (if (== $refusal "") (file-io:write-present "write" (file-io:update $path "write" $text "")) $refusal)))
+   (file-io:change (file-io:path $path) "write" $text ""))
 (= (append-file $path $text)
-   (let $refusal (identity:refusal $path)
-     (if (== $refusal "") (file-io:write-present "append" (file-io:update $path "append" $text "")) $refusal)))
+   (file-io:change (file-io:path $path) "append" $text ""))
 (= (edit-file $path $old $new)
+   (file-io:change (file-io:path $path) "edit" $old $new))
+(= (file-io:change $path $operation $first $second)
    (let $refusal (identity:refusal $path)
-     (if (== $refusal "") (file-io:write-present "edit" (file-io:update $path "edit" $old $new)) $refusal)))
+     (if (== $refusal "")
+       (file-io:write-present $operation (file-io:update $path $operation $first $second))
+       $refusal)))
 (= (file-io:write-present $operation $result)
    (case $result
      ((("written" $path $bytes $hash $backup)
