@@ -64,21 +64,40 @@
    (if (== $items ()) ()
      (let* (($item (str:strip-python (car-atom $items))) ($rest (model:nonblank (cdr-atom $items))))
        (if (== $item "") $rest (cons-atom $item $rest)))))
-; Pinned subscription choices. Availability depends on the selected account.
+; Offline choices until this account supplies a catalog.
 (= (model:chatgpt-choices)
    ("chatgpt:gpt-5.6-sol" "chatgpt:gpt-6-sol" "chatgpt:gpt-6.1-sol"
-    "chatgpt:gpt-6-astra" "chatgpt:gpt-6.2-sol" "chatgpt:gpt-6.2-astra"))
+    "chatgpt:gpt-6-astra" "chatgpt:gpt-6.2-sol" "chatgpt:gpt-6.2-astra" "chatgpt:gpt-6.3-astra"))
 (= (model:chatgpt-policy-path)
    (let $configured (system:getenv-or-default "METTACLAW_CHATGPT_POLICY_PATH" "")
      (if (== $configured "")
        (path:join (path:dirname (system:getenv-or-default "METTACLAW_ENGINE_STATE_PATH"
                                   (system:expanduser "~/.local/state/godelclaw/engine"))) "chatgpt.json")
        $configured)))
-; The menu offers the pinned subscription choices once an account is selected.
-(= (model:chatgpt-menu?)
+; Catalogs belong to the registration that observed them. The menu and
+; llm-models share this local view and never wait for account discovery.
+(= (model:subscription-key)
    (case (fs:read-text-result (model:chatgpt-policy-path) 0 "raw")
-     ((("ok" $text) (model:truthy? (json:get (model:object (json:parse-python $text)) "account")))
-      ($unreadable False))))
+     ((("ok" $text)
+       (let $name (json:get (model:object (json:parse-python $text)) "account")
+         (if (and (== (get-type $name) String) (!= $name "")) (str:sha256 $name) "")))
+      ($unreadable ""))))
+(= (model:subscription $observations)
+   (let $key (model:subscription-key)
+     (if (== $key "") NoSubscription
+       (let $record (model:record $observations "chatgpt-models")
+         (if (== $key (json:get $record "account_hash"))
+           (case (json:get $record "value")
+             (((JsonArray $rows) (SubscriptionRows $rows)) ($other SubscriptionFallback)))
+           SubscriptionFallback)))))
+(= (model:subscription-ids $observations)
+   (case (model:subscription $observations)
+     ((NoSubscription ()) (SubscriptionFallback (model:chatgpt-choices))
+      ((SubscriptionRows $rows) (model:row-ids $rows)))))
+(= (model:subscription-items $observations)
+   (case (model:subscription $observations)
+     (((SubscriptionRows $rows) (model:catalog-items $rows "chatgpt"))
+      ($other ()))))
 !(bind! &model-id (new-state (re:compile "[A-Za-z0-9][A-Za-z0-9._:/+@-]*")))
 (= (model:valid-id? $name)
    (if (> (str:byte-length $name) 200) False
@@ -129,13 +148,13 @@
 
 ;; ------------------------------------------------------------ the menu
 
-; The switchable ids: the catalogs observed, the pinned subscription choices,
+; The switchable ids: the catalogs observed, the subscription choices,
 ; the selected model when no catalog lists it, then the configured Anthropic
 ; models. So the menu never offers a model a catalog does not serve.
 (= (model:ids $observations $selected)
    (let* (($catalogs (model:add-new (model:catalog-ids $observations "models") (model:catalog-ids $observations "kimi-models")))
-          ($pinned (if (model:chatgpt-menu?) (model:add-new $catalogs (model:chatgpt-choices)) $catalogs))
-          ($chosen (if (model:anthropic? $selected) $pinned (model:add-new $pinned ($selected)))))
+          ($offered (model:add-new $catalogs (model:subscription-ids $observations)))
+          ($chosen (if (model:anthropic? $selected) $offered (model:add-new $offered ($selected)))))
      (if (model:env-set? "ANTHROPIC_API_KEY") (model:add-new $chosen (model:anthropic-models)) $chosen)))
 ; Each catalog's ids as a set, read once for a menu: (ModelCatalogsV1
 ; synthetic kimi anthropic), a catalog None when it lists nothing, anthropic
@@ -165,8 +184,11 @@
           ($kimi (if (and (== (model:record $observations "kimi-models") (JsonObject ()))
                           (not (model:env-set? "KIMI_API_KEY"))) ()
                    ((model:catalog-note $observations "kimi-models" "Kimi Code" $now))))
-          ($pinned (if (model:chatgpt-menu?) ("pinned ChatGPT subscription choices (availability unverified)") ())))
-     (str:join "; " (cons-atom (model:catalog-note $observations "models" "Synthetic" $now) (model:append $kimi $pinned)))))
+          ($subscription (case (model:subscription $observations)
+             ((NoSubscription ())
+              (SubscriptionFallback ("pinned ChatGPT subscription choices (availability unverified)"))
+              ((SubscriptionRows $_) ((model:catalog-note $observations "chatgpt-models" "ChatGPT" $now)))))))
+     (str:join "; " (cons-atom (model:catalog-note $observations "models" "Synthetic" $now) (model:append $kimi $subscription)))))
 (= (model:menu-state)
    (let* (($observations (model:observations))
           ($current (model:current syn:large:text))
@@ -180,7 +202,8 @@
           ($observations (model:observations))
           ($items (model:append (model:catalog-items (model:rows $observations "models") "synthetic")
                     (model:append (model:catalog-items (model:rows $observations "kimi-models") "kimi")
-                      (if (model:env-set? "ANTHROPIC_API_KEY") (model:anthropic-items (model:anthropic-models)) ())))))
+                      (model:append (model:subscription-items $observations)
+                        (if (model:env-set? "ANTHROPIC_API_KEY") (model:anthropic-items (model:anthropic-models)) ()))))))
      (if (== $items ()) "(catalog refreshing)" (str:join "" ("(" (str:join " " $items) ")")))))
 (= (model:catalog-items $rows $provider) (collapse (let $row (superpose $rows) (model:catalog-item $row $provider))))
 (= (model:catalog-item $row $provider)

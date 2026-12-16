@@ -88,7 +88,7 @@
           ((ModelMenuV1 $ids $current $unavailable $status) (model:menu-state))
           ($_ (nt:require menu-ids
                 (nt:equal $ids ("syn-a" "syn-b" "kimi:k1" "chatgpt:gpt-5.6-sol" "chatgpt:gpt-6-sol" "chatgpt:gpt-6.1-sol"
-                                "chatgpt:gpt-6-astra" "chatgpt:gpt-6.2-sol" "chatgpt:gpt-6.2-astra"
+                                "chatgpt:gpt-6-astra" "chatgpt:gpt-6.2-sol" "chatgpt:gpt-6.2-astra" "chatgpt:gpt-6.3-astra"
                                 "unit-configured-model" "claude-unit-a" "claude-unit-b"))))
           ($_ (nt:require menu-current (nt:equal $current "unit-configured-model")))
           ; Pinned subscription choices are not observed, so not unavailable.
@@ -119,6 +119,25 @@
           ($_ (nt:require switch-chatgpt-6.2-astra
                 (nt:equal (model:set "chatgpt:gpt-6.2-astra")
                           "model set to 'chatgpt:gpt-6.2-astra' (ChatGPT subscription); persists across restarts")))
+          ($_ (nt:require switch-chatgpt-6.3-astra
+                (and (nt:equal (model:set "chatgpt:gpt-6.3-astra")
+                               "model set to 'chatgpt:gpt-6.3-astra' (ChatGPT subscription); persists across restarts")
+                     (nt:equal (model:current "") "chatgpt:gpt-6.3-astra"))))
+          ($_ (model:update "chatgpt-models"
+                (("account_hash" (model:subscription-key)) ("observed_at" (mm:now))
+                 ("value" (JsonArray ((JsonObject ((JsonPair "id" "chatgpt:discovered") (JsonPair "context" 8192))))))) True))
+          ($_ (nt:require observed-subscription-catalog
+                (and (== (model:subscription-ids (model:observations)) ("chatgpt:discovered"))
+                     (nt:contains (model:models) "(chatgpt:discovered ctx 8192 provider chatgpt)"))))
+          ($_ (nt:require current-retained-after-discovery
+                (is-alpha-member "chatgpt:gpt-6.3-astra" (model:ids (model:observations) (model:current "")))))
+          ($_ (mm:write (model:chatgpt-policy-path) "{\"account\":\"other-unit-account\"}"))
+          ($_ (nt:require other-registration-has-no-stale-choices
+                (and (== (model:subscription-ids (model:observations)) (model:chatgpt-choices))
+                     (not (nt:contains (model:models) "chatgpt:discovered")))))
+          ($_ (mm:write (model:chatgpt-policy-path) "{}"))
+          ($_ (nt:require no-subscription-without-selection
+                (== (model:subscription-ids (model:observations)) ())))
           ($_ (nt:require switch-anthropic (nt:equal (model:set "claude-unit-b") "model set to 'claude-unit-b' (anthropic); persists across restarts")))
           ($_ (nt:require anthropic-unknown
                 (nt:equal (model:set "claude-other") "unknown anthropic model 'claude-other'; available: claude-unit-a, claude-unit-b")))

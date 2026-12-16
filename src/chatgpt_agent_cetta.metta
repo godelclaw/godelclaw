@@ -2,6 +2,7 @@
 ; ChatGPT-plan policy and command-loop integration. OAuth and bearer bytes stay
 ; in CeTTa. Existing host callbacks retain normal call recovery and usage data.
 !(import! &self ./src/chatgpt_plan_cetta.metta)
+!(import! &self ./src/model_menu_cetta.metta)
 !(import! &self ./src/api_registry.metta)
 !(import! &self ./src/request_context)
 !(import! &self ./src/commentary_contract_cetta.metta)
@@ -99,9 +100,28 @@
          (let* (($slug (llm:v1:get $item "slug")) ($label (llm:v1:get $item "display_name")))
            (cons-atom (ChatGPTModel $slug $label) $tail)) $tail))))
 (= (chatgpt-models)
-   (case (chatgpt:model-list)
-     (((ChatGPTModelList $items) (ChatGPTModels (chatgpt:visible-models $items)))
-      ($unavailable $unavailable))))
+   (let $key (model:subscription-key)
+     (case (chatgpt:model-list)
+       (((ChatGPTModelList $items)
+         (let* (($visible (chatgpt:visible-models $items))
+                ($_ (collapse (catch (chatgpt:save-catalog $key $visible $items)))))
+           (ChatGPTModels $visible)))
+        ($unavailable $unavailable)))))
+; Explicit discovery refreshes the menu. Store only usable IDs and window
+; sizes. Discovery still returns its answer when a local write fails.
+(= (chatgpt:menu-slug $row)
+   (case $row
+     (((ChatGPTModel (JsonString $slug) $_)
+       (if (and (model:valid-id? $slug) (not (str:starts-with $slug "chatgpt:"))) $slug (empty)))
+      ($other (empty)))))
+(= (chatgpt:save-catalog $key $visible $items)
+   (if (or (== $key "") (!= $key (model:subscription-key))) False
+     (let* (($ids (unique-atom (collapse (let $row (superpose $visible) (chatgpt:menu-slug $row)))))
+            ($rows (map-atom $ids $slug
+              (JsonObject ((JsonPair "id" (str:concat "chatgpt:" $slug))
+                           (JsonPair "context" (chatgpt:window $slug $items)))))))
+       (model:update "chatgpt-models"
+         (("account_hash" $key) ("observed_at" (system:wall-time)) ("value" (JsonArray $rows))) True))))
 (= (chatgpt:model-list)
    (let $session-value (chatgpt:session)
     (case $session-value

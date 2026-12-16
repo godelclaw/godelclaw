@@ -959,6 +959,11 @@ command. The pinned-engine builder exposes this as
 ```
 
 Choose a returned slug with the existing model setting as `chatgpt:slug`.
+For example, `/model chatgpt:gpt-6.3-astra` selects Astra when available.
+Successful `(chatgpt-models)` discovery also updates the local menu and
+`(llm-models)` for that registration. Until discovery, the operator menu
+offers an offline list. Switching registrations ignores the earlier catalog.
+Opening the menu never waits for a ChatGPT request or switches the model.
 The command and settings catalogues discover this component when native LLM
 support loads. `(settings "chatgpt")` exposes persistent account, sign-in,
 model-list deadline and response-size controls; zero deadline means unlimited.

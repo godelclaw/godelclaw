@@ -103,11 +103,13 @@
 !(let* (($world (cs:world "chatgpt-models"))
         ($_ (fs:write (nq:path $world "response.body")
               "{\"models\":[{\"slug\":\"fixture-model\",\"display_name\":\"Fixture\",\"visibility\":\"list\"},{\"slug\":\"hidden-fixture\",\"display_name\":\"Hidden\",\"visibility\":\"hide\"},{\"slug\":\"fixture-second\",\"display_name\":\"Second\",\"visibility\":\"list\"}]}"))
-        ($out (cs:run $world "chatgpt:fixture-model" True "!(println! (settings \"chatgpt\"))\n!(println! (chatgpt-models))\n"))
+        ($out (cs:run $world "chatgpt:fixture-model" True "!(println! (settings \"chatgpt\"))\n!(println! (chatgpt-models))\n!(println! (DISCOVERY (model:subscription-ids (model:observations))))\n"))
         ($posts (nq:posts $world))
         ($headers (if (== $posts 1) (cs:headers $world 1) ""))
         ($first (str:find $out "fixture-model")) ($second (str:find $out "fixture-second"))
-        ($_ (nq:close $world)))
+        ($_ (nq:close $world))
+        ($_ (nt:require discovered-models-feed-the-menu-in-provider-order
+              (nt:contains $out "(DISCOVERY (\"chatgpt:fixture-model\" \"chatgpt:fixture-second\"))"))))
    (nt:require the-catalogue-keeps-the-servers-order-and-lists-only-visible-models
      (and (and (and (nt:contains $out "auth-deadline-ms") (nt:contains $out "response-bytes"))
                (and (nt:contains $out "ChatGPTModels") (not (nt:contains $out "hidden-fixture"))))
@@ -207,4 +209,4 @@
           (and (== (cs:field $body "max_output_tokens") JsonNull)
                (cs:same-json (cs:field $body "input") "[{\"role\":\"user\",\"content\":\"hi\"}]")))))
 
-!(let $_ (nt:all-ran 11) (println! UNIT_CHATGPT_SUBSCRIPTION_OK))
+!(let $_ (nt:all-ran 12) (println! UNIT_CHATGPT_SUBSCRIPTION_OK))
