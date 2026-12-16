@@ -682,9 +682,13 @@ ignores case and separates words at punctuation. `(inquiry-match)` checks
 the index. `(inquiry-match "East arch")` previews IDs and group numbers.
 Invalid rows and duplicate IDs disable matching until corrected.
 
-Only the default local console and direct messages from the primary
-Telegram operator can trigger cues. Groups, Telegram forwards, mixed
-batches, peer mail and timers are excluded. The turn receives each
+Only the default local console and direct messages from one Telegram
+operator can trigger cues. To choose the sender independently of outgoing
+replies, put that operator's numeric ID on one line in `telegram-sender`
+beside `cues.json`. This grants no new access. An absent file uses the
+primary chat if configured. An empty or invalid file disables Telegram cues.
+Groups, Telegram forwards, mixed batches, peer mail and timers are
+excluded. The turn receives each
 matching ID once in `possible_inquiries` alongside the reference notes.
 The matcher never opens the underlying notes or infers an outcome.
 Changing a state to `muted` or `resolved` takes effect on the next turn.

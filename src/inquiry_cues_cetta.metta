@@ -125,7 +125,7 @@
    (if (iq:enabled?)
      (let $ids (input-scope:ids)
        (case $source
-         ((operator-event (if (== (size-atom $ids) (tg:prepared-count)) (iq:for-inputs $source $ids) ()))
+         ((operator-event (if (tg:inquiry-batch? $ids) (iq:for-inputs $source $ids) ()))
           (channel-event (iq:for-inputs $source $ids))
           ($other ())))) ()))
 ; A broken or missing optional index cannot interrupt the ordinary turn.

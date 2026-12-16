@@ -268,13 +268,6 @@
                          (help:page (utils:decode-safe $name))
                          "help: expected a skill name"))
       ($text (help:page $text)))))
-(= (help:page $name)
-   (case (api:help $name)
-     (((APINotRegistered $key)
-       (if (or (== $name "settings") (== $name "setting"))
-         (SettingsHelp (settings:protocol) (settings))
-         (help:lookup (utils:decode-safe $name))))
-      ($page $page))))
 (= (check $str)
    ;; repr BEFORE the bridge: a caught syntax_error compound cannot cross
    ;; janus (Domain error: py_term) — as a string it always can.

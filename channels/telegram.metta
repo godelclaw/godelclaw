@@ -902,17 +902,37 @@
                      (case (ap:decide telegram $sender-id $group (tg:addressed-to-me? $message $text) $role)
                        (((AccessDecisionV1 record $note $reason $tier $provenance)
                          (tg:intake-recorded $task $update $mkind $message $chat-id $text $sender-id
-                                             $note $reason $tier $provenance))
+                                             $note $reason $tier $provenance $role))
                         ; Dropped: nothing of it enters her history or wakes her.
                         ($dropped
                          (let $l (tg:log-update $update $mkind $message False False "access_dropped")
                            (tg:acknowledge $task))))))))))))))
 
-; Capture only a primary operator's own words. Forwarding, quoted context,
+; A private sender selection is independent of send routing. Only absence
+; falls back to the primary chat. An empty or invalid selection opts out.
+(= (tg:inquiry-sender)
+   (let $path (path:join (path:dirname (iq:path)) "telegram-sender")
+     (case (catch (fs:read-text-result $path 0 "raw"))
+       ((("missing" $_) (tg:primary))
+        (("ok" $raw)
+          (let $id (str:strip-python $raw)
+            (if (and (!= $id "") (str:is-all-in digit $id)) $id "")))
+        ($other "")))))
+; A route can change while a batch waits. Never reuse the previous
+; sender's prepared text for the newly selected audience.
+(= (tg:inquiry-batch? $ids)
+   (let* (($items (tg:prepared-items)) ($sender (tg:inquiry-sender)))
+     (and (!= $sender "") (and (== (size-atom $ids) (size-atom $items))
+       (and (== $ids (tg:update-ids $items))
+         (foldl-atom $items True $ok $item
+           (let ($_ $_ $chat $_ $bot $_ $_) $item (and $ok (and (not $bot) (== $chat $sender))))))))))
+
+; Capture only a selected operator's own words. Forwarding, quoted context,
 ; display names and the message envelope cannot supply a cue.
-(= (tg:inquiry-input $uid $kind $message $chat $sender $bot $text)
+(= (tg:inquiry-input $uid $kind $message $chat $sender $bot $text $role)
    (if (and (iq:enabled?) (and (== $kind "message") (not $bot)))
-     (if (and (== $chat $sender) (and (== $chat (tg:primary)) (tg:operator? $sender)))
+     (if (and (and (!= $sender "") (== $chat $sender))
+              (and (== $chat (tg:inquiry-sender)) (or (== $role "operator") (tg:operator? $sender))))
        (if (and (== (tg:str (tg:at (tg:at $message "chat") "type")) "private")
                 (not (tg:any-field? $message ("forward_origin" "forward_date" "forward_from"
                                               "forward_from_chat" "forward_sender_name" "via_bot" "sender_chat"))))
@@ -921,7 +941,7 @@
 ; A message the access policy records, with how it may wake her (NOTE and
 ; REASON), her arming TIER for it ("" for its sender's own) and its sender's
 ; PROVENANCE.
-(= (tg:intake-recorded $task $update $mkind $message $chat-id $text $sender-id $note $reason $tier $provenance)
+(= (tg:intake-recorded $task $update $mkind $message $chat-id $text $sender-id $note $reason $tier $provenance $role)
    (if (and (not (== $text "")) (tg:local-control? $text $sender-id))
      (let $l (tg:log-update $update $mkind $message True False (tg:control-note $text $sender-id))
        (tg:acknowledge $task))
@@ -939,7 +959,7 @@
                  (let* (($uid (tg:str (tg:at $update "update_id")))
                         ($added (tg:activity-add-noted $note (tg:count-kind $mkind $message $text) $task $chat-id
                                                       $formatted $bot $arming $uid $reason))
-                        ($_ (collapse (catch (tg:inquiry-input $uid $mkind $message $chat-id $sender-id $bot $text)))))
+                        ($_ (collapse (catch (tg:inquiry-input $uid $mkind $message $chat-id $sender-id $bot $text $role)))))
                    (let $notice (if (== $note sender-wake) () (tg:maybe-rest-notice $chat-id $sender-id))
                      (tg:publish-counts)))))))))))
 

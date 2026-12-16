@@ -75,6 +75,10 @@
      (("METTACLAW_INQUIRY_PATH" "{home}/cues.json") ("USER" "fixture")
       ("METTACLAW_ENGINE_STATE_PATH" "{home}/engine") ("METTACLAW_TELEGRAM_LOG_PATH" "{home}/telegram.jsonl")
       ("METTACLAW_TELEGRAM_PRIMARY_CHAT_ID" "701") ("METTACLAW_TELEGRAM_OPERATOR_IDS" "701,702")))
+    ("tests/unit/inquiry_cues.metta" "UNIT_INQUIRY_CUES_OK"
+     (("METTACLAW_INQUIRY_PATH" "{home}/cues.json") ("USER" "fixture")
+      ("METTACLAW_ENGINE_STATE_PATH" "{home}/engine") ("METTACLAW_TELEGRAM_LOG_PATH" "{home}/telegram.jsonl")
+      ("METTACLAW_TELEGRAM_OPERATOR_IDS" "701,702")))
     ("tests/unit/iter_request.metta" "UNIT_SUBMISSION_LIMIT_OK" (("METTACLAW_COGNITIVE_HEALTH_PATH" "{home}/health.json")))
     ("tests/unit/iter_request.metta" "UNIT_ITER_SKILLS_LIMIT_OK"
      (("ITER_SKILLS_CASE" "{home}/skills-case") ("MAX_SKILLS" "2") ("MAX_CONTEXT_TRANSFORMATIONS" "1")))

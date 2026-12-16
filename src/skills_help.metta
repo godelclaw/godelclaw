@@ -8,6 +8,7 @@
 !(import! &self (library re))
 !(import! &self (library str))
 !(import! &self ./src/command_arity.metta)
+!(import! &self ./src/api_registry.metta)
 !(import! &self ./src/small_views_unicode.metta)
 !(import! &self ./text_cetta.metta)
 
@@ -82,7 +83,15 @@
               ($unknown (str:concat "no help for "
                           (str:concat (help:repr-string $name)
                             " — (help) lists everything"))))))))))
-(= (help:page $name) (help:lookup $name))
+; The dispatcher takes one answer. A separate legacy equation here would
+; answer "no help" before the registered command could return its page.
+(= (help:page $name)
+   (case (api:help $name)
+     (((APINotRegistered $key)
+       (if (or (== $name "settings") (== $name "setting"))
+         (SettingsHelp (settings:protocol) (settings))
+         (help:lookup (claw-text:decode-safe $name))))
+      ($page $page))))
 (= (help:command-names-text) (arity:names-text))
 
 (= (help:compact $text)

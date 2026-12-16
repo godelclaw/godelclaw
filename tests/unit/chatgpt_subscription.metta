@@ -125,7 +125,8 @@
         ($posts (nq:posts $world))
         ($_ (nq:close $world)))
    (nt:require the-skills-name-the-subscription-without-a-request
-     (and (and (nt:contains $out "CommandHelp \"chatgpt\" \"chatgpt-login\"") (nt:contains $out "chatgpt-policy"))
+     (and (and (and (nt:contains $out "CommandHelp \"chatgpt\" \"chatgpt-login\"")
+                    (not (nt:contains $out "no help for 'chatgpt-login'"))) (nt:contains $out "chatgpt-policy"))
           (and (nt:contains $out "valid call, not executed") (== $posts 0)))))
 
 ; One cache key and session id across calls of one stable part; across a
