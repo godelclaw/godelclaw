@@ -30,6 +30,8 @@
    ((IllV1 "(shell \"printf hi\" ,90)" "shell: the timeout must be a number of seconds; got ,90")
     (IllV1 "(shell \"printf hi\" \" 90\")" "shell: the timeout must be a number of seconds; got \" 90\" (write the number without quotes)")
     (IllV1 "(shell 42)" "shell: the command must be text in quotes; got 42")
+    (IllV1 "(shell ls -la)" "shell: the timeout must be a number of seconds; got -la (if it belongs to the text before it, quote the whole text as one string)")
+    (IllV1 "(read-file notes txt)" "read-file: the max-bytes must be a whole number; got txt (if it belongs to the text before it, quote the whole text as one string)")
     (IllV1 "(background \"true\" \"90\")" "background: the timeout must be a number of seconds; got \"90\" (write the number without quotes)")
     (IllV1 "(background 42)" "background: the command must be text in quotes; got 42")
     (IllV1 "(jobs \"5\")" "jobs: the count must be a number; got \"5\" (write the number without quotes)")
@@ -254,6 +256,9 @@
         ($_ (nt:require check-reports-the-refusal
               (== (check "(shell \"printf hi\" ,90)")
                   "ARGUMENT: shell: the timeout must be a number of seconds; got ,90 — the loop refuses this call without running it")))
+        ($_ (nt:require check-of-an-unquoted-shell-command-says-to-quote-it
+              (== (check "(shell ls -la)")
+                  "ARGUMENT: shell: the timeout must be a number of seconds; got -la (if it belongs to the text before it, quote the whole text as one string) — the loop refuses this call without running it")))
         ($_ (nt:require check-of-a-registered-command-reports-the-refusal
               (str:starts-with (check "(attention-try \"baseline\" \"phrase\" ,5)") "ARGUMENT: attention-try: the count must be a number")))
         ($_ (nt:require check-of-a-usable-call-is-unchanged
@@ -337,5 +342,5 @@
         ($_ (nt:require each-command-is-declared-once (== (size-atom (unique-atom $names)) (size-atom $names))))
         ($_ (nt:require declarations-name-known-commands-and-fit-their-arity
               (== (filter-atom $rows $row (not (ca:declaration-ok? $row))) ())))
-        ($_ (nt:all-ran 77)))
+        ($_ (nt:all-ran 78)))
    (println! UNIT_COMMAND_ARGUMENTS_TABLE_OK))
