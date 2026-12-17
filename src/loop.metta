@@ -41,15 +41,15 @@
                    (coordinate pending-continuation
                      (loop:host-continuation (working:rest-pending)) coordinates-empty))))))))))))))
 
-;; The working-state facade answers no-continuation, or
-;; (continuation-value COMMAND) with the restored command's words. SWI may
+;; The working-state facade answers no-continuation, (continuation-text TEXT
+;; COMMAND) when the timer keeps the call's text, or (continuation-value COMMAND)
+;; with the restored command's words. SWI may
 ;; still cross them as symbols and CeTTa as Strings; make them the symbols
 ;; the loop runs.
 (= (loop:host-continuation $value)
    (case $value
      (("no-continuation" no-continuation)
-      (("continuation-value" $command) (continuation-value (host:legacy-atoms $command)))
-      ($other $other))))
+      ($other (working-state:pending-call $other)))))
 
 (= (initLoop)
    (progn

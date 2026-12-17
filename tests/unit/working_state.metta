@@ -120,8 +120,8 @@
         ($second (proc:spawn (ws:argv (ws:program $d "second" (ws:standard)
                    ("!(working:boot)"
                     (str:concat "!" (ws:record $boot-out "(working-state:encoded (get-state &working-state-boot))"))
-                    (str:concat "!(let $pending (working:rest-pending) (case $pending (((\"continuation-value\" $command) "
-                      (str:concat (ws:record $pending-out "(working-state:encoded (JsonArray $command))") ") ($other (println! (UNEXPECTED_PENDING $other))))))"))
+                    (str:concat "!(let $pending (working:rest-pending) (case $pending (((\"continuation-text\" $text $command) "
+                      (str:concat (ws:record $pending-out "(working-state:encoded (JsonArray ($text (JsonArray $command))))") ") ($other (println! (UNEXPECTED_PENDING $other))))))"))
                     (str:concat "!" (ws:record $due-out "(repr (working:rest-due 1))"))
                     "!(working:rest-claim)"
                     (str:concat "!" (ws:record $claimed "\"claimed\""))
@@ -135,7 +135,7 @@
               (and (== (ws:get $restored "banked_loops") 17)
               (and (nt:contains (ws:get $restored "lastresults") "WOKE_FROM_REST: restart rest")
               (and (<= (ws:get $restored "sleepInterval") 120)
-              (and (== (ws:json $pending-out) (JsonArray ("shell" "printf scheduled")))
+              (and (== (ws:json $pending-out) (JsonArray ("(shell \"printf scheduled\")" (JsonArray ("shell" "printf scheduled")))))
                    (== (fs:read-text $due-out) "0")))))))
         ($final-boot (path:join $d "final-boot.json"))
         ($final-pending (path:join $d "final-pending"))

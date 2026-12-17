@@ -10,6 +10,7 @@
 !(import! &self ./src/checkpoint_ledger_cetta.metta)
 !(import! &self ./src/turn_frame_cetta.metta)
 !(import! &self ./src/progress_receipt_cetta.metta)
+!(import! &self ./src/interop_flags_cetta.metta)
 
 !(bind! &working-state-boot (new-state (JsonObject ())))
 !(bind! &working-state-turn-commit (new-state WorkingNoCommit))
@@ -121,8 +122,8 @@
       ((WorkingRestHoldV1 $seconds) (working-state:hold-transition $state $seconds $now))
       (WorkingRestReleaseV1 (working-state:remove $state "rest_until"))
       (WorkingRestClaimV1 (working-state:claim-transition $state))
-      ((WorkingRestClaimV2 $claim $command)
-       (working-state:claim-command $state $claim $command $now))
+      ((WorkingRestClaimV2 $claim $json $text)
+       (working-state:claim-command $state $claim $json $text $now))
       ((WorkingIntentV1 $why) (erv:put $state "intent" $why))
       ($other (ErFailure ValueError "unknown working-state event" $other)))))
 (= (working-state:save-transition $state $loops $sleep $results $heartbeat $continuation $banked $await $now)
@@ -140,9 +141,25 @@
    (let $duration (working-state:float $seconds)
      (if (working-state:failed? $duration) $duration
        (erv:put $state "rest_timer"
-         (JsonObject ((JsonPair "deadline" (+ $now (max 0 $duration)))
-                      (JsonPair "command" (erv:cross $command))
-                      (JsonPair "status" "waiting")))))))
+         (JsonObject (working-state:timer-pairs (+ $now (max 0 $duration)) $command))))))
+; The scheduled call's JSON, and its MeTTa text when the printer gives one:
+; JSON writes a symbol and a string alike, so only the text restores the call
+; exactly after a restart.
+(= (working-state:timer-pairs $deadline $command)
+   (let* (($text (erv:metta-command $command))
+          ($pairs ((JsonPair "deadline" $deadline) (JsonPair "command" (erv:cross $command))
+                   (JsonPair "status" "waiting"))))
+     (if (== (get-type $text) String) (cons-atom (JsonPair "text" $text) $pairs) $pairs)))
+; The stored text, or ErMissing for a timer written before the text was kept.
+(= (working-state:timer-text $timer)
+   (let $text (erv:get $timer "text" ErMissing)
+     (if (== (get-type $text) String) $text ErMissing)))
+; Whether COMMAND is the timer's call: by its text when the timer keeps one,
+; otherwise by the JSON, as before.
+(= (working-state:timer-call? $timer $json $text)
+   (case (working-state:timer-text $timer)
+     ((ErMissing (== (erv:get $timer "command" ErMissing) $json))
+      ($stored (== $stored $text)))))
 (= (working-state:hold-transition $state $seconds $now)
    (let $duration (working-state:float $seconds)
      (if (working-state:failed? $duration) $duration
@@ -160,13 +177,13 @@
       ($other $state))))
 ; The serial loop owns timer writes. Bind this dispatch to the exact running
 ; claim, rather than to a turn number (which can repeat) or a receipt log.
-(= (working-state:claim-command $state $claim $command $now)
+(= (working-state:claim-command $state $claim $json $text $now)
    (let $timer (erv:get $state "rest_timer" (JsonObject ()))
      (if (if (erv:has $state "rest_timer")
            (case $timer
              (((JsonObject $_)
                (and (== (working-state:rest-due-at $state 0 $now) 1)
-                    (== (erv:get $timer "command" ErMissing) $command)))
+                    (working-state:timer-call? $timer $json $text)))
               ($other False))) True)
        (let $running (working-state:claim-transition $state)
          (erv:put $running "rest_timer"
@@ -183,7 +200,7 @@
                       (== (erv:get $timer "claim" ErMissing) $claim))
                (let $stored (erv:get $timer "command" ErMissing)
                  (if (== $stored (JsonArray ())) 0 ; unscheduled continuation's barrier
-                   (if (== $stored (erv:cross $command))
+                   (if (working-state:timer-call? $timer (erv:cross $command) (erv:metta-command $command))
                      (working-state:one (working-state:write
                        (erv:put $state "rest_timer"
                          (erv:put (working-state:remove $timer "claim") "status" "waiting")) () ""))
@@ -203,7 +220,8 @@
 (= (working-state:rest-claim) (working-state:one (working-state:apply WorkingRestClaimV1 (system:wall-time))))
 (: working-state:rest-claim (-> String Atom %Undefined%))
 (= (working-state:rest-claim $claim $command)
-   (working-state:one (working-state:apply (WorkingRestClaimV2 $claim (erv:cross $command)) (system:wall-time))))
+   (working-state:one (working-state:apply (WorkingRestClaimV2 $claim (erv:cross $command) (erv:metta-command $command))
+                                           (system:wall-time))))
 (= (working-state:rest-finish) (working-state:rest-cancel))
 (= (working-state:rest-release)
    (let $state (working-state:read)
@@ -222,10 +240,25 @@
        (let $timer (JsonObject $pairs)
          (if (== (erv:get $timer "status" "") "waiting")
            (case (erv:get $timer "command" (JsonArray ()))
-             (((JsonArray $items) ("continuation-value" $items))
-              ($command ("continuation-value" $command))))
+             (((JsonArray $items) (working-state:pending-value $timer $items))
+              ($command (working-state:pending-value $timer $command))))
            "no-continuation")))
       ($other "no-continuation"))))
+(= (working-state:pending-value $timer $command)
+   (case (working-state:timer-text $timer)
+     ((ErMissing ("continuation-value" $command))
+      ($text ("continuation-text" $text $command)))))
+; The pending call to run: exactly as scheduled when the timer keeps its text;
+; otherwise, and when the text does not read, the words of its JSON as the
+; symbols the loop runs.
+(= (working-state:pending-call $value)
+   (case $value
+     ((("continuation-text" $text $command)
+       (case (catch (parse $text))
+         (((Error $failed $why) (continuation-value (host:legacy-atoms $command)))
+          ($call (continuation-value $call)))))
+      (("continuation-value" $command) (continuation-value (host:legacy-atoms $command)))
+      ($other $other))))
 (= (working-state:rest-due-at $state $timed-out $now)
    (case (erv:get $state "rest_timer" ErMissing)
      ((ErMissing (if (== $timed-out 0) 0 1))

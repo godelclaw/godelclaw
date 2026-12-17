@@ -37,7 +37,7 @@
         ($_ (nt:require command-rest-banks-and-stores-inert-command
               (and $banked?
                 (and (== $duration 36000)
-                  (and (== (repr $saved) "(\"continuation-value\" (\"rc:effect\"))")
+                  (and (== (repr $saved) "(\"continuation-text\" \"(rc:effect)\" (\"rc:effect\"))")
                        $inert?)))))
         ($_ (loop-directives-clear))
         ($_ (rest))
