@@ -85,11 +85,6 @@
         (let* (($wanted (cargs:kind-description $inner)) ($shown (repr $literal)))
           (str:join "" ($wanted " or " $shown))))
       ($numeric "a number"))))
-(= (cargs:numeric? $kind)
-   (case $kind
-     ((any False) (text False) (list False)
-      ((OrLiteralV1 $literal $inner) (cargs:numeric? $inner))
-      ($numeric True))))
 
 (= (cargs:spec-name $spec)
    (case $spec
@@ -107,39 +102,23 @@
       ((ArgV1 $name6 $kind6 $wanted6) $wanted6)
       ($other "another value"))))
 
-; A quoted number given where the reader takes only a bare one, or a bare
-; word after bare-word text: unquoted text split into several arguments.
-(= (cargs:hint $kind $value $bare)
-   (if (cargs:numeric? $kind)
-     (if (== (get-type $value) String)
-       (let $trimmed (str:trim $value)
-         (if (cargs:number? (catch (str:string->number $trimmed)))
-           " (write the number without quotes)" ""))
-       (if (if $bare (== (get-metatype $value) Symbol) False)
-         " (if it belongs to the text before it, quote the whole text as one string)" ""))
-     ""))
-(= (cargs:bare-text? $kind $value)
-   (if (== $kind text) (== (get-metatype $value) Symbol) False))
 (= (cargs:shown $value)
    (let $text (repr $value)
      (if (> (str:char-length $text) 60) (str:concat (str:char-slice $text 0 60) "…") $text)))
-(= (cargs:problem-text $command $spec $value $bare)
+(= (cargs:problem-text $command $spec $value)
    (let* (($name (cargs:spec-name $spec))
           ($wanted (cargs:spec-description $spec))
-          ($shown (cargs:shown $value))
-          ($hint (cargs:hint (cargs:spec-kind $spec) $value $bare)))
-     (str:join "" ($command ": the " $name " must be " $wanted "; got " $shown $hint))))
+          ($shown (cargs:shown $value)))
+     (str:join "" ($command ": the " $name " must be " $wanted "; got " $shown))))
 
-; The first argument its kind refuses, in order, or "". $bare: an earlier
-; text argument was a bare word.
-(= (cargs:first-problem $command $specs $values $bare)
+; The first argument its kind refuses, in order, or "".
+(= (cargs:first-problem $command $specs $values)
    (if (== $specs ()) ""
      (if (== $values ()) ""
        (let* (($spec (car-atom $specs)) ($value (car-atom $values)) ($kind (cargs:spec-kind $spec)))
          (if (cargs:accepts? $kind $value)
-           (let $seen (if $bare True (cargs:bare-text? $kind $value))
-             (cargs:first-problem $command (cdr-atom $specs) (cdr-atom $values) $seen))
-           (cargs:problem-text $command $spec $value $bare))))))
+           (cargs:first-problem $command (cdr-atom $specs) (cdr-atom $values))
+           (cargs:problem-text $command $spec $value))))))
 
 ; A command's name, as api:argument-error spells it: a symbol, or a loaded
 ; command head, which is grounded; text, numbers and truth values name none.
@@ -162,7 +141,7 @@
            (let $name (repr $head)
              (case (unique-atom (collapse (match &self (CommandArgumentsV1 $name $found) $found)))
                ((($declared)
-                 (let $text (cargs:first-problem $name $declared (cdr-atom $command) False)
+                 (let $text (cargs:first-problem $name $declared (cdr-atom $command))
                    (if (== $text "") CargsAcceptedV1 (CargsProblemV1 $name $text))))
                 ($undeclared CargsAcceptedV1)))))))))
 
