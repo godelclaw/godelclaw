@@ -6,8 +6,8 @@
 ; CommandSpec. A kind is the set of values the command's own reader accepts,
 ; so a value the command can use is never refused; a literal it cannot use is
 ; refused with one message naming the command, the argument and the value.
-; An expression argument is computed when the command runs and a variable is
-; data: neither is judged here, and nothing here evaluates an argument.
+; An expression argument is computed when the command runs and a variable has
+; no value yet: neither is judged here, and nothing here evaluates an argument.
 !(import! &self (library str))
 !(import! &self (library re))
 !(import! &self ./src/effect_receipt_values_cetta.metta)
