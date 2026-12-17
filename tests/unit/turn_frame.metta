@@ -3,6 +3,8 @@
 !(import! &self ../../src/strategy_broker_cetta.metta)
 !(import! &self ../../src/strategy_attempts_cetta.metta)
 !(import! &self ../../src/turn_health_cetta.metta)
+!(import! &self ../../src/task_context_views.metta)
+!(import! &self ../../src/effect_receipts_native.metta)
 (= (tg:get $key $default) (if (== $key reply-chat) "unit-chat" $default))
 (= (tg:reply-target $chat) (if (== $chat "") "unit-chat" $chat))
 (= (tf:ready $server $socket $remaining)
@@ -60,6 +62,35 @@
                (remove-atom &self (= (turn:after-broker-report $t $k) $body)))))
         ($_ (add-atom &self (= (turn:after-broker-report $t $k) True)))
         ($_ (strategy:close-batch))
+        ; A call keeps its MeTTa text beside its JSON, which cannot tell a symbol
+        ; from a string: the history shows a computed argument and a bare comma
+        ; as written, and the text reads back as the call.
+        ($_ (nt:require begin-third-turn (nt:equal (turn:begin 3 "continuation-tick" "" "[]") 1)))
+        ($_ (turn:context-presented "[]"))
+        ($_ (turn:context-prepared (str:sha256 "third prompt") 0))
+        ($_ (nt:require capture-third (nt:equal (turn:capture "third prompt" 0) 1)))
+        ($turn3 (turn:broker-turn 3))
+        (($admitted3 $ticket3) (turn:broker-begin $turn3 (quote ((read-file (str:concat "file" ".txt")) (shell "x" , 60))) 2))
+        ($_ (nt:require third-proposal-admitted (and (nt:equal $admitted3 1) (!= $ticket3 ""))))
+        ($_ (strategy:open-batch $turn3 $ticket3))
+        ($_ (nt:require computed-attempt-reserved (nt:equal (strategy:reserve $turn3 (quote (read-file (str:concat "file" ".txt")))) 1)))
+        ($_ (nt:require computed-result-recorded
+              (nt:equal (turn:command-result $turn3 returned (read-file (str:concat "file" ".txt")) "" 0) 1)))
+        ($_ (nt:require comma-attempt-reserved (nt:equal (strategy:reserve $turn3 (quote (shell "x" , 60))) 1)))
+        ; As the dispatcher records a call: its receipt and its ledger row share one text.
+        ($comma-call (quote (shell "x" , 60)))
+        ($_ (effect-receipts:record-command $turn3 returned $comma-call "refused"))
+        ($_ (turn:broker-end $turn3 (quote ((COMMAND_RETURN: ((read-file (str:concat "file" ".txt")) ""))
+                                            (COMMAND_RETURN: ((shell "x" , 60) "refused"))))))
+        ($_ (strategy:close-batch))
+        ($shown (map-atom (task:items (task:projection $focus "continuation-tick") "transcript") $pair
+                  (task:call-text $pair (state:json-field $pair "command"))))
+        ($computed "(read-file (str:concat \"file\" \".txt\"))") ($comma "(shell \"x\" , 60)")
+        ($_ (nt:require history-shows-calls-as-written
+              (and (is-alpha-member $computed $shown) (is-alpha-member $comma $shown))))
+        ($_ (nt:require shown-calls-read-back-as-the-calls
+              (and (== (parse $computed) (quote (read-file (str:concat "file" ".txt"))))
+                   (== (parse $comma) (quote (shell "x" , 60))))))
         ($_ (turn:clear))
         ($_ (nt:require restores-native-owner (nt:equal (turn:boot) True)))
         ($_ (nt:require request-survives-restart

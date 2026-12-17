@@ -167,11 +167,11 @@
 ; (src/strategy_attempts_cetta.metta), whose identity is the occurrence when
 ; the caller named none. A command of the batch the broker admitted for this
 ; turn is progress: its receipt renews the watchdog.
-(= (er:strategy $turn $disposition $command $result $occurrence)
+(= (er:strategy $turn $disposition $command $result $occurrence $shown)
    (if (== (system:getenv-or-default "METTACLAW_OBSERVED_STRATEGY" "0") "1")
      (let* (($attempt (strategy:attempt $turn))
-            ($outcome (er:answer (collapse (catch (turn:command-result $turn $disposition $command $result
-                                                             (er:attempt-position $attempt))))))
+            ($outcome (er:answer (collapse (catch (turn:command-result-shown $turn $disposition $command $result
+                                                             (er:attempt-position $attempt) $shown)))))
             ($receipt (if (er:failed? $outcome) 0 (strategy:command-progress $turn))))
        (if (er:failed? $outcome) $outcome
          (if (erv:truth $occurrence) $occurrence (er:attempt-identity $attempt)))) $occurrence))
@@ -183,14 +183,15 @@
    (er:record-occurrence $turn $disposition $command $result (erv:cross $occurrence)))
 ; Only the omitted-argument facade supplies Python None. An explicitly supplied
 ; native JsonNull atom crosses to the string "JsonNull", like the old py-call.
+; The call's MeTTa text is printed once, for its receipt and its ledger row.
 (= (er:record-occurrence $turn $disposition $command $result $occurrence)
-   (let $chosen (er:strategy $turn $disposition $command $result $occurrence)
+   (let* (($cmd-value (erv:metta-command $command))
+          ($chosen (er:strategy $turn $disposition $command $result $occurrence $cmd-value)))
      (if (er:failed? $chosen) $chosen
        (let* (($identity (if (erv:truth $chosen) $chosen (system:uuid4-hex)))
               ($now (if (er:failed? $identity) $identity (system:wall-time))))
          (if (er:failed? $now) $now
-           (let* (($cmd-value (erv:metta-command $command))
-                  ($committed (er:commit (erv:cross $turn) (erv:cross $disposition) $cmd-value
+           (let* (($committed (er:commit (erv:cross $turn) (erv:cross $disposition) $cmd-value
                                 (erv:cross $result) $identity $now)))
              (if (== $committed 1)
                (let $_ (collapse (catch (display:receipt (er:text $identity) (er:command-shown $command) (er:shown $result)

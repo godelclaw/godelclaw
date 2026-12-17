@@ -365,17 +365,27 @@
                 ($unknown (Error turn:fault recycle-observation-unavailable))))))))))
 (: turn:command-result (-> Number Atom Atom Atom Number %Undefined%))
 (= (turn:command-result $turn $disposition $command $result $position)
+   (let $shown (erv:metta-command $command)
+     (turn:command-result-shown $turn $disposition $command $result $position $shown)))
+; SHOWN is the call's MeTTa text (erv:metta-command, as its receipt shows it).
+; The outcome keeps it as "call", which the history shows in place of the
+; command's JSON: JSON cannot tell a symbol from a string, so a computed
+; argument or a bare comma would come back changed.
+(: turn:command-result-shown (-> Number Atom Atom Atom Number Atom %Undefined%))
+(= (turn:command-result-shown $turn $disposition $command $result $position $shown)
    (if (and (strategy:enabled?) (== (turn:text $turn) (turn:get "turn" "")))
      (let $ticket (turn:get "ticket" "")
        (if (== $ticket "") 1
          (let* (($command-text (turn:command-json $command))
                 ($result-text (erv:str (erv:cross $result)))
-                ($outcome (turn:json (JsonObject ((JsonPair "disposition" (JsonString (turn:text $disposition)))
-                                                  (JsonPair "result" (JsonString $result-text))))))
+                ($outcome (turn:json (JsonObject (turn:outcome-pairs $disposition $result-text $shown))))
                 ($recorded (turn:write "attempt-result" ($ticket $position $command-text $outcome))))
            (if (turn:failed? $recorded) $recorded
              (let $_ (turn:close-answered $command $result-text) 1)))))
      1))
+(= (turn:outcome-pairs $disposition $result $shown)
+   (let $pairs ((JsonPair "disposition" (JsonString (turn:text $disposition))) (JsonPair "result" (JsonString $result)))
+     (if (== (get-type $shown) String) (cons-atom (JsonPair "call" (JsonString $shown)) $pairs) $pairs)))
 (: turn:close-answered (-> Atom String %Undefined%))
 (= (turn:close-answered $command $result)
    (if (or (!= (turn:get "context-incomplete" 1) 0) (== $command ())) 0

@@ -424,6 +424,15 @@
           ($other ($pair True)))))))
 (= (task:shown-all $pairs)
    (if (== $pairs ()) () (cons-atom (task:shown (car-atom $pairs)) (task:shown-all (cdr-atom $pairs)))))
+; A past call as the agent wrote it: the MeTTa text its outcome keeps as
+; "call" (turn:command-result-shown), so the history shows the syntax the agent
+; must use and no JSON separator to copy into a call. A row recorded before
+; that text existed keeps its JSON, since JSON cannot tell a symbol from a
+; string.
+(= (task:call-text $pair $command)
+   (case (state:json-field $pair "call")
+     (((JsonString $text) $text)
+      ($call (if (== (get-type $call) String) $call (state:encoded $command))))))
 (= (task:step-text-noseen $pair $index)
    (case (state:json-field $pair "command")
      ((JsonNull
@@ -432,7 +441,7 @@
                      " · request " (task:string $pair "request") "\n" (task:plain (task:result-text $pair))))
           (str:join "" ("\n## step " (repr $index) "\n" (task:plain (state:encoded $pair))))))
       ($command
-        (str:join "" ("\n## step " (task:step-label $pair $index) " · " (task:plain (state:encoded $command))
+        (str:join "" ("\n## step " (task:step-label $pair $index) " · " (task:plain (task:call-text $pair $command))
                       " · " (state:text (state:json-field $pair "disposition"))
                       (task:step-id-header $pair) "\n"
                       (task:plain (task:result-text $pair))))))))
@@ -585,7 +594,7 @@
                        (add-atom $sp (TaskSeen $digest $index))))
                ($id-hdr (task:step-id-header $pair))
                ($car (task:carried-ids-of-rendered-step $pair $id-hdr))
-               ($text (str:join "" ("\n## step " (task:step-label $pair $index) " · " (task:plain (state:encoded $command))
+               ($text (str:join "" ("\n## step " (task:step-label $pair $index) " · " (task:plain (task:call-text $pair $command))
                                     " · " (state:text (state:json-field $pair "disposition"))
                                     $id-hdr "\n" $body))))
           (RenderedStepV1 $text $car))))))
@@ -636,7 +645,7 @@
                         (cons-atom (Seen $digest $index) $local-seen)))
                ($id-hdr (task:step-id-header $pair))
                ($car (task:carried-ids-of-rendered-step $pair $id-hdr))
-               ($text (str:join "" ("\n## step " (task:step-label $pair $index) " · " (task:plain (state:encoded $command))
+               ($text (str:join "" ("\n## step " (task:step-label $pair $index) " · " (task:plain (task:call-text $pair $command))
                                     " · " (state:text (state:json-field $pair "disposition"))
                                     $id-hdr "\n" $body))))
           (SteppedCarriedV1 $text $next $car))))))
@@ -666,7 +675,7 @@
                ($body (if (== $earlier None) (task:plain $result)
                         (str:join "" ("(same result as step " (repr $earlier) ")"))))
                ($next (if (or (== $digest short) (not (== $earlier None))) $seen (cons-atom (Seen $digest $index) $seen))))
-          (Stepped (str:join "" ("\n## step " (task:step-label $pair $index) " · " (task:plain (state:encoded $command))
+          (Stepped (str:join "" ("\n## step " (task:step-label $pair $index) " · " (task:plain (task:call-text $pair $command))
                                  " · " (state:text (state:json-field $pair "disposition"))
                                  (task:step-id-header $pair) "\n" $body)) $next))))))
 ; A collapsed run of identical steps counts as all of them.

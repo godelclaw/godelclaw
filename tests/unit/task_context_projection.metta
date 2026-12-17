@@ -352,4 +352,13 @@
      (and (and (tcp:mentions $out "ORIGINAL_FINDING_RETAINED") (tcp:mentions $out "TASK_CONTEXT"))
           (and (tcp:mentions $out "advertised `metta` tool exactly once") (not (tcp:mentions $out "protected history crossed"))))))
 
-!(let* (($_ (tcf:stop)) ($_ (nt:all-ran 19))) (println! UNIT_TASK_CONTEXT_PROJECTION_OK))
+; A past call shows as the MeTTa text recorded with it; a row recorded
+; without that text keeps its JSON, which cannot tell a symbol from a string.
+!(nt:require the-history-shows-a-call-as-recorded
+   (and (== (task:call-text (JsonObject ((JsonPair "call" "(read-file (str:concat \"file\" \".txt\"))")))
+                            (JsonArray ("read-file" (JsonArray ("str:concat" "file" ".txt")))))
+            "(read-file (str:concat \"file\" \".txt\"))")
+        (== (task:call-text (JsonObject ((JsonPair "result" "x"))) (JsonArray ("read-file" "14")))
+            "[\"read-file\",\"14\"]")))
+
+!(let* (($_ (tcf:stop)) ($_ (nt:all-ran 20))) (println! UNIT_TASK_CONTEXT_PROJECTION_OK))
