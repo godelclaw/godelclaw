@@ -27,8 +27,7 @@
 ; gate's answer before any requirement, so a run on code without the check
 ; shows every case.
 (= (ca:ill)
-   ((IllV1 "(shell \"printf hi\" ,90)" "shell: the timeout must be a number of seconds; got ,90")
-    (IllV1 "(shell \"printf hi\" \" 90\")" "shell: the timeout must be a number of seconds; got \" 90\" (write the number without quotes)")
+   ((IllV1 "(shell \"printf hi\" \" 90\")" "shell: the timeout must be a number of seconds; got \" 90\" (write the number without quotes)")
     (IllV1 "(shell 42)" "shell: the command must be text in quotes; got 42")
     (IllV1 "(shell ls -la)" "shell: the timeout must be a number of seconds; got -la (if it belongs to the text before it, quote the whole text as one string)")
     (IllV1 "(read-file notes txt)" "read-file: the max-bytes must be a whole number; got txt (if it belongs to the text before it, quote the whole text as one string)")
@@ -200,7 +199,7 @@
         ($touch (str:join "" ("(shell " (ca:quoted (str:concat "touch " (ca:marker))) " ,90)")))
         ($refused (ca:invoke $touch))
         ($_ (nt:require shell-typo-is-refused-and-never-runs
-              (if (str:starts-with $refused "COMMAND_ERROR: shell: the timeout must be a number of seconds; got ,90")
+              (if (str:starts-with $refused "COMMAND_ERROR: shell: omit the comma before the timeout")
                 (not (fs:exists (ca:marker))) False)))
         ($_ (nt:require shell-typo-is-a-raw-engine-error-without-the-gate
               (ca:error? (ca:direct "(shell \"printf hi\" ,90)"))))
@@ -208,7 +207,7 @@
         ; Records hold commands: compare their text, never re-read them as code.
         ($records (repr (run-command-batch-once 9101 3 $batch)))
         ($expected (repr (ca:read (str:join "" ("((COMMAND_RETURN: (" $touch " "
-                      (ca:quoted "COMMAND_ERROR: shell: the timeout must be a number of seconds; got ,90. The command was not run; see (help \"shell\")")
+                      (ca:quoted "COMMAND_ERROR: shell: omit the comma before the timeout. Example: (shell \"pwd\" 45). The command was not run.")
                       ")) (COMMAND_RETURN: ((shell \"printf ok\" 5) \"ok\")))")))))
         ($_ (nt:require batch-refuses-the-typo-and-runs-the-next-command (== $records $expected)))
         ($_ (nt:require batch-typo-left-no-trace (not (fs:exists (ca:marker)))))
@@ -266,6 +265,10 @@
         ($_ (nt:require separated-comma-explained-before-shell-arity
               (and (nt:contains (check $separator) $shell-hint)
                    (and (nt:contains (ca:invoke $separator) $shell-hint) (not (fs:exists (ca:marker)))))))
+        ($attached (str:join "" ("(shell " (ca:quoted (str:concat "touch " (ca:marker))) " ,45)")))
+        ($_ (nt:require attached-comma-explained-before-the-timeout-kind
+              (and (nt:contains (check $attached) $shell-hint)
+                   (and (nt:contains (ca:invoke $attached) $shell-hint) (not (fs:exists (ca:marker)))))))
         ($joined "(work \"task\",\"/tmp/fake\")") ($spaced "(work \"task\" , \"/tmp/fake\")") ($work-hint "work: omit the comma before the directory. Example: (work \"task\" \"/tmp\")")
         ($_ (nt:require comma-before-work-directory-refused-in-check-and-gate
               (and (and (nt:contains (check $joined) $work-hint) (nt:contains (ca:gate $joined) $work-hint))
@@ -354,5 +357,5 @@
         ($_ (nt:require each-command-is-declared-once (== (size-atom (unique-atom $names)) (size-atom $names))))
         ($_ (nt:require declarations-name-known-commands-and-fit-their-arity
               (== (filter-atom $rows $row (not (ca:declaration-ok? $row))) ())))
-        ($_ (nt:all-ran 81)))
+        ($_ (nt:all-ran 82)))
    (println! UNIT_COMMAND_ARGUMENTS_TABLE_OK))

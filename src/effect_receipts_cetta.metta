@@ -194,9 +194,12 @@
            (let* (($committed (er:commit (erv:cross $turn) (erv:cross $disposition) $cmd-value
                                 (erv:cross $result) $identity $now)))
              (if (== $committed 1)
-               (let $_ (collapse (catch (display:receipt (er:text $identity) (er:command-shown $command) (er:shown $result)
+               (let $_ (collapse (catch (display:receipt (er:text $identity) (er:shown-from $cmd-value $command) (er:shown $result)
                                                          (er:shown $disposition)))) 1)
                $committed)))))))
+; The text already printed for the receipt, or the command's own form.
+(= (er:shown-from $printed $command)
+   (if (erv:failed? $printed) (er:command-shown $command) $printed))
 ; Native MeTTa form of a command for display; never a failure.
 (= (er:command-shown $value)
    (let $text (erv:metta-command $value) (if (erv:failed? $text) (repr $value) $text)))

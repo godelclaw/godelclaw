@@ -179,10 +179,17 @@
              (let* (($word (repr $second)) ($n (size-atom $command))
                     ($comma (and (> $n 3) (== $word ","))))
                (case (repr (car-atom $command))
-                 (("shell" (if (and $comma (== $n 4)) "shell: omit the comma before the timeout. Example: (shell \"pwd\" 45)" ""))
+                 (("shell" (if (or (and $comma (== $n 4)) (and (== $n 3) (cargs:comma-number? $word)))
+                              "shell: omit the comma before the timeout. Example: (shell \"pwd\" 45)" ""))
                   ("work" (if (or $comma (str:starts-with $word ",\"")) "work: omit the comma before the directory. Example: (work \"task\" \"/tmp\")" ""))
                   ($other "")))))
            "")))))
+
+; ",90": the reader keeps a comma together with the number written after it.
+(= (cargs:comma-number? $word)
+   (if (not (str:starts-with $word ",")) False
+     (case (catch (str:string->number (str:char-slice $word 1 (str:char-length $word))))
+       (((Error $where $why) False) ($value (== (get-type $value) Number))))))
 
 ; The dispatcher's refusal, or "" when every argument is accepted.
 (: cargs:error (-> Atom %Undefined%))

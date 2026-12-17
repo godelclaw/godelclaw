@@ -34,9 +34,20 @@ esac
 
 # A paired release holds only cognitive launchers while both instances are
 # staged and checked. Operator controls and isolated probes remain available.
+# A held launcher is alive, so it renews the service watchdog while it waits,
+# at half the interval; a hold longer than the interval would get it killed.
 if [ "$NONLIVE_TARGET" = 0 ] && [ "$REQUESTED_TARGET" != telegram-control ] && [ "$REQUESTED_TARGET" != terminal-control ] \
         && [ "$REQUESTED_TARGET" != chat-channel ]; then
-    while [ -f "$ROOT/.runtime-update-hold" ]; do sleep 1; done
+    renew=0
+    if [ -n "${NOTIFY_SOCKET:-}" ] && [ -n "${WATCHDOG_USEC:-}" ] && [ "${WATCHDOG_PID:-$$}" = "$$" ] \
+            && command -v systemd-notify > /dev/null 2>&1; then
+        renew=$(( WATCHDOG_USEC / 2000000 )); [ "$renew" -ge 1 ] || renew=1
+    fi
+    held=0
+    while [ -f "$ROOT/.runtime-update-hold" ]; do
+        if [ "$renew" -gt 0 ] && [ $(( held % renew )) = 0 ]; then systemd-notify WATCHDOG=1 || true; fi
+        held=$(( held + 1 )); sleep 1
+    done
 fi
 STATE_PATH_NAMES=(
     METTACLAW_ENGINE_STATE_PATH METTACLAW_ENGINE_FAILURE_PATH
