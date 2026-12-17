@@ -130,8 +130,6 @@
                    (str:join "" ("ARITY: (" $head " …) got "
                      (str:number->string $argc) " args, takes "
                      (help:argument-count $lo $hi)
-                     (if (and (> $argc $hi) (== $head "shell"))
-                       " — quote the whole command as ONE string" "")
                      " — this is the error the loop reports as a format failure"))))))))))))
 
 (= (help:invalid-command) "COMMAND_ERROR: expected (skill arguments...)")

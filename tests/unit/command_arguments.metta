@@ -263,7 +263,7 @@
               (str:starts-with (check "(attention-try \"baseline\" \"phrase\" ,5)") "ARGUMENT: attention-try: the count must be a number")))
         ($_ (nt:require check-of-a-usable-call-is-unchanged
               (and (== (check "(shell \"printf hi\" 90)") "OK: (shell …) with 2 args — valid call, not executed")
-                   (== (check "(shell \"a\" \"b\" \"c\")") "ARITY: (shell …) got 3 args, takes 1-2 — quote the whole command as ONE string — this is the error the loop reports as a format failure")))))
+                   (== (check "(shell \"a\" \"b\" \"c\")") "ARITY: (shell …) got 3 args, takes 1-2 — this is the error the loop reports as a format failure")))))
    (println! UNIT_COMMAND_ARGUMENTS_GATE_PATHS_OK))
 
 ; Each kind is the domain of the reader it names: on every value below the

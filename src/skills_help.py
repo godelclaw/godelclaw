@@ -290,11 +290,8 @@ def verdict(original, rendered):
     if lo <= argc <= hi:
         return "OK: (%s …) with %d args — valid call, not executed" % (head, argc)
     want = str(lo) if lo == hi else "%d-%d" % (lo, hi)
-    hint = ""
-    if argc > hi and head == "shell":
-        hint = " — quote the whole command as ONE string"
-    return ("ARITY: (%s …) got %d args, takes %s%s — this is the error the "
-            "loop reports as a format failure" % (head, argc, want, hint))
+    return ("ARITY: (%s …) got %d args, takes %s — this is the error the "
+            "loop reports as a format failure" % (head, argc, want))
 
 
 def _compact(v, limit=90):
