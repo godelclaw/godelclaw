@@ -558,11 +558,19 @@
 ; A step reads as a short header and its result as plain text. A long
 ; result identical to an earlier one in the window is a pointer to that step;
 ; the pointer only looks back, so complete chunks stay unchanged.
+; Text shown inside a step can carry neither the transcript's cache markers
+; nor its step header, so no call or result can split the transcript or forge
+; a step: a line that begins like a step header gets a backslash.
 (= (task:plain $text)
-   (case (str:find $text "_cache_")
-     (((TextNotFound $_) $text)
-      ($at (task:escape (task:escape $text "_cache_boundary_" "_cache-boundary_")
-             "_cache_chunk_" "_cache-chunk_")))))
+   (task:plain-steps
+     (case (str:find $text "_cache_")
+       (((TextNotFound $_) $text)
+        ($at (task:escape (task:escape $text "_cache_boundary_" "_cache-boundary_")
+               "_cache_chunk_" "_cache-chunk_"))))))
+(= (task:plain-steps $text)
+   (let $inner (case (str:find $text "\n## step ")
+                 (((TextNotFound $_) $text) ($at (task:escape $text "\n## step " "\n\\## step "))))
+     (if (str:starts-with $inner "## step ") (str:concat "\\" $inner) $inner)))
 (= (task:result-text $pair)
    (case (state:json-field $pair "result")
      (((JsonString $text) $text)
