@@ -166,31 +166,6 @@
                    (if (== $text "") CargsAcceptedV1 (CargsProblemV1 $name $text))))
                 ($undeclared CargsAcceptedV1)))))))))
 
-; Only a bare separator after a quoted command or task is in question.
-; The reader keeps the comma attached to a following quote as a symbol.
-; Never split a payload or turn a rejected call into an executable one.
-(: cargs:separator-hint (-> Atom %Undefined%))
-(= (cargs:separator-hint $command)
-   (if (!= (get-metatype $command) Expression) ""
-     (if (< (size-atom $command) 3) ""
-       (let* (($first (index-atom $command 1)) ($second (index-atom $command 2)))
-         (if (and (== (get-metatype $first) Grounded) (== (get-metatype $second) Symbol))
-           (if (!= (get-type $first) String) ""
-             (let* (($word (repr $second)) ($n (size-atom $command))
-                    ($comma (and (> $n 3) (== $word ","))))
-               (case (repr (car-atom $command))
-                 (("shell" (if (or (and $comma (== $n 4)) (and (== $n 3) (cargs:comma-number? $word)))
-                              "shell: omit the comma before the timeout. Example: (shell \"pwd\" 45)" ""))
-                  ("work" (if (or $comma (str:starts-with $word ",\"")) "work: omit the comma before the directory. Example: (work \"task\" \"/tmp\")" ""))
-                  ($other "")))))
-           "")))))
-
-; ",90": the reader keeps a comma together with the number written after it.
-(= (cargs:comma-number? $word)
-   (if (not (str:starts-with $word ",")) False
-     (case (catch (str:string->number (str:char-slice $word 1 (str:char-length $word))))
-       (((Error $where $why) False) ($value (== (get-type $value) Number))))))
-
 ; The dispatcher's refusal, or "" when every argument is accepted.
 (: cargs:error (-> Atom %Undefined%))
 (= (cargs:error $command)
@@ -203,13 +178,11 @@
 ; the dispatcher would refuse says so instead of OK.
 (: cargs:verdict (-> Atom %Undefined% %Undefined%))
 (= (cargs:verdict $command $verdict)
-   (let $hint (cargs:separator-hint $command)
-     (if (!= $hint "") (str:join "" ("ARGUMENT: " $hint ". The command was not run."))
-          (if (== (get-type $verdict) String)
-            (if (str:starts-with $verdict "OK: ")
-              (case (cargs:problem $command)
-                (((CargsProblemV1 $name $text)
-                  (str:join "" ("ARGUMENT: " $text " — the loop refuses this call without running it")))
-                 ($accepted $verdict)))
-              $verdict)
-            $verdict))))
+   (if (== (get-type $verdict) String)
+     (if (str:starts-with $verdict "OK: ")
+       (case (cargs:problem $command)
+         (((CargsProblemV1 $name $text)
+           (str:join "" ("ARGUMENT: " $text " — the loop refuses this call without running it")))
+          ($accepted $verdict)))
+       $verdict)
+     $verdict))
