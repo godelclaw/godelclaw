@@ -29,6 +29,14 @@
         ($other False)))
      False))
 
+; Only the stored command spelling is optional. Unknown receipt fields
+; must still break the run, and the rendering must keep the original spelling.
+(= (task:idle-with-call $pair $view)
+   (case (state:json-field $pair "call")
+     (((JsonString $text)
+       (if (== $text "") $view (state:json-set $view "call" (JsonString $text))))
+      ($other $view))))
+
 ; Extra or missing fields make a receipt ineligible. This keeps the display
 ; optimization from hiding any additional evidence.
 (= (task:plain-rest? $pair)
@@ -40,17 +48,18 @@
                (and (not (== $id ""))
                  (and (not (== $request ""))
                    (== (state:encoded $pair)
-                     (state:encoded (JsonObject (
+                     (state:encoded (task:idle-with-call $pair (JsonObject (
                        (JsonPair "id" (JsonString $id))
                        (JsonPair "request" (JsonString $request))
                        (JsonPair "command" (state:json-field $pair "command"))
                        (JsonPair "disposition" (state:json-field $pair "disposition"))
-                       (JsonPair "result" (state:json-field $pair "result")))))))))
+                       (JsonPair "result" (state:json-field $pair "result"))))))))))
              ($other False))))
         ($other False)))))
 
 (= (task:idle-same? $first $next)
-   (and (task:plain-rest? $next)
+   (and (and (task:plain-rest? $next)
+             (== (state:json-field $first "call") (state:json-field $next "call")))
      (and (== (state:json-field $first "request")
               (state:json-field $next "request"))
           (and (== (state:json-field $first "command")
@@ -66,7 +75,7 @@
 (= (task:idle-emit $run)
    (if (== (length $run) 1) (car-atom $run)
      (let $first (car-atom $run)
-       (JsonObject (
+       (task:idle-with-call $first (JsonObject (
          (JsonPair "compacted" (JsonString "successful-identical-rest-run"))
          (JsonPair "count" (task:number (length $run)))
          (JsonPair "id" (state:json-field $first "id"))
@@ -76,7 +85,7 @@
          (JsonPair "disposition" (JsonString "returned"))
          (JsonPair "result" (state:json-field $first "result"))
          (JsonPair "recovery"
-           (JsonString "task-read each original id; ledger unchanged")))))))
+           (JsonString "task-read each original id; ledger unchanged"))))))))
 
 (= (task:idle-run $first $run $remaining)
    (if (== $remaining ()) ((task:idle-emit $run))

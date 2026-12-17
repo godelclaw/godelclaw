@@ -68,6 +68,28 @@
      ((((action $t $_ $_ $_ $_ $_ $obs $_ $_)) (== $obs 1))
       ($other False))))
 
+; Stored spellings can group only when every member carries the same text.
+!(let* (($legacy1 (ro:rest-row "old1" "fixture"))
+        ($legacy2 (ro:rest-row "old2" "fixture"))
+        ($new1 (state:json-set $legacy1 "call" (JsonString "(rest)")))
+        ($new2 (state:json-set $legacy2 "call" (JsonString "(rest)")))
+        ($other (state:json-set $legacy2 "call" (JsonString "(rest )")))
+        ($wrong (state:json-set $legacy2 "call" (JsonNumber "22")))
+        ($blank (state:json-set $legacy2 "call" (JsonString "")))
+        ($evidence (state:json-set $new2 "witness" (JsonString "important")))
+        ($merged (task:idle-pairs ($new1 $new2)))
+        ($_ (nt:require same-shape-joins (== (size-atom $merged) 1)))
+        ($_ (nt:require same-spelling-preserved (== (state:json-field (car-atom $merged) "call") (JsonString "(rest)"))))
+        ($_ (nt:require mixed-left-split (== (size-atom (task:idle-pairs ($legacy1 $new2))) 2)))
+        ($_ (nt:require mixed-right-split (== (size-atom (task:idle-pairs ($new1 $legacy2))) 2)))
+        ($_ (nt:require legacy-shape-joins (== (size-atom (task:idle-pairs ($legacy1 $legacy2))) 1)))
+        ($_ (nt:require different-spellings-split (== (size-atom (task:idle-pairs ($new1 $other))) 2)))
+        ($_ (nt:require unknown-metadata-split (not (task:plain-rest? $evidence))))
+        ($_ (nt:require no-numeric-call (not (task:plain-rest? $wrong))))
+        ($_ (nt:require no-empty-call (not (task:plain-rest? $blank)))))
+   True)
+!(nt:all-ran 9)
+
 !(let* (;; 1. Codec & call-id decoding: bare Strings from json:parse AND JsonString wrappers.
         ($encoded (json:stringify (JsonArray ((JsonString "synthetic-ticket:0:1")
                                               (JsonString "bad")
