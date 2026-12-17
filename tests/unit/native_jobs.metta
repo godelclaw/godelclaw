@@ -21,6 +21,16 @@
      (case (proc:run ((system:executable) "--lang" "petta" "--import-mode" "ancestor-walk" $program) $repo (nj:environment $dir) 20000 1048576)
        (((proc:exited 0 $out $err) (and (nt:contains $out "JOBS_OK") (not (nt:contains $err "Assertion failed"))))
         ($bad (progn (println! (JOBS_GUEST_FAILED $bad)) False))))))
+; The same, with extra environment variables for the guest.
+(= (nj:guest-with $repo $home $dir $extra $code)
+   (let* (($program (path:join $home (str:concat "jobs-" (str:concat (str:byte-slice (system:uuid4-hex) 0 8) ".metta"))))
+          ($_ (fs:write $program (str:join "" ("!(import! &self (library lib_import))\n"
+                                               "!(import! &self " (path:join $repo "src/utils_cetta.metta") ")\n"
+                                               "!(import! &self " (path:join $repo "channels/telegram.metta") ")\n" $code)))))
+     (case (proc:run ((system:executable) "--lang" "petta" "--import-mode" "ancestor-walk" $program) $repo
+                     (list:append $extra (nj:environment $dir)) 20000 1048576)
+       (((proc:exited 0 $out $err) (and (nt:contains $out "JOBS_OK") (not (nt:contains $err "Assertion failed"))))
+        ($bad (progn (println! (JOBS_GUEST_FAILED $bad)) False))))))
 (= (nj:records $dir)
    (map-atom (filter-atom (fs:entries $dir) $n (str:ends-with $n ".json")) $n (json:parse (fs:read-text (path:join $dir $n)))))
 (= (nj:has? $record $key) (case $record (((JsonObject $pairs) (nj:key-in? $pairs $key)) ($o False))))
@@ -49,6 +59,17 @@
                  "!(assert (== (jobs:ack) 1))"
                  "!(assert (not (jobs:pending?)))"
                  "!(println! JOBS_OK)" "")))))
+         ; A job does not inherit the service manager's variables for the agent.
+         ($scrub (nj:dir $home "scrub"))
+         ($_ (nt:require a-job-sees-no-service-variables
+               (nj:guest-with $repo $home $scrub (("NOTIFY_SOCKET" "/run/fixture/notify") ("WATCHDOG_PID" "1"))
+                 (str:join "\n" (
+                   "!(println! (background \"env | grep -c -E '^(NOTIFY_SOCKET|WATCHDOG_PID)=' || true\"))"
+                   "!(assert (== (tg:sleep-until-message 30 True) \"woken by job\"))"
+                   "!(println! JOBS_OK)" "")))))
+         ($_ (nt:require the-job-log-counts-none
+               (let $logged (map-atom (nj:records $scrub) $r (fs:read-text (json:get $r "log")))
+                 (== $logged ("0\n")))))
          ($records (nj:records $done))
          ($_ (nt:require the-job-record-keeps-exit-notice-and-log
                (and (== (size-atom $records) 1)
@@ -107,5 +128,5 @@
          ($_ (nt:require the-exit-is-unknown-and-the-evidence-kept
                (and (nt:contains (json:get $recovered "state") "exit unknown")
                     (and (not (nj:has? $recovered "exit")) (== (fs:read-text $log) "retained evidence")))))
-         ($_ (nt:all-ran 11)))
+         ($_ (nt:all-ran 13)))
    (println! UNIT_NATIVE_JOBS_OK))

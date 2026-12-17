@@ -2,6 +2,7 @@
 !(import! &self (library shell))
 !(import! &self (library str))
 !(import! &self (library path))
+!(import! &self ./child_environment_cetta.metta)
 
 (= (shell-io:number $value)
    (if (== (get-type $value) Number)
@@ -20,7 +21,7 @@
    (shell $command (system:getenv-or-default "METTACLAW_SHELL_TIMEOUT_SECONDS" "120")))
 (= (shell $command $seconds)
    (let* (($timeout (shell-io:number $seconds))
-          ($result (shell:run $command $timeout 0 (shell-io:progress-path))))
+          ($result (shell:run (child-env:script $command) $timeout 0 (shell-io:progress-path))))
      (shell-io:present $timeout $result)))
 (= (shell-io:present $seconds $result)
    (case $result

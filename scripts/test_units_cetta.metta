@@ -293,6 +293,8 @@
     ("tests/unit/recall_copies_model.metta" "UNIT_RECALL_COPIES_MODEL_OK")
     ("tests/unit/shell_engine.metta" "UNIT_SHELL_ENGINE_OK")
     ("tests/unit/native_jobs.metta" "UNIT_NATIVE_JOBS_OK")
+    ("tests/unit/child_environment.metta" "UNIT_CHILD_ENVIRONMENT_OK"
+     (("NOTIFY_SOCKET" "/run/fixture/notify") ("WATCHDOG_PID" "1")))
     ("tests/unit/mode_sources.metta" "UNIT_MODE_SOURCES_OK")
     ("tests/unit/mail_k4.metta" "UNIT_MAIL_K4_OK")
     ("tests/unit/human_wake.metta" "UNIT_HUMAN_WAKE_OK")
