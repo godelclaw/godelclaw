@@ -19,6 +19,8 @@
 (CommandSpec 1 "chatgpt" "chatgpt-accounts" 0 0 "(chatgpt-accounts)" "List safe native account metadata, including expiry and renewal state." "")
 (CommandSpec 1 "chatgpt" "chatgpt-models" 0 0 "(chatgpt-models)" "List account-visible model slugs and labels in provider order. No model is selected automatically." "")
 (CommandSpec 1 "chatgpt" "chatgpt-logout" 1 1 "(chatgpt-logout \"registration\")" "Revoke and clear this native session; registration identity remains for reauthorization." "")
+(CommandArgumentsV1 "chatgpt-login" ((ArgV1 "registration" text) (ArgV1 "port" number) (ArgV1 "deadline" number "a number of milliseconds")))
+(CommandArgumentsV1 "chatgpt-logout" ((ArgV1 "registration" text)))
 (SettingSpec 1 "chatgpt" "account" "" "registration id" Text "persistent" "Native registration used for chatgpt: model ids. Empty means unconfigured; no provider fallback." chatgpt-policy chatgpt-policy)
 (SettingSpec 1 "chatgpt" "auth-deadline-ms" 300000 "milliseconds" (IntegerFrom 0) "persistent" "Default browser sign-in and renewal deadline; zero disables it. A sign-in call may override it." chatgpt-policy chatgpt-policy)
 (SettingSpec 1 "chatgpt" "model-list-deadline-ms" 30000 "milliseconds" (IntegerFrom 0) "persistent" "Model discovery deadline; zero disables it." chatgpt-policy chatgpt-policy)

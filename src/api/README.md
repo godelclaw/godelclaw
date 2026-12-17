@@ -20,6 +20,20 @@ command's implementation remains a MeTTa equation; metadata does not execute it.
 Invalid argument counts produce a result for that call, and subsequent calls run.
 `(help "api")` describes registration to the agent.
 
+A component whose command reads an argument as a number or as text can declare
+that beside its `CommandSpec`, as the built-in commands do in
+`src/command_arity.metta`:
+
+```metta
+(CommandArgumentsV1 "example-command" ((ArgV1 "text" text) (ArgV1 "count" number)))
+```
+
+Each `ArgV1` names an argument and its kind, optionally with the description
+the refusal uses. The kinds are defined in `src/command_arguments.metta`; each
+is the set of values one existing reader accepts. The dispatcher and `check`
+refuse a literal outside the kind before the command runs; an expression
+argument is computed when the command runs and is not judged.
+
 Settings use the existing `SettingSpec` / `SettingsProvider` protocol, available
 through `(help "settings")`. Defaults, units, numeric domains and persistence
 stay with their component. `api:module-fields` projects command and setting

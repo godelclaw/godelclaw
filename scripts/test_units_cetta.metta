@@ -335,6 +335,10 @@
     ("tests/unit/file_read.metta" "UNIT_FILE_READ_OK")
     ("tests/unit/small_views.metta" "UNIT_SMALL_VIEWS_OK")
     ("tests/unit/command_arity.metta" "UNIT_COMMAND_ARITY_OK")
+    ("tests/unit/command_arguments.metta" "UNIT_COMMAND_ARGUMENTS_TABLE_OK"
+     (("METTACLAW_LIFECYCLE_PATH" "{home}/lifecycle.json") ("METTACLAW_EFFECT_RECEIPT_PATH" "{home}/receipts.jsonl")
+      ("METTACLAW_OBSERVED_STRATEGY" "0") ("METTACLAW_WORKING_SET_PATH" "{home}/working.json")
+      ("METTACLAW_JOBS_DIR" "{home}/jobs") ("METTACLAW_SHELL_TIMEOUT_SECONDS" "120")))
     ("tests/unit/response_balance_bytes.metta" "UNIT_RESPONSE_BALANCE_BYTES_OK")
     ("tests/unit/response_parser_oracle.metta" "UNIT_RESPONSE_PARSER_ORACLE_OK")
     ("tests/unit/memory_health.metta" "UNIT_MEMORY_HEALTH_OK" (("METTACLAW_MEMORY_BACKEND_CONFIG" "{home}/cfg.json")))

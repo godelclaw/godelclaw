@@ -19,14 +19,18 @@
      (if (== (eval (dispatch:length $error)) 0) (eval $command) $error)))
 
 ; Inspect raw command syntax; a rest call in a pattern can itself reduce in
-; the PeTTa profile. Scheduling starts only after its arguments are bound.
+; the PeTTa profile. Scheduling starts only after its arguments are bound,
+; and only when they pass the same argument check as any other command.
 (= (dispatch:rest-args $command $arguments)
    (if (== (size-atom $arguments) 2)
      (let* (($seconds (car-atom $arguments)) ($continuation (car-atom (cdr-atom $arguments))))
        (if (== (get-metatype $continuation) Expression)
-         (let $body (if (== (car-atom $continuation) quote)
-                        (car-atom (cdr-atom $continuation)) $continuation)
-           (eval (rest-command $seconds (quote $body))))
+         (let $error (eval (dispatch:argument-error (quote $command)))
+           (if (== (eval (dispatch:length $error)) 0)
+             (let $body (if (== (car-atom $continuation) quote)
+                            (car-atom (cdr-atom $continuation)) $continuation)
+               (eval (rest-command $seconds (quote $body))))
+             $error))
          (dispatch:ordinary-invoke $command)))
      (dispatch:ordinary-invoke $command)))
 

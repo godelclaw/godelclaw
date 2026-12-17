@@ -271,13 +271,16 @@
 (= (check $str)
    ;; repr BEFORE the bridge: a caught syntax_error compound cannot cross
    ;; janus (Domain error: py_term) — as a string it always can.
+   ;; A call of the right arity is then checked for its argument kinds, as
+   ;; the dispatcher checks it.
    (let $decoded (utils:decode-safe $str)
         (let $parsed (catch (sread $decoded))
-             (case (api:check $parsed)
-               (((APINotRegistered $name)
-                 (let $rendered (repr $parsed)
-                   (help:verdict $decoded $rendered)))
-                ($verdict $verdict))))))
+             (let $verdict (case (api:check $parsed)
+                             (((APINotRegistered $name)
+                               (let $rendered (repr $parsed)
+                                 (help:verdict $decoded $rendered)))
+                              ($answer $answer)))
+               (cargs:verdict $parsed $verdict)))))
 
 ;; Pins: real, persisted working memory (previously catalog-only — the call
 ;; just echoed itself into results feedback and vanished on restart).

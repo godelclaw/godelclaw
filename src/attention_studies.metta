@@ -14,6 +14,7 @@
 
 (CommandSpec 1 "attention-study" "attention-studies" 0 0 "(attention-studies)" "Inspect the research coverage catalogue: simple candidates, implementation stage, tests and sources. No memory text." "attention")
 (CommandSpec 1 "attention-study" "attention-try" 2 3 "(attention-try \"baseline|power-law|gain-need|inhibition\" \"phrase\" [count])" "Try one experimental native-memory selector for this query; persistent settings are restored. Baseline uses the ordinary hybrid selector. Default count 20; zero selects all." "attention")
+(CommandArgumentsV1 "attention-try" ((ArgV1 "selector" any) (ArgV1 "phrase" text) (ArgV1 "count" parsed-number)))
 (CommandSpec 1 "attention-study" "attention-compare" 0 1 "(attention-compare [count])" "Compare all four selectors on the last query's same candidate pool and pre-query observations. No extra retrieval, feedback or attention stimulus." "")
 (CommandSpec 1 "attention-study" "attention-feedback" 2 3 "(attention-feedback \"memory-id\" usefulness [weight])" "Optional usefulness observation in [0,1], with nonnegative weight (default 1). This updates a retrieval-gain proxy, never factual confidence. Unused memories receive no automatic negative feedback." "")
 

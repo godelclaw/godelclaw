@@ -8,6 +8,7 @@
 !(import! &self (library re))
 !(import! &self (library str))
 !(import! &self ./src/command_arity.metta)
+!(import! &self ./src/command_arguments.metta)
 !(import! &self ./src/api_registry.metta)
 !(import! &self ./src/small_views_unicode.metta)
 !(import! &self ./text_cetta.metta)
