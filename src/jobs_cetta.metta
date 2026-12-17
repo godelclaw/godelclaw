@@ -10,7 +10,6 @@
 !(import! &self (library space_service))
 !(import! &self ./input_scope_cetta.metta)
 !(import! &self ./text_cetta.metta)
-!(import! &self ./child_environment_cetta.metta)
 
 (= (jobs:root) (system:getenv-or-default "METTACLAW_JOBS_DIR" "memory/jobs"))
 (= (jobs:path $id $suffix) (path:join (jobs:root) (str:concat $id $suffix)))
@@ -70,7 +69,7 @@
             ($saved (jobs:save $record)))
        (case $saved
          ((("written" $_ $_ $_ $_)
-           (case (catch (io:submit (proc:request ("bash" "-c" (child-env:script $command)) $cwd inherit
+           (case (catch (io:submit (proc:request ("bash" "-c" $command) $cwd inherit
                               $milliseconds $log $log)))
              (((io:pending $handle)
                (let* (($pid (jobs:pid (io:status $handle)))

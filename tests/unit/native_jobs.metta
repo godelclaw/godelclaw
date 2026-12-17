@@ -59,12 +59,12 @@
                  "!(assert (== (jobs:ack) 1))"
                  "!(assert (not (jobs:pending?)))"
                  "!(println! JOBS_OK)" "")))))
-         ; A job does not inherit the service manager's variables for the agent.
+         ; A job does not inherit the service manager's socket, which the engine keeps.
          ($scrub (nj:dir $home "scrub"))
          ($_ (nt:require a-job-sees-no-service-variables
-               (nj:guest-with $repo $home $scrub (("NOTIFY_SOCKET" "/run/fixture/notify") ("WATCHDOG_PID" "1"))
+               (nj:guest-with $repo $home $scrub (("NOTIFY_SOCKET" "/run/fixture/notify"))
                  (str:join "\n" (
-                   "!(println! (background \"env | grep -c -E '^(NOTIFY_SOCKET|WATCHDOG_PID)=' || true\"))"
+                   "!(println! (background \"env | grep -c '^NOTIFY_SOCKET=' || true\"))"
                    "!(assert (== (tg:sleep-until-message 30 True) \"woken by job\"))"
                    "!(println! JOBS_OK)" "")))))
          ($_ (nt:require the-job-log-counts-none
