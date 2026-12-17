@@ -261,6 +261,18 @@
                   "ARGUMENT: shell: the timeout must be a number of seconds; got -la (if it belongs to the text before it, quote the whole text as one string) — the loop refuses this call without running it")))
         ($_ (nt:require check-of-a-registered-command-reports-the-refusal
               (str:starts-with (check "(attention-try \"baseline\" \"phrase\" ,5)") "ARGUMENT: attention-try: the count must be a number")))
+        ($separator (str:join "" ("(shell " (ca:quoted (str:concat "touch " (ca:marker))) " , 45)")))
+        ($shell-hint "shell: omit the comma before the timeout. Example: (shell \"pwd\" 45)")
+        ($_ (nt:require separated-comma-explained-before-shell-arity
+              (and (nt:contains (check $separator) $shell-hint)
+                   (and (nt:contains (ca:invoke $separator) $shell-hint) (not (fs:exists (ca:marker)))))))
+        ($joined "(work \"task\",\"/tmp/fake\")") ($spaced "(work \"task\" , \"/tmp/fake\")") ($work-hint "work: omit the comma before the directory. Example: (work \"task\" \"/tmp\")")
+        ($_ (nt:require comma-before-work-directory-refused-in-check-and-gate
+              (and (and (nt:contains (check $joined) $work-hint) (nt:contains (ca:gate $joined) $work-hint))
+                   (and (nt:contains (check $spaced) $work-hint) (nt:contains (ca:gate $spaced) $work-hint)))))
+        ($_ (nt:require quoted-commas-are-data
+              (and (== (ca:gate "(work \"task\" \",/tmp/fixture\")") "")
+                   (and (== (ca:gate "(work \"task\" \"/tmp/a,b\")") "") (== (ca:gate "(shell \"printf a,b\" 45)") "")))))
         ($_ (nt:require check-of-a-usable-call-is-unchanged
               (and (== (check "(shell \"printf hi\" 90)") "OK: (shell …) with 2 args — valid call, not executed")
                    (== (check "(shell \"a\" \"b\" \"c\")") "ARITY: (shell …) got 3 args, takes 1-2 — quote the whole command as ONE string — this is the error the loop reports as a format failure")))))
@@ -342,5 +354,5 @@
         ($_ (nt:require each-command-is-declared-once (== (size-atom (unique-atom $names)) (size-atom $names))))
         ($_ (nt:require declarations-name-known-commands-and-fit-their-arity
               (== (filter-atom $rows $row (not (ca:declaration-ok? $row))) ())))
-        ($_ (nt:all-ran 78)))
+        ($_ (nt:all-ran 81)))
    (println! UNIT_COMMAND_ARGUMENTS_TABLE_OK))

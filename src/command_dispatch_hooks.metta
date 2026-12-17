@@ -17,13 +17,15 @@
    (once (working-state:rest-defer $claim $command)))
 (= (dispatch:shadow $command)
    (shadow-effect:dispatch $command))
-;; Arity first, then argument kinds (src/command_arguments.metta): either
-;; refusal is the command's result, and the command does not run.
+;; Diagnose a bare separator before an extra argument can mask the cause.
+;; Otherwise keep arity ahead of argument kinds.
 (= (dispatch:argument-error $command)
-   (let $arity (case (api:argument-error $command)
-                 (((APINotRegistered $name) (help:command-error $command))
-                  ($result $result)))
-     (if (== $arity "") (cargs:error $command) $arity)))
+   (let $hint (cargs:separator-hint $command)
+     (if (!= $hint "") (str:join "" ("COMMAND_ERROR: " $hint ". The command was not run."))
+          (let $arity (case (api:argument-error $command)
+                        (((APINotRegistered $name) (help:command-error $command))
+                         ($result $result)))
+            (if (== $arity "") (cargs:error $command) $arity)))))
 (: dispatch:normalize (-> Atom %Undefined%))
 (= (dispatch:normalize $value)
    (case $value
