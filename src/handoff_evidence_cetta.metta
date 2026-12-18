@@ -22,9 +22,8 @@
 (: hevidence:project-with (-> %Undefined% %Undefined% %Undefined% %Undefined%))
 (: hevidence:project-using (-> %Undefined% %Undefined% %Undefined%))
 (: hevidence:reason (-> %Undefined% %Undefined%))
-(: hevidence:render-bound (-> %Undefined% %Undefined%))
-(: hevidence:bound-rows (-> %Undefined% %Undefined%))
-(: hevidence:said (-> %Undefined% %Undefined%))
+(: hevidence:changed (-> %Undefined% %Undefined%))
+(: hevidence:changed-places (-> %Undefined% %Undefined%))
 (= (hevidence:fields $record) (case $record (((JsonObject $pairs) (size-atom $pairs)) ($bad -1))))
 (= (hevidence:field $record $key) (state:json-field $record $key))
 (= (hevidence:text $value) (case $value (((JsonString $text) $text) ($bad ""))))
@@ -134,28 +133,31 @@
             ($tail (hevidence:project-with (cdr-atom $claims) $next $observe))) (cons-atom $head $tail))))
 (= (hevidence:project-using $claims $observe) (hevidence:project-with $claims () $observe))
 (= (hevidence:project $claims) (hevidence:project-using $claims hevidence:version))
-; What each claim rests on, and whether that has changed since, in words.
 (= (hevidence:place $source)
    (if (== (hevidence:text (hevidence:field $source "kind")) "file")
      (hevidence:text (hevidence:field $source "path"))
      (str:concat "request " (hevidence:text (hevidence:field $source "id")))))
-(= (hevidence:since $row)
-   (let $current (hevidence:field $row "current_version")
-     (case $current
-       (((JsonString $version) (if (== $current (hevidence:field $row "recorded_version")) "unchanged since" "changed since"))
-        ($unread (hevidence:text (hevidence:field $current "unavailable")))))))
-(= (hevidence:said $rows)
-   (str:join "\n" (cons-atom "What you had established, and whether its source has changed:"
-     (map-atom $rows $row (str:join "" ("- " (hevidence:text (hevidence:field $row "claim")) " ["
-       (hevidence:place (hevidence:field $row "source")) ", " (hevidence:since $row) "]"))))))
+(= (hevidence:readable? $claims) (and (<= (size-atom $claims) 32) (hevidence:claims? $claims)))
+; What each claim rests on. This stands at the beginning of the conversation and
+; stays as it is: a provider can reuse what follows only while nothing before it
+; changes. Whether a source has changed is said at the end (hevidence:changed).
 (= (hevidence:render $claims)
    (if (== $claims ()) ""
-     (if (not (and (<= (size-atom $claims) 32) (hevidence:claims? $claims)))
+     (if (not (hevidence:readable? $claims))
        "What you had established then was not kept in a readable form."
-       (hevidence:said (hevidence:project $claims)))))
-; At least as long as any rendering of the same claims, without source I/O:
-; every source stands with the longest thing that can be said of it.
-(= (hevidence:bound-rows $claims)
-   (map-atom $claims $claim (hevidence:row $claim (HandoffVersionUnavailableV1 wrong-ledger))))
-(= (hevidence:render-bound $claims)
-   (if (== $claims ()) "" (hevidence:said (hevidence:bound-rows $claims))))
+       (str:join "\n" (cons-atom "What you had established, and from where:"
+         (map-atom $claims $claim (str:join "" ("- " (hevidence:text (hevidence:field $claim "claim")) " ["
+           (hevidence:place (hevidence:field $claim "source")) "]"))))))))
+; The sources that are no longer as they were when the summary was written.
+(= (hevidence:changed $claims)
+   (if (or (== $claims ()) (not (hevidence:readable? $claims))) ""
+     (let $places (unique-atom (hevidence:changed-places (hevidence:project $claims)))
+       (if (== $places ()) ""
+         (str:join "" ("Changed since your summary was written: " (str:join ", " $places) "."))))))
+(= (hevidence:changed-places $rows)
+   (if (== $rows ()) ()
+     (let* (($row (car-atom $rows)) ($rest (hevidence:changed-places (cdr-atom $rows)))
+            ($place (hevidence:place (hevidence:field $row "source"))) ($current (hevidence:field $row "current_version")))
+       (case $current
+         (((JsonString $version) (if (== $current (hevidence:field $row "recorded_version")) $rest (cons-atom $place $rest)))
+          ($unread (cons-atom (str:join "" ($place " (" (hevidence:text (hevidence:field $current "unavailable")) ")")) $rest)))))))

@@ -339,8 +339,7 @@
      (("METTACLAW_LIFECYCLE_PATH" "{home}/lifecycle.json") ("METTACLAW_EFFECT_RECEIPT_PATH" "{home}/receipts.jsonl")
       ("METTACLAW_OBSERVED_STRATEGY" "0") ("METTACLAW_WORKING_SET_PATH" "{home}/working.json")
       ("METTACLAW_JOBS_DIR" "{home}/jobs") ("METTACLAW_SHELL_TIMEOUT_SECONDS" "120")))
-    ("tests/unit/response_balance_bytes.metta" "UNIT_RESPONSE_BALANCE_BYTES_OK")
-    ("tests/unit/response_parser_oracle.metta" "UNIT_RESPONSE_PARSER_ORACLE_OK")
+    ("tests/unit/answer_reading.metta" "UNIT_ANSWER_READING_OK")
     ("tests/unit/memory_health.metta" "UNIT_MEMORY_HEALTH_OK" (("METTACLAW_MEMORY_BACKEND_CONFIG" "{home}/cfg.json")))
     ("tests/unit/rest_timer.metta" "UNIT_REST_TIMER_OK")
     ("tests/unit/rest_commands.metta" "UNIT_REST_COMMANDS_OK"

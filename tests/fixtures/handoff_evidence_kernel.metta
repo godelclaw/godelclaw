@@ -86,16 +86,16 @@
           ($oversized-envelope (preq:put $envelope "claims" (JsonArray $too-many)))
           ($count-check (nt:require excessive-claim-count-refused (nt:equal (hevidence:decode (json:stringify-python-with $oversized-envelope ((sort-keys True)))) HandoffEvidenceRefusedV1)))
           ($said (hevidence:render $claims))
-          ($said-check (nt:require evidence-is-said-in-words-with-what-changed
-             (nt:equal $said (str:join "" ("What you had established, and whether its source has changed:\n- observed fixture [" $path ", changed since]")))))
+          ($said-check (nt:require what-was-established-is-said-with-its-source
+             (nt:equal $said (str:join "" ("What you had established, and from where:\n- observed fixture [" $path "]")))))
+          ($told-check (nt:require a-changed-source-is-told-once
+             (nt:equal (hevidence:changed $duplicates) (str:join "" ("Changed since your summary was written: " $path ".")))))
           ($current-claims (cons-atom (handoff-test:claim $source (str:concat "sha256:" (str:sha256 "version two"))) ()))
-          ($unchanged-check (nt:require an-unchanged-source-is-said-to-be-so
-             (nt:contains (hevidence:render $current-claims) (str:concat $path ", unchanged since]"))))
+          ($unchanged-check (nt:require an-unchanged-source-is-not-mentioned (nt:equal (hevidence:changed $current-claims) "")))
           ($lost-check (nt:require a-lost-source-is-said-to-be-so
-             (nt:contains (hevidence:render (cons-atom (handoff-test:claim $lost $first) ())) "cannot be read now]")))
-          ($bounded-rows (hevidence:bound-rows $duplicates))
-          ($bound-check (nt:require unavailable-render-within-serialized-bound
-             (<= (str:byte-length (hevidence:said $shared)) (str:byte-length (hevidence:said $bounded-rows)))))) NativeHandoffEvidencePassedV1))
+             (nt:contains (hevidence:changed (cons-atom (handoff-test:claim $lost $first) ())) "(cannot be read now)")))
+          ($again (fs:write $path "version three"))
+          ($fixed-check (nt:require the-summary-stays-as-it-is-when-a-source-changes (nt:equal (hevidence:render $claims) $said)))) NativeHandoffEvidencePassedV1))
 !(if (== (system:getenv-or-default "HANDOFF_EXPECT_UNAVAILABLE" "0") "1")
    (nt:require disconnected-ledger-is-unavailable
      (case (hevidence:request-version "handoff-fixture-ledger" "input:evidence")

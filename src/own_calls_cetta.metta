@@ -7,7 +7,8 @@
 ;   </|DSML| calls>
 ; Such an answer says plainly which commands it wants, so it is read as them:
 ; ((shell "ls -la")). The tags' prefix differs from model to model. Arguments
-; keep their order; one marked string="false" is a number or a truth value.
+; keep their order; one marked string="false" is a number or a truth value. An
+; argument may also stand in the call's own tag: invoke name="read-file" path="a".
 ; An answer that begins with a parenthesis is already in our own form, whatever
 ; its texts contain.
 !(import! &self (library re))
@@ -17,7 +18,8 @@
 !(import! &self ./src/command_arity.metta)
 
 !(bind! &own-call (new-state (re:compile
-   "(?s)<[^<>]{0,16}invoke name=\"([^\"<>]+)\"[^<>]*>(.*?)(?=<[^<>/]{0,16}invoke name=\"|\\z)")))
+   "(?s)<[^<>]{0,16}invoke name=\"([^\"<>]+)\"([^<>]*)(?:>|(?=<))(.*?)(?=<[^<>/]{0,16}invoke name=\"|\\z)")))
+!(bind! &own-attribute (new-state (re:compile "(?:([A-Za-z_][A-Za-z0-9_-]*)=)?\"([^\"]*)\"|(?:^|\\s)(-?[0-9]+)(?=\\s|/|$)")))
 !(bind! &own-argument (new-state (re:compile
    "(?s)<[^<>/]{0,16}parameter name=\"[^\"<>]+\"([^<>]*)>(.*?)</[^<>]{0,16}parameter>")))
 ; What stands directly inside a call, with no parameter around it.
@@ -30,17 +32,29 @@
        (case (re:find (get-state &own-opening) $answer)
          (((re:match $start $end $groups)
             (let (re:matches $found) (re:find-all (get-state &own-call) $answer)
-              (str:concat (str:byte-slice $answer 0 $start)
-                (str:join "" ("(" (str:join " " (own-calls:commands $found $answer)) ")")))))
+              (str:join "" ((str:byte-slice $answer 0 $start) "\n("
+                            (str:join " " (own-calls:commands $found $answer)) ")"))))
           ($none $answer))))))
 (= (own-calls:commands $found $answer)
    (case $found
      ((LNil ())
       ((LCons $match $others)
-        (let* (($name (own-calls:name (re:group-text $match $answer 1))) ($body (re:group-text $match $answer 2))
+        (let* (($name (own-calls:name (re:group-text $match $answer 1))) ($tag (str:trim (re:group-text $match $answer 2)))
+               ($here (own-calls:attributes (re:find-all (get-state &own-attribute) $tag) $tag))
+               ($inside (if (str:ends-with $tag "/") () (own-calls:arguments (re:group-text $match $answer 3))))
                ($rest (own-calls:commands $others $answer))
-               ($command (str:join "" ("(" (str:join " " (cons-atom $name (own-calls:arguments $body))) ")"))))
+               ($command (str:join "" ("(" (str:join " " (cons-atom $name (append $here $inside))) ")"))))
           (cons-atom $command $rest))))))
+; The arguments in the call's own tag; string="true" only describes the one inside.
+(= (own-calls:attributes $found $tag)
+   (case $found
+     (((re:matches $matches) (own-calls:attributes $matches $tag))
+      (LNil ())
+      ((LCons $match $others)
+        (let* (($rest (own-calls:attributes $others $tag)) ($number (re:group-text $match $tag 3)) ($key (re:group-text $match $tag 1)))
+          (if (own-calls:some? $number) (cons-atom $number $rest)
+            (if (== $key "string") $rest (cons-atom (repr (re:group-text $match $tag 2)) $rest))))))))
+(= (own-calls:some? $text) (and (== (get-type $text) String) (!= $text "")))
 ; The command's name; a model may write its dashes as underscores.
 (= (own-calls:name $written)
    (let $dashed (str:join "-" (str:split "_" $written))

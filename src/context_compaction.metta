@@ -155,7 +155,7 @@
           ($checkpoint (task:checkpoint-record (state:meta (task:window-key $root))))
           ($with-summary (state:json-set $checkpoint "summary" (JsonString $summary)))
           ($next (state:json-set $with-summary "claims" (JsonArray $claims)))
-          ($handoff (math:ceil (/ (str:byte-length (task:checkpoint-handoff-bound $root $next)) $ratio)))
+          ($handoff (math:ceil (/ (str:byte-length (task:checkpoint-handoff $root $next)) $ratio)))
           ($newest (task:pair-tokens (last (task:items $view "transcript")) $ratio)))
      (<= (+ (+ (task:notes-cost $view $ratio) $handoff) $newest) $capacity)))
 (= (context:consume $view $target $capacity $model $tokens $effort $ratio)

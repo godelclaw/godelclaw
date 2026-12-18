@@ -21,13 +21,16 @@
           ($claims-check (nt:require exact-claims-stored (nt:equal (task:items $checkpoint "claims") $claims)))
           ($stale (context:publish $root none 2 "stale overwrite" "other" "x" "y" "z"))
           ($cas-check (nt:require stale-base-refused (nt:equal $stale (ContextPreparationFailed "context-checkpoint-changed"))))
+          ($before (task:checkpoint-handoff $root $checkpoint)) ($quiet (task:summary-changes))
           ($changed (fs:write $path "changed"))
           ($rendered (task:checkpoint-handoff $root $checkpoint))
-          ($change-check (nt:require what-changed-since-is-said
-             (and (nt:contains $rendered "Continue from the actual evidence.")
-                  (nt:contains $rendered (str:join "" ("- source inspected [" $path ", changed since]"))))))
-          ($bound (task:checkpoint-handoff-bound $root $checkpoint))
-          ($cost-check (nt:require complete-serialized-handoff-is-bounded (<= (str:byte-length $rendered) (str:byte-length $bound))))
+          ; What stands at the beginning stays, whatever happens to its sources.
+          ($same-check (nt:require the-handoff-stays-as-it-was
+             (and (nt:equal $rendered $before)
+                  (and (nt:contains $rendered "Continue from the actual evidence.")
+                       (nt:contains $rendered (str:join "" ("- source inspected [" $path "]")))))))
+          ($change-check (nt:require what-changed-since-is-said-apart
+             (and (nt:equal $quiet "") (nt:contains (task:summary-changes) $path))))
           ($observed-view (task:conversation-projection "input:evidence" "continuation-tick" 0 8))
           ($pair (JsonObject ((JsonPair "id" (JsonString "fixture:1:0"))
              (JsonPair "command" (JsonArray ((JsonString "nop")))) (JsonPair "result" (JsonString "ok"))

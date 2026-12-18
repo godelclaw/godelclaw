@@ -27,9 +27,16 @@
 ; Another model's tags, and a name written with underscores.
 !(nt:require words-before-the-calls-stay-words
    (== (own-calls:read "Let me look.\n\n<invoke name=\"read_file\"><parameter name=\"path\">a \"b\" \\ c</parameter></invoke>")
-       "Let me look.\n\n((read-file \"a \\\"b\\\" \\\\ c\"))"))
+       "Let me look.\n\n\n((read-file \"a \\\"b\\\" \\\\ c\"))"))
+; Arguments written into the call's own tag, and a tag that never closes.
+!(nt:require arguments-in-the-tag-count
+   (and (oc:reads-as (oc:calls (str:join "" ("<" (oc:bar) "invoke name=\"read-file\" path=\"/a b\"/>\n<" (oc:bar) "calls>\n<" (oc:bar)
+                                             "invoke name=\"shell\" string=\"true\">ls -la 2>&1</" (oc:bar) "parameter>\n</" (oc:bar) "invoke>")))
+          "((read-file \"/a b\") (shell \"ls -la 2>&1\"))")
+        (oc:reads-as (oc:calls (str:join "" ("<" (oc:bar) "invoke name=\"read-file\" \"a.md\" 20000</" (oc:bar) "parameter>\n</" (oc:bar) "invoke>")))
+          "((read-file \"a.md\" 20000))")))
 !(nt:require our-own-form-is-left-alone-whatever-its-texts-contain
    (let $ours "((shell \"echo '<x invoke name=\\\"shell\\\">'\"))" (== (own-calls:read $ours) $ours)))
 !(nt:require words-are-left-alone
    (and (== (own-calls:read "just <b>words</b>") "just <b>words</b>") (and (== (own-calls:read "") "") (== (own-calls:read ()) ()))))
-!(let $_ (nt:all-ran 7) (println! UNIT_OWN_CALLS_OK))
+!(let $_ (nt:all-ran 8) (println! UNIT_OWN_CALLS_OK))

@@ -69,8 +69,8 @@ console() {
 }
 console --submit-file "$task" >> "$logs/submit.log" 2>&1
 printf '{"schema": 1, "state": "running"}' > "$METTACLAW_LIFECYCLE_PATH"
-./run.sh run.metta > "$logs/agent.log" 2>&1 &
-agent=$!
+start() { ./run.sh run.metta >> "$logs/agent.log" 2>&1 & agent=$!; started=$SECONDS; }
+start
 
 finished() { [ -n "$until" ] && bash -c "$until" > /dev/null 2>&1; }
 # At rest until input, or out of steps. A rest with a time of its own is a choice, and is left alone.
@@ -78,7 +78,11 @@ working=${METTACLAW_WORKING_SET_PATH:-$root/memory/working_set.json}
 resting() { grep -qE '"rest_await_input": *true|"loops": *0[,}]' "$working" 2> /dev/null; }
 printf 'The task is not finished yet. Keep working toward its goal; read the instructions again if you need them.\n' > "$state/continue.txt"
 while ! finished; do
-    kill -0 "$agent" 2>/dev/null || { echo "the agent stopped before the task ended; see $logs/agent.log" >&2; exit 1; }
+    # A crash is not the end of the task. One that comes within a minute would only come again.
+    if ! kill -0 "$agent" 2>/dev/null; then
+        [ $((SECONDS - started)) -ge 60 ] || { echo "the agent stops as soon as it starts; see $logs/agent.log" >&2; exit 1; }
+        start
+    fi
     for _ in $(seq 15); do sleep 2; if finished; then exit 0; fi; done
     if resting; then
         [ -n "$until" ] || exit 0

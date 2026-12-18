@@ -146,13 +146,15 @@
                    (Bool HelpInvalidCommandNameV1)
                    ($other (help:command-symbol $head)))))
       ($other HelpInvalidCommandNameV1))))
+; Only commands run. An expression of MeTTa that stands among them does not: it
+; could be anything, and some of it ends the process.
 (= (help:command-error-named $name $argc)
    (case (arity:bounds $name)
      (((ArityBoundsV1 $lo $hi)
        (if (or (< $argc $lo) (> $argc $hi))
          (str:concat "COMMAND_ERROR: wrong number of arguments. "
            (help:lookup $name)) ""))
-      ($unknown ""))))
+      ($unknown (str:join "" ("COMMAND_ERROR: there is no command \"" $name "\". (help) lists them; (metta \"(" $name " ...)\") evaluates MeTTa."))))))
 (= (help:command-error $command)
    (if (or (!= (get-metatype $command) Expression) (== (size-atom $command) 0))
      (help:invalid-command)

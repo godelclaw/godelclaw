@@ -15,6 +15,9 @@
 (= (ct:wait-socket $server $socket $left)
    (if (fs:exists $socket) True
      (if (<= $left 0) False (progn (proc:wait $server 20) (ct:wait-socket $server $socket (- $left 1))))))
+; The server goes on running, so waiting for it is waiting.
+(= (ct:wait-path $server $path $left)
+   (if (or (fs:is-file $path) (<= $left 0)) (fs:is-file $path) (progn (proc:wait $server 50) (ct:wait-path $server $path (- $left 1)))))
 (= (ct:ended $pty $framer $left)
    (let $record (ct:read $pty $framer)
      (if (or (sf:get $record "ended" False) (<= $left 0)) $record (ct:ended $pty $framer (- $left 1)))))
@@ -92,6 +95,14 @@
           ($_ (nt:require native-console-exits-successfully (== (sf:get $stopped "status" -1) 0)))
           ($_ (nt:require unsent-draft-is-durable (== (sf:get (sf:native-object $draft-path) "text" "") "keep this draft")))
           ($_ (proc:close-input $pty)) ($_ (proc:await $pty)) ($_ (proc:close $pty))
+          ; One command and out: what the helper set going still finishes.
+          ($refreshed (path:join $home "refreshed")) ($_ (if (fs:is-file $refreshed) (fs:remove $refreshed) True))
+          ($once (proc:run ($binary "--no-results" "--lang" "petta" "--profile" "extended" "--import-mode" "ancestor-walk"
+             $entry "--agent" "test-agent" "--root" $root "--state" $state "--client-state" (path:join $home "client-two") "--dir" $display "--command" "/models")
+             ((cwd $root) (timeout-ms 20000) (max-bytes 65536)
+              (env (append (("METTACLAW_CONSOLE_CONTROL_ENTRY" (nt:required-env "METTACLAW_CONSOLE_CONTROL_ENTRY")) ("CETTA_SHARED_MAIL_SOCKET" $socket)) (nt:environment $home))))))
+          ($_ (nt:require a-single-command-is-answered (nt:contains (repr $once) "Choose a model")))
+          ($_ (nt:require a-refresh-outlives-the-single-command (ct:wait-path $server $refreshed 60)))
           ($_ (proc:cancel $server)) ($_ (proc:await $server)) ($_ (proc:close $server)) ($_ (host:close $framer))) True))
 !(nt:require native-console-controls (ct:run))
 !(println! UNIT_NATIVE_CONSOLE_OK)

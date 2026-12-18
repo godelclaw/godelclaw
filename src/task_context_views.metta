@@ -291,9 +291,10 @@
 (= (task:checkpoint-handoff $root $checkpoint)
    (let $claims (case (state:json-field $checkpoint "claims") (((JsonArray $rows) $rows) ($none ())))
      (task:checkpoint-handoff-with $root $checkpoint (hevidence:render $claims))))
-(= (task:checkpoint-handoff-bound $root $checkpoint)
-   (let $claims (case (state:json-field $checkpoint "claims") (((JsonArray $rows) $rows) ($none ())))
-     (task:checkpoint-handoff-with $root $checkpoint (hevidence:render-bound $claims))))
+; For the last message: what the summary rests on and has changed since.
+(= (task:summary-changes)
+   (case (catch (state:json-field (state:meta (task:window-key (task:conversation-root))) "claims"))
+     (((JsonArray $claims) (hevidence:changed $claims)) ($none ""))))
 (= (task:checkpoint-handoff-with $root $checkpoint $evidence)
    (let* (($summary (task:checkpoint-summary $checkpoint))
           ($plain (if (== (str:trim $summary) "") "" (task:render-handoff $summary)))

@@ -9,7 +9,7 @@
 !(let* (($commands
           (model-response-commands
             (model-response-read
-              (model-response-envelope "Understood, but not a command"))))
+              (answer:commands (answer:read "Understood, but not a command")))))
          ($_ (assertEqual $commands ()))
          ($before
            (coordinate loops 12

@@ -19,13 +19,11 @@
                (ta:has-none $core ("addition-" "context_sources" "synthetic_llm" "run-command-batch-once"))))
          ($_ (nt:require live-turn-delegates-to-named-outer-additions
                (ta:has-all $loop ("addition-context-sources" "addition-effect-turn-begin" "addition-prepare-request"
-                                  "addition-model-call" "addition-balance-response" "addition-envelope-response"
+                                  "addition-model-call" "addition-read-answer"
                                   "addition-read-response" "addition-command-sequence" "addition-effect-broker"))))
          ($_ (nt:require live-turn-calls-no-host-language
                (ta:has-none $loop ("(py-call (context_sources.bundle))" "(py-call (telegram.begin_effect_turn"
                                    "(py-call (synthetic_llm.chat" "(run-command-batch-once\n"))))
-         ($_ (nt:require an-envelope-without-commands-never-reaches-the-broker
-               (nt:contains (ta:read $repo "src/command_pipeline.metta") "((no_commands_parsed) ())")))
          ($_ (nt:require protocol-failure-paces-without-spending-energy
                (and (ta:has-all (ta:read $repo "src/loop_policy.metta") ("(applyProtocolPacing" "(max 1 $retry)"))
                     (nt:contains $loop "(applyProtocolPacing (sleepInterval) 0")))))

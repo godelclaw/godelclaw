@@ -48,7 +48,7 @@
         ((RestDispatchV1 $missing-defer $missing-records)
           (dispatch:rest-command 5 "claim" (quote ((probe-unknown-effect)))))
         ($_ (nt:require missing-effect-result-is-not-deferred
-              (and (== $missing-defer 0) (nt:contains (repr (quote $missing-records)) "Unknown tool or no result"))))
+              (and (== $missing-defer 0) (nt:contains (repr (quote $missing-records)) "gave no result"))))
         ($_ (nt:require none-of-these-paths-run-or-defer-the-command
               (and (== (get-state &probe-effects) 2) (== (get-state &probe-deferrals) 0)))))
    (println! UNIT_DISPATCH_ADMISSION_OK))

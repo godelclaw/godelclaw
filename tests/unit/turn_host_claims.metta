@@ -222,28 +222,18 @@
      (and (and (== $uncertain "uncertain") (not (== $fresh $old)))
           (and (== $late True) (== $positions (0))))))
 
-; A command-batch envelope keeps every command the model emitted, and the
-; batch's action records its limit; the upstream profile, without the observed
-; strategy (a process of its own), keeps the model's response as it was.
-!(import! &self ../../src/command_batches_cetta.metta)
-!(let* (($normalized (command-batches:normalize "((command-batch (pin \"note\") (send \"message\")))"))
-        ($_ (tcf:start "envelope")) ($_ (lifecycle-native:start))
+; Each command of a batch is reserved in its place, and the batch's action
+; records its limit.
+!(let* (($_ (tcf:start "envelope")) ($_ (lifecycle-native:start))
         ($_ (thc:capture-turn 1 "turn one"))
         (($turn $ticket) (thc:open 1 (quote ((pin "note") (send "message"))) 2))
         ($first (strategy:reserve $turn (pin "note")))
         ($_ (turn:command-result $turn returned (pin "note") "pinned" 0))
         ($second (strategy:reserve $turn (send "message")))
         ($positions (map-atom (tcf:call "attempts" ((ticket $ticket))) $attempt (index-atom $attempt 2)))
-        ($limit (json-object-get (json-parse (index-atom (car-atom (tcf:actions)) 5)) "limit"))
-        ($root (nt:required-env "TEST_REPOSITORY"))
-        ($argv ((path:join (nt:required-env "NATIVE_TEST_CORE") "cetta") "--lang" "petta" "--import-mode" "ancestor-walk"
-                (path:join $root "tests/fixtures/upstream_prepare_guest.metta")))
-        ($env (list:append (nt:environment (nt:required-env "HOME")) (("METTACLAW_OBSERVED_STRATEGY" "0"))))
-        ($upstream (case (proc:run $argv $root $env 60000 65536) (((proc:exited 0 $text $err) $text) ($failed (repr $failed))))))
-   (nt:require a-batch-envelope-keeps-every-emitted-command
-     (and (and (== $normalized "((pin \"note\") (send \"message\"))") (== ($first $second) (1 1)))
-          (and (and (== $positions (0 1)) (== $limit (JsonNumber "2")))
-               (tcf:has-text $upstream "(NORMALIZED \"((command-batch (pin \\\"note\\\")))\")")))))
+        ($limit (json-object-get (json-parse (index-atom (car-atom (tcf:actions)) 5)) "limit")))
+   (nt:require a-batch-reserves-its-commands-in-order
+     (and (== ($first $second) (1 1)) (and (== $positions (0 1)) (== $limit (JsonNumber "2"))))))
 
 ; A host fault re-enters the same iteration under a fresh broker identity:
 ; the faulted turn's number admits nothing more, the fresh one admits, and the

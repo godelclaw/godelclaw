@@ -32,8 +32,10 @@
                ($binary "--no-results" "--lang" "petta" "--profile" "extended" "--import-mode" "ancestor-walk" $fixture)
                ((path:join $root "run.sh") "terminal-control"))))
           ($overrides (cc:control-environment $settings))
+          ; It ends with its own group; a refresh of the model lists that it
+          ; started runs on when a single command has had its answer.
           ($owner (proc:spawn $argv ((cwd $root) (env (inherit $overrides)) (mode stream)
-                                   (max-bytes 1048576) (lifetime owner))))
+                                   (max-bytes 1048576) (lifetime group))))
           ($input (buffer:new 16777216 bytes)) ($queue ())
           ($state (ConsoleRpcV1 $owner $input ConsoleNoRequestV1 $queue 0)))
      (cc:set (cc:rpc-key $kind) $state)))

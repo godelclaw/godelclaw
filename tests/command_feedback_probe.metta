@@ -14,7 +14,7 @@
    (let $lines (pins:read)
      (> (size-atom (collapse (let $line (superpose $lines) (if (probe:text-has $line "verified note") True (empty))))) 0)))
 
-!(scripted:answer 1 "((command-batch (pin \"verified note\") (help \"shell\")))")
+!(scripted:answer 1 "((pin \"verified note\") (help \"shell\"))")
 !(scripted:answer 2 "((not-a-tool))")
 !(scripted:answer 3 "((help pin))")
 !(initMemory)
@@ -25,10 +25,10 @@
          ($_ (assertEqual (feedback:pinned) True))
          ($_ (assertEqual (length (probe:transcript)) 2))
          ($second (process-step $first (turnProcess (process-periphery $first))))
-         ;; The unknown command is recorded without a result and fed back.
-         ($_ (assertEqual (probe:field 2 "disposition") (JsonString "no_result")))
+         ;; The unknown command is refused by name, on record, and fed back.
+         ($_ (assertEqual (probe:text-has (probe:text 2) "there is no command") True))
          ($third (process-step $second (turnProcess (process-periphery $second))))
-         ($_ (assertEqual (scripted:prompt-has 3 "Unknown tool") 1))
+         ($_ (assertEqual (scripted:prompt-has 3 "there is no command") 1))
          ($_ (assertEqual (length (probe:transcript)) 4))
          ($_ (assertEqual (scripted:calls) 3)))
    (println! COMMAND_FEEDBACK_OK))

@@ -93,8 +93,20 @@
 
 
 (= (metta $str)
-   (let $code (sread $str)
+   (let* (($read (sread $str)) ($code (metta:calm $read)))
         (eval $code)))
+; MeTTa's own test and assert end the whole process when they fail. Here they
+; say what they found.
+(: metta:calm (-> Atom %Undefined%))
+(= (metta:calm $code)
+   (case (get-metatype $code)
+     ((Variable $code)
+      (Expression (if (== $code ()) ()
+        (let* (($head (car-atom $code)) ($tail (cdr-atom $code)) ($first (metta:calm $head)) ($rest (metta:calm $tail)))
+          (cons-atom $first $rest))))
+      ($single (if (== $code test) metta:same (if (== $code assert) metta:true $code))))))
+(= (metta:same $is $should) (if (=alpha $is $should) (is $is as it should) (is $is but should be $should)))
+(= (metta:true $claim) (if (== $claim True) true (assertion failed)))
 
 ;; This is Iter's mutable developmental seam, deliberately distinct from
 ;; proposal-bound edits to stable source.  A captured in-flight request is

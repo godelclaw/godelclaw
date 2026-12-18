@@ -12,7 +12,6 @@
 !(import! &self ./src/model_selection_cetta.metta)
 !(import! &self ./src/strategy_broker_cetta.metta)
 !(import! &self ./src/strategy_attempts_cetta.metta)
-!(import! &self ./src/own_calls_cetta.metta)
 (= (sleepInterval) (empty))
 (= (LLM) (empty))
 (= (maxOutputToken) (empty))
@@ -95,6 +94,7 @@
       (loop:restart-words (loop-last-results $periphery))
       (coordinate-get-or undelivered "" $periphery)
       (addition-context-sources)
+      (if (strategy:enabled?) (task:summary-changes) "")
       (loop:last-results-view (loop-last-results $periphery)))))
 ; With the ledger, what somebody said is already in the conversation.
 (= (loop:new-words $lastmessage)
@@ -114,13 +114,6 @@
 (= (loop:last-results-view $results)
    (if (or (strategy:enabled?) (== (str:trim $results) "")) ""
      (str:concat "[result]\n" (last_chars $results (maxFeedback)))))
-
-(= (HandleError $msg $cmd $sexpr)
-   (case $sexpr
-     (((Error $a $b)
-       (let $new (append (get-state &error) (($msg $cmd)))
-            (change-state! &error $new)))
-      ($else $sexpr))))
 
 ;; Heartbeat is a replaceable life-policy transformation over the periphery.
 ;; A due heartbeat releases bare rest but only renews the bank of a timed hold.
@@ -319,9 +312,9 @@
           ($_ (addition-request-observation $send))
           ($rmode (policy-reasoning (loop-active-policy $periphery)
                                     (reasoningMode)))
-          ($respi (own-calls:read (addition-model-call
+          ($raw (addition-model-call
                     (TurnModel $selected) $output $rmode $send
-                    (policy-idle-wait (loop-active-policy $periphery)))))
+                    (policy-idle-wait (loop-active-policy $periphery))))
           ;; Provider failure is deliberately represented as (), which is
           ;; also a legitimate command list.  The provider receipt is the
           ;; authoritative distinction for history and input settlement.
@@ -330,21 +323,13 @@
                   (turn:provider-failed)))
           ;; The external observation is committed before parse recovery.
           ($_ (cut))
-          ($resp (addition-balance-response $respi))
-          ($response (addition-envelope-response $resp))
-          ($_ (if (== $response $resp) _ (println! $resp)))
-          ;; Prose that no command carries reached no one. It is kept, marked
-          ;; undelivered, so the next turn sees what she wrote and that it
-          ;; was not sent.
-          ($prose (model-response-undelivered-prose $respi))
-          ($undelivered
-            (if (loop-host:nonempty? $prose)
-                (str:concat "Words outside a command reach nobody; these did not arrive: " (utils:py-str ($prose)))
-                ""))
+          ;; The commands, and what to say next turn about an answer that could
+          ;; not be read or about words that reached no one.
+          ($answer (addition-read-answer $raw))
+          ($response (answer:commands $answer))
           ($parsed (addition-read-response $response))
+          ($undelivered (answer:notice $answer $parsed))
           ($_ (change-state! &error ()))
-          ($_ (HandleError multi_command_parse_error_nothing_ran
-                          $response $parsed))
           ($sexpr (addition-command-sequence $parsed))
           ;; Inspect only the outer list shape before the effect boundary.
           ;; Passing the command value itself through a later `eval` would

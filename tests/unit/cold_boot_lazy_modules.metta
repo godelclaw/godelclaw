@@ -1,5 +1,5 @@
 ; Boot work deferred until needed: the command arity scan reads only command
-; heads, and the full equation map, help pages and prose skill set are built
+; heads, and the full equation map and help pages are built
 ; on first use. The arity table equals the full scan's.
 !(import! &self ../native_test_support.metta)
 !(import! &self (library fs))
@@ -7,13 +7,11 @@
 !(import! &self (library str))
 !(import! &self (library system))
 !(import! &self ../../src/skills_help.metta)
-!(import! &self ../../src/undelivered_prose.metta)
 
 !(let* (
-        ; 1. At import time the full equation map, help pages and prose skills stay unbuilt.
+        ; 1. At import time the full equation map and help pages stay unbuilt.
         ($e0 (nt:require full-equations-unloaded-at-boot (== (get-state &arity-equations) ArityUnloadedV1)))
         ($e1 (nt:require help-pages-unloaded-at-boot (== (get-state &help-pages) HelpPagesUnloadedV1)))
-        ($e2 (nt:require prose-skills-unloaded-at-boot (== (get-state &prose-skills) ProseSkillsUnloadedV1)))
 
         ; 2. Compact command-only arity table matches full equation scan identically.
         ($fast-rows (arity:rows))
@@ -37,15 +35,11 @@
         ($a6 (nt:require complex-lhs-exact-arity
                (nt:equal $probe-eqs ((ArityEquationV1 "nested-fn" (3)) (ArityEquationV1 "simple-fn" (1))))))
 
-        ; 4. Help pages and undelivered prose bare-command detection work on first call.
+        ; 4. Help pages load on first call.
         ($h-idx (help:index))
         ($h-shell (help:lookup "shell"))
         ($h0 (nt:require help-pages-loaded-on-demand (not (== (get-state &help-pages) HelpPagesUnloadedV1))))
         ($h1 (nt:require help-shell-page-found (and (== (get-type $h-shell) String) (nt:contains $h-shell "usage: (shell"))))
         ($h2 (nt:require help-index-lists-shell (and (== (get-type $h-idx) String) (nt:contains $h-idx "shell"))))
-        ($p0 (nt:require prose-bare-command-recognized (nt:equal (prose:undelivered "rest") "")))
-        ($p1 (nt:require prose-skills-loaded-after-bare-check
-               (not (== (get-state &prose-skills) ProseSkillsUnloadedV1))))
-        ($p2 (nt:require prose-plain-text-kept (nt:equal (str:symbol->string (prose:undelivered "hello there")) "hello there")))
        )
   (println! UNIT_COLD_BOOT_LAZY_OK))

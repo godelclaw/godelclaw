@@ -1,4 +1,9 @@
 !(import! &self ../../src/state_file_cetta.metta)
+!(import! &self (library proc))
+; Like the real one, the menu starts a refresh that runs on by itself, and
+; takes a moment to build after that.
+(= (cf:refresh)
+   (let $started (proc:close (proc:spawn ("sh" "-c" "sleep 1; echo done > \"$HOME/refreshed\"") ((env (inherit ())) (lifetime detached) (stdout null) (stderr null)))) (proc:run ("sleep" "0.1") ())))
 (= (cf:answer $request)
    (case (sf:get $request "kind" "")
      (("status" (json:parse-python "{\"model\":{\"name\":\"fixture-model\"},\"call\":{\"phase\":\"resting\"}}"))
@@ -8,7 +13,7 @@
          (JsonObject ((JsonPair "kind" "text") (JsonPair "text" "choice recorded")))))
       ("command"
        (if (== (sf:get $request "name" "") "/models")
-         (json:parse-python "{\"kind\":\"menu\",\"text\":\"Choose a model\",\"rows\":[[[\"One\",\"model-one\"],[\"Two\",\"model-two\"]]]}")
+         (let $started (cf:refresh) (json:parse-python "{\"kind\":\"menu\",\"text\":\"Choose a model\",\"rows\":[[[\"One\",\"model-one\"],[\"Two\",\"model-two\"]]]}"))
          (JsonObject ((JsonPair "kind" "text") (JsonPair "text" "fixture control complete")))))
       ($other (JsonObject ((JsonPair "error" "unknown fixture operation")))))))
 (= (cf:serve)
