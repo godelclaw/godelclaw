@@ -599,7 +599,7 @@
           ($runs (map-atom ((path:join $d "missing-find") $forbidden) $override
                    (let* (($env (("PATH" $path) ("HOME" (cei:home)) ("LANG" "de_DE.UTF-8") ("LC_MESSAGES" "fr_FR.UTF-8") ("TZ" "UTC")
                                  ("METTACLAW_ESTATE_FIND_BIN" $override) ("METTACLAW_ESTATE_FIND_TIMEOUT_MS" "1")))
-                          ($out (cei:run-env "!(println! (estate:load))\n!(println! (eio:local-date 0))\n" $estate $env)))
+                          ($out (cei:run-env (str:join "" ("!(println! (estate:load-answers ((estate:context-view-root " (repr $estate) " \"\"))))\n!(println! (eio:local-date 0))\n")) $estate $env)))
                      (and (and (cei:has? $out "(\"value\" ") (cei:has? $out "runtimes 2 (2 MB;"))
                           (and (cei:has? $out "\"1970-01-01\"") (not (fs:exists $marker))))))))
      (if (and $control (cei:all? $runs)) True (cei:stop blocks-without-find ($control $runs)))))

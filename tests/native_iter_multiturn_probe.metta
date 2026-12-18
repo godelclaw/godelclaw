@@ -70,7 +70,7 @@
          ($_ (assertEqual (iter-stage:each-prompt-has 4 "GODEL_NATIVE_ITER_PERSONA") True))
          ($_ (assertEqual (iter-stage:each-prompt-has 4 "GODEL_NATIVE_ITER_PIN") True))
          ;; A transformation that worked is not spoken of.
-         ($_ (assertEqual (scripted:prompt-has 1 "Your transformation") 0))
+         ($_ (assertEqual (scripted:prompt-has 1 "changed nothing") 0))
          ;; Each stage's message is visible to its turn only.
          ($_ (assertEqual (scripted:prompt-has 1 "iter-stage-first") 1))
          ($_ (assertEqual (scripted:prompt-has 1 "iter-stage-second") 0))

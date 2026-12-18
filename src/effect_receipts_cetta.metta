@@ -238,17 +238,26 @@
            (erv:join "\n" (cons-atom
              "AUTHORITATIVE BROKER RECEIPTS: proposals are not actions. returned means only that the dispatcher returned; inspect result before claiming success. withheld/deferred commands did not run. A proposal without a matching receipt is not witnessed completion."
              (map-atom $recent $entry (er:render-entry $entry)))))))))
+; The same commands in words, for the agent.
+(= (er:said $entries $limit)
+   (str:join "\n" (map-atom (erv:drop $entries (- (size-atom $entries) $limit)) $entry (er:said-entry $entry))))
+(= (er:said-entry $entry)
+   (if (not (erv:has $entry "command")) (er:render-entry $entry)
+     (let $ending (erv:str (erv:get $entry "disposition" "unknown"))
+       (erv:join "" ("- " (erv:command-text (erv:str (erv:get $entry "command" "")))
+         (case $ending (("returned" ": ") ("withheld" " [not run]: ") ("deferred" " [not run]: ") ($word (erv:join "" (" [" $word "]: ")))))
+         (erv:str (erv:get $entry "result" "")))))))
 (= (er:view $limit)
    (let $path (er:path)
-     (if (== $path "") "" (er:view-path (erio:path $path) $limit))))
-(= (er:view-path $path $limit)
+     (if (== $path "") "" (er:view-path (erio:path $path) $limit er:render))))
+(= (er:view-path $path $limit $as)
    (case (erio:metadata $path)
      (((fs:info regular $_ $_)
        (let $tail (erio:single (collapse (catch (fs:tail-text $path 180000))))
          (case $tail
            (((fs:tail $size $truncated $text)
              (let $lines (erio:lines $text)
-               (er:render (er:entries (if (and (> $size 180000) (not (== $lines ()))) (cdr-atom $lines) $lines)) $limit)))
+               ($as (er:entries (if (and (> $size 180000) (not (== $lines ()))) (cdr-atom $lines) $lines)) $limit)))
             ((ErFailure $_ $_ $_) $tail)
             ($other (ErFailure NativeCapabilityError "missing receipt tail outcome" $other))))))
       ((ErFailure $class $message $detail) (ErFailure $class $message $detail))
@@ -261,8 +270,10 @@
 ; With a strategy the transcript already shows every receipt.
 (= (er:context-load)
    (if (strategy:enabled?) ("missing") (er:context-view)))
+(= (er:view-said)
+   (let $path (er:path) (if (== $path "") "" (er:view-path (erio:path $path) 18 er:said))))
 (= (er:context-view)
-   (let $answers (collapse (catch (er:view 18)))
+   (let $answers (collapse (catch (er:view-said)))
      (case $answers
        ((($text) (if (== (get-type $text) String) ("value" (er:context-text $text)) ("unavailable")))
         ($other ("unavailable"))))))

@@ -105,8 +105,35 @@
      (case $status
        (("absent" "")
         ("unavailable" (str:join "" ((ctx:heading $id) ": could not be read.")))
-        ("stale-known" (str:join "" ((ctx:heading $id) " (could not be read now; this was last known):\n" $text)))
-        ($known (str:join "" ((ctx:heading $id) ":\n" $text)))))))
+        ("stale-known" (str:join "" ((ctx:heading $id) " (could not be read now; this was last known):\n" (ctx:words $id $text))))
+        ($known (str:join "" ((ctx:heading $id) ":\n" (ctx:words $id $text))))))))
+; The sources that keep their state as data are said in words.
+(= (ctx:words $id $text)
+   (case $id
+     (("pins" (ctx:pins-words $text))
+      ("development-state" (ctx:transformations (json-object-get (json-parse $text) "iter_transformations")))
+      ("active-query-declaration"
+        (case (json-parse $text) (((JsonArray $items) (str:join "\n" (map-atom $items $item (str:concat "- " (ctx:said $item))))) ($other $text))))
+      ($other $text))))
+(= (ctx:said $value) (case $value (((JsonString $words) $words) ($other (json-stringify $other)))))
+; "PINNED newest N of M; (pins) reads the full retained list", and the pins.
+(= (ctx:pins-words $text)
+   (if (not (str:starts-with $text "PINNED newest ")) $text
+     (let* (($lines (str:split "\n" $text)) ($head (str:split " " (car-atom $lines)))
+            ($shown (index-atom $head 2)) ($all (index-atom $head 4))
+            ($pins (str:join "\n- " (str:split " | " (str:join "\n" (cdr-atom $lines))))))
+       (str:join "" ((if (== (str:concat $shown ";") $all) ""
+                       (str:join "" ("(the newest " $shown " of " (str:join "" (str:split ";" $all)) "; (pins) shows them all)\n")))
+                     "- " $pins)))))
+(= (ctx:transformations $state)
+   (let* (($on (ctx:names $state "active")) ($off (ctx:names $state "disabled"))
+          ($said (filter-atom ((if (== $on "") "" (str:concat "In use: " $on)) (if (== $off "") "" (str:concat "Switched off: " $off))) $part (!= $part ""))))
+     (if (!= $said ()) (str:join "\n" $said)
+       (str:concat "They could not be read: "
+         (case (json-object-get $state "error") (((JsonString $why) $why) ($unnamed (ctx:said (json-object-get $state "error_kind")))))))))
+(= (ctx:names $state $key)
+   (case (json-object-get $state $key)
+     (((JsonArray $entries) (str:join ", " (map-atom $entries $entry (ctx:said (json-object-get $entry "name"))))) ($none ""))))
 (= (ctx:group $observations $group)
    (if (== $observations ()) ()
      (let* ((($item $rest) (decons-atom $observations))

@@ -61,8 +61,9 @@
         (if (strategy:enabled?) ""  ; the transcript shows them
           (case (ctx:supplied $views $id)
             (((CtxSuppliedV1 $text) $text)
-             ($none (action-window:recent (action-window:history-path)
-                      (str:string->number (system:getenv-or-default "METTACLAW_RECENT_ACTION_TURNS" "12"))))))))
+             ($none (let $recent (action-window:recent (action-window:history-path)
+                      (str:string->number (system:getenv-or-default "METTACLAW_RECENT_ACTION_TURNS" "12")))
+                      (if (== $recent "(no prior actions recorded)") "" $recent)))))))
       ("relevant-files"
         (case (ctx:supplied $views $id)
           (((CtxSuppliedV1 $text) (ctx:files-text $text))

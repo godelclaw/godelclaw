@@ -270,8 +270,35 @@
      (((EstateMissing) ("missing"))
       (($text) (if (== (get-type $text) String) ("value" $text) ("unavailable")))
       ($other ("unavailable")))))
+; What the agent hears of them each turn: the sessions that are not finished,
+; and how to go on with them. Nothing when there are none.
 (= (estate:load)
-   (estate:load-answers (collapse (catch (estate:context-view-root (system:cwd) "")))))
+   (estate:load-answers (collapse (catch (estate:said (estate:snapshot (system:cwd) ""))))))
+(= (estate:said $snapshot)
+   (if (or (== (estate:field $snapshot "mode" "open") "off") (== (estate:field $snapshot "available" False) False)) EstateMissing
+     (let $lines (estate:said-lines $snapshot
+                   (estate:items $snapshot (estate:array (estate:field $snapshot "sessions" (JsonArray ())))))
+       (if (== $lines ()) EstateMissing
+         (let $more (- (size-atom $lines) 8)
+           (str:join "\n" (append (estate:take $lines 8) (append
+             (if (> $more 0) ((str:join "" ("- and " (repr $more) " more; (work-status) lists them all"))) ())
+             ("(work-status \"id\") shows one, (work-resume \"id\") continues it, (work-archive \"id\" \"why\") puts it away.")))))))))
+(= (estate:said-lines $snapshot $items)
+   (if (== $items ()) ()
+     (let* (((EstateItem $session $verdict $reason $status) (car-atom $items))
+            ($rest (estate:said-lines $snapshot (cdr-atom $items))))
+       (if (estate:listed $snapshot $session)
+         (cons-atom (estate:said-line $session $verdict) $rest) $rest))))
+(= (estate:said-line $session $verdict)
+   (let* (($id (estate:field $session "id" "")) ($status (estate:raw-status $session))
+          ($date (estate:text-or (estate:field $session "status_date" "") "")))
+     (str:join "" ("- " $id ": "
+       (if (estate:launching? $session) (str:concat "starting since " (estate:text-or (estate:field $session "launching_date" "") ""))
+         (if (== $status "running") (str:concat "running since " $date) (str:join "" ($status " on " $date))))
+       (case $verdict
+         (("needs-current" (str:join "" ("; continues on the current version with (work-resume \"" $id "\" \"current\")")))
+          ("unpinned" "; cannot be continued") ($ready "")))
+       (str:join "; " (str:split " · " (estate:label-part $session)))))))
 
 ;; ------------------------------------------ work-status and resume on a pin
 ; The agent's verbs observe sessions as the context view does: a snapshot of

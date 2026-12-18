@@ -315,6 +315,6 @@
         ($out (case $ran (((proc:exited 0 $stdout $stderr) (str:concat $stdout $stderr)) ($failed (repr $failed))))))
    (nt:require the-full-driver-renders-the-native-context
      (and (and (tcp:mentions $out "ORIGINAL_FINDING_RETAINED") (tcp:mentions $out "Steps 0 to "))
-          (and (tcp:mentions $out "advertised `metta` tool exactly once") (not (tcp:mentions $out "protected history crossed"))))))
+          (and (tcp:mentions $out "If there is no metta tool") (not (tcp:mentions $out "protected history crossed"))))))
 
 !(let* (($_ (tcf:stop)) ($_ (nt:all-ran 20))) (println! UNIT_TASK_CONTEXT_PROJECTION_OK))

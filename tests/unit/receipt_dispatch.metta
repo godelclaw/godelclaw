@@ -171,7 +171,7 @@
    (let $receipts (rd:receipts $run)
      (and (nt:contains (rd:out $run) "COMMAND_NOT_RUN:")
        (and (== (rd:fields $receipts "disposition") ("withheld" "withheld"))
-         (rd:all? (map-atom $receipts $receipt (nt:contains (repr $receipt) "operator stopped cognition")))))))
+         (rd:all? (map-atom $receipts $receipt (nt:contains (repr $receipt) "you had been stopped (/stop)")))))))
 
 !(nt:require running-batches-record-each-command-and-the-result-text (rd:recorded-each-command (rd:zero)))
 !(nt:require receipts-are-recorded-within-the-run (rd:within-the-run (rd:zero)))
@@ -181,8 +181,7 @@
 !(nt:require occurrences-without-a-strategy-are-fresh-version-4-ids (rd:fresh-ids (rd:zero)))
 !(nt:require public-notes-carry-neither-path-nor-text (and (rd:notes-private (rd:zero)) (rd:notes-private (rd:one))))
 !(nt:require the-context-names-receipts-as-its-strategy-asks
-   (and (and (nt:contains (rd:out (rd:zero)) "AUTHORITATIVE BROKER RECEIPTS:") (nt:contains (rd:out (rd:zero)) "command="))
-        (not (nt:contains (rd:out (rd:one)) "AUTHORITATIVE BROKER RECEIPTS:"))))
+   (and (and (nt:contains (rd:out (rd:zero)) "Your recent commands:") (nt:contains (rd:out (rd:zero)) "- (")) (not (nt:contains (rd:out (rd:one)) "Your recent commands:"))))
 !(nt:require importing-the-context-sources-keeps-the-publication-owner
    (and (nt:contains (rd:out (rd:zero)) "(ImportOwner 2 ((123 7)))") (nt:contains (rd:out (rd:one)) "(ImportOwner 2 ((123 7)))")))
 !(nt:require without-a-running-lifecycle-commands-are-withheld (rd:withheld (rd:stopped)))

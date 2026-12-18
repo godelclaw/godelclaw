@@ -46,7 +46,7 @@
 (: dispatch:reserved-command (-> %Undefined% Atom String %Undefined%))
 (= (dispatch:reserved-command $turn $command $claim)
    (if (== (eval (dispatch:stopped)) 1)
-     (let* (($reason "operator stopped cognition")
+     (let* (($reason "you had been stopped (/stop)")
             ;; This branch cannot invoke the effect. Commit timer custody here,
             ;; before any receipt/report, so restart needn't infer no effect.
             ($deferred (if (== $claim "") 0 (eval (dispatch:rest-defer $claim $command))))

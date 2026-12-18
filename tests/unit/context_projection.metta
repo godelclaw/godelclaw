@@ -93,6 +93,16 @@
                   (== (ctx:render-one (CtxObservation "pins" "stale-known" "a pin" "sha256:x" "e"))
                       "Your pins (could not be read now; this was last known):\na pin")))))
 
+; A source kept as data is said in words.
+!(nt:require what-is-kept-as-data-is-said-in-words
+   (and (and (== (ctx:words "pins" "PINNED newest 2 of 5; (pins) reads the full retained list\n[12-01 10:00] one | [12-02 10:00] two")
+                 "(the newest 2 of 5; (pins) shows them all)\n- [12-01 10:00] one\n- [12-02 10:00] two")
+             (== (ctx:words "pins" "PINNED newest 1 of 1; (pins) reads the full retained list\n[12-01 10:00] one") "- [12-01 10:00] one"))
+        (and (and (== (ctx:words "development-state" "{\"iter_transformations\":{\"active\":[{\"name\":\"a.metta\",\"sha256\":\"x\"}],\"disabled\":[{\"name\":\"_b.metta\",\"sha256\":\"y\"}]}}")
+                      "In use: a.metta\nSwitched off: _b.metta")
+                  (== (ctx:words "development-state" "{\"iter_transformations\":{\"error\":\"PermissionError: no\",\"state\":\"error\"}}") "They could not be read: PermissionError: no"))
+             (== (ctx:words "active-query-declaration" "[\"x\",\"why λ\"]") "- x\n- why λ"))))
+
 !(nt:require a-failed-bundle-is-unavailable-never-another-route
    (and (== (ctx:safe ()) (ctx:unread))
         (and (== (ctx:safe ("a" "b")) (ctx:unread))

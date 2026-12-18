@@ -299,7 +299,7 @@
 (= (gs:focus $name $path) (str:join "" ("(gk:goal-focus " (gs:lit $name) " " (gs:lit $path) ")")))
 (= (gs:note $text $path) (str:join "" ("(gk:note-work " (gs:lit $text) " " (gs:lit $path) ")")))
 (= (gs:ran $command) (str:join "" ("(COMMAND_RETURN: (" $command " \"\"))")))
-(= (gs:held $command) (str:join "" ("(COMMAND_NOT_RUN: (" $command " \"operator stopped cognition\"))")))
+(= (gs:held $command) (str:join "" ("(COMMAND_NOT_RUN: (" $command " \"you had been stopped (/stop)\"))")))
 (= (gs:records $items) (str:join "" ("(" (str:join " " $items) ")")))
 (= (gs:work $path) (gs:note (gs:records ((gs:ran "(shell \"ls\")") (gs:ran "(rest)"))) $path))
 (= (gs:is-work $text) (str:join "" ("(gk:work-text? " (gs:lit $text) ")")))
