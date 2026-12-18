@@ -10,7 +10,12 @@
 !(match &self (= (system:wall-time) $body) (remove-atom &self (= (system:wall-time) $body)))
 (= (system:wall-time) (get-state &cw-now))
 !(match &self (= (warm:read $u $h $b) $body) (remove-atom &self (= (warm:read $u $h $b) $body)))
-(= (warm:read $url $headers $body) (let $_ (change-state! &cw-read (append (get-state &cw-read) (($url $body)))) (get-state &cw-answer)))
+!(bind! &cw-headers (new-state ()))
+(= (warm:read $url $headers $body) (let* (($_ (change-state! &cw-read (append (get-state &cw-read) (($url $body))))) ($_ (change-state! &cw-headers $headers))) (get-state &cw-answer)))
+!(match &self (= (warm:file) $body) (remove-atom &self (= (warm:file) $body)))
+(= (warm:file) (path:join (nt:required-env "HOME") "conversation-warmth.json"))
+; The process after this one, which has the file alone.
+(= (cw:anew) (let* (($_ (change-state! &warm-written none)) ($_ (change-state! &warm unread))) anew))
 !(match &self (= (effects:usage-path) $body) (remove-atom &self (= (effects:usage-path) $body)))
 (= (effects:usage-path) (path:join (nt:required-env "HOME") "usage.jsonl"))
 (= (cw:at $time) (let $_ (change-state! &cw-now $time) (warm:keep "claude-opus-5-5")))
@@ -55,4 +60,19 @@
 !(nt:require a-provider-that-refuses-is-not-asked-again
    (let* (($_ (change-state! &cw-read ())) ($_ (change-state! &cw-now 0)) ($_ (change-state! &cw-answer (http:response 529 "overloaded"))) ($_ (cw:turn)))
      (== (cw:rest 3 3300) 1)))
-!(let $_ (nt:all-ran 11) (println! UNIT_CACHE_WARMTH_OK))
+; A program started anew during a rest goes on with it, at the same time.
+(= (cw:headers) ((http:header "anthropic-version" "2023-06-01") (http:credential "OBSERVE_ANTHROPIC")))
+!(nt:require a-rest-outlasts-the-process
+   (let* (($_ (change-state! &cw-read ())) ($_ (change-state! &cw-now 1000)) ($_ (change-state! &cw-answer (http:response 200 "{\"model\":\"m\",\"usage\":{\"input_tokens\":2,\"output_tokens\":0}}")))
+          ($_ (warm:sent "claude-opus-5-5" "anthropic" "turn" "1h" "u" (cw:headers) (cw:body))) ($_ (warm:answered)) ($_ (warm:cap 9000))
+          ($_ (cw:anew)) ($_ (change-state! &cw-now 2000)) ($wait (warm:cap 9000)) ($_ (cw:at 4290)) ($before (cw:times)) ($_ (cw:at 4310)) ((($url $body)) (get-state &cw-read)))
+     (and (== ($wait $before) (2300 0))
+     (and (== (json-object-get (json-parse $body) "messages") (json-object-get (json-parse (cw:body)) "messages"))
+          (== (get-state &cw-headers) (cw:headers))))))
+!(nt:require and-the-reading-before-counts-in-it
+   (let* (($_ (warm:cap 9000)) ($_ (cw:anew)) ($_ (change-state! &cw-now 5000)) ((WarmV1 $model $url $headers $body $at $times) (warm:now))) (== ($at $times) (4310 1))))
+!(nt:require a-short-wait-writes-nothing
+   (let* (($_ (change-state! &cw-now 6000)) ($_ (cw:turn)) ($_ (warm:cap 10)) ($_ (cw:anew)) ((WarmV1 $model $url $headers $body $at $times) (warm:now))) (== $at 4310)))
+!(nt:require without-a-file-there-is-nothing-to-keep
+   (let* (($_ (fs:remove (warm:file))) ($_ (cw:anew))) (and (== (warm:now) none) (== (warm:cap 9000) 9000))))
+!(let $_ (nt:all-ran 15) (println! UNIT_CACHE_WARMTH_OK))

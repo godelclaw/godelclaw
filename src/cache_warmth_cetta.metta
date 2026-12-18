@@ -9,6 +9,7 @@
 !(import! &self (library str))
 !(import! &self (library system))
 !(import! &self ./src/completion_effects_cetta.metta)
+!(import! &self ./src/state_file_cetta.metta)
 !(import! &self ./src/provider_request_cetta.metta)
 !(import! &self ./src/request_context.metta)
 
@@ -16,7 +17,34 @@
 ; (WarmV1 MODEL URL HEADERS BODY READ-AT TIMES); none where the provider keeps
 ; nothing for an hour. Only what was answered has been read there.
 !(bind! &warm-asked (new-state none))
-!(bind! &warm (new-state none))
+!(bind! &warm (new-state unread))
+; What a rest begins with is also written beside the health record: the process
+; that is started meanwhile goes on from there. Of the key only its name stands
+; in it.
+!(bind! &warm-written (new-state none))
+(= (warm:file)
+   (let $health (system:getenv-or-default "METTACLAW_COGNITIVE_HEALTH_PATH" "")
+     (if (== $health "") "" (path:join (path:dirname $health) "conversation-warmth.json"))))
+(= (warm:now)
+   (let $known (get-state &warm)
+     (if (!= $known unread) $known
+       (let* (($kept (warm:kept (warm:file))) ($_ (change-state! &warm $kept)) ($_ (change-state! &warm-written $kept))) $kept))))
+(= (warm:kept $file)
+   (if (== $file "") none
+     (let $record (sf:object $file)
+       (case ((sf:get $record "model" "") (sf:get $record "url" "") (sf:get $record "headers" "") (sf:get $record "body" "") (sf:get $record "read_at" "") (sf:get $record "times" ""))
+         ((((JsonString $model) (JsonString $url) (JsonString $headers) (JsonString $body) (JsonNumber $at) (JsonNumber $times))
+            (let* (($list (sread $headers)) ($read (str:string->number $at)) ($count (str:string->number $times))) (WarmV1 $model $url $list $body $read $count)))
+          ($none none))))))
+(= (warm:write)
+   (let* (($entry (get-state &warm)) ($file (warm:file)))
+     (if (or (== $file "") (== $entry (get-state &warm-written))) ()
+       (case $entry
+         (((WarmV1 $model $url $headers $body $at $times)
+            (let* (($_ (change-state! &warm-written $entry)) ($list (repr $headers)) ($read (repr $at)) ($count (repr $times)))
+              (catch (sf:replace $file (sf:python-json (JsonObject ((JsonPair "model" (JsonString $model)) (JsonPair "url" (JsonString $url)) (JsonPair "headers" (JsonString $list))
+                                         (JsonPair "body" (JsonString $body)) (JsonPair "read_at" (JsonNumber $read)) (JsonPair "times" (JsonNumber $count))))) 384 False))))
+          ($none ()))))))
 (= (warm:again-after) 3300)
 (= (warm:gone-after) 3600)
 (= (warm:times) 40)
@@ -26,16 +54,17 @@
        (if (and (== $protocol "anthropic") (== $ttl "1h")) (let $now (system:wall-time) (WarmV1 (request:text $model) $url $headers $body $now 0)) none))))
 (= (warm:answered) (change-state! &warm (get-state &warm-asked)))
 
-; SECONDS of waiting, cut short where the next reading is due.
+; SECONDS of waiting, cut short where the next reading is due. A wait of a
+; minute or more is a rest.
 (= (warm:cap $seconds)
-   (case (get-state &warm)
+   (case (warm:now)
      (((WarmV1 $model $url $headers $body $at $times)
-        (let $due (max 1 (- (+ $at (warm:again-after)) (system:wall-time))) (if (< $due $seconds) $due $seconds)))
+        (let* (($_ (if (< $seconds 60) () (warm:write))) ($due (max 1 (- (+ $at (warm:again-after)) (system:wall-time))))) (if (< $due $seconds) $due $seconds)))
       ($none $seconds))))
 ; Read it once more if that is due and SELECTED is still the model in use; one
 ; that failed, is too late or no longer pays is let go.
 (= (warm:keep $selected)
-   (case (get-state &warm)
+   (case (warm:now)
      (((WarmV1 $model $url $headers $body $at $times)
         (let* (($now (system:wall-time)) ($age (- $now $at)))
           (if (< $age (warm:again-after)) ()
