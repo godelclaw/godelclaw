@@ -395,6 +395,45 @@
           ($_ (nq:close $world)))
      True))
 
+; Trouble that lasts costs few attempts, however many steps the agent goes on
+; with meanwhile, and though its room is a little different in each: the next one
+; waits as long again as the trouble has lasted and takes half as much, and what
+; the agent sees is cut where it was.
+(= (ctx:goes-on $world $n)
+   (ctx:guest $world (str:join "" ("!(tcf:turn ((\"read-file\" \"later-" (repr $n) "\")) ((tcf:repeat \"LATER_" (repr $n) " λ \" 200)) \"guide\" True)\n")) ()))
+(= (ctx:gap $view) (let* (($after (str:split "Steps 0 to " $view))) (if (< (size-atom $after) 2) "" (car-atom (str:split " could not be summarized yet" (index-atom $after 1))))))
+(= (ctx:trouble $world) (let (($key $raw)) (ctx:failures $world) (Trouble $key (preq:parse $raw))))
+(= (ctx:set-trouble $world $fields)
+   (let* (((Trouble $key $record) (ctx:trouble $world))
+          ($new (foldl-atom $fields $record $all $field (let ($name $value) $field (preq:put $all $name (preq:number (repr $value)))))))
+     (ctx:meta-put $world $key (preq:canonical $new))))
+(= (ctx:lasting-trouble $root $sdk $core $artifacts $fixture)
+   (let* (($world (ctx:world $root $sdk $core $artifacts $fixture "compaction-lasting-trouble"))
+          ($_ (ctx:populate $world 40 "guide"))
+          ($_ (ctx:reply $world "length" "(nop)"))
+          ($views (map-atom (0 1 2 3) $n
+             (let* (($view (ctx:render $world (str:concat "view-" (repr $n)) (- 10000 $n) "guide" ())) ($_ (ctx:goes-on $world $n))) $view)))
+          ($cuts (unique-atom (map-atom $views $view (ctx:gap $view))))
+          ($posts (nq:posts $world)) ($now (system:wall-time))
+          ($_ (nt:require four-steps-in-trouble-cost-one-attempt-and-the-cut-stays
+                (and (== $posts 1) (and (== (size-atom $cuts) 1) (!= (car-atom $cuts) "")))))
+          ; The time has come, after a thousand seconds of trouble.
+          ($_ (ctx:set-trouble $world (("retry_at" (- $now 1)) ("first_at" (- $now 1000)))))
+          ($again (ctx:render $world "again" 10000 "guide" ()))
+          ((Trouble $_ $record) (ctx:trouble $world))
+          ($first-size (str:byte-length (fs:read-text (nq:path $world "request-1.body")))) ($second-size (str:byte-length (fs:read-text (nq:path $world "request-2.body"))))
+          ($_ (nt:require the-next-attempt-takes-half-and-waits-as-long-again
+                (and (and (== (nq:posts $world) 2) (< $second-size (* 0.7 $first-size)))
+                     (and (== (ctx:json-number $record "streak") 2) (>= (- (ctx:json-number $record "retry_at") $now) 1000)))))
+          ($_ (ctx:set-trouble $world (("retry_at" (- $now 1)))))
+          ($_ (ctx:reply $world "stop" "RECOVERED_HANDOFF with original findings."))
+          ($recovered (ctx:render $world "recovered" 10000 "guide" ()))
+          ((Trouble $_ $closed) (ctx:trouble $world))
+          ($_ (nt:require a-summary-ends-the-trouble
+                (and (ctx:mentions $recovered "RECOVERED_HANDOFF") (and (== (ctx:json-number $closed "streak") 0) (> (ctx:checkpoint-number $world "start") 0)))))
+          ($_ (nq:close $world)))
+     True))
+
 ; A legacy backlog starts without provider work: 10,000 retained
 ; occurrences proposed in one turn, with no saved checkpoint.
 (= (ctx:legacy-backlog $root $sdk $core $artifacts $fixture)
@@ -675,6 +714,7 @@
           ($_ (ctx:streamed-handoff $root $sdk $core $artifacts $fixture "kimi:fixture" "responses"))
           ($_ (ctx:topic-notes $root $sdk $core $artifacts $fixture))
           ($_ (ctx:failed-maintenance $root $sdk $core $artifacts $fixture))
+          ($_ (ctx:lasting-trouble $root $sdk $core $artifacts $fixture))
           ($_ (ctx:legacy-backlog $root $sdk $core $artifacts $fixture))
           ($_ (ctx:explicit-migration $root $sdk $core $artifacts $fixture))
           ($_ (ctx:empty-seed $root $sdk $core $artifacts $fixture))

@@ -202,22 +202,41 @@
           ($handoff (math:ceil (/ (str:byte-length (task:checkpoint-handoff $root $next)) $ratio)))
           ($newest (task:pair-tokens (last (task:items $view "transcript")) $ratio)))
      (<= (+ (+ (task:notes-cost $view $ratio) $handoff) $newest) $capacity)))
+; One fold of the records before $target. Its failures are kept in one record
+; for this piece of work, until it is done (context:trouble): the next try
+; waits as long again as the trouble has lasted, and takes half as much. So
+; trouble that lasts costs few attempts, however many turns pass meanwhile
+; (MeTTapedia, Protocols/MaskedRetry.lean).
 (= (context:consume $view $target $capacity $model $tokens $effort $ratio)
    (let* (($root (task:string $view "root"))
           ((Checkpoint $raw $offset $previous) (context:checkpoint $root))
+          ($digest (context:work $raw $model $effort))
+          ((Trouble $fails $first $retry $why) (context:trouble $root $digest))
+          ($began (system:wall-time)))
+     (if (< $began $retry) (ContextPreparationFailed $why)
+       (let* (($result (catch (context:fold $view $raw $offset (- $target $offset) $fails $capacity $model $tokens $effort $ratio)))
+              ($since (if (== $fails 0) $began $first)))
+         (case $result
+           (((ContextReady $_)
+             (let $_ (if (== $fails 0) True (context:remember $root ((JsonPair "streak" (task:number 0))))) $result))
+            ((ContextTransientFailure $reason $hint) (context:failed $root $digest $model $fails $since $reason $hint))
+            ((ContextPreparationFailed $reason) (context:failed $root $digest $model $fails $since $reason 0))
+            ($error (context:failed $root $digest $model $fails $since "context-compaction-call-failed" 0))))))))
+(= (context:fold $view $raw $offset $length $fails $capacity $model $tokens $effort $ratio)
+   (let* (($root (task:string $view "root"))
           ($prior (task:checkpoint-handoff $root (context:old-checkpoint $raw)))
           ($pairs (task:items $view "transcript"))
-          ($outgoing (task:take $pairs (- $target $offset)))
+          ($outgoing (task:take $pairs $length))
           ($notes (task:items $view "notes"))
-          ($count (context:batch-size $prior $outgoing $notes $capacity $ratio 0 (length $outgoing))))
+          ($fitting (context:batch-size $prior $outgoing $notes $capacity $ratio 0 $length))
+          ($count (min $fitting (max 1 (math:floor (/ $fitting (math:pow 2 $fails)))))))
      (if (<= $count 0) (ContextPreparationFailed "context-compaction-record-exceeds-window")
        (let* (($batch (task:take $outgoing $count))
               ($prompt (context:summary-prompt $prior $batch $notes))
-              ($inside (if (== $count (length $outgoing)) (context:inside $view $outgoing $notes $capacity $ratio) ""))
-              ($reply (context:asked $root $raw $model $tokens $effort $prompt $inside $capacity)))
+              ($inside (if (== $count $length) (context:inside $view $outgoing $notes $capacity $ratio) ""))
+              ($reply (context:asked $model $tokens $effort $prompt $inside)))
          (case $reply
-           (((ContextPreparationFailed $_) $reply)
-            ((ContextSummary $summary $call)
+           (((ContextSummary $summary $call)
               (if (not (context:summary-fits? $view $summary $capacity $ratio))
                 (ContextPreparationFailed "context-compaction-summary-exceeds-window")
               (let $published (context:publish $root $raw (+ $offset $count) $summary $call
@@ -228,58 +247,56 @@
                     (let* (($tail (state:json-set $view "transcript" (JsonArray (task:drop $pairs $count))))
                            ($next (state:json-set $tail "offset" (task:number (+ $offset $count)))))
                       (ContextReady $next)))
-                   ($error $error))))))))))))
+                   ($error $error))))))
+            ($failure $failure)))))))
 
 ; Asked inside the conversation where that can be. There a model may as well go
 ; on talking: only an answer in the form asked for is taken as the summary, and
 ; anything else is asked for once more, from the record alone.
-(= (context:asked $root $raw $model $tokens $effort $prompt $inside $capacity)
-   (if (== $inside "") (context:summary-once $root $raw $model $tokens $effort $prompt $capacity)
-     (let* (($_ (change-state! &tools-inside True)) ($reply (context:summary-once $root $raw $model $tokens $effort $inside $capacity)) ($_ (change-state! &tools-inside False)))
+(= (context:asked $model $tokens $effort $prompt $inside)
+   (if (== $inside "") (context:ask $model $tokens $effort $prompt)
+     (let* (($_ (change-state! &tools-inside True)) ($reply (catch (context:ask $model $tokens $effort $inside))) ($_ (change-state! &tools-inside False)))
        (case $reply
-         (((ContextPreparationFailed "context-compaction-transient-backoff") $reply)
+         (((ContextTransientFailure $why $hint) $reply)
           ((ContextSummary $text $call)
              (if (> (size-atom (str:split "godelclaw-handoff-v1" $text)) 1) $reply
-               (context:summary-once $root $raw $model $tokens $effort $prompt $capacity)))
-          ($other (context:summary-once $root $raw $model $tokens $effort $prompt $capacity)))))))
+               (context:ask $model $tokens $effort $prompt)))
+          ($other (context:ask $model $tokens $effort $prompt)))))))
+
 (= (context:failure-key $root) (str:concat "context_failure:" $root))
-; A deterministic rejection of an unchanged batch is not another model turn.
-; The source digest includes the previous handoff, model and capacity.
-(= (context:summary-once $root $raw $model $tokens $effort $prompt $capacity)
-   (let* (($key (context:failure-key $root))
-          ($code (str:sha256 (fs:read-text "src/context_compaction.metta")))
-          ($digest (str:sha256 (str:join "\n" ($code $model $effort (repr $tokens) (repr $capacity) (state:encoded (state:value $raw)) $prompt))))
-          ($prior (state:meta $key))
-          ($same (== (state:json-field $prior "digest") (JsonString $digest)))
-          ($retry (if $same (task:checkpoint-number $prior "retry_at") -1)))
-     (if (and $same (or (<= $retry 0) (< (system:wall-time) $retry)))
-       (ContextPreparationFailed "context-unchanged-summary-rejection")
-       (let $reply (catch (context:ask $model $tokens $effort $prompt))
-         (case $reply
-           (((ContextSummary $_ $_) $reply)
-            ((ContextTransientFailure $why $hint)
-              (let* (($streak (if $same (+ 1 (max 0 (task:checkpoint-number $prior "streak"))) 1))
-                     ($base (str:string->number (system:getenv-or-default "SYNTHETIC_EMPTY_BACKOFF" "15")))
-                     ($cap (str:string->number (system:getenv-or-default "SYNTHETIC_EMPTY_BACKOFF_CAP" "300")))
-                     ($limit (min $cap (* $base (math:pow 2 (min 20 (- $streak 1))))))
-                     ($delay (max (max 0 $hint) (random-float 0 (max 0 $limit))))
-                     ($_ (context:record-failure $key $digest $why $streak (+ (system:wall-time) $delay))))
-                (ContextPreparationFailed "context-compaction-transient-backoff")))
-            ($other
-              (let* (($reason (case $other (((ContextPreparationFailed $why) $why)
-                                             ($error "context-compaction-call-failed"))))
-                     ($_ (context:record-failure $key $digest $reason 0 0)))
-                (ContextPreparationFailed $reason)))))))))
-(= (context:record-failure $key $digest $reason $streak $retry)
-   (let $failure (JsonObject ((JsonPair "digest" (JsonString $digest))
-                             (JsonPair "reason" (JsonString $reason))
-                             (JsonPair "streak" (task:number $streak))
-                             (JsonPair "retry_at" (task:number $retry))))
-     (state:ledger "meta-put" ($key (state:encoded $failure) (state:request-id)))))
+; The name of an unfinished summary: the checkpoint it would replace, the model
+; and effort chosen, and this code. A new choice or release tries at once.
+(= (context:work $raw $model $effort)
+   (str:sha256 (str:join "\n" ((str:sha256 (fs:read-text "src/context_compaction.metta")) $model $effort
+                               (state:encoded (state:value $raw))))))
+(= (context:trouble $root $digest)
+   (let $record (state:meta (context:failure-key $root))
+     (if (== (state:json-field $record "digest") (JsonString $digest))
+       (Trouble (task:checkpoint-number $record "streak") (task:checkpoint-number $record "first_at")
+                (task:checkpoint-number $record "retry_at") (task:string $record "reason"))
+       (Trouble 0 0 0 ""))))
+(= (context:failed $root $digest $model $fails $first $reason $hint)
+   (let* (($now (system:wall-time))
+          ; As long again as the trouble has lasted; a minute where it came back at once.
+          ($wait (max (max $hint 60) (- $now $first)))
+          ($_ (context:remember $root ((JsonPair "digest" (JsonString $digest)) (JsonPair "model" (JsonString $model)) (JsonPair "reason" (JsonString $reason))
+                                       (JsonPair "streak" (task:number (+ $fails 1))) (JsonPair "first_at" (task:number $first))
+                                       (JsonPair "retry_at" (task:number (+ $now $wait)))))))
+     (ContextPreparationFailed $reason)))
+(= (context:remember $root $fields)
+   (let* (($key (context:failure-key $root)) ($old (state:meta $key))
+          ($record (case $old (((JsonObject $_) $old) ($none (JsonObject ()))))))
+     (state:ledger "meta-put" ($key (state:encoded (context:set-all $record $fields)) (state:request-id)))))
+(= (context:set-all $record $fields)
+   (if (== $fields ()) $record
+     (let (JsonPair $key $value) (car-atom $fields)
+       (context:set-all (state:json-set $record $key $value) (cdr-atom $fields)))))
 
 ; The checkpoint denotes only a validated handoff. An omitted working range
 ; lives in the prompt, never in that checkpoint: it remains eligible for a
 ; later fold, and originals retain their immutable retrieval addresses.
+; The cut stays where it was made as long as what follows it fits, so that the
+; next turns go on from what the provider has read.
 (= (context:bounded $view $capacity $ratio $reason)
    (let* (($root (task:string $view "root"))
           ($offset (str:string->number (state:text (state:json-field $view "offset"))))
@@ -291,7 +308,9 @@
           ($handoff (str:join "\n\n" ((task:handoff-text $root) (task:pending-handoff $marked))))
           ($available (- (- $capacity (task:notes-cost $marked $ratio))
                          (math:ceil (/ (str:byte-length $handoff) $ratio))))
-          ((Window $start $shown) (task:window-from $root $pairs $offset (max 0 $available) $ratio)))
+          ($cut (task:checkpoint-number (state:meta (context:failure-key $root)) "cut"))
+          ((Window $start $shown) (task:window-from-saved $pairs $offset $cut (max 0 $available) $ratio))
+          ($_ (if (== $start $cut) True (context:remember $root ((JsonPair "cut" (task:number $start)))))))
      (if (or (<= $available 0) (> (task:sum-tokens $shown $ratio 0) $available))
        (ContextPreparationFailed "context-newest-record-or-metadata-exceeds-window")
        (if (<= $start $offset) (ContextReady $view)

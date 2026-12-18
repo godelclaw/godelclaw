@@ -69,6 +69,11 @@
               (append (list:repeat 7 "(This picture is no longer shown; read the file again if you need it.)") (list:repeat 8 picture)))
           (== (list:take 15 $more) $many))))
 
+!(nt:require a-model-that-cannot-see-gets-the-line-and-the-picture-waits
+   (let* (($name (pictures:keep (pt:png))) ($_ (tools:speak "deepseek:deepseek-v4-pro")) ($blind (pt:sent ($name))) ($refused (pictures:refused "")) ($_ (tools:speak "deepseek:deepseek-flash")))
+     (and (not $refused) (and (== (map-atom $blind $message (preq:field $message "content")) ((JsonString (str:join "" ("[result]\n[picture " $name " (png, 1 KB) from a]")))))
+          (== (map-atom (pt:sent ($name)) $message (pt:says $message)) (picture))))))
+
 ; --------------------------------------------------------- refused by a provider
 !(nt:require a-refused-picture-goes-out-and-those-answered-for-stay
    (let* (($good (pictures:keep (pt:png))) ($bad (pictures:keep (pt:other))) ($_ (pt:sent ($good))) ($_ (pictures:answered))
@@ -99,4 +104,4 @@
 !(nt:require a-picture-read-again-is-shown-again
    (let* (($bad (pictures:keep (pt:other))) ($_ (pt:sent ($bad))) ($_ (pictures:refused "")) ($_ (pictures:keep (pt:other)))) (== (map-atom (pt:sent ($bad)) $message (pt:says $message)) (picture))))
 !(nt:require without-a-picture-a-refusal-is-the-requests-own (let $_ (pt:sent ()) (not (pictures:refused ""))))
-!(let* (($_ (tools:speak "")) ($_ (nt:all-ran 16))) (println! UNIT_PICTURES_OK))
+!(let* (($_ (tools:speak "")) ($_ (nt:all-ran 17))) (println! UNIT_PICTURES_OK))

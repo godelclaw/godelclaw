@@ -120,6 +120,9 @@
         (JsonPair "lane" $lane) (JsonPair "guard" $guard) (JsonPair "origin" $origin)
         (JsonPair "visible" $visible) (JsonPair "commentary" $commentary)
         (JsonPair "correction" $correction)))))
+; Every route, protocol and purpose streams: an unstreamed reply sends its first
+; byte only when it is whole, and a long one outlasts the first-byte wait.
+(= (host-native:streams) (== (system:getenv-or-default "METTACLAW_LLM_STREAM" "0") "1"))
 (= (host-native:native-call-seed $selected $tokens $kind $purpose)
    (let* (((ProviderRouteV1 $provider $protocol $wire $base-env $default $credential-env) (host-native:route $selected))
           ($waits (host-native:wait-settings)) ($valid (host-native:purpose? $kind $purpose)))
@@ -127,9 +130,7 @@
        (host-native:refused-seed $kind $purpose $provider "ValueError")
        (if (not (system:env-nonempty? $credential-env))
          (host-native:refused-seed $kind $purpose $provider "RuntimeError")
-         ; Every protocol and purpose streams: an unstreamed reply sends its first
-         ; byte only when it is whole, and a long one outlasts the first-byte wait.
-         (let* (($stream (== (system:getenv-or-default "METTACLAW_LLM_STREAM" "0") "1"))
+         (let* (($stream (host-native:streams))
                 ($visible (host-native:visible $purpose))
                 ($cap (lp:python-int (system:getenv-or-default "METTACLAW_LLM_RESPONSE_BYTES" "67108864")))
                 ($base (host-native:rstrip-slash (system:getenv-or-default $base-env $default))))
@@ -165,7 +166,7 @@
        (host-native:refused-seed $kind $purpose "openai" "ValueError")
        (let* (($id (system:uuid4-hex))
               ($facts (host-native:base-facts $selected $tokens $kind $purpose "chatgpt" "responses"
-                         (str:char-slice $selected 8 (str:char-length $selected)) False $cap $id $id $waits)))
+                         (str:char-slice $selected 8 (str:char-length $selected)) (host-native:streams) $cap $id $id $waits)))
          ((HostCallV1 $facts) (turn:json $facts))))))
 (= (host-native:accounting-observation-error $plan $stage)
    (let $_ (system:write stderr (str:join "" ("[native_accounting] ledger observation failed; stage=" $stage "\n"))) 0))

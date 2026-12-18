@@ -181,6 +181,39 @@
           ($_ (fnu:stop-ledger $server)))
      (fnu:passed UNIT_FAILURE_NOTICE_EPISODES_OK)))
 
+;; ------------------------------------------------------------- summaries that keep failing
+
+; The record a failing summary keeps, and what one cycle publishes a minute later.
+(= (fnu:summary $attempts $first $digest)
+   (ledger-client:call (fnu:socket) "meta-put" ("context_failure:conversation:unit"
+     (json:stringify-python (JsonObject ((JsonPair "digest" $digest) (JsonPair "model" "chosen-model") (JsonPair "reason" "context-compaction-incomplete-summary")
+       (JsonPair "streak" $attempts) (JsonPair "first_at" $first) (JsonPair "retry_at" 0) (JsonPair "cut" 12)))) (system:uuid4-hex))))
+(= (fnu:minute-later) (let $_ (change-state! &fnote-asked 0) (fnote:notify)))
+!(if (== (fnu:socket) "") ()
+   (let* (($server (fnu:start-ledger)) ($_ (fnu:recover 310)) ($_ (fnu:clear-outbox)) ($now (math:floor (system:wall-time)))
+          ($_ (nt:require no-record-no-notice (nt:equal (fnu:minute-later) 0)))
+          ($_ (fnu:summary 1 (- $now 1000) "a"))
+          ($_ (nt:require one-failed-attempt-is-no-news (nt:equal (fnu:minute-later) 0)))
+          ($_ (fnu:summary 2 (- $now 100) "a"))
+          ($_ (nt:require trouble-of-a-moment-is-no-news (nt:equal (fnu:minute-later) 0)))
+          ($_ (fnu:summary 2 (- $now 1000) "a"))
+          ($_ (nt:require lasting-trouble-is-told (nt:equal (fnu:minute-later) 1)))
+          ($text (fnu:notice-text (car-atom (fnu:intents))))
+          ($_ (nt:require told-in-plain-words
+                (and (str:starts-with $text "Older work cannot be summarized at the moment: incomplete summary, 2 attempts with chosen-model since 20")
+                     (str:ends-with $text "Nothing is lost. Another model may manage it: /models."))))
+          ($_ (fnu:summary 3 (- $now 1000) "a"))
+          ($_ (nt:require told-once (nt:equal (fnu:minute-later) 0)))
+          ($_ (fnu:summary 0 (- $now 1000) "a"))
+          ($_ (nt:require a-summary-made-is-silent (nt:equal (fnu:minute-later) 0)))
+          ($_ (fnu:summary 2 (- $now 900) "b"))
+          ($_ (nt:require new-trouble-is-told (nt:equal (fnu:minute-later) 1)))
+          ($_ (nt:require the-ledger-is-asked-once-a-minute (let* (($_ (fnu:summary 2 (- $now 800) "c")) ($soon (fnote:notify)) ($later (fnu:minute-later))) (nt:equal ($soon $later) (0 1)))))
+          ($_ (fnu:summary 0 0 ""))
+          ($_ (fnu:clear-outbox))
+          ($_ (fnu:stop-ledger $server)))
+     (fnu:passed UNIT_FAILURE_NOTICE_SUMMARIES_OK)))
+
 ;; ------------------------------------------------------------- crashes and a dead ledger
 
 !(if (== (fnu:socket) "") ()
@@ -235,5 +268,5 @@
 
 !(if (== (fnu:socket) "") ()
    (let $blocks (collapse (match &self (fnu:block-passed $block) $block))
-     (if (== (size-atom $blocks) 4) (println! UNIT_FAILURE_NOTICE_OK)
+     (if (== (size-atom $blocks) 5) (println! UNIT_FAILURE_NOTICE_OK)
        (println! (UNIT_FAILURE_NOTICE_INCOMPLETE $blocks)))))

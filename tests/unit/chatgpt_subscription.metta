@@ -76,6 +76,18 @@
                (and (== $states ("completed"))
                     (cs:same-json (cs:field $kept "usage") (preq:canonical (cs:field (preq:parse (nq:rs-text "http-native-expected")) "usage"))))))))
 
+; With streaming on, as the agents run, a long answer shows that it is coming:
+; the provider is asked for its progress, so that the wait for a next sign of
+; life does not cut it off.
+!(let* (($world (cs:world "chatgpt-streamed"))
+        ($_ (fs:write (nq:path $world "response.body") (nq:rs-text "http-complete")))
+        ($extra (cons-atom ("METTACLAW_LLM_STREAM" "1") (cs:extra $world "chatgpt.json")))
+        ($_ (nq:guest $world "chatgpt:fixture-model" "petta" (cs:forms $world True (cs:command "prompt")) $extra))
+        ($sent (cs:request $world 1))
+        ($_ (nq:close $world)))
+   (nt:require a-long-answer-shows-that-it-is-coming
+     (cs:same-json (cs:field $sent "reasoning") "{\"effort\":\"high\",\"summary\":\"auto\"}")))
+
 ; The commentary route keeps each stable part a system item, however long
 ; (the route caps instructions at 1,048,576 characters).
 !(let* (($world (cs:world "chatgpt-commentary"))
@@ -210,4 +222,4 @@
           (and (== (cs:field $body "max_output_tokens") JsonNull)
                (cs:same-json (cs:field $body "input") "[{\"role\":\"user\",\"content\":\"hi\"}]")))))
 
-!(let $_ (nt:all-ran 12) (println! UNIT_CHATGPT_SUBSCRIPTION_OK))
+!(let $_ (nt:all-ran 13) (println! UNIT_CHATGPT_SUBSCRIPTION_OK))

@@ -107,14 +107,15 @@
          (pictures:groups (cdr-atom $sizes) $next $with $groups)))))
 (= (pictures:size $name) (case (catch (fs:metadata (pictures:file $name) follow)) (((fs:info regular $size $identity) $size) ($none 0))))
 
-; The request BODY with its pictures in place.
+; The request BODY with its pictures in place. A model that cannot be shown one
+; gets their lines.
 (= (pictures:shown $body $protocol)
    (let* (($key (if (== $protocol "responses") "input" "messages")) ($messages (preq:items $body $key))
           ($results (if (== $protocol "anthropic") (pictures:blocks $messages) $messages))
           ($names (filter-atom (map-atom $results $one (pictures:of $one $protocol)) $name (!= $name "")))
           ($left (pictures:left (map-atom $names $name (pictures:size $name))))
           ($_ (change-state! &pictures-sent (filter-atom (list:drop $left $names) $name (> (pictures:size $name) 0)))))
-     (if (== $names ()) $body
+     (if (or (== $names ()) (not (pictures:seen?))) (let $_ (change-state! &pictures-sent ()) $body)
        (let (PicturesV1 $shown $count) (pictures:over $messages $protocol $left 0 ())
          (preq:put $body $key (preq:array $shown))))))
 (= (pictures:blocks $turns)

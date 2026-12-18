@@ -1,6 +1,7 @@
-; The turn-failure notice: when model turns fail, the operator is told once
-; per failure episode, by the command responder, without a model call, and no
-; crash between its steps loses the notice or sends a second one.
+; The failure notice: when model turns fail, or older work cannot be summarized,
+; the person is told once per failure episode, by the command responder, without
+; a model call, and no crash between its steps loses the notice or sends a
+; second one.
 ;
 ; - An episode is the turn health record's failure_episode, open until a
 ;   completed turn resolves it (src/turn_health_cetta.metta). A new outage
@@ -71,9 +72,26 @@
          (str:join "" ("The turn failed: " (erv:str $kind)
                        ". /activity reports the retry or blocked state; /models remains available."))))))
 
+; A summary of older work that keeps failing is an episode of its own, whatever
+; the turns beside it say: the ledger's record of it (src/context_compaction.metta)
+; is open until a summary is made. A failure the next attempt repairs is no news.
+(= (fnote:summary-episode $record)
+   (let* (($first (sf:get $record "first_at" 0)) ($attempts (sf:get $record "streak" 0)))
+     (if (or (== $first 0) (< $attempts 2)) None
+       (JsonObject ((JsonPair "id" (str:join "" ("summary-" (sf:get $record "digest" "") "-" (repr $first))))
+                    (JsonPair "kind" "summary") (JsonPair "reason" (sf:get $record "reason" "")) (JsonPair "attempts" $attempts)
+                    (JsonPair "model" (sf:get $record "model" "")) (JsonPair "first_at" $first))))))
+(= (fnote:summary-text $episode)
+   (let* (($why (str:join " " (str:split "-" (last (str:split "context-compaction-" (sf:get $episode "reason" ""))))))
+          ($since (system:format-time "%Y-%m-%d %H:%M UTC" (math:floor (sf:get $episode "first_at" 0)) "utc")))
+     (str:join "" ("Older work cannot be summarized at the moment: " $why ", " (repr (sf:get $episode "attempts" 0)) " attempts with " (sf:get $episode "model" "")
+       " since " $since ". The agent works on without that part in view and tries again at growing intervals. Nothing is lost. Another model may manage it: /models."))))
+
 ; The notice's text, or None when the episode lacks its kind, provider or
 ; first failure time.
 (= (fnote:text $episode)
+   (if (== (sf:get $episode "kind" FnoteMissing) "summary") (fnote:summary-text $episode) (fnote:turn-text $episode)))
+(= (fnote:turn-text $episode)
    (let* (($kind (sf:get $episode "kind" FnoteMissing))
           ($provider (sf:get $episode "provider" FnoteMissing))
           ($first (sf:get $episode "first_at" FnoteMissing)))
@@ -125,11 +143,24 @@
                 (($stored 1) (let $_ (fnote:remember-queued $id) 0))
                 ($unanswered 0)))))))))
 
-; Called once per responder cycle: 1 when this cycle published the notice of
-; the open episode, else 0.
+; Called once per responder cycle: how many notices this cycle published. The
+; ledger is asked about summaries once a minute.
+!(bind! &fnote-asked (new-state 0))
 (= (fnote:notify)
-   (let $episode (fnote:open-episode (health:read))
-     (if (or (== $episode None) (not (fnote:due? $episode (system:wall-time)))) 0
+   (let* (($now (system:wall-time)) ($turn (fnote:notify-of (fnote:open-episode (health:read)))))
+     (if (or (== (fnote:socket) "") (< (- $now (get-state &fnote-asked)) 60)) $turn
+       (let* (($_ (change-state! &fnote-asked $now)) ($records (catch (ledger-client:call (fnote:socket) "meta-prefix" ("context_failure:")))))
+         (+ $turn (fnote:notify-summaries $records))))))
+(= (fnote:notify-summaries $records)
+   (case $records
+     ((() 0)
+      ((Error $_ $_) 0)
+      ($some
+       (let* ((($key $raw) (car-atom $some)) ($record (catch (json:parse $raw)))
+              ($told (case $record (((JsonObject $_) (fnote:notify-of (fnote:summary-episode $record))) ($other 0)))))
+         (+ $told (fnote:notify-summaries (cdr-atom $some))))))))
+(= (fnote:notify-of $episode)
+   (if (or (== $episode None) (not (fnote:due? $episode (system:wall-time)))) 0
        (let* (($id (sf:get $episode "id" JsonNull)) ($socket (fnote:socket)))
          (if (not (and (== (get-type $id) String) (not (== $socket "")))) 0
            (if (fnote:queued? $id) 0
@@ -137,4 +168,4 @@
                ((none (fnote:reserve $socket $id $episode))
                 (($stored 0) (fnote:publish $socket $id $stored))
                 (($stored 1) (let $_ (fnote:remember-queued $id) 0))
-                ($unanswered 0)))))))))
+                ($unanswered 0))))))))
