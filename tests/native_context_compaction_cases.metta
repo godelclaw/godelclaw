@@ -316,6 +316,24 @@
           ($_ (nq:close $world)))
      True))
 
+; A failure the ledger does not take is remembered all the same: the next turn
+; waits like after any other, and pays for no further attempt.
+(= (ctx:unwritten-failure $root $sdk $core $artifacts $fixture)
+   (let* (($world (ctx:world $root $sdk $core $artifacts $fixture "compaction-unwritten"))
+          ($_ (ctx:populate $world 25 "guide"))
+          ($_ (fs:write (nq:path $world "status") "503"))
+          ($asks (str:join "" ("!(let $result (context:prepare " (preq:repr (ctx:base)) " \"guide\" \"continuation-tick\" \"10000\" \"fixture-model\" 256 \"default\")\n"
+                               "   (fs:append " (preq:repr (nq:path $world "unwritten.txt")) " (case $result (((ContextPreparationFailed $why) (str:concat \"WITHHELD: \" $why)) ($text $text)))))\n")))
+          ($_ (ctx:guest $world (str:join "" (
+                "!(match &self (= (state:ledger $verb $arguments) $body) (let $_ (remove-atom &self (= (state:ledger $verb $arguments) $body)) (add-atom &self (= (ctx:ledger $verb $arguments) $body))))\n"
+                "(= (state:ledger $verb $arguments) (if (== $verb \"meta-put\") (if (str:starts-with (car-atom $arguments) \"context_failure:\") (Error state:ledger refused) (ctx:ledger $verb $arguments)) (ctx:ledger $verb $arguments)))\n"
+                $asks $asks)) ()))
+          ($shown (fs:read-text (nq:path $world "unwritten.txt")))
+          ($_ (nt:require a-failure-the-ledger-did-not-take-is-paid-for-once
+                (and (== (size-atom (str:split "could not be summarized yet" $shown)) 3) (and (== (nq:posts $world) 1) (== (ctx:failures $world) ())))))
+          ($_ (nq:close $world)))
+     True))
+
 ; A received transient failure waits for its retry time, then recovers.
 (= (ctx:transient $root $sdk $core $artifacts $fixture)
    (let* (($world (ctx:world $root $sdk $core $artifacts $fixture "compaction-transient"))
@@ -709,6 +727,7 @@
           ($_ (ctx:bootstrap $root $sdk $core $artifacts $fixture))
           ($_ (ctx:incomplete-handoff $root $sdk $core $artifacts $fixture))
           ($_ (ctx:transient $root $sdk $core $artifacts $fixture))
+          ($_ (ctx:unwritten-failure $root $sdk $core $artifacts $fixture))
           ($_ (ctx:private-handoff $root $sdk $core $artifacts $fixture))
           ($_ (ctx:streamed-handoff $root $sdk $core $artifacts $fixture "claude-fixture" "anthropic"))
           ($_ (ctx:streamed-handoff $root $sdk $core $artifacts $fixture "kimi:fixture" "responses"))

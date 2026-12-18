@@ -263,14 +263,23 @@
                (context:ask $model $tokens $effort $prompt)))
           ($other (context:ask $model $tokens $effort $prompt)))))))
 
+; The record of it is kept here and in the ledger, for the process after this one.
+; So a failure that the ledger does not take is not forgotten at once, and no
+; attempt is paid for anew with every turn.
+!(bind! &context-failure (new-state none))
 (= (context:failure-key $root) (str:concat "context_failure:" $root))
+(= (context:failure $root)
+   (case (get-state &context-failure)
+     (((FailureOfV1 $of $record) (if (== $of $root) $record (context:failure-kept $root)))
+      ($none (context:failure-kept $root)))))
+(= (context:failure-kept $root) (case (state:meta (context:failure-key $root)) (((JsonObject $pairs) (JsonObject $pairs)) ($none (JsonObject ())))))
 ; The name of an unfinished summary: the checkpoint it would replace, the model
 ; and effort chosen, and this code. A new choice or release tries at once.
 (= (context:work $raw $model $effort)
    (str:sha256 (str:join "\n" ((str:sha256 (fs:read-text "src/context_compaction.metta")) $model $effort
                                (state:encoded (state:value $raw))))))
 (= (context:trouble $root $digest)
-   (let $record (state:meta (context:failure-key $root))
+   (let $record (context:failure $root)
      (if (== (state:json-field $record "digest") (JsonString $digest))
        (Trouble (task:checkpoint-number $record "streak") (task:checkpoint-number $record "first_at")
                 (task:checkpoint-number $record "retry_at") (task:string $record "reason"))
@@ -284,9 +293,8 @@
                                        (JsonPair "retry_at" (task:number (+ $now $wait)))))))
      (ContextPreparationFailed $reason)))
 (= (context:remember $root $fields)
-   (let* (($key (context:failure-key $root)) ($old (state:meta $key))
-          ($record (case $old (((JsonObject $_) $old) ($none (JsonObject ()))))))
-     (state:ledger "meta-put" ($key (state:encoded (context:set-all $record $fields)) (state:request-id)))))
+   (let* (($record (context:set-all (context:failure $root) $fields)) ($_ (change-state! &context-failure (FailureOfV1 $root $record))))
+     (state:ledger "meta-put" ((context:failure-key $root) (state:encoded $record) (state:request-id)))))
 (= (context:set-all $record $fields)
    (if (== $fields ()) $record
      (let (JsonPair $key $value) (car-atom $fields)
@@ -308,7 +316,7 @@
           ($handoff (str:join "\n\n" ((task:handoff-text $root) (task:pending-handoff $marked))))
           ($available (- (- $capacity (task:notes-cost $marked $ratio))
                          (math:ceil (/ (str:byte-length $handoff) $ratio))))
-          ($cut (task:checkpoint-number (state:meta (context:failure-key $root)) "cut"))
+          ($cut (task:checkpoint-number (context:failure $root) "cut"))
           ((Window $start $shown) (task:window-from-saved $pairs $offset $cut (max 0 $available) $ratio))
           ($_ (if (== $start $cut) True (context:remember $root ((JsonPair "cut" (task:number $start)))))))
      (if (or (<= $available 0) (> (task:sum-tokens $shown $ratio 0) $available))
