@@ -40,7 +40,7 @@
         ($_ (nt:require coding-alias-has-burst-renewal
               (== (policy-next-autonomous-ready (mode:process) 0 1 0) 1)))
         ($_ (nt:require wait-result-only-reports-timeout
-              (== (map-atom ("rested 60s" "woken by operator message") $message
+              (== (map-atom ("rested 60s" "woken by a message") $message
                     (mode:wait-timed-out $message)) (1 0))))
         ($_ (nt:all-ran 7)))
    (println! UNIT_LOOP_CONTROLS_OK))

@@ -136,7 +136,7 @@
          ;; The operator's message hands the whole bank back and takes
          ;; precedence over a coincident heartbeat (no extra renewal).
          ($_ (aw:reply "((mode))" 1))
-         ($_ (tg:activity-add-kind "message" "" "42" "OPERATOR_ONE" False "full" "9008" "operator message"))
+         ($_ (tg:activity-add-kind "message" "" "42" "OPERATOR_ONE" False "full" "9008" "a message"))
          ($p9 (aw:turn (coordinate-set last-heartbeat 0 $p8)))
          ($_ (assertEqual (scripted:last-prompt-has "OPERATOR_ONE") 1))
          ($_ (assertEqual (aw:bank $p9) 0))

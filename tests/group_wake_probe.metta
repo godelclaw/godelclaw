@@ -24,7 +24,7 @@
 ; A wake sender's message, another chat or other activity wakes at once.
 !(tg:activity-add-kind "message" "" "-100" "quiet" False "full" "v1" False)
 !(assert (== (tg:quiet-batch?) True))
-!(tg:activity-add-kind "message" "" "-100" "from the operator" False "full" "v2" "operator message")
+!(tg:activity-add-kind "message" "" "-100" "from the operator" False "full" "v2" "a message")
 !(assert (== (tg:quiet-batch?) False))
 !(tg:forget-items (tg:pending-items))
 !(tg:activity-add-kind "message" "" "-100" "quiet" False "full" "w1" False)
@@ -54,7 +54,7 @@
 !(assert (== (tg:quiet-batch?) False))
 !(tg:forget-items (tg:pending-items))
 !(tg:activity-add-noted silent "message" "" "-100" "silent" False "full" "s3" "")
-!(tg:activity-add-noted sender-wake "message" "" "-100" "operator" False "full" "s4" "operator message")
+!(tg:activity-add-noted sender-wake "message" "" "-100" "operator" False "full" "s4" "a message")
 !(assert (== (tg:quiet-batch?) False))
 !(assert (== (tg:full-wake-batch?) True))
 !(tg:forget-items (tg:pending-items))

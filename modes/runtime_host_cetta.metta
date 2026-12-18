@@ -341,7 +341,7 @@
    (let* (($folder (path:join (mode-host:shared) "channel-routes"))
           ($names (if (fs:exists $folder) (sort-atom (fs:entries $folder)) ())))
      (str:join "\n" (cons-atom
-       "CHANNEL ROUTES (host configuration):\n\"telegram\" addresses the private operator only; reading a group does not change it.\nChoose the destination explicitly for every group or thread reply.\nA send result means durably queued, not confirmed delivered."
+       "CHANNEL ROUTES (host configuration):\n\"telegram\" leads to your private chat only; reading a group does not change it.\nChoose the destination explicitly for every group or thread reply.\nA send result means durably queued, not confirmed delivered."
        (map-atom (filter-atom $names $name (str:ends-with $name ".json")) $name
          (str:join "" ((str:char-slice $name 0 (- (str:char-length $name) 5)) ": "
            (turn:json (sf:native-object (path:join $folder $name))))))))))

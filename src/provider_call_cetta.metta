@@ -1,6 +1,7 @@
 ; Native request preparation bound to an existing owned provider lifecycle.
 !(import! &self ./provider_request_cetta.metta)
 !(import! &self ./cache_warmth_cetta.metta)
+!(import! &self ./pictures_cetta.metta)
 !(import! &self ./effort_ceiling_cetta.metta)
 !(import! &self ./native_call_cetta.metta)
 !(import! &self ./call_gate_cetta.metta)
@@ -124,7 +125,8 @@
               ($visible (preq:truthy (preq:field $facts "visible")))
               ; In a model's own form the whole list of tools goes with the call.
               ($kind (case (preq:field $facts "tool") (((JsonArray $tools) "tools") ($other "command"))))
-              ($result (preq:wire $body $provider $protocol $kind $stream $visible $cache)))
+              ($seen (if (== $kind "tools") (pictures:shown $body $protocol) $body))
+              ($result (preq:wire $seen $provider $protocol $kind $stream $visible $cache)))
          (pcall:bound $plan $facts $path (CommandMetadataV1 $request $encoding $profile $prompt) $result)))
       ($invalid (pcall:refused $plan $facts $invalid)))))
 (= (pcall:prepared $plan $facts $prompt $prepared)

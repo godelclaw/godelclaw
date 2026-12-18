@@ -3,7 +3,7 @@
 
 (= (llt:allowed? $wanted)
    (and (== (lifecycle:enabled) $wanted)
-        (== (lifecycle:view) (if (== $wanted 1) "running (operator latch)" "stopped (operator latch)"))))
+        (== (lifecycle:view) (if (== $wanted 1) "running" "stopped until /start"))))
 (= (llt:write $path $text)
    (let $written (fs:write $path $text) (llt:allowed? 0)))
 

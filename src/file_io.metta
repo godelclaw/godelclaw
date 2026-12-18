@@ -2,11 +2,12 @@
 ; Select I/O once at startup, never on the file-read hot path.
 !(import! &self ./src/file_io_cetta)
 !(import! &self ./src/identity_files_cetta.metta)
+!(import! &self ./src/pictures_cetta.metta)
 
-(= (read-file $path)
-   (file-io:present $path (file-io:read $path 2000000)))
+(= (read-file $path) (read-file $path 2000000))
 (= (read-file $path $max-bytes)
-   (file-io:present $path (file-io:read $path $max-bytes)))
+   (let $picture (pictures:read $path (file-io:path $path))
+     (if (== $picture "") (file-io:present $path (file-io:read $path $max-bytes)) $picture)))
 
 ; A failed relative lookup can suggest one exact home reference. Never
 ; substitute its contents or search other directories on the caller's behalf.

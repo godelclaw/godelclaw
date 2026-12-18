@@ -15,7 +15,7 @@
     "## Shell and files"
     "(shell \"command\" [seconds])  Run a command. It may take 120 seconds unless you say otherwise; 0 sets no limit. What it printed is kept even when time runs out."
     "(background \"command\")  Run something long; you are woken when it ends, with its exit status and last output. (jobs) lists what runs, (job-output \"id\") shows the end of one's output, (job-stop \"id\") stops it."
-    "(read-file \"path\" [max-bytes])  The whole file, up to 2000000 bytes; 0 sets no limit. (read-lines \"path\" start count) reads a part."
+    "(read-file \"path\" [max-bytes])  The whole file, up to 2000000 bytes; 0 sets no limit. A picture (PNG, JPEG, GIF, WebP) is shown to you. (read-lines \"path\" start count) reads a part."
     "(write-file \"path\" \"text\")  Write a whole file; the earlier one is kept as a backup. (append-file \"path\" \"line\") adds a line. (edit-file \"path\" \"old\" \"new\") replaces a text that occurs exactly once."
     "(ls-tree \"folder\" depth)  What a folder holds, with sizes. (grep-files \"pattern\" \"folder\") finds text in its files."
     "(metta \"expression\")  Evaluate MeTTa. In the shell, cetta --list-languages names the dialects."

@@ -163,6 +163,8 @@
 ; - a command turn's deterministic rejection is retained (provider_rejection)
 ;   with the corrective state its plan captured; its facts are paced and
 ;   recorded natively, and the turn answers the empty command list;
+; - a request refused with a new picture in it goes out again at once, without
+;   that picture: each such refusal takes pictures out, so they come to an end;
 ; - a structured call is paced the same way, and its caller's evaluation ends
 ;   with the error its class names (host-native:structured-failed): there
 ;   is no native raise that its catch could catch.
@@ -170,11 +172,12 @@
    (if (== $purpose "compaction")
      (if (== $kind "command") (failure:compaction (CallFailureV1 $code $type $status $transient $retry))
        (host-native:structured-failed $status $type))
-     (let* (($retained (if (and (== $kind "command") (gate:invalid-request? $status))
-                         (let (CallStated $stated-code $stated-message) $stated
-                           (host-native:rejected $status $stated-code $stated-message $correction))
-                         False))
-            ($paced (health:paced ("failed" $code $status $transient $retry (failure:blocked) False))))
+     (let* (($rejected (and (== $kind "command") (gate:invalid-request? $status)))
+            ((CallStated $stated-code $stated-message) $stated)
+            ($pictures (if $rejected (if (== (rejection:reason $status $stated-code $stated-message) "invalid-request") (pictures:refused) False) False))
+            ($retained (if (and $rejected (not $pictures)) (host-native:rejected $status $stated-code $stated-message $correction) False))
+            ($paced (if $pictures (health:paced ("failed" $code 0 False 0 False False))
+                      (health:paced ("failed" $code $status $transient $retry (failure:blocked) False)))))
        (if (== $kind "command") $paced (host-native:structured-failed $status $type)))))
 
 ; A retained rejection blocks retries; only a possible block asks the host.

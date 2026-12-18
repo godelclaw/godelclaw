@@ -75,7 +75,7 @@
           ($_ (assertEqual (woken) ""))
           ($_ (assertEqual (lifecycle:enabled) 1))
           ($_ (assertEqual (tc:answer "/stop" "") "Stopped. Cognition is paused and nothing is sent until /start."))
-          ($_ (assertEqual (woken) "operator stop"))
+          ($_ (assertEqual (woken) "/stop"))
           ($_ (assertEqual (lifecycle:enabled) 0)))
      (println! RESPONDER_LIFECYCLE_OK)))
 

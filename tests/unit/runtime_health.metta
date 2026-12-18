@@ -275,14 +275,14 @@
                             (rhu:obj "{\"schema\": 2, \"last_completed_at\": 997, \"last_settled_at\": 998}") True (rhu:none)
                             (RhMemoryV1 "native" True)))
         ($_ (nt:require report-line
-              (nt:equal (rh:report-text $status "running (operator latch)" "abcdef012345" "none")
-                        "runtime-health: ok | lifecycle=running (operator latch) | generation=abcdef012345 | telegram=poll-age=5s | loop=unknown | working-set-age=1s | model-turn-age=3s | model-turn-pending=Nones | memory=native | engine-failure=none | problems=none")))
+              (nt:equal (rh:report-text $status "running" "abcdef012345" "none")
+                        "runtime-health: ok | lifecycle=running | generation=abcdef012345 | telegram=poll-age=5s | loop=unknown | working-set-age=1s | model-turn-age=3s | model-turn-pending=Nones | memory=native | engine-failure=none | problems=none")))
         ($down (rh:status 1000 (rhu:obj "{\"last_poll_ok_at\": 995}") (rhu:obj "{\"saved_at\": 999}") (rhu:none)
                           (rhu:obj "{\"schema\": 2, \"last_completed_at\": 997}") True
                           (rhu:obj "{\"observed_at\": 990, \"channel_ready\": false}") (RhMemoryV1 "native" False)))
         ($_ (nt:require report-line-with-control
-              (nt:equal (rh:report-text $down "running (operator latch)" "abcdef012345" "CeTTa process exited (status 7)")
-                        "runtime-health: problem | lifecycle=running (operator latch) | generation=abcdef012345 | telegram=service-ready=False, control-age=10s (polling owned by transport) | loop=unknown | working-set-age=1s | model-turn-age=3s | model-turn-pending=Nones | memory=native | engine-failure=CeTTa process exited (status 7) | problems=channel-service-unavailable,memory-service-unreachable"))))
+              (nt:equal (rh:report-text $down "running" "abcdef012345" "CeTTa process exited (status 7)")
+                        "runtime-health: problem | lifecycle=running | generation=abcdef012345 | telegram=service-ready=False, control-age=10s (polling owned by transport) | loop=unknown | working-set-age=1s | model-turn-age=3s | model-turn-pending=Nones | memory=native | engine-failure=CeTTa process exited (status 7) | problems=channel-service-unavailable,memory-service-unreachable"))))
    (rhu:passed UNIT_RUNTIME_HEALTH_REPORT_LINE_OK))
 
 ;; ------------------------------------------------------------- reading the records
@@ -299,7 +299,7 @@
         ($_ (nt:require report-reads-the-records
               (rhu:has $report "| telegram=poll-age=5s | loop=unknown | working-set-age=1s | model-turn-age=3s | model-turn-pending=Nones | memory=native |")))
         ($_ (nt:require report-unreachable-memory (rhu:has $report "problems=memory-service-unreachable")))
-        ($_ (nt:require report-lifecycle (rhu:has $report "lifecycle=running (operator latch)")))
+        ($_ (nt:require report-lifecycle (rhu:has $report "lifecycle=running")))
         ($_ (nt:require report-generation (rhu:has $report "generation=0123456789ab |")))
         ; Without a checkout to ask: the deployed commit, cut to 12.
         ($_ (rhu:git ""))
@@ -332,7 +332,7 @@
         ($_ (nt:require activity-reads-the-inputs (rhu:has $activity2 "input=pending:4")))
         ($_ (rhu:put "lifecycle.json" "{\"schema\":1,\"state\":\"stopped\"}\n"))
         ($_ (nt:require activity-reads-the-latch (rhu:has (rh:activity-at 1000 5.0) "activity: stopped | steps=0@operator-latch")))
-        ($_ (nt:require report-reads-the-latch (rhu:has (rh:report-at 1000) "lifecycle=stopped (operator latch)")))
+        ($_ (nt:require report-reads-the-latch (rhu:has (rh:report-at 1000) "lifecycle=stopped until /start")))
         ($_ (rhu:put "lifecycle.json" "{\"schema\":1,\"state\":\"running\"}\n")))
    (rhu:passed UNIT_RUNTIME_HEALTH_RECORDS_OK))
 

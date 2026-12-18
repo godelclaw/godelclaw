@@ -312,8 +312,9 @@
 (= (chatgpt:encoded $plan $facts $kind $spec $encoded)
    (case $encoded
      (((llm:v1:ok (llm:v1:wire $path $body))
-       (let $visible (preq:truthy (preq:field $facts "visible"))
-         (case (preq:wire $body "chatgpt" "responses" (chatgpt:wire-kind $kind $facts) False $visible ProviderCacheNoneV1)
+       (let* (($visible (preq:truthy (preq:field $facts "visible"))) ($wire-kind (chatgpt:wire-kind $kind $facts))
+              ($seen (if (== $wire-kind "tools") (pictures:shown $body "responses") $body)))
+         (case (preq:wire $seen "chatgpt" "responses" $wire-kind False $visible ProviderCacheNoneV1)
            (((PreparedProviderWireV1 $wire $active $model $layout)
              (let $profiled (chatgpt:wire $wire)
                (if (== (get-type $profiled) String)

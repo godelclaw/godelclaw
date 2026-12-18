@@ -214,9 +214,9 @@
 (= (rejection:publish-notice $record $block $key)
    (if (not (== (rejection:save (sf:put $record "provider_rejection" $block)) 1)) 0
      (let* (($code (erv:get $block "code" "invalid request"))
-            ($text (str:join "" ("Provider request blocked: HTTP " (repr (erv:get $block "status" 0))
+            ($text (str:join "" ("The provider refused the request: HTTP " (repr (erv:get $block "status" 0))
                     " (" $code "). " (erv:get $block "message" "")
-                    "\nThe request and input are retained. A corrected configuration, deployment, model selection or new operator input can resume it. Controls remain available.")))
+                    "\nNothing is lost. Work goes on after a message from you, with another model (/models), or once the configuration or the program has changed.")))
             ($intent (JsonObject ((JsonPair "key" $key)
                       (JsonPair "commands" (JsonArray ((JsonArray ("send" $text "plain"))))))))
             ($stored (tio:store-intent $key $intent)))

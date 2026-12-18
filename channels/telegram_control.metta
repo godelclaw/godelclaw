@@ -117,7 +117,7 @@
        (let $resumed (sibling:resume-self)
          (case (lifecycle:enabled)
            (((Error $call $why) (Error $call $why))
-            (1 (let $woken (tc:wake "operator start")
+            (1 (let $woken (tc:wake "/start")
                  (let $note (tc:text $resumed) (format-args "Started. Cognition is enabled; {}." ($note)))))
             ($disabled
              (case (lifecycle:view)
@@ -127,7 +127,7 @@
    (case $value
      (((Error $call $why) (Error $call $why))
       ($reply
-       (let $woken (tc:wake "operator stop")
+       (let $woken (tc:wake "/stop")
          (case (lifecycle:enabled)
            (((Error $call $why) (Error $call $why))
             (0 "Stopped. Cognition is paused and nothing is sent until /start.")

@@ -1227,7 +1227,7 @@
               ((not-sent) "send failed: the message was not sent")
               ((uncertain $why)
                (format-args "send uncertain ({}): Telegram may or may not have it; this occurrence will not be retried; later messages may proceed ({})" ($why $key)))
-              ((released) (format-args "send uncertain (released): an operator released this chat; the message may or may not have arrived ({})" ($key)))))))))))
+              ((released) (format-args "send uncertain (released): a person released this chat; the message may or may not have arrived ({})" ($key)))))))))))
 
 (= (tg:nth $items $n)
    (let ($head $tail) (tg:uncons $items)
@@ -1300,7 +1300,7 @@
      (let $wanted (format-args "{}" ($message-id))
        (if (tg:member $wanted (tg:own-sends $target))
          (tg:delete $target $message-id)
-         (format-args "delete refused: no current own-send receipt for message {} in chat {}; an authenticated operator may use /delete for an explicit legacy id" ($message-id $target))))))
+         (format-args "delete refused: no current own-send receipt for message {} in chat {}; a person with access can remove it with /delete and its id" ($message-id $target))))))
 
 (= (tg:delete-my-recent $chat $count)
    (let $target (tg:reply-target $chat)

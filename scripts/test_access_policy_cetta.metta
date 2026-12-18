@@ -71,13 +71,13 @@
 (= (apt:telegram-defaults)
    (let* (($_ (apt:today False))
           ($_ (nt:require operator-direct
-                (nt:equal (ap:decide telegram "7" "" False) (AccessDecisionV1 record sender-wake "operator message" "" ""))))
+                (nt:equal (ap:decide telegram "7" "" False) (AccessDecisionV1 record sender-wake "a message" "" ""))))
           ($_ (nt:require listed-direct-quiet
                 (nt:equal (ap:decide telegram "42" "" False) (AccessDecisionV1 record quiet "" "" ""))))
           ($_ (nt:require listed-direct-addressed
                 (nt:equal (ap:decide telegram "42" "" True) (AccessDecisionV1 record addressed "" "" ""))))
           ($_ (nt:require peer-direct
-                (nt:equal (ap:decide telegram "8" "" False) (AccessDecisionV1 record sender-wake "peer message" "" ""))))
+                (nt:equal (ap:decide telegram "8" "" False) (AccessDecisionV1 record sender-wake "a message from another agent" "" ""))))
           ($_ (nt:require stranger-direct-dropped
                 (nt:equal (ap:decide telegram "99" "" True) (AccessDecisionV1 drop silent "" "" ""))))
           ($_ (nt:require stranger-in-allowed-group-labelled
@@ -85,9 +85,9 @@
           ($_ (nt:require listed-in-allowed-group
                 (nt:equal (ap:decide telegram "42" "-100" False) (AccessDecisionV1 record quiet "" "" ""))))
           ($_ (nt:require operator-in-group
-                (nt:equal (ap:decide telegram "7" "-100" False) (AccessDecisionV1 record sender-wake "operator message" "" ""))))
+                (nt:equal (ap:decide telegram "7" "-100" False) (AccessDecisionV1 record sender-wake "a message" "" ""))))
           ($_ (nt:require peer-in-group
-                (nt:equal (ap:decide telegram "8" "-100" False) (AccessDecisionV1 record sender-wake "peer message" "" ""))))
+                (nt:equal (ap:decide telegram "8" "-100" False) (AccessDecisionV1 record sender-wake "a message from another agent" "" ""))))
           ($_ (nt:require unlisted-group-dropped-even-for-operator
                 (nt:equal (ap:decide telegram "7" "-200" True) (AccessDecisionV1 drop silent "" "" ""))))
           ($_ (nt:require channel-post-in-allowed-group
@@ -96,9 +96,9 @@
           ($_ (nt:require peer-not-owner (nt:equal (ap:owner? telegram "8" "") False)))
           ; The service's declarations hold, whatever the client's settings say.
           ($_ (nt:require declared-peer-wakes
-                (nt:equal (ap:decide telegram "77" "" False "wake-peer") (AccessDecisionV1 record sender-wake "peer message" "" ""))))
+                (nt:equal (ap:decide telegram "77" "" False "wake-peer") (AccessDecisionV1 record sender-wake "a message from another agent" "" ""))))
           ($_ (nt:require declared-operator-is-owner
-                (nt:equal (ap:decide telegram "78" "-100" False "operator") (AccessDecisionV1 record sender-wake "operator message" "" ""))))
+                (nt:equal (ap:decide telegram "78" "-100" False "operator") (AccessDecisionV1 record sender-wake "a message" "" ""))))
           ($_ (nt:require ordinary-role-adds-nothing
                 (nt:equal (ap:decide telegram "79" "" False "ordinary") (AccessDecisionV1 drop silent "" "" ""))))
           ($_ (apt:today True))
@@ -151,17 +151,17 @@
           ($_ (nt:require named-rule-reason-and-tier
                 (nt:equal (ap:decide telegram "8" "-100" True) (AccessDecisionV1 record sender-wake "bot mention" "light" ""))))
           ($_ (nt:require peer-rule-outside-that-group
-                (nt:equal (ap:decide telegram "8" "" False) (AccessDecisionV1 record sender-wake "peer message" "" ""))))
+                (nt:equal (ap:decide telegram "8" "" False) (AccessDecisionV1 record sender-wake "a message from another agent" "" ""))))
           ($_ (nt:require file-overrides-channel-setting
                 (nt:equal (ap:decide telegram "99" "" False) (AccessDecisionV1 record quiet "" "" "untrusted stranger"))))
           ($_ (nt:require generic-list-holds-on-telegram
                 (nt:equal (ap:decide telegram "55" "" False) (AccessDecisionV1 record quiet "" "" ""))))
           ($_ (nt:require file-owner
-                (nt:equal (ap:decide telegram "66" "" False) (AccessDecisionV1 record sender-wake "operator message" "" ""))))
+                (nt:equal (ap:decide telegram "66" "" False) (AccessDecisionV1 record sender-wake "a message" "" ""))))
           ($_ (nt:require named-group-drops-in-open-group
                 (nt:equal (ap:decide telegram "77" "-100" True) (AccessDecisionV1 drop silent "" "" ""))))
           ($_ (nt:require owner-before-named-group
-                (nt:equal (ap:decide telegram "66" "-100" False) (AccessDecisionV1 record sender-wake "operator message" "" ""))))
+                (nt:equal (ap:decide telegram "66" "-100" False) (AccessDecisionV1 record sender-wake "a message" "" ""))))
           ($_ (nt:require generic-entry-only-on-its-channel
                 (nt:equal (ap:decide slack "55" "" False) (AccessDecisionV1 drop silent "" "" ""))))
           ($_ (apt:with-file (str:join "\n"

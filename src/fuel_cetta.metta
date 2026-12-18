@@ -27,7 +27,7 @@
    (let $carry (fuel:carry) (format-args "grants add up to a ceiling of {} full bursts" (cons-atom $carry ()))))
 (= (fuel:description "decay")
    "three quarters of what is held carries over, then the grant; same ceiling as carry, approached gradually")
-(= (fuel:description "unlimited") "turns do not spend the burst; nop, rest or operator stop ends it")
+(= (fuel:description "unlimited") "turns do not spend the burst; nop, rest or /stop ends it")
 
 (= (fuel:path) (system:getenv-or-default "METTACLAW_FUEL_MODE_PATH" "memory/fuel_mode.json"))
 (= (fuel:text $value)
