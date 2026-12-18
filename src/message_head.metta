@@ -167,10 +167,13 @@
 ; The record line a channel writes for what it received, and the words under
 ; it. A line of the words that begins like a record line gets a backslash.
 !(bind! &heard-forged (new-state (re:compile "(?m)^\\[(?=(?:telegram|terminal|mail|chat) [a-z_]+=)")))
-(= (heard:words $text) (re:replace-literal (get-state &heard-forged) $text "\\["))
+(= (heard:words $text) (re:replace-literal (get-state &heard-forged) (heard:text $text) "\\["))
+; Whatever arrives is read as text. Mail can carry any value, a bare symbol
+; too, and a message that cannot be shown would stop everything behind it.
+(= (heard:text $value) (if (== (get-type $value) String) $value (format-args "{}" (cons-atom $value ()))))
 (= (heard:head $channel $facts $text)
    (str:join "" ("[" $channel
      (str:join "" (map-atom $facts $fact (let ($name $value) $fact
        (if (== $value "") "" (str:join "" (" " $name "="
-         (if (== $value true) "true" (json-stringify (JsonString $value)))))))))
+         (if (== $value true) "true" (json-stringify (JsonString (heard:text $value))))))))))
      "]\n" (heard:words $text))))

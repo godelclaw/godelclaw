@@ -139,6 +139,7 @@
 (CommandArgumentsV1 "append-file" ((ArgV1 "path" text) (ArgV1 "line" text)))
 (CommandArgumentsV1 "edit-file" ((ArgV1 "path" text) (ArgV1 "old string" text) (ArgV1 "new string" text)))
 (CommandArgumentsV1 "send" ((ArgV1 "message" text)))
+(CommandArgumentsV1 "mail-send" ((ArgV1 "name" any) (ArgV1 "message" text)))
 (CommandArgumentsV1 "send-telegram-chat" ((ArgV1 "chat id" any) (ArgV1 "message" text)))
 (CommandArgumentsV1 "pin" ((ArgV1 "note" text)))
 (CommandArgumentsV1 "unpin" ((ArgV1 "fragment" text)))

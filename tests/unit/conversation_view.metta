@@ -21,6 +21,10 @@
         (and (== (heard:view (heard:head "terminal" (("name" "") ("at" "2026-12-18 10:51")) "go on")) "[from the terminal, 2026-12-18 10:51]\ngo on")
              (and (== (heard:view (heard:head "mail" (("from" "far/claw") ("at" "2026-12-18 10:51") ("automatic" "")) "done")) "[from far/claw, by mail, 2026-12-18 10:51]\ndone")
                   (== (heard:view (heard:head "mail" (("from" "watcher") ("at" "") ("automatic" true)) "tick")) "[automatic message from watcher]\ntick")))))
+; Mail can carry any value; one that is no text must not stop the rest.
+!(nt:require a-message-that-is-not-text-is-read-all-the-same
+   (and (== (heard:view (heard:head "mail" (("from" "claw") ("at" "2026-12-18 10:51")) ...)) "[from claw, by mail, 2026-12-18 10:51]\n...")
+        (== (heard:view (heard:head "mail" (("from" claw) ("at" "2026-12-18 10:51")) (a "b" 3))) "[from claw, by mail, 2026-12-18 10:51]\n(a \"b\" 3)")))
 !(nt:require mail-recorded-before-it-had-a-record-line-reads-the-same
    (and (== (heard:view "[mail from claw; id=ab] Done.\nsecond") "[from claw, by mail]\nDone.\nsecond")
         (and (== (heard:view "[mail from me/console-9bbda0ef514448194bd4c1b4; id=ab] go on") "[from Ada, in the terminal]\ngo on")

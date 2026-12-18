@@ -83,7 +83,7 @@
    (if (mail:enabled?)
      (case (mail:route $to)
        (((mail:route-to $space $recipient)
-         (case (mailbox:send (mail:socket) $space $id $recipient (mail:name) $body)
+         (case (mailbox:send (mail:socket) $space $id $recipient (mail:name) (heard:text $body))
            (((mailbox:sent $sent $status) (str:join "" ("MAILED " $to " id=" $sent)))
             ((MailboxFailure identity-conflict)
              (str:join "" ("MAIL_CONFLICT " $to " id=" $id ": already answered")))
