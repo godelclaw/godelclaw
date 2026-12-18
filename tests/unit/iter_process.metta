@@ -55,7 +55,7 @@
            "        ($observations (iter-process-request-observations $request)))"
            "   (progn (println! (request:render $prompt)) (println! $observations) (println! ITER_OK)))" ""))))
          ($_ (nt:require sources-run-in-order-past-a-failure
-               (== (ip:user-contents (ip:frame $out1)) ("activity" "first" "second"))))
+               (== (car-atom (str:split "\n\nYour transformations reported:\n" (str:join " / " (ip:user-contents (ip:frame $out1))))) "activity / first / second")))
          ($_ (nt:require each-source-reports-its-result
                (and (nt:contains (ip:unquoted $out1) "20_failure.metta failure")
                     (nt:contains (ip:unquoted $out1) "30_second.metta success"))))
@@ -69,7 +69,7 @@
            "   (progn (println! (request:render (iter-process-render-request $request))) (println! ITER_OK)))" ""))))
          ($_ (nt:require a-timeout-is-a-result (nt:contains $out2 "timeout")))
          ($_ (nt:require a-later-source-runs-after-a-timeout
-               (== (ip:text (ip:get (ip:last (ip:messages (ip:frame $out2))) "content")) "after-timeout")))
+               (str:starts-with (ip:text (ip:get (ip:last (ip:messages (ip:frame $out2))) "content")) "after-timeout\n\nYour transformations reported:\n")))
          ($_ (nt:require a-timed-out-run-removes-its-files (ip:runs-empty? $slow)))
          ; The syntax checker reads bang forms and never runs them.
          ($source (path:join $home "input.metta")) ($marker (path:join $home "effect"))

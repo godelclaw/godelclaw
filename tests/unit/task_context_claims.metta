@@ -1,54 +1,43 @@
 ; What a task's context keeps (src/task_context_cetta.metta,
 ; src/task_context_views.metta), each scenario on a ledger of its own built by
-; tests/task_context_fixture.metta: an input that fits is not cut; the latest
-; receipt and a failure's tail survive compaction; early evidence survives;
-; an interruption resumes its task; a new message starts its own root; a
-; conversation spans frames without merging tasks; another ledger's
-; conversation cannot be addressed; a correction survives a wait; denied and
-; unexecuted commands have their own results; notes, pending work and exact
-; sources survive compaction; the archive recovers every evicted pair; a
-; fresh process recovers the request and its uncertainty; retrieval tells an
-; absent occurrence from an unavailable store; a new input does not inherit a
-; goal's transcript; roots do not share history; a large request uses a
-; recoverable frame.
+; tests/task_context_fixture.metta: what somebody wrote is never cut; with
+; little room the newest result is still there, and a long one keeps its end;
+; early evidence survives; an interruption resumes its task; a new message
+; starts its own root; a conversation spans frames without merging tasks;
+; another ledger's conversation cannot be addressed; a correction survives a
+; wait; denied and unexecuted commands have their own results; what is outside
+; the view is named, with its notes, and can be listed and read whole; a fresh
+; process recovers the request and its uncertainty; retrieval tells an absent
+; occurrence from an unavailable store; a new input does not inherit a goal's
+; transcript; roots do not share history; a large request is read whole.
 !(import! &self ../task_context_fixture.metta)
 !(import! &self (library lib_import))
 !(import! &self ../../src/task_context_cetta.metta)
 !(import! &self ../../src/task_context_views.metta)
+!(import! &self ../../src/request_state_cetta.metta)
 
 (= (tcc:requests $view) (task:items $view "requests"))
 (= (tcc:transcript $view) (task:items $view "transcript"))
 (= (tcc:field $item $key) (json-object-get $item $key))
 
-; An input that fits is not cut to an arbitrary share of the window.
-!(let* (($_ (tcf:fresh "fits"))
-        ($body (str:join "" ((tcf:repeat "begin " 400) "CENTRAL_CONSTRAINT" (tcf:repeat "end " 400))))
-        ($_ (tcf:accept-kind "input:fits" $body "message"))
-        ($_ (tcf:begin "input:fits" "operator-event" none "" none))
-        ($view (task:compact (task:projection "input:fits" "continuation-tick") 5000 1))
-        ($first (car-atom (tcc:requests $view))))
-   (nt:require an-input-that-fits-is-not-cut
-     (and (nt:equal (tcc:field $first "content") (JsonString $body))
-          (not (== (tcc:field $first "truncated") (JsonBool True))))))
+; The conversation as the agent reads it: the whole of it, or the newest steps
+; within a budget of TOKENS at one byte each.
+(= (tcc:shown $focus) (task:full-context "BASE" $focus "continuation-tick" "4000000" 1))
+(= (tcc:shown-within $focus $tokens)
+   (let* (($chosen (context:budget $tokens)) ($text (task:budget-context "BASE" $focus "continuation-tick" "" 1)) ($restored (context:full))) $text))
 
 (= (tcc:get $view $key) (json-object-get $view $key))
-(= (tcc:text-of $value) (case $value (((JsonString $text) $text) ($not-text ""))))
 (= (tcc:ids $items) (map-atom $items $item (task:string $item "id")))
 (= (tcc:dispositions $items) (map-atom $items $item (task:string $item "disposition")))
 (= (tcc:last $items) (index-atom $items (- (size-atom $items) 1)))
-(= (tcc:truthy $value)
-   (case $value ((JsonNull False) ((JsonBool False) False) ((JsonBool false) False) ((JsonString "") False)
-                 ((JsonArray ()) False) ((JsonObject ()) False) ($present True))))
-(= (tcc:bytes $view) (str:byte-length (state:encoded $view)))
 (= (tcc:projection $request) (task:projection $request "continuation-tick"))
 (= (tcc:conversation $request) (task:conversation-projection $request "continuation-tick" 0 0))
-; Every page of a pair read SIZE characters at a time, joined.
-(= (tcc:read-all $id $offset $size)
-   (let* (($page (task:read $id $offset $size)) ($text (tcc:text-of (tcc:get $page "text"))))
-     (case (tcc:get $page "next")
-       ((JsonNull $text)
-        ($next (str:concat $text (tcc:read-all $id (str:string->number (tcf:encoded $next)) $size)))))))
-(= (tcc:same-json $a $b) (== (state:encoded $a) (state:encoded $b)))
+; Every page of a step read SIZE characters at a time, joined, without the line
+; each page begins with.
+(= (tcc:read-all $id $from $size $length)
+   (if (>= $from $length) ""
+     (let* (($page (task:read $id $from $size)) ($body (str:join "\n\n" (cdr-atom (str:split "\n\n" $page)))))
+       (str:concat $body (tcc:read-all $id (+ $from $size) $size $length)))))
 (= (tcc:mentions $text $needle) (case (str:find $text $needle) (((TextNotFound $missing) False) ($found True))))
 (= (tcc:projection-in-fresh-process $request)
    (let* (($home (nt:required-env "HOME")) ($root (nt:required-env "TEST_REPOSITORY"))
@@ -60,30 +49,28 @@
                            "--import-mode" "ancestor-walk" "--quiet" $entry) $root inherit 60000 1048576)))
      (json-parse (fs:read-text $out))))
 
-; The latest effect receipt survives compaction of a nearly full input.
+; What somebody wrote is shown whole, however long.
+!(let* (($_ (tcf:fresh "fits"))
+        ($body (str:join "" ((tcf:repeat "begin " 4000) "CENTRAL_CONSTRAINT" (tcf:repeat " end" 8000))))
+        ($_ (tcf:accept-kind "input:fits" $body "message"))
+        ($_ (tcf:begin "input:fits" "operator-event" none "" none)))
+   (nt:require what-somebody-wrote-is-never-cut
+     (and (tcc:mentions (tcc:shown "input:fits") $body) (tcc:mentions (tcc:shown-within "input:fits" 100) $body))))
+
+; With almost no room the newest result is still there, and a long one keeps
+; its end.
 !(let* (($_ (tcf:fresh "near-full"))
         ($_ (tcf:accept-kind "input:near-full" (tcf:repeat "input " 500) "message"))
         ($_ (tcf:begin "input:near-full" "operator-event" none "" none))
         ($_ (tcf:turn (("write-file" "artifact")) ((tcf:repeat "Committed output; do not repeat. " 200)) "input:near-full" True))
-        ($source (tcc:projection "input:near-full"))
-        ($budget (+ (str:char-length (state:encoded (state:json-set $source "transcript" (JsonArray ())))) 100))
-        ($view (task:compact $source $budget 1))
-        ($kept (tcc:transcript $view)) ($all (tcc:transcript $source)))
-   (nt:require a-nearly-full-input-keeps-the-latest-effect-receipt
-     (and (not (== $kept ()))
-          (if (== $kept ()) False
-            (and (== (task:string (tcc:last $kept) "id") (task:string (tcc:last $all) "id"))
-                 (and (== (task:string (tcc:last $kept) "disposition") "returned")
-                      (<= (str:char-length (state:encoded $view)) $budget)))))))
-
-; The latest preview keeps a failure's tail when the window allows it.
+        ($text (tcc:shown-within "input:near-full" 100)))
+   (nt:require with-little-room-the-newest-result-is-still-there
+     (and (tcc:mentions $text "((write-file \"artifact\"))") (tcc:mentions $text "Committed output; do not repeat."))))
 !(let* (($_ (tcf:fresh "failure-tail"))
-        ($_ (tcf:call-turn (("compile" "source")) ((str:concat (tcf:repeat "compiler preamble " 1000) "FINAL_FAILURE: theorem remains unproved"))))
-        ($kept (tcc:transcript (task:compact (tcc:projection "guide") 5500 1)))
-        ($preview (if (== $kept ()) "" (task:string (tcc:last $kept) "result_preview"))))
-   (nt:require the-latest-preview-keeps-the-failure-tail
-     (and (case (str:find $preview "FINAL_FAILURE") (((TextNotFound $missing) False) ($found True)))
-          (> (str:char-length $preview) 2000))))
+        ($_ (tcf:call-turn (("compile" "source")) ((str:concat (tcf:repeat "compiler preamble " 4000) "FINAL_FAILURE: theorem remains unproved"))))
+        ($text (tcc:shown "guide")))
+   (nt:require a-long-result-keeps-its-end
+     (and (tcc:mentions $text "FINAL_FAILURE: theorem remains unproved") (tcc:mentions $text "tokens left out; (task-read \""))))
 
 ; Early evidence survives in the task's view where the protected view loses it.
 !(let* (($_ (tcf:fresh "early"))
@@ -134,17 +121,16 @@
         ($pairs (tcc:transcript $view))
         ($root (task:string $view "root"))
         ($results (map-atom (filter-atom $pairs $p (not (== (task:string $p "disposition") "input"))) $q (task:string $q "result")))
-        ($note (car-atom (task:items $view "notes")))
-        ($read (json-parse (tcc:text-of (tcc:get (task:read $identity 0 8192) "text")))))
+        ($note (car-atom (task:items $view "notes"))))
    (nt:require a-conversation-spans-frames-without-merging-tasks
      (and (and (== $root (task:string $first "root")) (and (== (task:string $view "task_root") "unrelated") (== (task:string $view "focus") "unrelated")))
           (and (and (== (map-atom $pairs $p (task:string $p "request")) ("guide" "guide" "unrelated" "unrelated"))
                     (== (size-atom (unique-atom (tcc:ids $pairs))) 4))
                (and (and (== $results ("same source observation" "same source observation")) (== (task:string $note "text") "Finding from A"))
                     (and (and (== (task:string (tcc:projection "unrelated") "root") "unrelated")
-                              (== (task:checkpoint-number (task:history "guide" 0 20) "total") 1))
-                         (and (== (task:checkpoint-number (task:history $root 0 20) "total") 4)
-                              (== (task:string $read "result") "same source observation"))))))))
+                              (str:starts-with (task:history "guide" 0 20) "Steps 0 to 0 of 1. "))
+                         (and (str:starts-with (task:history $root 0 20) "Steps 0 to 3 of 4. ")
+                              (== (task:read $identity 0 8192) "(read-file \"source-a\")\nsame source observation"))))))))
 
 ; Another ledger's conversation cannot be addressed.
 !(let* (($_ (tcf:fresh "foreign-scope")))
@@ -176,47 +162,36 @@
      (and (== (tcc:dispositions (tcc:transcript $view)) ("returned" "not_run"))
           (and (== (tcc:get $view "pending") JsonNull) (== (size-atom (tcf:call "actions" ("all"))) 1)))))
 
-; Compaction keeps notes, pending work and exact source recovery.
+; What is outside the view is named, its notes stay in view, and its exact text
+; can be read page by page.
 !(let* (($_ (tcf:fresh "notes-pending"))
         ($text (tcf:repeat "ž🙂 source observation " 500))
         ($_ (tcf:call-turn (("read-file" "large")) ($text)))
         ($_ (tcf:call-turn (("read-file" "small") ("send" "not executed")) ("newest result")))
         ($identity (task:string (car-atom (tcc:transcript (tcc:projection "guide"))) "id"))
         ($_ (tcf:note "guide" "Earlier source supports a conditional result, not unconditional success." (tcf:encoded (tcf:strings ($identity)))))
-        ($view (task:compact (tcc:projection "guide") 4500 1))
-        ($recovered (json-parse (tcc:read-all $identity 0 173))))
-   (nt:require compaction-keeps-notes-pending-work-and-exact-sources
-     (and (and (<= (tcc:bytes $view) 4500) (tcc:truthy (tcc:get $view "archive")))
-          (and (and (== (task:string (tcc:last (tcc:transcript $view)) "disposition") "not_run") (tcc:truthy (tcc:get $view "notes")))
-               (== (task:string $recovered "result") $text)))))
+        ($shown (tcc:shown-within "guide" 400))
+        ($whole (str:concat "(read-file \"large\")\n" $text)))
+   (nt:require what-is-outside-the-view-is-named-and-read-whole
+     (and (and (tcc:mentions $shown "not run") (not (tcc:mentions $shown "source observation ž")))
+          (and (and (tcc:mentions $shown "are outside this view; (task-history 0) lists them.")
+                    (tcc:mentions $shown "Earlier source supports a conditional result"))
+               (and (== (task:read $identity 0 100000) $whole)
+                    (== (tcc:read-all $identity 0 173 (str:char-length $whole)) $whole))))))
 
-; The archive index recovers every evicted pair.
-(= (tcc:recover-index $root $offset $original $index)
-   (if (== $offset none) ()
-     (let* (($page (task:history $root $offset 7))
-            ($entries (task:items $page "entries"))
-            ($checked (tcc:recover-entries $entries $original $index))
-            ($next (case (tcc:get $page "next") ((JsonNull none) ($more (str:string->number (tcf:encoded $more)))))))
-       (preq:append $checked (tcc:recover-index $root $next $original (+ $index (size-atom $entries)))))))
-(= (tcc:recover-entries $entries $original $index)
-   (if (== $entries ()) ()
-     (let* (($entry (car-atom $entries))
-            ((JsonArray ((JsonString $verb) (JsonString $id) $from)) (tcc:get $entry "retrieve"))
-            ($page (task:read $id 0 8192))
-            ($whole (and (== $verb "task-read") (== (tcc:get $page "next") JsonNull)))
-            ($same (tcc:same-json (json-parse (tcc:text-of (tcc:get $page "text"))) (index-atom $original $index))))
-       (cons-atom ((task:string $entry "id") (and $whole $same))
-         (tcc:recover-entries (cdr-atom $entries) $original (+ $index 1))))))
+; Every step outside the view is listed by its identity and read whole.
+(= (tcc:listed $from)
+   (let* (($page (task:history "guide" $from 7)) ($rows (cdr-atom (str:split "\n" $page))))
+     (if (tcc:mentions $page ") goes on") (preq:append $rows (tcc:listed (+ $from 7))) $rows)))
 !(let* (($_ (tcf:fresh "archive-index"))
         ($_ (map-atom (list:range 0 25) $i (tcf:call-turn (("read-file" (repr $i))) ((str:concat "result " (repr $i))))))
-        ($original (tcc:projection "guide"))
-        ($view (task:compact $original 1300 1))
-        ((JsonArray ((JsonString $verb) (JsonString $root) $start)) (tcc:get (tcc:get $view "archive") "retrieve"))
-        ($recovered (tcc:recover-index $root (str:string->number (tcf:encoded $start)) (tcc:transcript $original) 0)))
-   (nt:require the-archive-index-recovers-every-evicted-pair
-     (and (and (<= (tcc:bytes $view) 1300) (== $verb "task-history"))
-          (and (== (map-atom $recovered $r (car-atom $r)) (tcc:ids (tcc:transcript $original)))
-               (== (filter-atom $recovered $r (not (== (index-atom $r 1) True))) ())))))
+        ($ids (tcc:ids (tcc:transcript (tcc:projection "guide"))))
+        ($rows (tcc:listed 0))
+        ($wrong (filter-atom (list:range 0 25) $i
+                  (not (and (== (index-atom $rows $i) (str:join "" ((repr $i) "  " (index-atom $ids $i) "  (read-file \"" (repr $i) "\")")))
+                            (== (task:read (index-atom $ids $i) 0 8192) (str:join "" ("(read-file \"" (repr $i) "\")\nresult " (repr $i)))))))))
+   (nt:require every-earlier-step-is-listed-and-read-whole
+     (and (== (size-atom $rows) 25) (and (== $wrong ()) (tcc:mentions (tcc:shown-within "guide" 300) "(task-history 0) lists them.")))))
 
 ; A fresh process recovers the original request and the uncertainty of a
 ; command that never returned.
@@ -234,13 +209,14 @@
         ($_ (tcf:call-turn (("read-file" "source")) ("retained evidence")))
         ($pair (car-atom (tcc:transcript (tcc:projection "guide"))))
         ($id (task:string $pair "id"))
-        ($first (tcc:same-json (json-parse (tcc:text-of (tcc:get (task:read $id 0 8192) "text"))) $pair))
+        ($want "(read-file \"source\")\nretained evidence")
+        ($first (== (task:read $id 0 8192) $want))
         ($parts (str:split ":" $id))
         ($absent (task:read (str:join ":" ((index-atom $parts 0) (index-atom $parts 1) "999999")) 0 8192))
         ($_ (tcf:stop))
         ($unavailable (task:read $id 0 8192))
         ($_ (tcf:start "retrieval"))
-        ($again (tcc:same-json (json-parse (tcc:text-of (tcc:get (task:read $id 0 8192) "text"))) $pair)))
+        ($again (== (task:read $id 0 8192) $want)))
    (nt:require retrieval-tells-an-absent-occurrence-from-an-unavailable-store
      (and (and $first $again)
           (and (== $absent (Error task-read unknown-call-identity))
@@ -264,16 +240,13 @@
    (nt:require task-roots-do-not-share-tool-history
      (not (tcf:has (tcc:projection "other") "task A observation"))))
 
-; A large request uses a recoverable frame and never overflows.
+; A large request is read whole, at once or page by page.
 !(let* (($_ (tcf:fresh "large"))
-        ($_ (tcf:accept "large" (tcf:repeat "original constraint " 10000)))
-        ($_ (tcf:begin "large" "operator-event" none "" none))
-        ($original (tcc:projection "large"))
-        ($view (task:compact $original 1800 1))
-        ($frame (json-parse (tcc:read-all "task-frame:large" 0 8192))))
-   (nt:require a-large-request-uses-a-recoverable-frame
-     (and (<= (tcc:bytes $view) 1800)
-          (and (== (tcc:get (tcc:get $view "frame") "compacted") (JsonBool True))
-               (tcc:same-json (tcc:get $frame "requests") (tcc:get $original "requests"))))))
+        ($asked (str:trim (tcf:repeat "original constraint " 10000)))
+        ($_ (tcf:accept "large" $asked))
+        ($_ (tcf:begin "large" "operator-event" none "" none)))
+   (nt:require a-large-request-is-read-whole
+     (and (== (task:read "task-input:large" 0 1000000) $asked)
+          (== (tcc:read-all "task-input:large" 0 39000 (str:char-length $asked)) $asked))))
 
 !(let* (($_ (tcf:stop)) ($_ (nt:all-ran 17))) (println! UNIT_TASK_CONTEXT_CLAIMS_OK))

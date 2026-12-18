@@ -25,7 +25,7 @@
         ($reported (task:report-carried $pairs))
         ($presented (turn:get "presented" ())))
    (nt:require the-cognition-side-reads-and-writes-its-records
-     (and (and (and (str:starts-with $noted "TASK_NOTE_SAVED") (tcf:has-text $projection "noted from the cognition side"))
+     (and (and (and (== $noted "Noted.") (tcf:has-text $projection "noted from the cognition side"))
                (tcf:has-text (repr $published) "ContextPublished"))
           (and (and (tcf:has-text (repr $stale) "context-checkpoint-changed") (== $saved 2))
                (and (== (list:sort-by cog:text-order $carried) (list:sort-by cog:text-order (map-atom (0 1 2 $legacy) $s (cog:call-id $s))))
@@ -38,7 +38,7 @@
    (nt:require topics-keep-a-name-in-any-script-its-notes-and-the-quiet-conversation
      (and (and (== (size-atom $lines) 12)
                (and (== (index-atom $lines 2) "active topic: research é") (== (index-atom $lines 3) "saved topic notes: research é")))
-          (and (and (tcf:has-text (index-atom $lines 5) "TOPIC_NOTES") (tcf:has-text (index-atom $lines 5) "notes \\\"q\\\" é"))
+          (and (== (index-atom $lines 5) "Your notes on research é:\nnotes \"q\" é")
                (and (== (index-atom $lines 7) "")
                     (and (tcf:has-text (index-atom $lines 10) "\"name\":\"research é\",\"revision\":2")
                          (tcf:has-text (index-atom $lines 11) "second")))))))

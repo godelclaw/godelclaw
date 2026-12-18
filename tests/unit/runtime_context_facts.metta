@@ -154,10 +154,9 @@
      (and (== (rtc:field $facts "call") (JsonObject ((JsonPair "phase" (JsonString "unknown")))))
           (== (rtc:field $facts "turnPending") JsonNull))))
 
-; Preparation appends the runtime packet once and keeps the human request; a
-; capture of any other text is captured but credits nothing it was shown,
-; while the exact prepared text is credited; no capture adds an action, and
-; the request stays active.
+; Preparation says the facts once and keeps what was asked; a capture of any
+; other text credits nothing it was shown, while the exact prepared text is
+; credited; no capture adds an action, and the request stays active.
 !(let* (($_ (tcf:start "capture"))
         ($_ (rtc:standing))
         ; cognition runs: the capture is not the stop's
@@ -165,9 +164,10 @@
         ($begun (turn:begin 1 "operator-event" "retained human request" "[\"101\"]"))
         ($actions (tcf:actions))
         ($prompt (state:prepare-context "after replaceable preparation" 32768))
-        ($once (== (size-atom (str:split "RUNTIME_STATE " $prompt)) 2))
+        ($said (runtime:words (rtc:read)))
+        ($once (and (not (== $said "")) (== (size-atom (str:split $said $prompt)) 2)))
         ($kept (rtc:mentions $prompt "retained human request"))
-        ($altered (str:join "" (str:split "\"localChannelReady\":" $prompt)))
+        ($altered (str:join "" (str:split $said $prompt)))
         ($inexact (turn:capture $altered 60))
         ($inexact-flag (turn:get "context-incomplete" none))
         ($_ (turn:put "phase" "preparing"))
@@ -175,7 +175,7 @@
         ($exact (turn:capture $again 60))
         ($exact-flag (turn:get "context-incomplete" none))
         ($active (map-atom (filter-atom (tcf:call "request-rows" (all)) $row (== (index-atom $row 3) "active")) $row (index-atom $row 1))))
-   (nt:require preparation-appends-the-packet-and-only-the-exact-capture-is-credited
+   (nt:require preparation-says-the-facts-once-and-only-the-exact-capture-is-credited
      (and (and (and (== $begun 1) $once) (and $kept (== ($inexact $exact) (1 1))))
           (and (and (== $inexact-flag 1) (== $exact-flag 0))
                (and (== (tcf:actions) $actions) (not (== $active ())))))))
@@ -194,4 +194,4 @@
 !(nt:require output-limit-is-a-named-failure
    (and (== (rt:classify "output-limit") "output-limit") (== (rt:classify "emptyresponse") "unclassified-failure")))
 
-!(let* (($_ (tcf:stop)) ($_ (nt:all-ran 15))) (println! UNIT_RUNTIME_CONTEXT_FACTS_OK))
+!(let* (($_ (tcf:stop)) ($_ (nt:all-ran 14))) (println! UNIT_RUNTIME_CONTEXT_FACTS_OK))

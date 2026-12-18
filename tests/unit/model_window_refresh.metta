@@ -169,7 +169,7 @@
         ($_acc (state:ledger "request-accept" ("req-1" "Check model window" "" "message" "s1" "d1" (state:request-id))))
         ($_beg (state:ledger "task-begin" ("req-1" "operator-event" "" "" "" (state:request-id))))
         ($_foc (state:ledger "task-focus" ("req-1" (state:request-id))))
-        ($small-base (RoleContext coding-messages-empty "skills" "obs" () () "data" "inst"))
+        ($small-base (RoleContext coding-messages-empty "skills" "obs" () "data" "inst"))
 
         ;; 6a. Failed live child lookup ("HTTP 503") surfaces as context-window-unknown: HTTP 503.
         ($prep-503 (context:prepare $small-base "req-1" "continuation-tick" "" "claude-sonnet-5-5" 32768 "default"))
@@ -224,13 +224,13 @@
         ($_rep2 (state:ledger "report" ($tkt2 "(COMMAND_RETURN: ok)" "returned" "unknown" "abcd" 32 (state:request-id))))
         ($chk-before (state:meta-text "task_window:conversation:mw-owner"))
         ($mid-text (mw:repeat $chunk16k 29 ""))
-        ($mid-base (RoleContext coding-messages-empty "skills" "obs" () () $mid-text "inst"))
+        ($mid-base (RoleContext coding-messages-empty "skills" "obs" () $mid-text "inst"))
         ($prep-compact-unknown (context:prepare $mid-base "req-1" "continuation-tick" "" "claude-sonnet-5-5" 32768 "default"))
         ($_ (nt:require unknown-window-refuses-compaction (mw:window-unknown? $prep-compact-unknown)))
         ($_ (nt:require unknown-window-checkpoint-untouched
               (nt:equal (state:meta-text "task_window:conversation:mw-owner") $chk-before)))
         ($big-text (mw:repeat $chunk16k 40 ""))
-        ($big-base (RoleContext coding-messages-empty "skills" "obs" () () $big-text "inst"))
+        ($big-base (RoleContext coding-messages-empty "skills" "obs" () $big-text "inst"))
         ($prep-big-unknown (context:prepare $big-base "req-1" "continuation-tick" "" "claude-sonnet-5-5" 32768 "default"))
         ($_ (nt:require unknown-window-oversized-fails-closed (mw:window-unknown? $prep-big-unknown)))
         ($prep-big-1m (context:prepare $big-base "req-1" "continuation-tick" "967232" "claude-sonnet-5-5" 32768 "default"))

@@ -1,7 +1,7 @@
 {
  "about": "Answers of the Python small-view loaders (active_queries, commitment_projection, task_phase, development_state, project_capabilities, project_evidence) after each step, with each step's file operations as shell; recorded before the Python loaders were retired.",
  "fake_default_inventory": "Languages:\n  petta implemented Native 日 🙂\n  future planned Not yet\nignored implemented no indent",
- "development_inner_error": "{\"iter_transformations\":{\"error_kind\":\"ValueError\",\"state\":\"unavailable\"},\"schema\":2}",
+ "development_inner_error": "{\"iter_transformations\":{\"error_kind\":\"ValueError\",\"state\":\"unavailable\"}}",
  "cases": [
   {
    "name": "active-queries",
@@ -94,7 +94,7 @@
     ],
     [
      "value",
-     "[\"x\",\"日🙂\",\"é\",\"quote\\\"\\\\\\n\\u0000\"]"
+     "[\"x\",\"active-goals\",\"日🙂\",\"é\",\"quote\\\"\\\\\\n\\u0000\"]"
     ],
     [
      "value",

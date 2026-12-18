@@ -43,7 +43,7 @@
                          (== (env:field (index-atom $view 2) "result") (JsonString "input:c: complete input")))
                     (and (and (== (size-atom (env:items (env:field (json-parse $family) "requests"))) 3)
                               (tcf:has-text (env:text (env:field (car-atom (env:items (env:field (json-parse $family) "notes"))) "text")) "Still need"))
-                         (and (and (tcf:has-text (env:text (env:field $source "text")) "\"result\":\"input:a: complete input\"")
+                         (and (and (== $source "input:a: complete input")
                                    (== $linked (map-atom (list:range 0 150) $n (< $n 147))))
                               (== $resumed "input:c"))))))))
 

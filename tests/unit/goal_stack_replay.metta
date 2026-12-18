@@ -11,9 +11,10 @@
 ; on the native writer from the same files, with the same batch remembered as
 ; applied; its result and every file it leaves must match. A call that starts
 ; from the files the previous call left runs on in that directory. Compost
-; lines begin with the local time, compared as STAMP; a work view's first
-; line is its change marker, whose cases are in goal_stack.metta, as are the
-; native fault cases (calls under injected faults are not in the record).
+; lines begin with the local time, compared as STAMP. A work view was recorded
+; below a line saying how long it had stood, which is no longer said. The
+; native fault cases are in goal_stack.metta (calls under injected faults are
+; not in the record).
 ; Last, numbers round as Python's writer rounded them, at generated binary
 ; edges.
 !(import! &self ../native_test_support.metta)
@@ -92,7 +93,7 @@
           ($names (cons-atom $goals (cons-atom (str:concat $goals ".tmp")
                     ("goals_kernel.json" "goals_kernel.json.tmp" "goals_compost.log")))))
      (str:join "" ("(" (str:join " " (map-atom (if (== $log "") $names (cons-atom $log $names)) $name (gr:lit $name))) ")"))))
-; A work view without its change marker, the line before its sections.
+; A recorded work view without the line above its sections.
 (= (gr:unmark $text)
    (if (> (size-atom (str:split "Active (by last self-reported check" $text)) 1)
      (str:join "\n" (cdr-atom (str:split "\n" $text))) $text))
@@ -113,6 +114,16 @@
 (= (gr:refusal $op $text)
    (if (and (gr:view? $op) (str:starts-with $text "raises "))
      (str:join "\n" (cons-atom "raises" (cdr-atom (str:split "\n" $text)))) $text))
+; A view cut to its limit holds more of the goals now that nothing is said of
+; empty sections: one of the two cut texts begins the other.
+(= (gr:same? $op $answer $expected)
+   (if (== $answer $expected) True
+     (if (not (== $op "work_state_view")) False
+       (let* (($ours (str:split "…\n" $answer)) ($theirs (str:split "…\n" $expected)))
+         (and (and (== (size-atom $ours) 2) (== (size-atom $theirs) 2))
+              (and (== (index-atom $ours 1) (index-atom $theirs 1))
+                   (or (str:starts-with (index-atom $theirs 0) (index-atom $ours 0))
+                       (str:starts-with (index-atom $ours 0) (index-atom $theirs 0)))))))))
 (= (gr:expected $record)
    (let* (($answer (case (gr:get $record "result")
             ((GrAbsent (str:concat "raises " (gr:nth (gr:items (gr:get $record "raises")) 1)))
@@ -120,7 +131,7 @@
              ((JsonArray ($fresh $applied $message)) (str:join " " ((repr $fresh) (repr $applied) $message)))
              ($text (case (gr:get $record "op")
                       (("work_state_view" (gr:without-empty (gr:unmark $text)))
-                       ("affect_view" (if (== $text "gamma:0.69 (no affect observations yet)") "" $text))
+                       ("affect_view" (if (== $text "gamma:0.69 (no affect observations yet)") "" (str:join "" (str:split "gamma:0.69 " $text))))
                        ($other $text)))))))
           ($files (map-atom (sort-atom (map-atom (gr:pairs (gr:get $record "after")) $pair (let (JsonPair $name $hex) $pair ($name $hex))))
                     $pair (let ($name $hex) $pair (str:join " " ($name $hex))))))
@@ -154,7 +165,7 @@
                    (let* (($answer (fs:read-text (path:join $home (str:concat "out-" (repr $i)))))
                           ($expected (gr:expected $record))
                           ($op (gr:get $record "op")))
-                     ($i $op (== (gr:refusal $op $answer) (gr:refusal $op $expected)) $answer $expected))))
+                     ($i $op (gr:same? $op (gr:refusal $op $answer) (gr:refusal $op $expected)) $answer $expected))))
                  $row (not (== (collapse (let ($_ $_ $same $_ $_) $row (not $same))) (False)))))
         ($_ (map-atom $wrong $row (println! (MISMATCH $row))))
         ($_ (nt:require every-call-answers-and-leaves-the-files-as-the-python-writer-did

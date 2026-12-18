@@ -4,14 +4,11 @@
 ; Unicode, NUL, long lines clipped at 400 characters, the 12-line window,
 ; files of thousands of lines), 150 generated files, every Unicode scalar on
 ; a line of its own, malformed UTF-8 as an error, unreadable paths, and the
-; file found from the history path when no pins path is set. Through the
-; bundle's pins source, over 79 sequences, it carries one change-marker
-; history (unchanged for n turns, changed, never marking "no pins") and
-; leaves an unreadable file to its own loader: unavailable, then stale-known.
-; A supplied body replaces the reader and shares its history; a blank, a
-; non-text or an old-key body is ignored, and a broken native view costs
-; only its own source.
-!(import! &self ../recorded_context_form.metta)
+; file found from the history path when no pins path is set. Over 79 sequences
+; of files the context source shows the pins, nothing when there are none, and
+; for an unreadable file the pins last known. A supplied body replaces the
+; reader; a blank, a non-text or an old-key body is ignored, and a broken
+; native view costs only its own source.
 !(import! &self ../native_test_support.metta)
 !(import! &self ../../src/context_sources_cetta.metta)
 !(import! &self ../../src/turn_additions.metta)
@@ -96,18 +93,12 @@
 ; The bundle's pins source on the turn's own path: the native view, when it
 ; answers, supplied as the pins body; otherwise the source's own reader.
 (= (pc:observed) (ctx:project (CtxLoadersV1 (addition-pins-views-native) "") (("pins" 6000 True)) "unmanaged"))
-; A file without pins was recorded as the text "(no pins)"; it is now absent.
-(= (pc:recorded $observation)
-   (case $observation
-     (((CtxObservation "pins" "absent" "" $_ $epoch)
-       (CtxObservation "pins" "known" "(no pins)" (ctx:revision "(no pins)") $epoch))
-      ($known $known))))
-(= (pc:bundle) (recorded:layout (map-atom (pc:observed) $observation (pc:recorded $observation))))
-(= (pc:reset) (let* (($a (change-state! &context-marks ())) ($b (change-state! &ctx-known ())) ($c (change-state! &ctx-epoch ""))) True))
+(= (pc:seen) (let ((CtxObservation "pins" $status $text $_ $epoch)) (pc:observed) (JsonArray ($status $text))))
+(= (pc:reset) (let* (($b (change-state! &ctx-known ())) ($c (change-state! &ctx-epoch ""))) True))
 (= (pc:sequence-wrong $sequence $path)
    (let* (($reset (pc:reset))
-          ($actual (map-atom (pc:items (pc:get $sequence "steps")) $step (let $put (pc:put $path $step) (pc:bundle)))))
-     (if (== $actual (pc:items (pc:get $sequence "bundles"))) () ($actual))))
+          ($actual (map-atom (pc:items (pc:get $sequence "steps")) $step (let $put (pc:put $path $step) (pc:seen)))))
+     (if (== $actual (pc:items (pc:get $sequence "seen"))) () ($actual))))
 
 !(import! &self (library math))
 
@@ -184,7 +175,7 @@
         ($_ (map-atom $wrong $row (println! (PATH-MISMATCH $row)))))
    (nt:require the-pins-file-is-found-as-python-found-it (and (== $wrong ()) (== (size-atom (pc:items (pc:get $reference "paths"))) 15))))
 
-; Through the bundle's pins source: one marker history per sequence.
+; Through the context source, a file after another.
 !(let* (($home (nt:required-env "HOME")) ($repo (nt:required-env "TEST_REPOSITORY"))
         ($reference (case (proc:run ("gzip" "-dc" (path:join $repo "tests/fixtures/pins_context_reference.json.gz")) $repo (pc:shell-env) 60000 16777216)
                       (((proc:exited 0 $decoded $_) (json:parse $decoded)) ($failed (Failed $failed)))))
@@ -193,7 +184,7 @@
         ($sequences (pc:items (pc:get $reference "sequences")))
         ($wrong (collapse (let $sequence (superpose $sequences) (let ($actual) (pc:sequence-wrong $sequence $file) $actual))))
         ($_ (map-atom $wrong $actual (println! (SEQUENCE-MISMATCH $actual)))))
-   (nt:require every-turn-marks-and-admits-the-pins-as-python-did
+   (nt:require every-turn-shows-the-pins-of-that-moment
      (and (== $wrong ()) (== (size-atom $sequences) 79))))
 
 ; Supplied bodies, as the turn supplies the native view.
@@ -205,18 +196,14 @@
         ($body "PINNED newest 1 of 1; (pins) reads the full retained list\n[01-01 00:00] supplied")
         ($on-file "PINNED newest 1 of 1; (pins) reads the full retained list\n[01-01 00:00] on file")
         ($a (ctx:pins (("pins-body" $body))))
-        ($b (ctx:pins (("pins-body" $body))))
         ($c (ctx:pins (("pins-body" "(no pins)"))))
-        ($d (ctx:pins (("pins-body" $body))))
         ($e (ctx:pins (("pins-body" "  \n "))))
         ($f (ctx:pins (("pins" "PINNED lie"))))
         ($g (ctx:pins (("pins-body" 42) ("pins-body" $body))))
         ($h (ctx:pins (("pins-body" $body) ("pins-body" 42)))))
-   (nt:require a-supplied-body-is-used-marked-and-shares-one-history
-     (and (and (== $a (str:concat " " $body)) (== $b (str:concat " (unchanged for 1 turn) " $body)))
-          (and (and (== $c "") (== $d (str:concat " (unchanged for 2 turns) " $body)))
-               (and (and (== $e (str:concat " (changed) " $on-file)) (== $f (str:concat " (unchanged for 1 turn) " $on-file)))
-                    (and (== $g (str:concat " (changed) " $body)) (== $h (str:concat " (unchanged for 1 turn) " $body))))))))
+   (nt:require a-supplied-body-is-used-and-anything-else-leaves-the-file
+     (and (and (== $a $body) (== $c ""))
+          (and (and (== $e $on-file) (== $f $on-file)) (and (== $g $body) (== $h $body))))))
 
 ; A broken native view is no view: the source reads the file itself.
 !(let* (($home (nt:required-env "HOME"))
@@ -232,6 +219,6 @@
         ($back (remove-atom &self (= (pinsctx:context-views) (Error pinsctx:context-views "simulated"))))
         ($restored (map-atom $saved $body (add-atom &self (= (pinsctx:context-views) $body)))))
    (nt:require a-broken-native-view-costs-only-its-own-source
-     (and (== $views ()) (and (nt:contains $bundle "SOURCE[pins]\n") (nt:contains $bundle "real pin")))))
+     (and (== $views ()) (and (nt:contains $bundle "Your pins:\n") (nt:contains $bundle "real pin")))))
 
 !(println! UNIT_PINS_CONTEXT_OK)

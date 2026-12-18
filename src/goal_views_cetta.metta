@@ -1,5 +1,4 @@
-; Read-only goal views and shared project-04b kernel-state ingestion. No Python-loader
-; fallback. The ONLY work-state change-marker owner remains helper.py.
+; Read-only goal views, and the goal kernel's saved state as they read it.
 !(import! &self (library fs))
 !(import! &self (library str))
 !(import! &self (library re))
@@ -9,7 +8,6 @@
 !(import! &self (library math))
 !(import! &self ./src/small_views_cetta.metta)
 !(import! &self ./src/pins_context_cetta.metta)
-!(import! &self ./src/context_markers_cetta.metta)
 
 (= (gv:empty) "(no goals yet — add one with (goal-write ...))")
 (= (gv:path) (system:getenv-or-default "METTACLAW_GOALS_PATH"

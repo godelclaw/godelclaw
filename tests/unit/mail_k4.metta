@@ -58,18 +58,22 @@
 ; The automatic-mail program: two marked mails, the unmarked ones, the skill text.
 (= (k4:send-form $socket $id $body)
    (str:join "" ("!(mailbox:send " (k4:quoted $socket) " \"agent-mail\" " (k4:quoted $id) " \"receiver\" \"sender\" " (k4:quoted $body) ")\n")))
-(= (k4:receive-form $label $id $body)
-   (str:join "" ("!(assert (== (receive) " (k4:quoted (str:join "" ("[" $label " from sender; id=" $id "] " $body))) "))\n")))
+; What arrives: the words under a line saying who sent them, when, and whether
+; a person did.
+(= (k4:receive-form $automatic $body)
+   (str:join "" ("!(assert (k4-mail? (receive) " (if $automatic "True" "False") " " (k4:quoted $body) "))\n")))
+(= (k4:mail-check)
+   "(= (k4-mail? $text $automatic $body) (and (str:starts-with $text \"[mail from=\\\"sender\\\" at=\\\"\") (str:ends-with $text (str:join \"\" ((if $automatic \"\\\" automatic=true\" \"\\\"\") \"]\\n\" $body)))))\n")
 (= (k4:unmarked-forms $socket $cases)
    (if (== $cases ()) ""
      (let ($id $body) (car-atom $cases)
-       (str:join "" ((k4:send-form $socket $id $body) (k4:receive-form "mail" $id $body)
+       (str:join "" ((k4:send-form $socket $id $body) (k4:receive-form False $body)
                      "!(assert (== (settleActivityBatch) 1))\n" (k4:unmarked-forms $socket (cdr-atom $cases)))))))
 (= (k4:auto-code $socket $gateway $nostr $unmarked)
-   (str:join "" ("!(import! &self (library mailbox))\n"
-                 (k4:send-form $socket "mark-gw-1" $gateway) (k4:receive-form "automatic mail" "mark-gw-1" $gateway)
+   (str:join "" ("!(import! &self (library mailbox))\n" (k4:mail-check)
+                 (k4:send-form $socket "mark-gw-1" $gateway) (k4:receive-form True $gateway)
                  "!(assert (== (settleActivityBatch) 1))\n"
-                 (k4:send-form $socket "mark-nostr-1" $nostr) (k4:receive-form "automatic mail" "mark-nostr-1" $nostr)
+                 (k4:send-form $socket "mark-nostr-1" $nostr) (k4:receive-form True $nostr)
                  "!(println! (AUTO_REPLY (mail-send \"sender\" \"useful follow-up\")))\n"
                  "!(assert (== (settleActivityBatch) 1))\n"
                  (k4:unmarked-forms $socket $unmarked)
@@ -108,7 +112,7 @@
            "         (assert (== (settleActivityBatch) 1))))))\n"
            "!(assert (not (mail:pending?)))\n!(println! CRASH_RECOVERY_OK)\n"))))
          ($_ (nt:require the-unacknowledged-mail-is-redelivered-and-settled
-               (and (== (get-type $second) String) (and (nt:contains $second "CRASH_RECOVERY_OK") (nt:contains $second "id=inc-crash-1")))))
+               (and (== (get-type $second) String) (and (nt:contains $second "CRASH_RECOVERY_OK") (nt:contains $second "please inspect")))))
          ($crash-replies (k4:drain $crash-socket ()))
          ($_ (k4:stop $crash-service))
          ($_ (nt:require the-recipient-holds-exactly-one-reply
@@ -164,7 +168,7 @@
          ($_ (nt:require automatic-mail-is-marked-and-only-by-a-header-block
                (and (== (get-type $marked) String) (nt:contains $marked "K4_MARK_OK"))))
          ($_ (nt:require the-skills-say-to-answer-automatic-mail-only-when-useful
-               (and (nt:contains $marked "[automatic mail from ...]") (nt:contains $marked "information; answer it only when"))))
+               (nt:contains $marked "An [automatic message from ...] needs an answer only when one is")))
          ($_ (nt:require automatic-mail-stays-answerable
                (== $auto-replies (((k4:reply-id "mark-nostr-1" "receiver" 1) "useful follow-up"))))))
    (println! UNIT_MAIL_K4_OK))

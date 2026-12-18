@@ -7,8 +7,7 @@
    (let* (($grants (fuel-ref:grants))
           ($heads ((fuel:current) (fuel:view) (fuel:list-view)))
           ($rows (map-atom (fuel-ref:loops) $held
-                   (list:append ((fuel:spend $held) (fuel:context-view $held))
-                     (map-atom $grants $grant (fuel:refuel $held $grant)))))
+                   (cons-atom (fuel:spend $held) (map-atom $grants $grant (fuel:refuel $held $grant)))))
           ($middle (foldl-atom $rows () $all $row (list:append $all $row)))
           ($tails (map-atom $grants $offered (fuel:ceiling $offered))))
      (list:append $heads (list:append $middle $tails))))
@@ -61,12 +60,14 @@
         ($_ (fuel:set "accumulate"))
         ($_ (nt:require accumulate-is-unbounded (and (== (fpr:renew 0 10) 500) (== (fuel:ceiling 50) 0))))
         ($_ (fuel:set "carry"))
+        ($_ (nt:require the-agent-reads-how-many-steps-are-left
+              (== (map-atom (30 " 7 ") $held (fuel:context-view $held)) ("You have 30 steps before you rest." "You have 7 steps before you rest."))))
         ($_ (nt:require capped-carry-hits-its-bound (and (== (fpr:renew 0 4) 200) (== (fpr:renew 0 20) 200))))
         ($_ (fuel:set "decay"))
         ($_ (nt:require decay-approaches-the-same-bound-gradually
               (and (< (fpr:renew 0 4) 200) (and (== (fpr:renew 0 60) 197) (== (fuel:refuel 200 50) 200)))))
         ($_ (fuel:set "unlimited"))
         ($spent (foldl-atom (list:range 0 10000) 50 $held $i (fuel:spend $held)))
-        ($_ (nt:require unlimited-turns-do-not-spend (and (== $spent 50) (== (fuel:context-view $spent) "FUEL: unlimited"))))
-        ($_ (nt:all-ran 7)))
+        ($_ (nt:require unlimited-turns-do-not-spend (and (== $spent 50) (== (fuel:context-view $spent) ""))))
+        ($_ (nt:all-ran 8)))
    (println! UNIT_FUEL_POLICY_REPLAY_OK))

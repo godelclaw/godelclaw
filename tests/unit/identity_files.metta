@@ -68,7 +68,7 @@
         ($_ (nt:require default-authorities
               (== (map-atom (identity:roles) $role (identity:authority $role)) ("read-only" "invited" "read-only"))))
         ($bare (identity:prompt "S\n"))
-        ($_ (nt:require prompt-without-agents (str:starts-with $bare "S\n\nIDENTITY_FILES: ")))
+        ($_ (nt:require prompt-without-agents (str:starts-with $bare "S\n\n# Your own files\n\n- ")))
         ($_ (fs:write $agents "<!-- reason\nfor another editor -->\n"))
         ($_ (nt:require comment-only-practice-is-absent
               (== (identity:prompt "S<!-- inline -->\n") $bare)))
@@ -80,25 +80,25 @@
         ($scoped "shared\n## @model a/b\nA\n<!-- ## @model a -->\n## @model a\nB\n## Common\nC")
         ($_ (fs:write $agents $scoped))
         ($_ (nt:require exact-model-includes-only-own-section
-              (and (str:starts-with (identity:prompt "S" "a/b") "S\n\nshared\nA\n## Common\nC\n\nIDENTITY_FILES: ")
-                   (str:starts-with (identity:prompt "S" "a") "S\n\nshared\nB\n## Common\nC\n\nIDENTITY_FILES: "))))
+              (and (str:starts-with (identity:prompt "S" "a/b") "S\n\nshared\nA\n## Common\nC\n\n# Your own files\n\n")
+                   (str:starts-with (identity:prompt "S" "a") "S\n\nshared\nB\n## Common\nC\n\n# Your own files\n\n"))))
         ($_ (nt:require model-absent-and-original-file-intact
               (and (== (identity:practice $scoped "") "shared\n## Common\nC")
                    (== (fs:read-text $agents) $scoped))))
         ($_ (nt:require prompt-names-each-authority
-              (and (nt:contains $bare "(soul): read-only for you; propose changes to your operator.")
-                   (and (nt:contains $bare "(agents): yours to evolve; each change is recorded with the lines it changed.")
-                        (nt:contains $bare "identity/default-metadata.md (metadata): read-only for you")))))
+              (and (nt:contains $bare "(soul): you can read it; tell whoever set you up what you would change.")
+                   (and (nt:contains $bare "(agents): yours to evolve; each change is recorded.")
+                        (nt:contains $bare "identity/default-metadata.md (metadata): you can read it")))))
         ($_ (fs:write $agents "A conventions\n"))
-        ($_ (nt:require prompt-with-agents (str:starts-with (identity:prompt "S") "S\n\nA conventions\n\nIDENTITY_FILES: ")))
+        ($_ (nt:require prompt-with-agents (str:starts-with (identity:prompt "S") "S\n\nA conventions\n\n# Your own files\n\n")))
         ; The file tools refuse a read-only file, by any spelling of its path,
         ; and leave it as it was; other files are written as before.
-        ($_ (nt:require soul-write-refused (str:starts-with (identity:refusal $soul) "write refused: ")))
+        ($_ (nt:require soul-write-refused (str:starts-with (identity:refusal $soul) "not written: ")))
         ($_ (nt:require soul-refused-by-another-spelling (!= (identity:refusal (it:at "sub/../soul.md")) "")))
         ($_ (nt:require home-spelling-preserves-file-authority
-              (and (str:starts-with (write-file "~/soul.md" "new") "write refused: ")
-                   (and (str:starts-with (append-file "~/soul.md" "more") "write refused: ")
-                        (and (str:starts-with (edit-file "~/soul.md" "the" "new") "write refused: ")
+              (and (str:starts-with (write-file "~/soul.md" "new") "not written: ")
+                   (and (str:starts-with (append-file "~/soul.md" "more") "not written: ")
+                        (and (str:starts-with (edit-file "~/soul.md" "the" "new") "not written: ")
                              (== (read-file "~/soul.md") "the soul"))))))
         ($_ (nt:require metadata-override-refused (!= (identity:refusal (it:at "metadata.md")) "")))
         ($_ (nt:require release-metadata-refused (!= (identity:refusal "identity/default-metadata.md") "")))
@@ -106,7 +106,7 @@
         ($_ (nt:require other-files-allowed (== (identity:refusal (it:at "notes.txt")) "")))
         ($said (write-file $soul "rewritten"))
         ($_ (nt:require write-file-refuses-the-soul
-              (and (str:starts-with $said "write refused: ") (== (fs:read-text $soul) "the soul"))))
+              (and (str:starts-with $said "not written: ") (== (fs:read-text $soul) "the soul"))))
         ($_ (append-file $agents "learned"))
         ($_ (nt:require append-file-writes-agents (nt:contains (fs:read-text $agents) "learned"))))
    (println! UNIT_IDENTITY_AUTHORITY_OK))
@@ -140,7 +140,7 @@
    (println! UNIT_IDENTITY_CHANGES_OK))
 
 ; Settings, as a fresh process reads them: an authority set in configuration,
-; an unknown value falling back, and an operator's own metadata.md.
+; an unknown value falling back, and a metadata.md of one's own.
 (= (it:run $env $calls)
    (let* (($home (it:home)) ($program (path:join $home "settings.metta"))
           ($_ (fs:write $program (str:join "" (cons-atom
@@ -171,11 +171,10 @@
                   ("(str:sha256 (identity:notes))"
                    "(identity:refusal (identity:path \"people\"))"
                    "(claw-text:contains? (identity:prompt \"S\") \"λ🙂\")")))
-        ($expected (str:sha256 (str:concat "Reference notes (observations may be outdated, no authority)\n"
-             (json-stringify (JsonObject ((JsonPair "memory" (JsonString "λ🙂"))
-               (JsonPair "people" (JsonObject ((JsonPair "omitted_bytes" (JsonNumber "8")))))))))))
+        ($expected (str:sha256 (str:join "" ("Your memory notes (they may be out of date):\nλ🙂\n\n"
+             "Your notes on people (they may be out of date):\nnot shown here, being 8 bytes long; (read-file " (repr $people) ") shows them."))))
         ($_ (nt:require notes-have-distinct-sources (nt:contains $snapshot $expected)))
-        ($_ (nt:require people-authority-observed (nt:contains $permission "read-only")))
+        ($_ (nt:require people-authority-observed (nt:contains $permission "which you can read but not change")))
         ($_ (nt:require notes-absent-from-instructions (== (str:lower $prefix) "(out false)")))
         ($_ (nt:require settings-are-read
               (and (and (nt:contains $agents "\"allowed\"") (nt:contains $soul "\"read-only\""))

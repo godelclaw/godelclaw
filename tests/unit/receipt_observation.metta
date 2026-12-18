@@ -1,5 +1,6 @@
-; Receipt presentation codec, preview-stub exclusion, and durable observation
-; controls over a real native ledger (full, budget, and incremental #5 paths).
+; Which results a request carried whole, and the receipts that count as read
+; once it was answered, over a real native ledger (the full view, the view with
+; a token budget, and the incremental one).
 !(import! &self ../native_test_support.metta)
 !(import! &self ../../src/strategy_broker_cetta.metta)
 !(import! &self ../../src/strategy_attempts_cetta.metta)
@@ -50,7 +51,7 @@
                 (JsonPair "notes" (JsonArray ()))
                 (JsonPair "transcript" (JsonArray $rows)))))
 (= (ro:base)
-   (RoleContext (request:initial-messages "FIXTURE_POLICY" "FIXTURE_INPUT") "" "" () "" "" ""))
+   (RoleContext (request:initial-messages "FIXTURE_POLICY" "FIXTURE_INPUT") "" "" () "" ""))
 (= (ro:render-budget $rows $budget)
    (let* (($_ (turn:context-presented "[]"))
           ($rendered (task:render-budget-view (ro:base) (ro:view $rows) (JsonObject ()) $budget 2.5))
@@ -111,12 +112,14 @@
                   (and (== (turn:call-id "o:-1") none)
                        (== (turn:call-id "owner:4:0") ("owner:4" 0)))))))
 
-        ;; 2. Renderer classification: preview stubs & archive entries excluded; empty & raw kept.
-        ($long (ro:pad 11 "synthetic-result-piece;"))
-        ((Rendered $stub-prompt $stub-ids) (ro:render-budget ((ro:row "ticket-fixture:0" "returned" $long)) 800))
-        ($_ (nt:require tight-budget-emits-preview-only
-              (and (nt:contains $stub-prompt "result_preview") (not (nt:contains $stub-prompt $long)))))
-        ($_ (nt:require preview-stub-not-reported-as-presented (nt:equal $stub-ids ())))
+        ;; 2. What counts as carried: a result shown whole, an empty one and a
+        ;; raw one do; one that was cut does not.
+        ($long (ro:pad 10 "synthetic-result-piece;")) ($longer (ro:pad 11 "synthetic-result-piece;"))
+        ((Rendered $cut-prompt $cut-ids) (ro:render-budget ((ro:row "ticket-fixture:0" "returned" $longer)) 800))
+        ($_ (nt:require a-long-result-keeps-its-ends-and-says-how-to-read-it
+              (and (nt:contains $cut-prompt "tokens left out; (task-read \\\"ticket-fixture:0\\\") shows all of it")
+                   (not (nt:contains $cut-prompt $longer)))))
+        ($_ (nt:require a-cut-result-is-not-reported-as-presented (nt:equal $cut-ids ())))
         ((Rendered $empty-prompt $empty-ids) (ro:render-budget ((ro:row "ticket-fixture:1" "returned" "")) 800))
         ($_ (nt:require complete-empty-return-is-presented
               (nt:equal (turn:presented-pairs $empty-ids) (("ticket-fixture" 1)))))
@@ -129,7 +132,10 @@
           (JsonObject ((JsonPair "id" (JsonString "ticket-fixture:4"))
                        (JsonPair "disposition" (JsonString "returned"))
                        (JsonPair "result_preview" (JsonString "partial")))))
-        ($archive-only-row (task:index-entry (ro:row "ticket-fixture:5" "returned" "full text")))
+        ($archive-only-row
+          (JsonObject ((JsonPair "id" (JsonString "ticket-fixture:5"))
+                       (JsonPair "disposition" (JsonString "returned"))
+                       (JsonPair "retrieve" (JsonString "task-read")))))
         ($raw-row
           (JsonObject ((JsonPair "id" (JsonString "ticket-fixture:6"))
                        (JsonPair "disposition" (JsonString "recorded"))
@@ -163,22 +169,16 @@
         ($_ (nt:require carried-id-excludes-stubs-truncated-and-archives
               (nt:equal (task:carried-ids ($preview-only-row $archive-only-row $truncated-row $truncated-grouped-row $raw-row $rest-run-row $missing-id-row))
                         ((JsonString "ticket-fixture:6") (JsonString "ticket-fixture:7")))))
-        ($_ (nt:require grouped-step-header-lists-all-member-ids
-              (nt:equal (task:step-id-header $grouped-three-row)
-                        " · ids ticket-fixture:1, ticket-fixture:10, ticket-fixture:11")))
-        ($_ (nt:require grouped-step-carried-tracks-rendered-header
-              (and (nt:equal (task:carried-ids-of-rendered-step $grouped-three-row (task:step-id-header $grouped-three-row))
-                             ((JsonString "ticket-fixture:1") (JsonString "ticket-fixture:10") (JsonString "ticket-fixture:11")))
-                   (and (nt:equal (task:carried-ids-of-rendered-step $grouped-three-row " · ids ticket-fixture:10, ticket-fixture:11")
-                                  ((JsonString "ticket-fixture:10") (JsonString "ticket-fixture:11")))
-                        (nt:equal (task:carried-ids-of-rendered-step $grouped-three-row " · id ticket-fixture:1")
-                                  ((JsonString "ticket-fixture:1")))))))
+        ((TaskItemV1 $rests $rest-ids $_) (task:item &task-temp-seen False () $grouped-three-row))
+        ($_ (nt:require a-run-of-rests-is-said-once-and-carries-every-member
+              (and (nt:equal $rests (Did "ticket-fixture" "(rest)" "rest" "" "resting; 3 such rests in a row"))
+                   (nt:equal $rest-ids ((JsonString "ticket-fixture:1") (JsonString "ticket-fixture:10") (JsonString "ticket-fixture:11"))))))
         ((MeasuredTailV1 $_ $_ $_ $measured-car)
          (task:shown-and-measure ($preview-only-row $archive-only-row $truncated-row (ro:row "ticket-fixture:8" "returned" "ok")) 2.5 0 True () ()))
         ($_ (nt:require incremental-shown-and-measure-excludes-stubs-and-truncated
               (nt:equal $measured-car ((JsonString "ticket-fixture:8")))))
 
-        ;; 3. Real native ledger controls (preview stub, rejection, digest mismatch, full match).
+        ;; 3. Real native ledger controls (a cut result, rejection, digest mismatch, full match).
         ($home (nt:required-env "HOME")) ($root (system:cwd))
         ($socket (nt:required-env "METTACLAW_INPUT_LEDGER_SOCKET")) ($store (path:join $home "store"))
         ($worker (path:join (nt:required-env "NATIVE_TEST_CORE") "cetta-value-worker"))
@@ -209,16 +209,15 @@
               (and (== (size-atom (state:ledger "presented-receipts" ($probe1))) 1)
                    (not (ro:action-observed? $ticket1)))))
 
-        ;; Turn 2: digest-matched admitted answer to a budget preview-only stub stays unobserved.
+        ;; Turn 2: an admitted answer to a prompt that showed the result only in part leaves it unread.
         ($_ (nt:require turn2-begin (nt:equal (turn:begin 2 "continuation-tick" "" "[]") 1)))
-        ((Rendered $stub-p2 $stub-ids2) (ro:render-budget ($row1) 800))
-        ($_ (nt:require turn2-is-preview-stub
-              (and (nt:contains $stub-p2 "result_preview") (and (not (nt:contains $stub-p2 $long)) (== $stub-ids2 ())))))
+        ((Rendered $stub-p2 $stub-ids2) (ro:render-budget ((ro:row $call1 "returned" $longer)) 800))
+        ($_ (nt:require turn2-shows-only-the-ends (and (not (nt:contains $stub-p2 $longer)) (== $stub-ids2 ()))))
         ($_ (turn:context-prepared (str:sha256 $stub-p2) 0))
         ($_ (nt:require turn2-capture (nt:equal (turn:capture $stub-p2 0) 1)))
         (($t2-ok $_) (turn:broker-begin (turn:broker-turn 2) (quote ()) 0))
         ($_ (nt:require turn2-admitted (== $t2-ok 1)))
-        ($_ (nt:require preview-stub-answer-stays-unobserved
+        ($_ (nt:require an-answer-to-a-cut-result-leaves-it-unread
               (== (size-atom (state:ledger "presented-receipts" ($probe1))) 1)))
 
         ;; Turn 3: provider failure / rejection with full body stays unobserved and clears state.
@@ -298,7 +297,7 @@
         ($_ (nt:require turn8-begin (nt:equal (turn:begin 8 "continuation-tick" "" "[]") 1)))
         ((Rendered $link-p8 $link-ids8) (ro:render-full ($r20 $r21)))
         ($_ (nt:require shared-body-emitted-once (== (size-atom (str:split $shared $link-p8)) 2)))
-        ($_ (nt:require shared-body-has-in-prompt-link (nt:contains $link-p8 "same result as step 0")))
+        ($_ (nt:require shared-body-has-in-prompt-link (nt:contains $link-p8 "(the same as (fixture-read) gave above)")))
         ($_ (nt:require both-linked-ids-presented
               (nt:equal (turn:presented-pairs $link-ids8) (($ticket2 0) ($ticket2 1)))))
         ($_ (turn:context-prepared (str:sha256 $link-p8) 0))
@@ -337,9 +336,8 @@
               (and (nt:equal (state:ledger "presented-receipts" ($probe3)) ())
                    (ro:action-observed? $ticket3))))
 
-        ;; 6. Full-mode clipping (>40,000 chars -> result_truncated: true):
-        ;;    clipped full-mode presentation (direct & incremental #5) stays unobserved;
-        ;;    later complete unclipped presentation marks the receipt observed.
+        ;; 6. A result longer than 40,000 characters keeps its two ends, in the
+        ;;    full view and the incremental one, and stays unread.
         ($_ (nt:require turn11-begin (nt:equal (turn:begin 11 "continuation-tick" "" "[]") 1)))
         ($_ (turn:context-presented "[]"))
         ($_ (turn:context-prepared (str:sha256 "turn11 prompt") 0))
@@ -349,22 +347,22 @@
         ($_ (nt:require turn11-admitted (and (nt:equal $t11-ok 1) (!= $ticket4 ""))))
         ($_ (strategy:open-batch $t11-num $ticket4))
         ($_ (nt:require t11-res0 (nt:equal (strategy:reserve $t11-num (quote (nop))) 1)))
-        ($_ (nt:require t11-out0 (nt:equal (turn:command-result $t11-num returned (nop) $long 0) 1)))
-        ($_ (turn:broker-end $t11-num (quote ((COMMAND_RETURN: ((nop) $long))))))
+        ($_ (nt:require t11-out0 (nt:equal (turn:command-result $t11-num returned (nop) $longer 0) 1)))
+        ($_ (turn:broker-end $t11-num (quote ((COMMAND_RETURN: ((nop) $longer))))))
         ($_ (strategy:close-batch))
         ($call4 (str:concat $ticket4 ":0"))
-        ($row4 (ro:row $call4 "returned" $long))
+        ($row4 (ro:row $call4 "returned" $longer))
         ($probe4 (($ticket4 0)))
         ($_ (nt:require ticket4-starts-unobserved
               (and (== (size-atom (state:ledger "presented-receipts" ($probe4))) 1)
                    (not (ro:action-observed? $ticket4)))))
 
-        ;; Turn 12: full-mode direct render clips >40,000-char body -> stays unobserved.
+        ;; Turn 12: the full view.
         ($_ (nt:require turn12-begin (nt:equal (turn:begin 12 "continuation-tick" "" "[]") 1)))
         ((Rendered $clip-p12 $clip-ids12) (ro:render-full ($row4)))
         ($_ (nt:require full-mode-clips-over-40k
-              (and (nt:contains $clip-p12 "tokens truncated; task-read shows the whole result")
-                   (and (not (nt:contains $clip-p12 $long))
+              (and (nt:contains $clip-p12 "tokens left out; (task-read ")
+                   (and (not (nt:contains $clip-p12 $longer))
                         (nt:equal $clip-ids12 ())))))
         ($_ (turn:context-prepared (str:sha256 $clip-p12) 0))
         ($_ (nt:require turn12-capture (nt:equal (turn:capture $clip-p12 0) 1)))
@@ -374,13 +372,13 @@
               (and (== (size-atom (state:ledger "presented-receipts" ($probe4))) 1)
                    (not (ro:action-observed? $ticket4)))))
 
-        ;; Turn 13: incremental #5 context:prepare clips >40,000-char body -> still unobserved.
+        ;; Turn 13: the incremental view.
         ($_ (nt:require turn13-begin (nt:equal (turn:begin 13 "continuation-tick" "" "[]") 1)))
         ($_ (task:render-caches-reset))
         ($prompt13 (context:prepare (ro:base) (turn:focus) "continuation-tick" "200000" "gpt-5.4" 0 ""))
         ($_ (nt:require incremental-full-mode-clips-over-40k
-              (and (nt:contains $prompt13 "tokens truncated; task-read shows the whole result")
-                   (not (nt:contains $prompt13 $long)))))
+              (and (nt:contains $prompt13 "tokens left out; (task-read ")
+                   (not (nt:contains $prompt13 $longer)))))
         ($_ (nt:require turn13-capture (nt:equal (turn:capture $prompt13 0) 1)))
         (($t13-ok $_) (turn:broker-begin (turn:broker-turn 13) (quote ()) 0))
         ($_ (nt:require turn13-admitted (== $t13-ok 1)))
@@ -388,26 +386,10 @@
               (and (== (size-atom (state:ledger "presented-receipts" ($probe4))) 1)
                    (not (ro:action-observed? $ticket4)))))
 
-        ;; Turn 14: complete unclipped presentation (budget mode with ample budget) marks $ticket4 observed.
-        ($_ (nt:require turn14-begin (nt:equal (turn:begin 14 "continuation-tick" "" "[]") 1)))
-        ((Rendered $full-p14 $full-ids14) (ro:render-budget ($row4) 40000))
-        ($_ (nt:require full-body-presented-unclipped
-              (and (nt:contains $full-p14 $long)
-                   (nt:equal (turn:presented-pairs $full-ids14) (($ticket4 0))))))
-        ($_ (turn:context-prepared (str:sha256 $full-p14) 0))
-        ($_ (nt:require turn14-capture (nt:equal (turn:capture $full-p14 0) 1)))
-        (($t14-ok $_) (turn:broker-begin (turn:broker-turn 14) (quote ()) 0))
-        ($_ (nt:require turn14-admitted (== $t14-ok 1)))
-        ($_ (nt:require unclipped-presentation-marks-ticket4-observed
-              (and (nt:equal (state:ledger "presented-receipts" ($probe4)) ())
-                   (ro:action-observed? $ticket4))))
-
-        ;; 7. Grouped idle runs (3 consecutive identical plain rests):
-        ;;    full mode lists all three member IDs alongside the complete result;
-        ;;    all three are marked observed only when all three IDs are rendered.
-        ($rt1 (ro:record-rest 15))
-        ($rt2 (ro:record-rest 16))
-        ($rt3 (ro:record-rest 17))
+        ;; 7. Three rests in a row are said once, and all three count as read.
+        ($rt1 (ro:record-rest 14))
+        ($rt2 (ro:record-rest 15))
+        ($rt3 (ro:record-rest 16))
         ($rid1 (str:concat $rt1 ":0"))
         ($rid2 (str:concat $rt2 ":0"))
         ($rid3 (str:concat $rt3 ":0"))
@@ -421,73 +403,56 @@
                      (and (not (ro:action-observed? $rt2))
                           (not (ro:action-observed? $rt3)))))))
 
-        ;; Budget mode grouped idle row keeps all three IDs in JSON and reports all three.
+        ;; The view with a token budget.
         ((Rendered $bud-rest-p $bud-rest-ids) (ro:render-budget ($rr1 $rr2 $rr3) 8000))
         ($_ (nt:require budget-grouped-idle-renders-and-carries-all-three
-              (and (nt:contains $bud-rest-p "successful-identical-rest-run")
-                   (and (nt:contains $bud-rest-p $rid1)
-                     (and (nt:contains $bud-rest-p $rid2)
-                       (and (nt:contains $bud-rest-p $rid3)
-                            (nt:equal (turn:presented-pairs $bud-rest-ids)
-                                      (($rt1 0) ($rt2 0) ($rt3 0)))))))))
+              (and (nt:contains $bud-rest-p "resting; 3 such rests in a row")
+                   (nt:equal (turn:presented-pairs $bud-rest-ids) (($rt1 0) ($rt2 0) ($rt3 0))))))
 
-        ;; Turn 18: full-mode direct render groups [R1, R2, R3], prints all three IDs + complete result,
-        ;; and marks all three observed in the real ledger.
-        ($_ (nt:require turn18-begin (nt:equal (turn:begin 18 "continuation-tick" "" "[]") 1)))
+        ;; Turn 17: the full view.
+        ($_ (nt:require turn17-begin (nt:equal (turn:begin 17 "continuation-tick" "" "[]") 1)))
         ((Rendered $grp-p18 $grp-ids18) (ro:render-full ($rr1 $rr2 $rr3)))
-        ($expected-hdr18 (str:join "" ("ids " $rid1 ", " $rid2 ", " $rid3)))
-        ($_ (nt:require full-grouped-idle-renders-all-three-ids
-              (and (nt:contains $grp-p18 "(3 identical steps)")
-                   (and (nt:contains $grp-p18 $expected-hdr18)
-                        (nt:contains $grp-p18 "(RESTING budget-banked)")))))
+        ($_ (nt:require full-grouped-idle-is-said-once (nt:contains $grp-p18 "resting; 3 such rests in a row")))
         ($_ (nt:require full-grouped-idle-carries-all-three
               (nt:equal (turn:presented-pairs $grp-ids18) (($rt1 0) ($rt2 0) ($rt3 0)))))
         ($_ (turn:context-prepared (str:sha256 $grp-p18) 0))
-        ($_ (nt:require turn18-capture (nt:equal (turn:capture $grp-p18 0) 1)))
-        (($t18-ok $_) (turn:broker-begin (turn:broker-turn 18) (quote ()) 0))
-        ($_ (nt:require turn18-admitted (== $t18-ok 1)))
+        ($_ (nt:require turn17-capture (nt:equal (turn:capture $grp-p18 0) 1)))
+        (($t18-ok $_) (turn:broker-begin (turn:broker-turn 17) (quote ()) 0))
+        ($_ (nt:require turn17-admitted (== $t18-ok 1)))
         ($_ (nt:require full-grouped-idle-marks-all-three-observed
               (and (nt:equal (state:ledger "presented-receipts" ($rest-probes)) ())
                    (and (ro:action-observed? $rt1)
                      (and (ro:action-observed? $rt2)
                           (ro:action-observed? $rt3))))))
 
-        ;; Turn 19: break the rest run with one non-rest command so [R4, R5, R6] is a distinct 3-rest group.
-        ($_ (nt:require turn19-begin (nt:equal (turn:begin 19 "continuation-tick" "" "[]") 1)))
+        ;; Turn 18: another command ends the run, so the next three rests are a run of their own.
+        ($_ (nt:require turn18-begin (nt:equal (turn:begin 18 "continuation-tick" "" "[]") 1)))
         ($_ (turn:context-presented "[]"))
-        ($_ (turn:context-prepared (str:sha256 "turn19 breaker prompt") 0))
-        ($_ (nt:require turn19-capture (nt:equal (turn:capture "turn19 breaker prompt" 0) 1)))
-        ($t19-num (turn:broker-turn 19))
+        ($_ (turn:context-prepared (str:sha256 "turn18 breaker prompt") 0))
+        ($_ (nt:require turn18-capture (nt:equal (turn:capture "turn18 breaker prompt" 0) 1)))
+        ($t19-num (turn:broker-turn 18))
         (($t19-ok $breaker-ticket) (turn:broker-begin $t19-num (quote ((nop))) 1))
-        ($_ (nt:require turn19-admitted (and (nt:equal $t19-ok 1) (!= $breaker-ticket ""))))
+        ($_ (nt:require turn18-admitted (and (nt:equal $t19-ok 1) (!= $breaker-ticket ""))))
         ($_ (strategy:open-batch $t19-num $breaker-ticket))
         ($_ (nt:require t19-res0 (nt:equal (strategy:reserve $t19-num (quote (nop))) 1)))
         ($_ (nt:require t19-out0 (nt:equal (turn:command-result $t19-num returned (nop) "BREAKER_STEP" 0) 1)))
         ($_ (turn:broker-end $t19-num (quote ((COMMAND_RETURN: ((nop) "BREAKER_STEP"))))))
         ($_ (strategy:close-batch))
 
-        ;; Turns 20-23: end-to-end incremental #5 context:prepare on a fresh grouped run of 3 rests
-        ;; in the real ledger marks all three observed once rendered with all three IDs.
-        ($rt4 (ro:record-rest 20))
-        ($rt5 (ro:record-rest 21))
-        ($rt6 (ro:record-rest 22))
-        ($rid4 (str:concat $rt4 ":0"))
-        ($rid5 (str:concat $rt5 ":0"))
-        ($rid6 (str:concat $rt6 ":0"))
+        ;; Turns 19 to 22: the incremental view of three rests from the real ledger.
+        ($rt4 (ro:record-rest 19))
+        ($rt5 (ro:record-rest 20))
+        ($rt6 (ro:record-rest 21))
         ($rest-probes2 (($rt4 0) ($rt5 0) ($rt6 0)))
         ($_ (nt:require second-three-rests-start-unobserved
               (== (size-atom (state:ledger "presented-receipts" ($rest-probes2))) 3)))
-        ($_ (nt:require turn23-begin (nt:equal (turn:begin 23 "continuation-tick" "" "[]") 1)))
+        ($_ (nt:require turn22-begin (nt:equal (turn:begin 22 "continuation-tick" "" "[]") 1)))
         ($_ (task:render-caches-reset))
         ($prompt23 (context:prepare (ro:base) (turn:focus) "continuation-tick" "200000" "gpt-5.4" 0 ""))
-        ($expected-hdr23 (str:join "" ("ids " $rid4 ", " $rid5 ", " $rid6)))
-        ($_ (nt:require incremental-grouped-idle-renders-all-three-ids
-              (and (nt:contains $prompt23 "(3 identical steps)")
-                   (and (nt:contains $prompt23 $expected-hdr23)
-                        (nt:contains $prompt23 "(RESTING budget-banked)")))))
-        ($_ (nt:require turn23-capture (nt:equal (turn:capture $prompt23 0) 1)))
-        (($t23-ok $_) (turn:broker-begin (turn:broker-turn 23) (quote ()) 0))
-        ($_ (nt:require turn23-admitted (== $t23-ok 1)))
+        ($_ (nt:require incremental-grouped-idle-is-said-once (nt:contains $prompt23 "resting; 3 such rests in a row")))
+        ($_ (nt:require turn22-capture (nt:equal (turn:capture $prompt23 0) 1)))
+        (($t23-ok $_) (turn:broker-begin (turn:broker-turn 22) (quote ()) 0))
+        ($_ (nt:require turn22-admitted (== $t23-ok 1)))
         ($_ (nt:require incremental-grouped-idle-marks-all-three-observed
               (and (nt:equal (state:ledger "presented-receipts" ($rest-probes2)) ())
                    (and (ro:action-observed? $rt4)

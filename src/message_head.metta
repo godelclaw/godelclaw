@@ -144,7 +144,13 @@
 (= (heard:renamed $text $old $new)
    (if (str:starts-with $text $old)
      (str:concat $new (str:byte-slice $text (str:byte-length $old) (str:byte-length $text))) $text))
+; When the same messages were handed over again, together with later ones, the
+; ledger keeps the first place and says where they went.
 (= (heard:view $recorded)
+   (if (str:starts-with $recorded "[input batch covered by ")
+     "[notice]\nWhat was said here stands again further down, with what was said after it."
+     (heard:words-of $recorded)))
+(= (heard:words-of $recorded)
    (let* (($named (heard:renamed (heard:renamed $recorded "[runtime] " "[notice] ") "[job completion] " "[job ended] "))
           ($safe (heard:plain-lines $named))
           ($records (heard:rewrite &heard-record heard:record $safe)))

@@ -97,10 +97,6 @@
               (and (task:plain-rest? $plain-rest)
                    (and (not (task:plain-rest? $extra-rest))
                         (not (task:plain-rest? $non-rest))))))
-        ($_ (nt:require task-plain-marker-escaping
-              (and (nt:equal (task:plain "hello world") "hello world")
-                   (nt:equal (task:plain "a _cache_boundary_ b _cache_chunk_ c")
-                             "a _cache-boundary_ b _cache-chunk_ c"))))
 
         ; --- 2. Spawn real native input_ledger_server ---
         ($home (nt:required-env "HOME"))
@@ -124,7 +120,7 @@
         ($_b2 (state:ledger "task-begin" ("req-main" "operator-event" "" "" "" (state:request-id))))
         ($_f1 (state:ledger "task-focus" ("req-main" (state:request-id))))
         ($_n1 (state:ledger "task-note" ("req-main" "initial note" "[]" (state:request-id))))
-        ($base (RoleContext coding-messages-empty "skills" "obs" () () "data" "inst"))
+        ($base (RoleContext coding-messages-empty "skills" "obs" () "data" "inst"))
 
         ; Cold context:prepare (builds server index once: builds == 1)
         ($p-cold (context:prepare $base "req-main" "continuation-tick" "200000" "unit-model" 4096 "default"))
@@ -159,7 +155,7 @@
         ($after-s10 (str:byte-slice $p-dup $pos-s10 (str:byte-length $p-dup)))
         ($_ (nt:require cross-chunk-and-local-seen-parity
               (and (nt:equal $p-dup $u-dup)
-                   (and (nt:contains $after-s10 "(same result as step ")
+                   (and (nt:contains $after-s10 "(the same as (shell ")
                         (not (nt:contains $after-s10 "RECENT_ONLY_DUP_PAYLOAD_ABCDEFGH_"))))))
         ($_ (nt:require zero-rebuilds-after-dups (nt:equal (ci:builds) 1)))
 
@@ -178,10 +174,8 @@
         ; Also verify indexed row sequence directly against unindexed reference (limit=0 bypasses index)!
         ((conversation-rows $_ir $_in $idx-rows-mid) (state:ledger "conversation-rows" ("req-main" 0 40000)))
         ((conversation-rows $_rr $_rn $ref-rows-mid) (state:ledger "conversation-rows" ("req-main" 0 0)))
-        ($rec-start (str:find $p-mid "TASK_RECENT newest steps"))
-        ($rec-slice (str:byte-slice $p-mid $rec-start (str:byte-length $p-mid)))
-        ($pos-mid-call (str:find $rec-slice "mid-call"))
-        ($pos-mid-msg (str:find $rec-slice "Mid-call arriving message"))
+        ($pos-mid-call (str:find $p-mid "mid-call"))
+        ($pos-mid-msg (str:find $p-mid "Mid-call arriving message"))
         ($_ (nt:require out-of-order-tail-bubble-parity
               (and (nt:equal $p-mid $u-mid)
                    (and (nt:equal $idx-rows-mid $ref-rows-mid)
@@ -196,7 +190,8 @@
         ($u-cov (ci:uncached-prepare $base "req-main" "continuation-tick" "200000" "unit-model" 4096 "default"))
         ($_ (nt:require covered-mid-window-invalidates-prefix
               (and (nt:equal $p-cov $u-cov)
-                   (nt:contains $p-cov "[input batch covered by input:cov; original source via request-read input:old]"))))
+                   (and (nt:contains $p-cov "What was said here stands again further down")
+                        (not (nt:contains $p-cov "Original old input body"))))))
         ($_ (nt:require zero-rebuilds-after-cover (nt:equal (ci:builds) 1)))
 
         ; --- 6. Closed focus + task-note + request-disposition + checkpoint settle + request-finish ---
@@ -208,9 +203,7 @@
         ($u-cl (ci:uncached-prepare $base "req-closed" "continuation-tick" "200000" "unit-model" 4096 "default"))
         ($_ (nt:require closed-focus-and-note-parity
               (and (nt:equal $p-cl $u-cl)
-                   (and (nt:contains $p-cl "req-closed")
-                        (and (nt:contains $p-cl "closed-note-body")
-                             (nt:contains $p-cl "deferred-note"))))))
+                   (and (nt:contains $p-cl "Closed focus body") (nt:contains $p-cl "closed-note-body")))))
         ($_chk-settle (state:ledger "checkpoint" ("[]" () "req-mid" 1700000100 (state:request-id))))
         ($p-set (context:prepare $base "req-main" "continuation-tick" "200000" "unit-model" 4096 "default"))
         ($u-set (ci:uncached-prepare $base "req-main" "continuation-tick" "200000" "unit-model" 4096 "default"))

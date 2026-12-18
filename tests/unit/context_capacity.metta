@@ -29,31 +29,25 @@
           ($_ (sf:replace $file (str:join "" ("{\"ratio-fixture\":{\"bytes_per_token\":" $literal "}}")) 384 True))
           ($actual (context:ratio "ratio-fixture")))
      (nt:require (calibration-ratio $literal) (== $actual $expected))))
+(= (bc:heard $id $text)
+   (JsonObject ((JsonPair "id" (JsonString (str:concat "task-input:" $id))) (JsonPair "disposition" (JsonString "input"))
+                (JsonPair "result" (JsonString $text)))))
 (= (bc:test-absolute-archive)
-   (let* (($row (JsonObject ((JsonPair "id" (JsonString "task-input:fixture"))
-                            (JsonPair "result" (JsonString "one retained observation")))))
-          ($view (JsonObject ((JsonPair "root" (JsonString "conversation:fixture"))
+   (let* (($view (JsonObject ((JsonPair "root" (JsonString "conversation:fixture"))
                    (JsonPair "offset" (JsonNumber "15"))
-                   (JsonPair "transcript" (JsonArray ($row $row))))))
-          ($fits (task:compact $view 1000 1))
-          ($trimmed (task:compact $view 4 1))
+                   (JsonPair "transcript" (JsonArray ((bc:heard "a" "one retained observation") (bc:heard "b" "another retained observation")))))))
           ($checkpoint (JsonObject ((JsonPair "start" (JsonNumber "15"))
                                     (JsonPair "summary" (JsonString "saved handoff fixture")))))
-          ($rendered (collapse (catch (task:render-budget-view "base" $view $checkpoint 4000 1)))))
+          ($whole (task:render-budget-view "base" $view $checkpoint 4000 1))
+          ($tight (task:render-budget-view "base" $view $checkpoint 4 1)))
      (progn
-       (nt:require saved-prefix-remains-discoverable-when-the-tail-fits
-         (and (== (task:checkpoint-number (state:json-field $fits "archive") "count") 15)
-              (== (task:items $fits "transcript") ($row $row))))
-       (nt:require projection-with-no-room-counts-both-omitted-occurrences
-         (and (== (task:checkpoint-number $trimmed "offset") 17)
-           (and (== (task:checkpoint-number (state:json-field $trimmed "archive") "count") 17)
-                (== (task:items $trimmed "transcript") ()))))
-       (nt:require budget-render-keeps-handoff-and-archive
-         (case $rendered
-           ((($text)
-             (and (nt:contains $text "saved handoff fixture")
-                  (and (nt:contains $text "TASK_CONTEXT") (nt:contains $text "task-history"))))
-            ($bad False)))))))
+       (nt:require a-view-that-fits-keeps-its-steps-and-the-summary
+         (and (and (nt:contains $whole "one retained observation") (nt:contains $whole "another retained observation"))
+              (and (nt:contains $whole "saved handoff fixture") (not (nt:contains $whole "outside this view")))))
+       (nt:require a-view-without-room-keeps-the-newest-step-and-says-where-the-rest-is
+         (and (and (not (nt:contains $tight "one retained observation")) (nt:contains $tight "another retained observation"))
+              (and (nt:contains $tight "saved handoff fixture")
+                   (nt:contains $tight "Steps 15 to 15 are outside this view; (task-history 15) lists them.")))))))
 !(progn
    (bc:catalog "numeric" 131072 JsonNull "known" 98304)
    (bc:catalog "numeric-string" "131072" JsonNull "known" 98304)

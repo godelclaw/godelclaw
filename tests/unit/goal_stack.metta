@@ -236,20 +236,6 @@
               (nt:contains $view "(goal novel Work sti:") (gs:and3 (nt:contains $view "vibes:(日本 care)")
                 (nt:contains $view "note:\"généré 🙂\"") (nt:contains $view "(mood Cn:0.5 ")))))
 
-; The work view's first line marks how long it has stood: nothing at first
-; sight, then unchanged for one turn, two turns, and changed once it differs;
-; another view's marks are its own.
-!(let* (($repo (nt:required-env "TEST_REPOSITORY")) ($home (nt:required-env "HOME"))
-        ($path (gs:stack $home "work-marks" ((gs:free))))
-        ($work (str:join "" ("(gv:work " (gs:lit $path) " 6000 180)")))
-        ($changed (gs:replace (gs:free) "track Zar" "changed note"))
-        (($first $once $twice $wrote $after $other)
-          (gs:run $repo $path ($work $work $work (gs:write $changed $path) $work "(mark:context \"pins-context\" \"x\")"))))
-   (nt:require the-work-view-marks-how-long-it-has-stood
-     (gs:and5 (== $first "(OUT \"") (== $once "(OUT \" (unchanged for 1 turn)")
-              (== $twice "(OUT \" (unchanged for 2 turns)") (== $after "(OUT \" (changed)")
-              (== $other "(OUT \"\")"))))
-
 ; Kernel state only Python's JSON accepted (a bare NaN, a lone surrogate) is
 ; refused as a whole, never half read: no affect at all, or a refusal that
 ; leaves the source unavailable.

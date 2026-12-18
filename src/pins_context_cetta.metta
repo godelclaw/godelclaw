@@ -1,5 +1,5 @@
 ; The pins context view: the bounded, newest-first PINNED block that the
-; context bundle shows every turn, WITHOUT its change marker. Its behaviour is
+; context shows every turn. Its behaviour is
 ; the retired Python reader's, held by tests/unit/pins_context.metta. This file
 ; only reads: pin storage, pin/unpin and the full (pins) view are untouched.
 ;
@@ -15,10 +15,6 @@
 ;    character that Python's str.strip() does not strip, and kept whole;
 ;  - the newest 12 lines show, each cut to 399 characters and "…" past 400.
 ;
-; The change marker is NOT computed here. There is one owner of that state:
-; context_markers_cetta, matching helper.change_mark("pins-context", body).
-; The registry marks a successful body once. Read diagnostics remain visible
-; without changing that streak. "(no pins)" is never marked.
 !(import! &self (library fs))
 !(import! &self (library str))
 !(import! &self (library re))

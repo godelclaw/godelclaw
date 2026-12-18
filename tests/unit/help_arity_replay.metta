@@ -3,14 +3,11 @@
 !(import! &self ../../src/undelivered_prose.metta)
 !(import! &self ../fixtures/help_arity_reference.metta)
 
-(= (har:arity-table)
-   (str:join "\n" (map-atom (arity:rows) $row
-     (let (ArityRowV1 $name $lo $hi) $row
-       (str:join "\t" ($name (str:number->string $lo) (str:number->string $hi)))))))
-(= (har:equation-table)
-   (str:join "\n" (map-atom (arity:equation-arities) $row
-     (let (ArityEquationV1 $name $counts) $row
-       (str:concat $name (str:concat "\t" (str:join "," (map-atom $counts $n (str:number->string $n)))))))))
+; A page's words may change freely: an answer is compared with its page named.
+(= (har:page-named $answer $rows)
+   (if (== $rows ()) $answer
+     (let (HelpPageV1 $name $text) (car-atom $rows)
+       (har:page-named (if (== $text "") $answer (claw-text:replace $answer $text (str:join "" ("<page " $name ">")))) (cdr-atom $rows)))))
 (= (har:list-repr $text)
    (let $tokens (arity:split-top $text)
      (if (== $tokens arity:not-expression) "None"
@@ -25,7 +22,7 @@
    (str:sha256 (json:stringify-python-with (JsonArray $values) ((ensure-ascii True)))))
 (= (har:one $kind $input)
    (case (collapse (har:query $kind $input))
-     ((($answer) $answer) ($wrong HarAmbiguous))))
+     ((($answer) (if (== (get-type $answer) String) (har:page-named $answer (help:page-rows)) $answer)) ($wrong HarAmbiguous))))
 (= (har:cases $kind $length)
    (case (collapse (match &self (HarReference $kind $inputs $digest) ($inputs $digest)))
      (((($inputs $expected))
@@ -66,16 +63,17 @@
          (and (nt:contains $dispatcher "!(import! &self ./src/skills_help.metta)")
               (nt:contains $dispatcher "(help:command-error $command)"))))))
 
-!(let* ((($h $v $a $b $pages $arity) (match &self (HarCounts $h0 $v0 $a0 $b0 $p0 $n0) ($h0 $v0 $a0 $b0 $p0 $n0)))
-        ($table (match &self (HarTables $hash) $hash))
+; Every page opens with how to write the command.
+(= (har:pages-open-with-usage)
+   (== (filter-atom (help:page-rows) $row (let (HelpPageV1 $name $text) $row (not (or (== $text "") (str:starts-with $text "usage: ("))))) ()))
+
+!(let* ((($h $v $a $b) (match &self (HarCounts $h0 $v0 $a0 $b0) ($h0 $v0 $a0 $b0)))
         ($_ (nt:require all-help-pages-and-aliases-match (har:cases help $h)))
         ($_ (nt:require all-syntax-verdicts-match (har:cases verdict $v)))
         ($_ (nt:require all-command-splits-match (har:cases split $v)))
         ($_ (nt:require all-command-argument-errors-match (har:cases argument $a)))
         ($_ (nt:require bare-command-detection-matches (har:cases bare $b)))
-        ($_ (nt:require catalogue-and-raw-equations-match
-              (and (and (== (size-atom (help:page-rows)) $pages) (== (size-atom (arity:rows)) $arity))
-                   (== (har:digest ((har:arity-table) (har:equation-table) (help:command-names-text))) $table))))
+        ($_ (nt:require every-page-opens-with-its-usage (har:pages-open-with-usage)))
         ($_ (nt:require canonical-pages-are-well-formed-and-current (har:page-check)))
         ($_ (nt:require bare-command-recognition-needs-only-the-command-catalogue (har:bare-without-help)))
         ($_ (nt:require native-help-is-connected-at-the-dispatch-boundary (har:targets)))

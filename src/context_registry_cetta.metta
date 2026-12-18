@@ -2,7 +2,6 @@
 !(import! &self (library path))
 !(import! &self (library re))
 !(import! &self ./undelivered_prose_unicode.metta)
-!(import! &self ./context_markers_cetta.metta)
 !(import! &self ./pins_context_cetta.metta)
 !(import! &self ./action_window_cetta.metta)
 !(import! &self ./turn_frame_cetta.metta)
@@ -81,7 +80,7 @@
      (let* (($subject (turn:focus))
             ($workspace (ctx:project-root))
             ($path (system:getenv-or-default "METTACLAW_PROMPT_PATH" "memory/soul.md"))
-            ; Editing only an annotation must not reset all change markers.
+            ; Editing only an annotation leaves what is known of the sources.
             ($read (catch (fs:read-text-result $path 0 "raw")))
             ($instructions (case $read
                ((("ok" $text) (str:sha256 (claw-text:prompt $text)))

@@ -84,7 +84,7 @@
                                             (COMMAND_RETURN: ((shell "x" , 60) "refused"))))))
         ($_ (strategy:close-batch))
         ($shown (map-atom (task:items (task:projection $focus "continuation-tick") "transcript") $pair
-                  (task:call-text $pair (state:json-field $pair "command"))))
+                  (turns:call $pair)))
         ($computed "(read-file (str:concat \"file\" \".txt\"))") ($comma "(shell \"x\" , 60)")
         ($_ (nt:require history-shows-calls-as-written
               (and (is-alpha-member $computed $shown) (is-alpha-member $comma $shown))))

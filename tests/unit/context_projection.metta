@@ -87,16 +87,16 @@
 ; What the agent reads: a name and its text; nothing for a source with nothing
 ; to say; and a plain word for one that could not be read.
 !(nt:require a-source-reads-as-its-name-and-text
-   (and (== (ctx:render-one (CtxObservation "pins" "known" "a pin" "sha256:x" "e")) "SOURCE[pins]\na pin")
+   (and (== (ctx:render-one (CtxObservation "pins" "known" "a pin" "sha256:x" "e")) "Your pins:\na pin")
         (and (== (ctx:render-one (CtxObservation "pins" "absent" "" "sha256:x" "e")) "")
-             (and (== (ctx:render-one (CtxObservation "pins" "unavailable" "" "" "e")) "SOURCE[pins] could not be read")
+             (and (== (ctx:render-one (CtxObservation "pins" "unavailable" "" "" "e")) "Your pins: could not be read.")
                   (== (ctx:render-one (CtxObservation "pins" "stale-known" "a pin" "sha256:x" "e"))
-                      "SOURCE[pins] could not be read now; last known:\na pin")))))
+                      "Your pins (could not be read now; this was last known):\na pin")))))
 
 !(nt:require a-failed-bundle-is-unavailable-never-another-route
-   (and (== (ctx:safe ()) "SOURCE[context-bundle] could not be read")
-        (and (== (ctx:safe ("a" "b")) "SOURCE[context-bundle] could not be read")
-             (== (ctx:safe ((Error x y))) "SOURCE[context-bundle] could not be read"))))
+   (and (== (ctx:safe ()) (ctx:unread))
+        (and (== (ctx:safe ("a" "b")) (ctx:unread))
+             (== (ctx:safe ((Error x y))) (ctx:unread)))))
 
 ;; The epoch a projection is bound to: unmanaged without the observed strategy;
 ;; with it, the digest of the task, the workspace and the instructions' bytes,

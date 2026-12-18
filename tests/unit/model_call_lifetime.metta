@@ -1,6 +1,6 @@
 ; The model-call lifetime on the native ledger: claims and capacity, soft
 ; waits, recovery after a dead owner or a terminal request, retained evidence,
-; its bounded view and one durable wake, compaction and internal calls, and a
+; its bounded view, compaction and internal calls, and a
 ; rejected public answer (src/native_lifetime_cetta.metta,
 ; src/model_receipts_cetta.metta, src/native_call_cetta.metta,
 ; src/process_identity_cetta.metta). This process owns every call; a dead
@@ -62,14 +62,6 @@
 (= (mcl:claim-dead $plan)
    (let* (($_ (change-state! &mcl-dead True)) ($claimed (mcl:claim $plan)) ($_ (change-state! &mcl-dead False))) $claimed))
 
-; The runtime-event spool beside the Telegram health file: its wakes, and
-; whether it can be written.
-(= (mcl:spool) (rtev:spool (rtev:health-path)))
-(= (mcl:wakes) (rtev:names (mcl:spool)))
-(= (mcl:clear-spool)
-   (let* (($spool (mcl:spool)) ($_ (fs:make-directories $spool 448)))
-     (map-atom (fs:entries $spool) $name (fs:remove (path:join $spool $name)))))
-(= (mcl:spool-mode $mode) (let $spool (mcl:spool) (proc:run ("chmod" $mode $spool) "/" (nt:environment (nt:required-env "HOME")) 10000 4096)))
 (= (mcl:repeat $text $count) (if (<= $count 0) () (cons-atom $text (mcl:repeat $text (- $count 1)))))
 
 !(let* (($_ (tcf:start "soft-wait"))
@@ -187,42 +179,25 @@
         ($state (mcl:field (mcl:row-of "calls" (mcl:id $pending)) 7)))
    (nt:require terminal-history-survives-volume-and-age (and (== $results 35) (and (== $calls 36) (== $state "claimed")))))
 
-; A missed wake is tried again; a sent one is never repeated, and the
-; evidence stays listed.
-!(let* (($_ (tcf:start "late-evidence")) ($_ (mcl:clear-spool))
+; A late answer stays listed and readable; the agent is not bothered with it.
+!(let* (($_ (tcf:start "late-evidence"))
         ($plan (mcl:plan)) ($_ (mcl:claim $plan))
         ($_ (mcl:settle $plan "late" (str:join "" (mcl:repeat "quoted evidence " 200)) JsonNull))
-        ($raw (model-receipts:result (mcl:id $plan))) ($value (json:parse $raw))
-        ($_ (mcl:spool-mode "500")) ($_ (model-receipts:notify)) ($_ (mcl:spool-mode "700"))
-        ($missed (mcl:wakes))
-        ($_ (model-receipts:notify)) ($_ (model-receipts:notify))
-        ($woken (size-atom (mcl:wakes)))
-        ($context (turn:lifetime-context))
-        ($after (size-atom (mcl:wakes))))
-   (nt:require late-evidence-has-a-bounded-view-and-one-durable-wake
+        ($raw (model-receipts:result (mcl:id $plan))) ($value (json:parse $raw)))
+   (nt:require late-evidence-has-a-bounded-view-and-stays-listed
      (and (and (<= (str:char-length $raw) 2400) (and (mcl:true? (lp:field $value "truncated" none)) (mcl:false? (lp:field $value "action_authority" none))))
-          (and (and (== $missed ()) (== $woken 1)) (and (== $after 1) (nt:contains $context (mcl:id $plan)))))))
+          (and (== (turn:lifetime-context) "") (nt:contains (model-receipts:jobs) (mcl:id $plan))))))
 
-!(let* (($_ (tcf:start "dead-owner-wake")) ($_ (mcl:clear-spool))
-        ($plan (mcl:plan)) ($_ (mcl:claim-dead $plan)) ($_ (mcl:submitted $plan 3))
-        ($_ (model-receipts:notify)) ($_ (model-receipts:notify))
-        ($wakes (mcl:wakes))
-        ($text (if (== (size-atom $wakes) 1) (fs:read-text (path:join (mcl:spool) (car-atom $wakes))) "")))
-   (nt:require a-call-interrupted-by-a-dead-owner-is-announced-once-as-uncertain
-     (and (== (size-atom $wakes) 1) (and (nt:contains $text (mcl:id $plan)) (nt:contains $text "uncertain")))))
-
-!(let* (($_ (tcf:start "compaction")) ($_ (mcl:clear-spool))
+!(let* (($_ (tcf:start "compaction"))
         ($plan (mcl:plan-as "" "" "compaction")) ($claimed (mcl:claim-dead $plan)) ($_ (mcl:submitted $plan 3)) ($_ (mcl:recover))
         ($status (model-receipts:status))
         ($context (turn:lifetime-context))
         ($receipt (json:parse (model-receipts:result (mcl:id $plan))))
-        ($request (mcl:field (mcl:row-of "requests" (mcl:id $plan)) 4))
-        ($_ (model-receipts:notify))
-        ($wakes (mcl:wakes)))
+        ($request (mcl:field (mcl:row-of "requests" (mcl:id $plan)) 4)))
    (nt:require a-compaction-call-is-durable-but-not-agent-evidence
      (and (and (and $claimed (== $status ())) (and (== (str:trim $context) "") (== $request "unknown")))
           (and (and (== (lp:field $receipt "state" none) "abandoned") (== (lp:field $receipt "purpose" none) "compaction"))
-               (and (== (lp:field $receipt "result" none) JsonNull) (== $wakes ()))))))
+               (== (lp:field $receipt "result" none) JsonNull)))))
 
 (= (mcl:internal-calls $count $last)
    (if (<= $count 0) $last
@@ -234,11 +209,10 @@
         ($internal (mcl:internal-calls 15 none))
         ($ids (map-atom (model-receipts:status) $row (mcl:field $row 0)))
         ($turn-id (mcl:id $turn))
-        ($context (turn:lifetime-context))
         ($result (if (== $internal unclaimed) "" (model-receipts:result (mcl:id $internal)))))
    (nt:require internal-calls-do-not-hide-old-turn-evidence-at-the-limit
      (and (and $claimed (not (== $internal unclaimed)))
-          (and (== $ids ($turn-id)) (and (nt:contains $context $turn-id) (not (nt:contains $result "internal private output")))))))
+          (and (== $ids ($turn-id)) (not (nt:contains $result "internal private output"))))))
 
 !(let* (($_ (tcf:start "internal-active"))
         ($internal (mcl:plan-as "" "" "compaction")) ($claimed (mcl:claim $internal))
@@ -273,8 +247,8 @@
         ($cleared (turn:lifetime-context)))
    (nt:require a-rejected-public-answer-is-recoverable-and-its-notice-clears
      (and (and (and $claimed $rejected)
-               (and (nt:contains $notice "PREVIOUS_COMMAND_OUTPUT_REJECTED") (and (nt:contains $notice $id) (nt:contains $notice "No commands"))))
+               (and (nt:contains $notice "could not be read as commands, so nothing in it ran") (nt:contains $notice $id)))
           (and (and (> (size-atom $pages) 1) (== (size-atom $good) (size-atom $pages)))
-               (and (== (str:join "" $chunks) $text) (not (nt:contains $cleared "PREVIOUS_COMMAND_OUTPUT_REJECTED")))))))
+               (and (== (str:join "" $chunks) $text) (== $cleared ""))))))
 
-!(let* (($_ (tcf:stop)) ($_ (nt:all-ran 17))) (println! UNIT_MODEL_CALL_LIFETIME_OK))
+!(let* (($_ (tcf:stop)) ($_ (nt:all-ran 16))) (println! UNIT_MODEL_CALL_LIFETIME_OK))

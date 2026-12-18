@@ -85,13 +85,21 @@
              (if (== $present ()) ""
                (str:join "\n\n" (map-atom $present $pair (identity:note-words $pair))))))))))
 (= (identity:note-words (JsonPair $role $value))
-   (str:join "" ((case $role (("people" "Your notes on people") ("memory" "Your memory notes")
-                              ("possible_inquiries" "This may touch questions you hold") ($other $other)))
-                 " (they may be out of date):\n"
-                 (case $value
-                   (((JsonString $text) $text)
-                    ((JsonArray $items) (str:join ", " (map-atom $items $item (case $item (((JsonString $text) $text) ($shown (json-stringify $shown)))))))
-                    ($shown (json-stringify $shown)))))))
+   (let $said (identity:note-text $role $value)
+     (case $role
+       (("possible_inquiries" (str:join "" ("This may touch questions you hold: " $said ".")))
+        ("people" (str:concat "Your notes on people (they may be out of date):\n" $said))
+        ("memory" (str:concat "Your memory notes (they may be out of date):\n" $said))
+        ($other (str:join "" ($other ":\n" $said)))))))
+(= (identity:note-text $role $value)
+   (case $value
+     (((JsonString $text) $text)
+      ((JsonArray $items)
+        (str:join ", " (map-atom $items $item (case $item (((JsonString $name) $name) ($shown (json-stringify $shown)))))))
+      ((JsonObject ((JsonPair "omitted_bytes" (JsonNumber $bytes))))
+        (str:join "" ("not shown here, being " $bytes " bytes long; (read-file " (repr (identity:path $role)) ") shows them.")))
+      ((JsonObject ((JsonPair "error" (JsonString $why)))) (str:join "" ("could not be read: " $why ".")))
+      ($shown (json-stringify $shown)))))
 
 ; metadata.md: each "## " heading opens a section whose non-blank lines join
 ; into one paragraph; text before the first heading is for people. A section
