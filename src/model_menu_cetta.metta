@@ -55,6 +55,29 @@
 
 ;; ------------------------------------------------------------ models
 
+; The providers, besides Synthetic, that list their own models:
+;   (ListedProviderV1 PREFIX KIND PROVIDER API LABEL KEY BASE-NAME BASE)
+; the prefix their models carry in a name, the catalog's kind, the provider's
+; own name, what its API and its catalog are called, the variable with its key,
+; and the variable for its address with the address itself.
+(= (model:listed-providers)
+   ((ListedProviderV1 "kimi:" "kimi-models" "kimi" "Kimi Code API" "Kimi Code" "KIMI_API_KEY" "KIMI_BASE_URL" "https://api.kimi.ai/coding/v1")
+    (ListedProviderV1 "deepseek:" "deepseek-models" "deepseek" "DeepSeek API" "DeepSeek" "DEEPSEEK_API_KEY" "DEEPSEEK_BASE_URL" "https://api.deepseek.com")))
+(= (model:listed-where $test $value $providers)
+   (if (== $providers ()) NotListed
+     (let (ListedProviderV1 $prefix $kind $provider $api $label $key $base $url) (car-atom $providers)
+       (if (if (== $test of-kind) (== $kind $value) (str:starts-with $value $prefix)) (car-atom $providers)
+         (model:listed-where $test $value (cdr-atom $providers))))))
+(= (model:listed-of-kind $kind) (model:listed-where of-kind $kind (model:listed-providers)))
+(= (model:listed-for $name) (model:listed-where by-name $name (model:listed-providers)))
+; The catalog that lists NAME.
+(= (model:catalog-kind $name)
+   (case (model:listed-for $name)
+     (((ListedProviderV1 $prefix $kind $provider $api $label $key $base $url) $kind) ($other "models"))))
+(= (model:listed-kinds)
+   (map-atom (model:listed-providers) $row
+     (let (ListedProviderV1 $prefix $kind $provider $api $label $key $base $url) $row $kind)))
+
 (= (model:anthropic? $name) (str:starts-with (str:strip-python $name) "claude-"))
 (= (model:anthropic-default)
    "claude-fable-5-2,claude-fable-5,claude-opus-5-5,claude-opus-5,claude-opus-4-8,claude-sonnet-5-5,claude-sonnet-5,claude-haiku-5-5,claude-haiku-4-5-20251001")
@@ -152,24 +175,31 @@
 ; the selected model when no catalog lists it, then the configured Anthropic
 ; models. So the menu never offers a model a catalog does not serve.
 (= (model:ids $observations $selected)
-   (let* (($catalogs (model:add-new (model:catalog-ids $observations "models") (model:catalog-ids $observations "kimi-models")))
+   (let* (($catalogs (model:kinds-ids $observations (cons-atom "models" (model:listed-kinds)) ()))
           ($offered (model:add-new $catalogs (model:subscription-ids $observations)))
           ($chosen (if (model:anthropic? $selected) $offered (model:add-new $offered ($selected)))))
      (if (model:env-set? "ANTHROPIC_API_KEY") (model:add-new $chosen (model:anthropic-models)) $chosen)))
 ; Each catalog's ids as a set, read once for a menu: (ModelCatalogsV1
-; synthetic kimi anthropic), a catalog None when it lists nothing, anthropic
-; the configured models, or () without a credential.
+; synthetic listed anthropic), LISTED the (prefix set) of each provider with a
+; list of its own, a set None when the catalog lists nothing, anthropic the
+; configured models, or () without a credential.
 (= (model:catalogs $observations)
    (ModelCatalogsV1 (model:id-set (model:catalog-ids $observations "models"))
-                    (model:id-set (model:catalog-ids $observations "kimi-models"))
+                    (map-atom (model:listed-providers) $row
+                      (let (ListedProviderV1 $prefix $kind $provider $api $label $key $base $url) $row
+                        (let $set (model:id-set (model:catalog-ids $observations $kind)) ($prefix $set))))
                     (if (model:env-set? "ANTHROPIC_API_KEY") (model:anthropic-models) ())))
 (= (model:id-set $ids) (if (== $ids ()) None (str:set $ids)))
 ; True, False, or None when no observation can establish it: a catalog
 ; observes only its own provider's models.
-(= (model:available (ModelCatalogsV1 $synthetic $kimi $anthropic) $name)
+(= (model:set-for $listed $name $otherwise)
+   (if (== $listed ()) $otherwise
+     (let ($prefix $set) (car-atom $listed)
+       (if (str:starts-with $name $prefix) $set (model:set-for (cdr-atom $listed) $name $otherwise)))))
+(= (model:available (ModelCatalogsV1 $synthetic $listed $anthropic) $name)
    (if (or (str:starts-with $name "chatgpt:") (str:starts-with $name "openai:")) None
      (if (model:anthropic? $name) (is-alpha-member $name $anthropic)
-       (let $set (if (str:starts-with $name "kimi:") $kimi $synthetic)
+       (let $set (model:set-for $listed $name $synthetic)
          (if (== $set None) None (str:is-set-member $set $name))))))
 (= (model:in-catalog $observations $name) (model:available (model:catalogs $observations) $name))
 (= (model:unavailable $observations $ids) (model:unavailable-in (model:catalogs $observations) $ids))
@@ -181,14 +211,21 @@
 ; Where the choices come from, and how old each catalog is.
 (= (model:catalog-status $observations)
    (let* (($now (system:wall-time))
-          ($kimi (if (and (== (model:record $observations "kimi-models") (JsonObject ()))
-                          (not (model:env-set? "KIMI_API_KEY"))) ()
-                   ((model:catalog-note $observations "kimi-models" "Kimi Code" $now))))
+          ($listed (model:listed-notes $observations (model:listed-providers) $now))
           ($subscription (case (model:subscription $observations)
              ((NoSubscription ())
               (SubscriptionFallback ("pinned ChatGPT subscription choices (availability unverified)"))
               ((SubscriptionRows $_) ((model:catalog-note $observations "chatgpt-models" "ChatGPT" $now)))))))
-     (str:join "; " (cons-atom (model:catalog-note $observations "models" "Synthetic" $now) (model:append $kimi $subscription)))))
+     (str:join "; " (cons-atom (model:catalog-note $observations "models" "Synthetic" $now) (model:append $listed $subscription)))))
+(= (model:listed-notes $observations $providers $now)
+   (if (== $providers ()) ()
+     (let* (((ListedProviderV1 $prefix $kind $provider $api $label $key $base $url) (car-atom $providers))
+            ($rest (model:listed-notes $observations (cdr-atom $providers) $now)))
+       (if (and (== (model:record $observations $kind) (JsonObject ())) (not (model:env-set? $key))) $rest
+         (cons-atom (model:catalog-note $observations $kind $label $now) $rest)))))
+(= (model:kinds-ids $observations $kinds $ids)
+   (if (== $kinds ()) $ids
+     (model:kinds-ids $observations (cdr-atom $kinds) (model:add-new $ids (model:catalog-ids $observations (car-atom $kinds))))))
 (= (model:menu-state)
    (let* (($observations (model:observations))
           ($current (model:current syn:large:text))
@@ -201,10 +238,15 @@
    (let* (($refreshed (model:refresh ("models")))
           ($observations (model:observations))
           ($items (model:append (model:catalog-items (model:rows $observations "models") "synthetic")
-                    (model:append (model:catalog-items (model:rows $observations "kimi-models") "kimi")
+                    (model:append (model:listed-items $observations (model:listed-providers))
                       (model:append (model:subscription-items $observations)
                         (if (model:env-set? "ANTHROPIC_API_KEY") (model:anthropic-items (model:anthropic-models)) ()))))))
      (if (== $items ()) "(catalog refreshing)" (str:join "" ("(" (str:join " " $items) ")")))))
+(= (model:listed-items $observations $providers)
+   (if (== $providers ()) ()
+     (let* (((ListedProviderV1 $prefix $kind $provider $api $label $key $base $url) (car-atom $providers))
+            ($rest (model:listed-items $observations (cdr-atom $providers))))
+       (model:append (model:catalog-items (model:rows $observations $kind) $provider) $rest))))
 (= (model:catalog-items $rows $provider) (collapse (let $row (superpose $rows) (model:catalog-item $row $provider))))
 (= (model:catalog-item $row $provider)
    (case $row
@@ -253,9 +295,10 @@
          (if (sf:failed? $synced) (let $removed (fs:remove $temporary) False)
            (not (sf:failed? (fs:rename $temporary $path))))))))
 (= (model:provider-label $name)
-   (if (str:starts-with $name "kimi:") "Kimi Code API"
-     (if (str:starts-with $name "openai:") "OpenAI API"
-       (if (str:starts-with $name "chatgpt:") "ChatGPT subscription" "Synthetic"))))
+   (case (model:listed-for $name)
+     (((ListedProviderV1 $prefix $kind $provider $api $label $key $base $url) $api)
+      ($other (if (str:starts-with $name "openai:") "OpenAI API"
+                (if (str:starts-with $name "chatgpt:") "ChatGPT subscription" "Synthetic"))))))
 ; Switch the model of later provider calls: validated, then durably persisted.
 ; A switch that cannot be persisted is not applied; one that is survives
 ; restarts, since every process reads the state file.
@@ -273,10 +316,11 @@
              (let* (($refreshed (model:refresh ("models")))
                     ($absent (if (== (model:in-catalog (model:observations) $name) False)
                                "; warning: absent from the latest provider catalog, so the provider may reject it" ""))
-                    ($kimi (if (and (str:starts-with $name "kimi:") (not (model:env-set? "KIMI_API_KEY")))
-                             "; Kimi Code credential is not configured" "")))
+                    ($keyless (case (model:listed-for $name)
+                       (((ListedProviderV1 $prefix $kind $provider $api $label $key $base $url)
+                          (if (model:env-set? $key) "" (str:join "" ("; " $label " credential is not configured")))) ($other "")))))
                (str:join "" ("model set to '" $name "' (" (model:provider-label $name) "); persists across restarts"
-                             $absent $kimi))))))))))
+                             $absent $keyless))))))))))
 
 ;; ------------------------------------------------------------ quota
 
@@ -320,10 +364,7 @@
 (= (model:quota)
    (let* (($selected (model:current syn:large:text))
           ($anthropic (model:anthropic? $selected))
-          ($tag (if $anthropic "Anthropic API"
-                  (if (str:starts-with $selected "chatgpt:") "ChatGPT subscription"
-                    (if (str:starts-with $selected "kimi:") "Kimi Code API"
-                      (if (str:starts-with $selected "openai:") "OpenAI API" "Synthetic")))))
+          ($tag (if $anthropic "Anthropic API" (model:provider-label $selected)))
           ($today (if $anthropic (model:anthropic-today) ()))
           ($data (model:object (json:get (model:record (model:observations) "quota") "value")))
           ($refreshed (model:refresh ("quota")))
@@ -338,6 +379,7 @@
 ; two attempts at it.
 (= (model:ttl "models") 300.0)
 (= (model:ttl "kimi-models") 300.0)
+(= (model:ttl "deepseek-models") 300.0)
 (= (model:ttl "quota") 60.0)
 (= (model:ttl "model-window") 300.0)
 (= (model:retry-seconds) 30.0)
@@ -372,12 +414,16 @@
                        (or (>= (- $now $attempted) (model:retry-seconds))
                          (and (== $kind "model-window") (not (model:window-attempted-same? $record $selected)))))))
      (and $stale $retry-ok)))
-; Refresh each of KINDS ("models", "quota") that is due; "models" includes
-; Kimi Code's catalog when its credential is configured. The kinds started.
+; Refresh each of KINDS ("models", "quota") that is due; "models" includes the
+; catalog of each listed provider whose key is configured. The kinds started.
 (= (model:refresh $kinds)
-   (let $expanded (if (and (is-alpha-member "models" $kinds) (model:env-set? "KIMI_API_KEY"))
-                    (model:add-new $kinds ("kimi-models")) $kinds)
+   (let $expanded (if (is-alpha-member "models" $kinds) (model:add-new $kinds (model:keyed-kinds (model:listed-providers))) $kinds)
      (model:refresh-each $expanded (system:wall-time))))
+(= (model:keyed-kinds $providers)
+   (if (== $providers ()) ()
+     (let* (((ListedProviderV1 $prefix $kind $provider $api $label $key $base $url) (car-atom $providers))
+            ($rest (model:keyed-kinds (cdr-atom $providers))))
+       (if (model:env-set? $key) (cons-atom $kind $rest) $rest))))
 (= (model:refresh-each $kinds $now)
    (if (== $kinds ()) ()
      (let* (($kind (car-atom $kinds))
@@ -407,6 +453,7 @@
 ; Each provider's credential is an alias the child's requests name; the key
 ; stays in the environment.
 (= (model:credential-alias "kimi-models") "OBSERVE_KIMI")
+(= (model:credential-alias "deepseek-models") "OBSERVE_DEEPSEEK")
 (= (model:credential-alias "models") "OBSERVE_SYNTHETIC")
 (= (model:credential-alias "quota") "OBSERVE_SYNTHETIC")
 (= (model:credential-alias "model-window") "OBSERVE_ANTHROPIC")
@@ -419,10 +466,12 @@
      (model:catalog-credential-env $kind)))
 (= (model:catalog-credential-env $kind)
    (let* (($alias (str:concat "CETTA_IO_AUTH_" (model:credential-alias $kind)))
-          ($kimi (== $kind "kimi-models")))
-     (((str:concat $alias "_URL_PREFIX") (str:concat (if $kimi (model:kimi-base) (model:api-root)) "/"))
+          (($address $key) (case (model:listed-of-kind $kind)
+             (((ListedProviderV1 $prefix $listed $provider $api $label $name $base $url) ((model:listed-base $base $url) $name))
+              ($other ((model:api-root) "SYNTHETIC_API_KEY"))))))
+     (((str:concat $alias "_URL_PREFIX") (str:concat $address "/"))
       ((str:concat $alias "_HEADER") "Authorization")
-      ((str:concat $alias "_ENV") (if $kimi "KIMI_API_KEY" "SYNTHETIC_API_KEY"))
+      ((str:concat $alias "_ENV") $key)
       ((str:concat $alias "_PREFIX") "Bearer "))))
 (= (model:rstrip-slash $text)
    (if (str:ends-with $text "/") (model:rstrip-slash (str:byte-slice $text 0 (- (str:byte-length $text) 1))) $text))
@@ -432,7 +481,7 @@
 (= (model:api-root)
    (let $base (system:getenv-or-default "SYNTHETIC_BASE_URL" "https://api.synthetic.new/openai/v1")
      (model:rstrip-slash (car-atom (str:split "/openai/" $base)))))
-(= (model:kimi-base) (model:rstrip-slash (system:getenv-or-default "KIMI_BASE_URL" "https://api.kimi.ai/coding/v1")))
+(= (model:listed-base $base $url) (model:rstrip-slash (system:getenv-or-default $base $url)))
 (= (model:anthropic-base)
    (model:rstrip-slash (system:getenv-or-default "ANTHROPIC_BASE_URL" "https://api.anthropic.com/v1")))
 ; Merge FIELDS ((key value) ...) into KIND's record, or with REPLACE make
@@ -469,10 +518,13 @@
 ; KIND's provider request: its URL, its headers and the variable holding its key.
 (= (model:request "models")
    ((str:concat (model:synthetic-base) "/models") ((http:credential "OBSERVE_SYNTHETIC")) "SYNTHETIC_API_KEY"))
-(= (model:request "kimi-models")
-   ((str:concat (model:kimi-base) "/models")
-    ((http:credential "OBSERVE_KIMI") (http:header "User-Agent" "godelclaw/1.0") (http:header "Accept" "application/json"))
-    "KIMI_API_KEY"))
+(= (model:request "kimi-models") (model:listed-request "kimi-models"))
+(= (model:request "deepseek-models") (model:listed-request "deepseek-models"))
+(= (model:listed-request $kind)
+   (let (ListedProviderV1 $prefix $same $provider $api $label $key $base $url) (model:listed-of-kind $kind)
+     ((str:concat (model:listed-base $base $url) "/models")
+      ((http:credential (model:credential-alias $kind)) (http:header "User-Agent" "godelclaw/1.0") (http:header "Accept" "application/json"))
+      $key)))
 (= (model:request "quota")
    ((str:concat (model:api-root) "/v2/quotas") ((http:credential "OBSERVE_SYNTHETIC")) "SYNTHETIC_API_KEY"))
 ; The provider's JSON object for KIND, or (ModelObservationFailed reason).
@@ -482,7 +534,9 @@
 (= (model:catalog-fetch $kind)
    (let ($url $headers $key) (model:request $kind)
      (if (not (model:env-set? $key))
-       (ModelObservationFailed (if (== $kind "kimi-models") "Kimi Code credential is not configured" (str:concat $key " is not set")))
+       (ModelObservationFailed (case (model:listed-of-kind $kind)
+         (((ListedProviderV1 $prefix $same $provider $api $label $name $base $address) (str:concat $label " credential is not configured"))
+          ($other (str:concat $key " is not set")))))
        (let* (($deadline (model:introspect-ms))
               ($request (http:request "GET" $url $headers "" $deadline 4194304)))
          (case (io:try-submit $request)
@@ -504,8 +558,9 @@
                  (((JsonFoundV1 $index $error) (ModelObservationFailed (model:python-str $error))) ($missing $payload))))
               ($other (ModelObservationFailed (if (model:parse-error? $other) "bad response" "unexpected response"))))))))
       ($other (ModelObservationFailed "transport error")))))
-; A catalog keeps each model's id, once, and its context window; Kimi Code's
-; ids carry the kimi: prefix the menu selects them by.
+; A catalog keeps each model's id, once, its context window, and the output it
+; may produce when the provider says; a listed provider's ids carry the prefix
+; the menu selects them by.
 (= (model:catalog $payload $prefix)
    (case (json:get $payload "data")
      (((JsonArray $rows)
@@ -540,7 +595,9 @@
           ($named (if (== $prefix "") $id
                     (str:concat $prefix (if (str:starts-with $id $prefix)
                                           (str:byte-slice $id (str:byte-length $prefix) (str:byte-length $id)) $id)))))
-     (JsonObject ((JsonPair "id" $named) (JsonPair "context" $context)))))
+     (JsonObject (model:append ((JsonPair "id" $named) (JsonPair "context" $context))
+       (let $output (model:number (json:get $row "max_output_tokens") 0)
+         (if (> $output 0) ((JsonPair "output" $output)) ()))))))
 ; The quota keeps only the numbers the quota line shows.
 (= (model:quota-value $payload)
    (JsonObject (model:append (model:subset $payload "planWeeklyLimit" ("percentRemaining" "nextRegenAt" "nextRegenPercent"))
@@ -554,6 +611,7 @@
      (cons-atom (JsonPair (car-atom $fields) (json:get $object (car-atom $fields))) (model:fields $object (cdr-atom $fields)))))
 (= (model:value "models" $payload) (model:catalog $payload ""))
 (= (model:value "kimi-models" $payload) (model:catalog $payload "kimi:"))
+(= (model:value "deepseek-models" $payload) (model:catalog $payload "deepseek:"))
 (= (model:value "quota" $payload) (model:quota-value $payload))
 ; The selected model's window as its provider reports it: the context, and the
 ; output tokens it may produce when the provider says (Anthropic's max_tokens).

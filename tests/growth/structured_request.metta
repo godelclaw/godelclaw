@@ -22,7 +22,7 @@
 (= (sg:prepare $protocol $provider $request)
    (case (preq:prepare-structured $protocol "growth-model" $request)
      (((PreparedProviderStructuredV1 $valid $tokens)
-       (let* (($checked (if (== $provider "synthetic") (preq:structured-synthetic $valid) $valid))
+       (let* (($checked (preq:structured-chat $provider $valid))
               ($fingerprint (str:sha256 (preq:canonical $valid))))
          (if (== $protocol "chat-completions")
            (let* (((llm:v1:ok (llm:v1:wire $path $body)) (preq:encode $protocol "messages" $valid))

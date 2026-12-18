@@ -55,13 +55,13 @@
               (nt:equal (preq:prepare-structured "chat-completions" "m" (preq:parse "[1]")) (ProviderPreparationRefusedV1 expected-object))))
         ; Synthetic sees extension reasoning fields as body fields.
         ($_ (nt:require synthetic-conflicting-reasoning
-              (nt:equal (preq:structured-synthetic (preq:parse "{\"reasoning\": {\"effort\": \"high\"}, \"extensions\": {\"reasoning\": {\"effort\": \"low\"}}}"))
+              (nt:equal (preq:structured-chat "synthetic" (preq:parse "{\"reasoning\": {\"effort\": \"high\"}, \"extensions\": {\"reasoning\": {\"effort\": \"low\"}}}"))
                         (ProviderPreparationRefusedV1 conflicting-synthetic-reasoning))))
         ($_ (nt:require synthetic-unsupported-effort
-              (nt:equal (preq:structured-synthetic (preq:parse "{\"extensions\": {\"reasoning_effort\": \"max\"}}"))
+              (nt:equal (preq:structured-chat "synthetic" (preq:parse "{\"extensions\": {\"reasoning_effort\": \"max\"}}"))
                         (ProviderPreparationRefusedV1 unsupported-synthetic-effort))))
         ($valid (preq:parse "{\"max_tokens\": 1, \"extensions\": {\"reasoning_effort\": \"high\", \"foo\": 1}}"))
-        ($_ (nt:require synthetic-valid-request-unchanged (nt:equal (preq:structured-synthetic $valid) $valid)))
+        ($_ (nt:require synthetic-valid-request-unchanged (nt:equal (preq:structured-chat "synthetic" $valid) $valid)))
         ($orig-tr (PreparedProviderTransportV1 "e-seal" "c-seal" "anthropic" "http://127.0.0.1:9/v1/messages"
                     "[]" "{\"model\":\"m\",\"messages\":[{\"role\":\"user\",\"content\":\"trusted\"}]}" 10 1048576 5 5 5))
         ($mut-body-tr (PreparedProviderTransportV1 "e-seal" "c-seal" "anthropic" "http://127.0.0.1:9/v1/messages"

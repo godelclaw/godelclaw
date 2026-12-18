@@ -2,7 +2,7 @@
 ; An agent's configured reasoning effort is a ceiling. A model whose levels are
 ; recorded here is sent the strongest level it accepts that does not exceed it,
 ; so switching among them never sends a refused level: max stays max on Claude
-; Opus 5.5 and on Kimi, and becomes high on a route that stops at high. A level
+; Opus 5.5, Kimi and DeepSeek, and becomes high on a route that stops at high. A level
 ; outside the order (default, none, minimal) passes as it is.
 !(import! &self (library str))
 
@@ -12,7 +12,7 @@
 ; level is sent as it is (OpenAI and ChatGPT models list their own).
 (= (effort:levels $provider $model)
    (if (== $provider "anthropic") (effort:claude-levels $model)
-     (if (== $provider "kimi") ("low" "high" "max")
+     (if (or (== $provider "kimi") (== $provider "deepseek")) ("low" "high" "max")
        (if (== $provider "synthetic") ("low" "medium" "high")
          Any))))
 ; Anthropic's models: Claude 3, Claude 4 and 4.1, Sonnet 4.5 and Haiku 4.5 take

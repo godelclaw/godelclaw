@@ -126,7 +126,7 @@
    (case $prepared
      (((PreparedProviderCommandV1 $request $encoding $cache $profile)
        (let* (($provider (pcall:fact $facts "provider")) ($protocol (pcall:fact $facts "protocol"))
-              ($validation (if (== $provider "synthetic") (preq:synthetic $request) $request)))
+              ($validation (preq:chat-adapted $provider $request)))
          (case $validation
            (((ProviderPreparationRefusedV1 $why) (pcall:refused $plan $facts $why))
             ($valid (let $encoded (preq:encode $protocol $encoding $request)
@@ -163,7 +163,7 @@
 (= (pcall:structured-prepared $plan $facts $prepared)
    (case $prepared
      (((PreparedProviderStructuredV1 $request $tokens)
-       (let $checked (if (== (pcall:fact $facts "provider") "synthetic") (preq:structured-synthetic $request) $request)
+       (let $checked (preq:structured-chat (pcall:fact $facts "provider") $request)
          (case $checked
            (((ProviderPreparationRefusedV1 $why) (pcall:refused $plan $facts $why))
             ($valid (let $encoded (preq:encode (pcall:fact $facts "protocol") "messages" $request)

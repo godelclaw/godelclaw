@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# One task, from a fresh start to its end, without an operator:
+# One task, from a fresh start to its end, with nobody looking on:
 #   run.sh --task FILE [--model NAME] [--effort LEVEL] [--context TOKENS] [--until COMMAND]
 # FILE holds the instructions, the agent's first message. COMMAND decides the
 # end: the run stops when it exits 0. If the agent comes to rest before that,

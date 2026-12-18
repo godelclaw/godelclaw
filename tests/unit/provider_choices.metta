@@ -8,6 +8,8 @@
 !(import! &self ../native_test_support.metta)
 !(import! &self ../../src/provider_host_cetta.metta)
 !(import! &self ../../src/model_menu_cetta.metta)
+!(import! &self ../../src/provider_request_cetta.metta)
+!(import! &self ../../src/effort_ceiling_cetta.metta)
 !(import! &self (library fs))
 !(import! &self (library path))
 !(import! &self (library json))
@@ -58,10 +60,21 @@
      (== $codes ("provider-unavailable:account_deactivated" "provider-unavailable:native-auth-not-built"
                  "provider-unavailable:--body-:--x-y--"))))
 
-!(let* (($kimi (host-native:route "kimi:k3.1-pro")) ($openai (host-native:route "openai:gpt-fixture")))
-   (nt:require kimi-code-and-openai-keep-their-own-credentials
-     (and (== $kimi (ProviderRouteV1 "kimi" "responses" "k3.1-pro" "KIMI_BASE_URL" "https://api.kimi.ai/coding/v1" "KIMI_API_KEY"))
-          (== $openai (ProviderRouteV1 "openai" "responses" "gpt-fixture" "OPENAI_BASE_URL" "https://api.openai.com/v1" "OPENAI_API_KEY")))))
+!(let* (($kimi (host-native:route "kimi:k3.1-pro")) ($openai (host-native:route "openai:gpt-fixture"))
+        ($deepseek (host-native:route "deepseek:deepseek-flash")))
+   (nt:require each-provider-keeps-its-own-address-and-key
+     (and (and (== $kimi (ProviderRouteV1 "kimi" "responses" "k3.1-pro" "KIMI_BASE_URL" "https://api.kimi.ai/coding/v1" "KIMI_API_KEY"))
+               (== $openai (ProviderRouteV1 "openai" "responses" "gpt-fixture" "OPENAI_BASE_URL" "https://api.openai.com/v1" "OPENAI_API_KEY")))
+          (and (== $deepseek (ProviderRouteV1 "deepseek" "chat-completions" "deepseek-flash" "DEEPSEEK_BASE_URL" "https://api.deepseek.com" "DEEPSEEK_API_KEY"))
+               (== (host-native:credential-alias "deepseek") "LLM_DEEPSEEK")))))
+; DeepSeek says with its catalog how much a model may take in and put out, and
+; takes three levels of effort in its own field.
+!(nt:require deepseeks-catalog-gives-the-window-and-the-output
+   (== (model:value "deepseek-models" (json:parse-python "{\"data\":[{\"id\":\"deepseek-flash\",\"context_window\":1048576,\"max_output_tokens\":393216}]}"))
+       (JsonArray ((JsonObject ((JsonPair "id" "deepseek:deepseek-flash") (JsonPair "context" 1048576) (JsonPair "output" 393216)))))))
+!(nt:require deepseek-takes-low-high-and-max
+   (and (== (map-atom ("low" "medium" "high" "xhigh" "max") $level (effort:for "deepseek" "deepseek-flash" $level)) ("low" "low" "high" "high" "max"))
+        (== (preq:chat-adapted "deepseek" (preq:parse "{\"reasoning\":{\"effort\":\"max\"}}")) (preq:parse "{\"reasoning_effort\":\"max\"}"))))
 
 !(nt:require the-kimi-code-catalog-uses-its-own-endpoint-key-and-agent
    (== (model:request "kimi-models")
@@ -93,4 +106,4 @@
      (and (and (nt:contains $shown "ChatGPT subscription") (nt:contains $shown "synthetic_weekly=54.2% remaining"))
           (not (nt:contains $shown "private quota sentinel")))))
 
-!(let $_ (nt:all-ran 6) (println! UNIT_PROVIDER_CHOICES_OK))
+!(let $_ (nt:all-ran 8) (println! UNIT_PROVIDER_CHOICES_OK))

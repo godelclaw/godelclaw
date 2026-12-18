@@ -355,12 +355,12 @@
 ; ambient choice.
 (= (actw:passed-names)
    ("PATH" "LANG" "LC_ALL" "SSL_CERT_FILE" "SYNTHETIC_API_KEY" "SYNTHETIC_BASE_URL" "OPENAI_API_KEY" "OPENAI_BASE_URL"
-    "KIMI_API_KEY" "KIMI_BASE_URL" "ANTHROPIC_API_KEY" "ANTHROPIC_BASE_URL" "METTACLAW_INPUT_LEDGER_SOCKET"
+    "KIMI_API_KEY" "KIMI_BASE_URL" "DEEPSEEK_API_KEY" "DEEPSEEK_BASE_URL" "ANTHROPIC_API_KEY" "ANTHROPIC_BASE_URL" "METTACLAW_INPUT_LEDGER_SOCKET"
     "METTACLAW_LLM_REQUESTS_PER_HOUR" "METTACLAW_LLM_OUTPUT_TOKENS_PER_DAY" "METTACLAW_LLM_FAILURES_PER_WINDOW"
     "METTACLAW_LLM_FAILURE_WINDOW_SECONDS" "METTACLAW_LLM_QUOTA_COOLDOWN_SECONDS"))
 ; The native client sends a key only inside its credential descriptor's scope.
 (= (actw:credential-names)
-   (let $aliases ("LLM_SYNTHETIC" "LLM_KIMI" "LLM_OPENAI" "LLM_ANTHROPIC")
+   (let $aliases ("LLM_SYNTHETIC" "LLM_KIMI" "LLM_DEEPSEEK" "LLM_OPENAI" "LLM_ANTHROPIC")
      (collapse (let* (($alias (superpose $aliases)) ($suffix (superpose ("URL_PREFIX" "HEADER" "ENV" "PREFIX"))))
                  (str:join "" ("CETTA_IO_AUTH_" $alias "_" $suffix))))))
 (= (actw:set-pairs $names)

@@ -306,18 +306,18 @@
    (nt:require the-context-capacity-takes-the-selected-window-and-never-invents-one
      (and (== $pure (967232 "" 839232 967232 839232)) (== ($kimi $claude) (1015808 967232)))))
 
-; A second delivery under one input identity with other text is a conflict
-; the turn answers, and the first input is neither replaced nor consumed.
+; The same delivery read again in other words, as after a change of release, is
+; still that delivery: the words recorded first stand, and the turn goes on.
 !(let* (($_ (tcf:start "identity")) ($_ (lifecycle-native:start))
         ($first (turn:begin 2 "operator-event" "first input" "[\"tg:7\"]"))
         ($focus (turn:focus))
         ($second (turn:begin 3 "operator-event" "different input" "[\"tg:7\"]"))
         ($rows (tcf:call "request-rows" (all))))
-   ; and the turn's health names the conflict, not a strategy that was never ready
-   (nt:require a-conflicting-input-identity-fails-without-consuming-the-input
-     (and (and (and (== $first 1) (== $second (Error turn:accept conflict)))
+   ; and the turn's health names a failure it meets, not a strategy that was never ready
+   (nt:require the-words-recorded-first-for-a-delivery-stand
+     (and (and (and (== $first 1) (== $second 1))
                (case $rows ((((row $id "first input" "active" "operator" "message" 0 "")) (== $id $focus)) ($other False))))
-          (and (== (map-atom ($second (Error turn:begin missing-transport-delivery-identities) (Error turn:capture unavailable)) $receipt
+          (and (== (map-atom ((Error turn:accept conflict) (Error turn:begin missing-transport-delivery-identities) (Error turn:capture unavailable)) $receipt
                      (turn:begin-failure-code $receipt))
                    ("input-identity-conflict" "missing-transport-delivery-identities" "strategy-not-ready"))
                (== (let $_ (turn:put "begin-failure" "") (turn:begin-failure-reason)) "strategy-not-ready")))))

@@ -11,6 +11,7 @@ native_auth_descriptor() {
 }
 native_auth_descriptor LLM_SYNTHETIC SYNTHETIC_API_KEY "${SYNTHETIC_BASE_URL:-https://api.synthetic.new/openai/v1}" Authorization 'Bearer '
 native_auth_descriptor LLM_KIMI KIMI_API_KEY "${KIMI_BASE_URL:-https://api.kimi.ai/coding/v1}" Authorization 'Bearer '
+native_auth_descriptor LLM_DEEPSEEK DEEPSEEK_API_KEY "${DEEPSEEK_BASE_URL:-https://api.deepseek.com}" Authorization 'Bearer '
 native_auth_descriptor LLM_OPENAI OPENAI_API_KEY "${OPENAI_BASE_URL:-https://api.openai.com/v1}" Authorization 'Bearer '
 native_auth_descriptor LLM_ANTHROPIC ANTHROPIC_API_KEY "${ANTHROPIC_BASE_URL:-https://api.anthropic.com/v1}" x-api-key ''
 native_auth_descriptor SEARCH_TAVILY TAVILY_API_KEY "${TAVILY_BASE_URL:-https://api.tavily.com}" Authorization 'Bearer '

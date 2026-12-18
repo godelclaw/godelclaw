@@ -11,11 +11,15 @@
           (MenuStateV1 $ids $current "" $unavailable (str:concat "tap to switch — " $status))))
       ($bad (Error settings-menu (Unsolvable $prefix))))))
 (= (menu:provider $name)
-   (if (str:starts-with $name "kimi:") "kimi"
-     (if (str:starts-with $name "chatgpt:") "chatgpt"
-       (if (str:starts-with $name "openai:") "openai"
-         (if (str:starts-with $name "claude-") "anthropic" "synthetic")))))
-(= (menu:providers) (("kimi" "Kimi Code") ("synthetic" "Synthetic") ("anthropic" "Anthropic") ("chatgpt" "ChatGPT") ("openai" "OpenAI API")))
+   (case (model:listed-for $name)
+     (((ListedProviderV1 $prefix $kind $provider $api $label $key $base $url) $provider)
+      ($other (if (str:starts-with $name "chatgpt:") "chatgpt"
+                (if (str:starts-with $name "openai:") "openai"
+                  (if (str:starts-with $name "claude-") "anthropic" "synthetic")))))))
+(= (menu:providers)
+   (union-atom
+     (map-atom (model:listed-providers) $row (let (ListedProviderV1 $prefix $kind $provider $api $label $key $base $url) $row ($provider $label)))
+     (("synthetic" "Synthetic") ("anthropic" "Anthropic") ("chatgpt" "ChatGPT") ("openai" "OpenAI API"))))
 (= (menu:provider-label $provider)
    (let $found (filter-atom (menu:providers) $row (== (car-atom $row) $provider))
      (if (== $found ()) "" (index-atom (car-atom $found) 1))))

@@ -540,8 +540,9 @@
 (= (ih:has-provider-prefix? $model)
    (or (str:starts-with $model "openai:")
        (or (str:starts-with $model "kimi:")
+         (or (str:starts-with $model "deepseek:")
            (or (str:starts-with $model "chatgpt:")
-               (str:starts-with $model "claude-")))))
+               (str:starts-with $model "claude-"))))))
 ; Opt-in LLM_BACKUP_MODEL: off by default (empty string). No model switch
 ; occurs unless the operator explicitly configures a distinct backup model.
 (= (ih:backup-model $primary)

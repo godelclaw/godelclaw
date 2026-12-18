@@ -67,7 +67,7 @@
 ; A subscription call is shown as the OpenAI call it is.
 (= (failure:provider $name)
    (if (== $name "chatgpt") "openai"
-     (if (is-alpha-member $name ("synthetic" "anthropic" "openai" "kimi")) $name "unknown")))
+     (if (is-alpha-member $name ("synthetic" "anthropic" "openai" "kimi" "deepseek")) $name "unknown")))
 (= (failure:detail none) "")
 (= (failure:detail (CallDenied $reason $retry)) (str:concat "; reason=" (failure:text $reason)))
 (= (failure:detail (CallTransport $transport $code))
