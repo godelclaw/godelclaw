@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# Where there is no systemd, as in most containers, a unit is a session of its
+# own (setsid), and the number of that session stands in a file with its name.
+# This stands in for the few things the program asks of systemd-run; its
+# companion is systemctl beside it. scripts/run_task.sh puts both on the path.
+set -u
+units=${XDG_STATE_HOME:-$HOME/.local/state}/units; mkdir -p "$units"
+unit="" kind=service
+while [ $# -gt 0 ]; do
+    case "$1" in
+        --scope) kind=scope ;;
+        --unit) unit=$2; shift ;;
+        --unit=*) unit=${1#--unit=} ;;
+        -p|--property|-E|--setenv) shift ;;
+        --) shift; break ;;
+        -*) ;;
+        *) break ;;
+    esac
+    shift
+done
+[ -n "$unit" ] || { [ "$kind" = scope ] && exec "$@"; unit=run-$$; }
+note="$units/${unit%."$kind"}.$kind"
+# The session's first process writes its number down and becomes the command.
+noted='echo $$ > "$0"; exec "$@"'
+if [ "$kind" = scope ]; then exec setsid --wait bash -c "$noted" "$note" "$@"; fi
+exec setsid --fork bash -c "$noted" "$note" "$@" < /dev/null > /dev/null 2>&1

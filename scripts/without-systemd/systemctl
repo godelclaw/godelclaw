@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+# The companion of systemd-run in this folder: whether a unit runs, which ones
+# do, and ending one with everything it started.
+set -u
+units=${XDG_STATE_HOME:-$HOME/.local/state}/units quiet="" words=()
+for word in "$@"; do
+    case "$word" in --quiet|-q) quiet=1 ;; -*) ;; *) words+=("$word") ;; esac
+done
+note() { case "$1" in *.scope|*.service) echo "$units/$1" ;; *) echo "$units/$1.service" ;; esac; }
+session() { cat "$(note "$1")" 2> /dev/null; }
+runs() { local of; of=$(session "$1"); [ -n "$of" ] && pgrep -s "$of" > /dev/null; }
+case "${words[0]:-}" in
+    is-active)
+        if runs "${words[1]}"; then state=active code=0; else state=inactive code=3; fi
+        [ -n "$quiet" ] || echo $state
+        exit $code ;;
+    stop)
+        of=$(session "${words[1]}"); [ -n "$of" ] || exit 0
+        pkill -TERM -s "$of"
+        for _ in $(seq 50); do pgrep -s "$of" > /dev/null || break; sleep 0.1; done
+        pkill -KILL -s "$of"
+        : > "$(note "${words[1]}")"
+        exit 0 ;;
+    list-units)
+        for found in "$units"/${words[1]:-*}; do
+            name=$(basename "$found")
+            if runs "$name"; then echo "$name loaded active running $name"; fi
+        done
+        exit 0 ;;
+    reset-failed) exit 0 ;;
+    *) exit 1 ;;
+esac

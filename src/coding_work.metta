@@ -140,7 +140,17 @@
                  ("METTACLAW_OBSERVED_STRATEGY" "0")))
           ($launch (work:launch-command $id $runtime $binary $dir))
           ($_ (work:shell-with $launch (inherit $own))))
-     (WorkLaunched $id)))
+     (if (work:began? $id $dir 60) (WorkLaunched $id)
+       (WorkNotLaunched (str:concat "it did not begin. Its log ends: " (work:log-end (path:join $dir "run.log")))))))
+; A session has begun once it has taken its run over or its scope is there.
+(= (work:began? $id $dir $left)
+   (if (is-alpha-member (work:text (work:field (work:json (path:join $dir "runtime.json")) "phase")) ("started" "ended")) True
+     (if (== (work:scope-state $id) active) True
+       (if (<= $left 0) False
+         (let $_ (proc:run ("sleep" "0.05") (system:cwd) inherit 5000 0 "merged") (work:began? $id $dir (- $left 1)))))))
+(= (work:log-end $path)
+   (let* (($text (if (fs:is-file $path) (str:trim (fs:read-text $path)) "")) ($length (str:char-length $text)))
+     (if (== $text "") "nothing" (str:char-slice $text (max 0 (- $length 600)) $length))))
 
 ;; The session's shell command: its own scope and the engine with the
 ;; session's flags (session_engine_cetta.metta). The scope's command inherits

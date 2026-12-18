@@ -43,6 +43,10 @@ if [ -n "$model" ]; then export SYNTHETIC_MODEL=$model; fi
 if [ -n "$effort" ]; then export METTACLAW_REASONING_EFFORT=$effort; fi
 if [ -n "$context" ]; then export METTACLAW_CONTEXT_WINDOW_TOKENS=$context; fi
 
+# Coding sessions and the browser run beside the agent. Without systemd a small
+# stand-in keeps track of them.
+systemctl --user show-environment > /dev/null 2>&1 || export PATH="$root/scripts/without-systemd:$PATH"
+
 # The task's end stops the agent even in the middle of a model call.
 agent=""
 stop() {
