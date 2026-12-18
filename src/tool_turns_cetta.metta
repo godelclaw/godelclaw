@@ -131,16 +131,12 @@
 ; The answer of a call made in this form, from its chat record: what it said and
 ; what it called, as one text of ours. What it thought goes with the step that
 ; is recorded next.
-(= (tools:answered $chat $record)
-   (let* (($message (tools:first (json-parse $chat) "choices" "message")) ($native (tools:first (json-parse $record) "items" "native"))
-          ($thought (case (json-object-get $native "reasoning_content") (((JsonString $text) $text) ($none ""))))
-          ($kept (turn:put "thought" $thought))
-          ($said (case (json-object-get $message "content") (((JsonString $words) $words) ($nothing ""))))
+(= (tools:answered $chat)
+   (let* (($message (case (json-object-get (json-parse $chat) "choices") (((JsonArray ($first)) (json-object-get $first "message")) ($none (JsonObject ())))))
+          ($kept (turn:put "thought" (tools:said $message "reasoning_content")))
           ($calls (case (json-object-get $message "tool_calls") (((JsonArray $items) $items) ($no-call ())))))
-     (tools:answer $said $calls)))
-(= (tools:first $object $list $field)
-   (case (json-object-get $object $list)
-     (((JsonArray $items) (if (== $items ()) (JsonObject ()) (json-object-get (car-atom $items) $field))) ($none (JsonObject ())))))
+     (tools:answer (tools:said $message "content") $calls)))
+(= (tools:said $message $field) (case (json-object-get $message $field) (((JsonString $words) $words) ($nothing ""))))
 
 ; ------------------------------------------------------- the conversation so far
 (= (tools:call-id $answer $at) (str:join "" ("call-" (str:join "-" (str:split ":" $answer)) "-" (repr $at))))

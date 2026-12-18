@@ -44,9 +44,8 @@
 !(nt:require a-gap-is-left-for-the-argument-check-to-name
    (tt:writes "query" "{\"phrase\": \"x\", \"selector\": \"similarity\"}" "(query \"x\" missing \"similarity\")"))
 !(nt:require what-was-said-and-called-is-one-answer
-   (let* (($chat "{\"choices\":[{\"message\":{\"content\":\"Looking at (2,1).\",\"tool_calls\":[{\"id\":\"1\",\"type\":\"function\",\"function\":{\"name\":\"shell\",\"arguments\":\"{\\\"command\\\":\\\"ls\\\"}\"}},{\"id\":\"2\",\"type\":\"function\",\"function\":{\"name\":\"nop\",\"arguments\":\"{}\"}}]}}]}")
-          ($record "{\"items\":[{\"native\":{\"role\":\"assistant\",\"reasoning_content\":\"I am at (2,1).\"}}]}"))
-     (and (== (tools:answered $chat $record) "Looking at (2,1).\n((shell \"ls\") (nop))")
+   (let $chat "{\"choices\":[{\"message\":{\"reasoning_content\":\"I am at (2,1).\",\"content\":\"Looking at (2,1).\",\"tool_calls\":[{\"id\":\"1\",\"type\":\"function\",\"function\":{\"name\":\"shell\",\"arguments\":\"{\\\"command\\\":\\\"ls\\\"}\"}},{\"id\":\"2\",\"type\":\"function\",\"function\":{\"name\":\"nop\",\"arguments\":\"{}\"}}]}}]}"
+     (and (== (tools:answered $chat) "Looking at (2,1).\n((shell \"ls\") (nop))")
           (== (turn:get "thought" "") "I am at (2,1)."))))
 !(nt:require the-thought-is-kept-with-the-first-command-only
    (== ((turn:thought-pairs 1) (turn:thought-pairs 0) (turn:thought-pairs 0)) (() ((JsonPair "thought" (JsonString "I am at (2,1)."))) ())))
