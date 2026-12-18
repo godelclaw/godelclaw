@@ -66,13 +66,13 @@
           ($one (append $opening ((sf1:row "e:1:0" $told-a "So I wait." "done"))))
           ((SentV1 $second $told-b) (sf1:messages $earlier $one (sf1:now "10:01" "- a")))
           ($two (append $one ((sf1:row "e:2:0" $told-b "" "done again") (sf1:heard "[terminal name=\"Ada\" at=\"2026-12-18 10:51\"]\nhello"))))
-          ((SentV1 $third $told-c) (sf1:messages $earlier $two (sf1:now "10:02" "- b"))) ($_ (tools:begin "kimi:k3.1-pro")))
+          ((SentV1 $third $told-c) (sf1:messages $earlier $two (sf1:now "10:02" "- b"))) ($_ (tools:begin "syn:large:text")))
      (and (and (== $told-b "[now]\n10:01") (== $told-c "[now]\n10:02\n\nYour goals:\n- b"))
           (and (sf1:starts-with $second $first) (sf1:starts-with $third $second)))))
 !(nt:require every-request-begins-with-the-one-before-it
-   (and (sf1:grows "kimi:k3.1-pro" "" ((sf1:heard "[terminal name=\"Ada\" at=\"2026-12-18 10:50\"]\nbegin")))
-   (and (sf1:grows "kimi:k3.1-pro" "[earlier]\nWe began." ())
-        (sf1:grows "kimi:k3.1-pro" "" ()))))
+   (and (sf1:grows "syn:large:text" "" ((sf1:heard "[terminal name=\"Ada\" at=\"2026-12-18 10:50\"]\nbegin")))
+   (and (sf1:grows "syn:large:text" "[earlier]\nWe began." ())
+        (sf1:grows "syn:large:text" "" ()))))
 !(nt:require and-so-it-does-in-a-models-own-form
    (and (sf1:grows "deepseek:deepseek-flash" "" ((sf1:heard "[terminal name=\"Ada\" at=\"2026-12-18 10:50\"]\nbegin")))
         (sf1:grows "deepseek:deepseek-flash" "[earlier]\nWe began." ())))

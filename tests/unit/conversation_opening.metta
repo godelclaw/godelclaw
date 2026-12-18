@@ -18,7 +18,7 @@
 (= (co:opening $text) (str:join "" ($text "\n\n# Your commands\n\n(rest seconds)\n\nSay how you feel.")))
 (= (co:plain-end) "[result]\nidle\n\n[now]\nFriday.")
 
-!(tools:begin "kimi:k3.1-pro")
+!(tools:begin "syn:large:text")
 !(nt:require a-conversation-begins-with-the-texts-of-its-day
    (== (co:sends "[earlier]\nWe began." "You are Ada.\nBe kind.") ((co:opening "You are Ada.\nBe kind.") (co:plain-end))))
 !(nt:require the-beginning-stays-and-what-changed-is-told-at-the-end
@@ -37,4 +37,4 @@
    (let* (($then (opening:tools)) ($_ (change-state! &tool-list-text "[]")) ($_ (co:sends "[earlier]\nWe went on." "You are Ada.")) ($still (opening:tools))
           ($_ (co:sends "[earlier]\nAnother day." "You are Ada.")) ($today (opening:tools)))
      (and (nt:contains $then "\"shell\"") (and (== $still $then) (== $today "[]")))))
-!(let* (($_ (tools:begin "kimi:k3.1-pro")) ($_ (nt:all-ran 6))) (println! UNIT_CONVERSATION_OPENING_OK))
+!(let* (($_ (tools:begin "syn:large:text")) ($_ (nt:all-ran 6))) (println! UNIT_CONVERSATION_OPENING_OK))

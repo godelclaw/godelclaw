@@ -229,9 +229,10 @@
           ((ChatGPTPrompt $parts $user)
             (if (== $frame LegacyPrompt) (chatgpt:split $prompt 3 ()) (ChatGPTPrompt () "")))
           ($stable (chatgpt:chunk-parts $parts))
-          ; Only a command turn carries the command tool; a compaction never does.
-          ($native (and (commentary:enabled?) (== $purpose "turn")))
-          ($tool (json-parse (commentary:tool-schema-text)))
+          ; Only a command turn carries tools; a compaction never does.
+          ($offered (if (!= $purpose "turn") ()
+                      (if (tools:on?) (let (JsonArray $several) (json-parse (opening:tools)) $several)
+                        (if (commentary:enabled?) (let $one (json-parse (commentary:tool-schema-text)) ($one)) ()))))
           ($system-messages (chatgpt:system-messages $stable))
           ($messages (case $frame
              (((RoleMessages $explicit) $explicit)
@@ -242,12 +243,12 @@
           ; The route rejects `instructions` longer than 1,048,576 characters,
           ; so context remains ordered input items, with the roles above.
           ($base-request
-            (if $native
+            (if (!= $offered ())
               (JsonObject ((JsonPair "model" (JsonString $model))
                  (JsonPair "max_tokens" (JsonNumber (repr $tokens)))
                  (JsonPair "messages" (JsonArray $messages))
                  (JsonPair "role_policy" (JsonString "preserve"))
-                 (JsonPair "tools" (JsonArray ($tool)))
+                 (JsonPair "tools" (JsonArray $offered))
                  (JsonPair "tool_choice" (JsonString "auto"))))
               (JsonObject ((JsonPair "model" (JsonString $model))
                  (JsonPair "max_tokens" (JsonNumber (repr $tokens)))
@@ -304,13 +305,16 @@
               ($facts (preq:put (preq:put $seed "base" (preq:string $base)) "headers" (preq:string $headers)))
               ($encoded (preq:encode "responses" "messages" $request)))
          (chatgpt:encoded $plan $facts $kind $spec $encoded)))))
+; In a model's own form its answers go back whole, thoughts included.
+(= (chatgpt:wire-kind $kind $facts)
+   (if (and (== $kind "command") (and (tools:on?) (== (pcall:fact $facts "purpose") "turn"))) "tools" $kind))
 ; The codec answers the wire with its body still a value: rendered once, by
 ; preq:wire, as on the API-key route.
 (= (chatgpt:encoded $plan $facts $kind $spec $encoded)
    (case $encoded
      (((llm:v1:ok (llm:v1:wire $path $body))
        (let $visible (preq:truthy (preq:field $facts "visible"))
-         (case (preq:wire $body "chatgpt" "responses" $kind False $visible ProviderCacheNoneV1)
+         (case (preq:wire $body "chatgpt" "responses" (chatgpt:wire-kind $kind $facts) False $visible ProviderCacheNoneV1)
            (((PreparedProviderWireV1 $wire $active $model $layout)
              (let $profiled (chatgpt:wire $wire)
                (if (== (get-type $profiled) String)

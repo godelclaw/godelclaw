@@ -10,7 +10,7 @@
 
 !(nt:require only-a-model-that-takes-its-thoughts-back-gets-the-form
    (== (map-atom ("deepseek:deepseek-flash" deepseek:deepseek-v4-pro "kimi:k3.1-pro" "claude-opus-5-5" "chatgpt:gpt-5.5") $model (tools:for? $model))
-       (True True False True False)))
+       (True True True True False)))
 
 ; ------------------------------------------------------------- the tools offered
 !(nt:require a-command-is-a-tool-with-its-arguments-by-name
@@ -79,7 +79,7 @@
    (let (RenderedStepsV1 $items $carried) (task:items-carried (new-space) (tt:rows)) (turns:conversation "[earlier]\nWe began." $items)))
 (= (tt:roles $messages) (map-atom $messages $message (let (JsonString $role) (json-object-get $message "role") $role)))
 !(nt:require without-the-form-the-conversation-stays-as-it-was
-   (let* (($_ (tools:begin "kimi:k3.1-pro")) ($messages (tt:conversation)))
+   (let* (($_ (tools:begin "syn:large:text")) ($messages (tt:conversation)))
      (and (== (tt:roles $messages) ("user" "assistant" "user" "assistant" "user"))
           (== (json-object-get (index-atom $messages 1) "content") (JsonString "((shell \"ls\" 60) (goals))")))))
 !(nt:require every-call-has-its-result-and-the-thought-stands-beside-it
@@ -178,4 +178,4 @@
 !(nt:require a-call-without-its-parts-is-refused
    (== (map-atom ("{\"role\":\"assistant\",\"content\":\"\",\"reasoning_content\":\"\",\"tool_calls\":[]}" "{\"role\":\"tool\",\"content\":\"x\"}" "{\"role\":\"assistant\",\"reasoning_content\":\"x\"}" "{\"role\":\"user\",\"tool_calls\":[{}]}")
           $message (preq:role-items? ((preq:parse $message)))) (False False False False)))
-!(let* (($_ (tools:begin "kimi:k3.1-pro")) ($_ (nt:all-ran 22))) (println! UNIT_TOOL_TURNS_OK))
+!(let* (($_ (tools:begin "syn:large:text")) ($_ (nt:all-ran 22))) (println! UNIT_TOOL_TURNS_OK))
