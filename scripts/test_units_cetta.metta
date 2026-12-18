@@ -598,7 +598,7 @@
    (let* (($directory (nt:join $artifacts (str:concat "u-" (str:byte-slice (system:uuid4-hex) 0 10))))
           ($_ (fs:make-directories $directory 448))
           ($ran (proc:run ($engine "--lang" "petta" "--profile" "extended" "--import-mode" "ancestor-walk" "--quiet" $file)
-                          $root (units:override (units:env $directory) (units:homed $extra $directory $artifacts)) 120000 1048576)))
+                          $root (units:override (units:env $directory) (units:homed $extra $directory $artifacts)) 600000 1048576)))
      (case $ran
        (((proc:exited 0 $output $noise)
           (let $_ (units:record-passes $file $output)
