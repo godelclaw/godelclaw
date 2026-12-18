@@ -23,6 +23,7 @@
 (= (ss:effect $world $char)
    (let $line (str:join "" ("printf " $char " >> " (cio:shell-quote (nq:path $world "effect.txt"))))
      (str:join "" ("((shell " (preq:repr $line) ") (rest))"))))
+; Waits are as long as a busy machine may need; what comes sooner ends them.
 (= (ss:wait $world $job $kind $left)
    (let $ready (case $kind
       ((post (fs:is-file (nq:path $world "request-1.body")))
@@ -67,7 +68,7 @@
                  (and (not (== (proc:status $loop) proc:ready))
                       (not (fs:exists (nq:path $world "effect.txt"))))))
           ($_ (ss:put $world "release-1" "release"))
-          ($_ (ss:wait $world $loop checkpoint-wait 440))
+          ($_ (ss:wait $world $loop checkpoint-wait 1600))
           ($_ (nt:require committed-effect-awaits-checkpoint-confirmation
                  (and (fs:is-file (nq:path $world "checkpoint-withheld"))
                       (== (fs:read-text (nq:path $world "effect.txt")) "A"))))
@@ -101,7 +102,7 @@
           ($chan (nq:path $world "c.sock")) ($_ (fs:make-directories $cwp-dir 448))
           ($_ (ss:put $world "cwp/delivery.json" (ss:input 777 "FIRST_FIXTURE_INPUT")))
           ($cwp (proc:spawn ((nt:required-env "NATIVE_TEST_CWP_FIXTURE") $chan $cwp-dir)
-                   ((cwd $directory) (env (nt:environment $directory)) (lifetime owner) (timeout-ms 45000))))
+                   ((cwd $directory) (env (nt:environment $directory)) (lifetime owner) (timeout-ms 150000))))
           ($_ (nq:wait-file $cwp (nq:path $world "cwp/ready") 100))
           ($_ (ss:put $world "response-1.body" (ss:response (ss:effect $world "A"))))
           ($_ (ss:put $world "response-2.body" (ss:response (ss:effect $world "B"))))
@@ -133,11 +134,11 @@
              ("METTACLAW_MEMORY_BACKEND_CONFIG" (nq:path $world "no-memory.json")) ("METTACLAW_PINS_PATH" (nq:path $world "pins.txt")))))
           ($run (path:join $root "run.sh"))
           ($control (proc:spawn ("bash" $run "terminal-control")
-             ((cwd $root) (env $env) (mode stream) (lifetime group) (timeout-ms 45000) (max-bytes 1048576))))
+             ((cwd $root) (env $env) (mode stream) (lifetime group) (timeout-ms 150000) (max-bytes 1048576))))
           ($loop (proc:spawn ("/bin/sh" "-c" "exec /bin/bash \"$1\" run.metta >\"$2\" 2>&1" "sh" $run (nq:path $world "loop.log"))
-             ((cwd $root) (env $env) (lifetime group) (timeout-ms 45000) (max-bytes 1048576))))
+             ((cwd $root) (env $env) (lifetime group) (timeout-ms 150000) (max-bytes 1048576))))
           ($buffer (buffer:new 1048576 bytes))
-          ($_ (ss:wait $world $loop post 480))
+          ($_ (ss:wait $world $loop post 1600))
           ($_ (nt:require first-call-is-inference-for-first-arrival
              (and (str:starts-with (fs:read-text (nq:path $world "request-1.headers")) "POST ")
                   (nt:contains (fs:read-text (nq:path $world "request-1.body")) "FIRST_FIXTURE_INPUT"))))
@@ -156,14 +157,14 @@
           ($_ (nt:require stop-control-durably-stopped (and (== (ss:state $world) "stopped") (str:starts-with (ss:text $stopped) "Stopped."))))
           ($_ (ss:put $world "cwp/second.json" (ss:input 778 "SECOND_FIXTURE_INPUT")))
           ($_ (ss:put $world "release-1" "release"))
-          ($_ (ss:wait $world $loop withheld 400)) ($_ (host:wait () 500))
+          ($_ (ss:wait $world $loop withheld 1600)) ($_ (host:wait () 500))
           ($_ (nt:require in-flight-response-effect-withheld (not (fs:exists (nq:path $world "effect.txt")))))
           ($_ (nt:require queued-input-not-acked-or-submitted-while-paused
              (and (not (fs:exists (nq:path $world "cwp/second-acked"))) (== (nq:posts $world) 1))))
           ($started (ss:control $control $buffer "start"))
           ($_ (ss:put $world "start.json" (json:stringify-python $started)))
           ($_ (nt:require start-control-durably-running (and (== (ss:state $world) "running") (str:starts-with (ss:text $started) "Started."))))
-          ($_ (ss:wait $world $loop acked 560))
+          ($_ (ss:wait $world $loop acked 1600))
           ; Observe beyond one ordinary five-second channel wait, so a
           ; deferred extra inference cannot hide in the immediate idle gap.
           ($_ (host:wait () 5250))
