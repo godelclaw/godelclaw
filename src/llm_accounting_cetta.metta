@@ -201,11 +201,13 @@
      (str:join "" ("[command_contract] rejected; code=" $name "\n"))))
 ; The completion's effects, recorded once: its observation, the calibration
 ; of the model the call captured, and an Anthropic call's usage tally. A
-; compaction is maintenance: it is tallied only. No effect can fail delivery.
+; compaction is maintenance: it leaves the turn's observation and calibration
+; alone. No effect can fail delivery.
 (: account:effects (-> %Undefined% %Undefined% %Undefined% %Undefined%))
 (= (account:effects $plan $legacy $usage)
    (let* (($maintenance (call:compaction? $plan))
-          ($observed (if $maintenance True
+          ($observed (if $maintenance
+                       (catch (effects:tell-usage (system:wall-time) (effects:object-or-empty $usage) (call:context $plan)))
                        (catch (effects:completion (json:parse $legacy) (call:fact $plan "prompt_layout" JsonNull)
                                                   (call:context $plan) (ue:evidence $usage)))))
           ($bytes (call:fact $plan "prompt_bytes" 0))

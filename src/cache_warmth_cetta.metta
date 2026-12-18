@@ -50,11 +50,7 @@
 (= (warm:recorded $now $answer)
    (case $answer
      (((http:response-with-metadata $status $text $metadata) (warm:recorded $now (http:response $status $text)))
-      ((http:response 200 $text) (let $reply (catch (json:parse $text)) (warm:line $now $reply (effects:usage-path))))
+      ((http:response 200 $text)
+         (let* (($reply (catch (json:parse $text))) ($usage (effects:get $reply "usage" JsonNull)) ($model (effects:get $reply "model" JsonNull)))
+           (effects:tell-usage $now $usage (JsonObject ((JsonPair "provider" "anthropic") (JsonPair "model" $model) (JsonPair "purpose" "keep-warm"))))))
       ($other (let $_ (println! (CONVERSATION_NOT_KEPT_WARM $other)) False)))))
-(= (warm:line $now $reply $path)
-   (if (== $path "") True
-     (let* (($usage (effects:get $reply "usage" JsonNull)) ((JsonObject $counts) (effects:cache-observation $usage)) ($model (effects:get $reply "model" JsonNull))
-            ($line (JsonObject (append ((JsonPair "observed_at" $now) (JsonPair "transport" "native") (JsonPair "output_tokens" 0))
-                     (append $counts ((JsonPair "provider" "anthropic") (JsonPair "model" $model) (JsonPair "purpose" "keep-warm")))))))
-       (effects:append-line $path (json:stringify-python $line)))))

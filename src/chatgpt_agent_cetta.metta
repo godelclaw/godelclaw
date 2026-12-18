@@ -229,10 +229,9 @@
           ((ChatGPTPrompt $parts $user)
             (if (== $frame LegacyPrompt) (chatgpt:split $prompt 3 ()) (ChatGPTPrompt () "")))
           ($stable (chatgpt:chunk-parts $parts))
-          ; Only a command turn carries tools; a compaction never does.
-          ($offered (if (!= $purpose "turn") ()
-                      (if (tools:on?) (let (JsonArray $several) (json-parse (opening:tools)) $several)
-                        (if (commentary:enabled?) (let $one (json-parse (commentary:tool-schema-text)) ($one)) ()))))
+          ; Only a command turn carries tools, and a question inside its conversation.
+          ($offered (if (tools:asked? $purpose) (let (JsonArray $several) (json-parse (opening:tools)) $several)
+                      (if (and (== $purpose "turn") (commentary:enabled?)) (let $one (json-parse (commentary:tool-schema-text)) ($one)) ())))
           ($system-messages (chatgpt:system-messages $stable))
           ($messages (case $frame
              (((RoleMessages $explicit) $explicit)
@@ -307,7 +306,7 @@
          (chatgpt:encoded $plan $facts $kind $spec $encoded)))))
 ; In a model's own form its answers go back whole, thoughts included.
 (= (chatgpt:wire-kind $kind $facts)
-   (if (and (== $kind "command") (and (tools:on?) (== (pcall:fact $facts "purpose") "turn"))) "tools" $kind))
+   (if (and (== $kind "command") (tools:asked? (pcall:fact $facts "purpose"))) "tools" $kind))
 ; The codec answers the wire with its body still a value: rendered once, by
 ; preq:wire, as on the API-key route.
 (= (chatgpt:encoded $plan $facts $kind $spec $encoded)

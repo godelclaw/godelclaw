@@ -139,7 +139,7 @@
              (let* (($facts (host-native:base-facts $selected $tokens $kind $purpose $provider $protocol $wire $stream $cap
                              (get-state &provider-session-epoch) (system:uuid4-hex) $waits))
                     ($alias (host-native:credential-alias $provider))
-                    ($turns (and (and (== $kind "command") (== $purpose "turn")) (tools:on?)))
+                    ($turns (and (== $kind "command") (tools:asked? $purpose)))
                     ; Thinking passed back is valid only after the very words it
                     ; came from; what is no longer is dropped, not refused.
                     ($extra (if (!= $provider "anthropic") ()

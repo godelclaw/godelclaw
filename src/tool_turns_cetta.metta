@@ -34,6 +34,11 @@
    (let* (($apart (str:starts-with $name "claude-")) ($_ (change-state! &request-note-apart $apart))) (change-state! &tools-model $name)))
 (= (tools:on?) (!= (get-state &tools-model) ""))
 
+; Whether a call for PURPOSE is made in this form: a turn is, and so is a question
+; asked inside its conversation (context:inside).
+!(bind! &tools-inside (new-state False))
+(= (tools:asked? $purpose) (and (tools:on?) (or (== $purpose "turn") (get-state &tools-inside))))
+
 ; ------------------------------------------------------------- the tools offered
 (= (tools:key $name) (str:join "_" (str:split " " $name)))
 (= (tools:type $kind)

@@ -209,7 +209,7 @@
 (= (task:budget-context $base $focus $trigger $capacity $ratio)
    (let* (($target (context:target))
           ($available (if (== $capacity "") $target
-                        (min $target (max 0 (- (- (str:string->number $capacity) (math:ceil (/ (request:bytes $base) $ratio))) 128)))))
+                        (min $target (max 0 (- (- (str:string->number $capacity) (math:ceil (/ (opening:bytes $base) $ratio))) 128)))))
           ($initial (task:conversation-with-checkpoint $focus $trigger)))
      (case $initial
        (((ContextPreparationFailed $_) $initial)
@@ -646,7 +646,7 @@
 
 (= (task:full-context-view $base $view $capacity $ratio)
    (let* (($window (if (== $capacity "") (task:fallback-window) (str:string->number $capacity)))
-          ($available (max 0 (- (- $window (math:ceil (/ (request:bytes $base) $ratio))) 128)))
+          ($available (max 0 (- (- $window (math:ceil (/ (opening:bytes $base) $ratio))) 128)))
           ($root (task:string $view "root"))
           ($summary (task:handoff-text $root))
           ($pairs (task:items $view "transcript"))

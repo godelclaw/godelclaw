@@ -273,8 +273,9 @@
    (nt:require a-failed-provider-does-not-drop-the-presented-result (tcf:has-text $prompt "durable witness")))
 
 ; The context capacity takes the selected provider's window and never
-; invents one: a configured window may only lower the reported one, the output
-; reserve comes off, and with neither known the capacity is unknown. A Kimi
+; invents one: the output reserve comes off the reported one, a configured
+; limit may only lower what is left, and with neither known the capacity is
+; unknown. A limit smaller than the model's longest answer still holds. A Kimi
 ; model's window comes from its own catalog.
 !(import! &self ../../src/context_budget_cetta.metta)
 (= (thc:observations $kimi $models)
@@ -284,7 +285,7 @@
                                   (JsonPair "models" (JsonObject ((JsonPair "value" (JsonArray $models))))))))))
 (= (thc:model-row $id $context) (JsonObject ((JsonPair "id" (JsonString $id)) (JsonPair "context" (JsonNumber (repr $context))))))
 (= (thc:select-model $id) (fs:write (nt:required-env "METTACLAW_MODEL_STATE_PATH") (str:join "" ("(active-model " $id ")\n"))))
-!(let* (($pure (map-atom (("" 1000000) ("" JsonNull) ("872000" JsonNull) ("2000000" 1000000) ("872000" 1000000)) $case
+!(let* (($pure (map-atom (("" 1000000) ("" JsonNull) ("872000" JsonNull) ("2000000" 1000000) ("872000" 1000000) ("20000" 1000000)) $case
                  (let ($configured $reported) $case (budget:capacity $configured $reported 32768))))
         ($kimi-row (thc:model-row "kimi:k3.1-pro" 1048576)) ($listed-row (thc:model-row "kimi:k3.1-pro" 200000))
         ($claude-row (thc:model-row "claude-test" 1000000))
@@ -294,7 +295,7 @@
         ($_ (thc:select-model "claude-test"))
         ($claude (turn:context-capacity 32768)))
    (nt:require the-context-capacity-takes-the-selected-window-and-never-invents-one
-     (and (== $pure (967232 "" 839232 967232 839232)) (== ($kimi $claude) (1015808 967232)))))
+     (and (== $pure (967232 "" 839232 967232 872000 20000)) (== ($kimi $claude) (1015808 967232)))))
 
 ; The same delivery read again in other words, as after a change of release, is
 ; still that delivery: the words recorded first stand, and the turn goes on.

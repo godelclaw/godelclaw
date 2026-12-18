@@ -26,15 +26,19 @@
                   (Error turn:context-capacity unsupported-window-integer))))))
 (= (budget:window $value)
    (if (model:truthy? $value) (budget:integer $value) BudgetUnknownV1))
+; The room for a conversation: the model's own window without the answer it may
+; give, and no more than the CONFIGURED limit. The limit is a wish for the
+; conversation, so the answer does not come off it; where no window is REPORTED
+; it stands for the window itself.
 (= (budget:capacity $configured $reported $output)
    (let* (($a (budget:window $configured)) ($b (budget:window $reported)))
      (if (turn:failed? $a) $a
        (if (turn:failed? $b) $b
          (if (and (== $a BudgetUnknownV1) (== $b BudgetUnknownV1)) ""
-           (let* (($limit (if (== $a BudgetUnknownV1) $b
-                            (if (== $b BudgetUnknownV1) $a (min $a $b))))
-                  ($reserve (budget:integer $output)))
-             (if (turn:failed? $reserve) $reserve (max 0 (- $limit $reserve)))))))))
+           (let $reserve (budget:integer $output)
+             (if (turn:failed? $reserve) $reserve
+               (let $room (max 0 (- (if (== $b BudgetUnknownV1) $a $b) $reserve))
+                 (if (or (== $a BudgetUnknownV1) (== $b BudgetUnknownV1)) $room (min $a $room))))))))))
 (= (turn:context-capacity $output)
    (let* (($model (budget:model))
           ($observations (model:observations))

@@ -53,7 +53,7 @@
    (bc:catalog "numeric-string" "131072" JsonNull "known" 98304)
    (bc:catalog "numeric-underscores" "131_072" JsonNull "known" 98304)
    (bc:catalog "numeric-unicode" "١٣١٠٧٢" JsonNull "known" 98304)
-   (bc:catalog "lower-configured" 131072 "65536" "known" 32768)
+   (bc:catalog "lower-configured" 131072 "65536" "known" 65536)
    (bc:catalog "higher-configured" 131072 "262144" "known" 98304)
    (bc:catalog "configured-zero" 131072 "0" "known" 0)
    (bc:catalog "less-than-output" 16384 JsonNull "known" 0)

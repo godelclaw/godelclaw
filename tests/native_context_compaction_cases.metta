@@ -612,6 +612,51 @@
           ($_ (nq:close $world)))
      True))
 
+; The summary is asked for as the next message of the conversation: the request
+; begins with all that the last turn's request began with, tools included. An
+; answer that is no summary is asked for once more, from the record alone.
+(= (ctx:inside-turns $world $name $capacities)
+   (ctx:guest $world (str:join "" (
+     "!(tools:begin \"deepseek:fixture\")\n"
+     "(= (base) (RoleContext (request:initial-messages \"STANDING\" \"[now]\\nFriday.\") \"COMMANDS\" \"\" () \"\" \"\"))\n"
+     (str:join "" (map-atom $capacities $capacity (str:join "" (
+       "!(let $made (context:prepare (base) \"guide\" \"continuation-tick\" " (preq:repr (repr $capacity)) " \"fixture-model\" 256 \"default\")\n"
+       "   (fs:write " (preq:repr (nq:path $world (str:join "" ($name "-" (repr $capacity) ".txt")))) " (case $made (((ContextPreparationFailed $why) (str:concat \"WITHHELD: \" $why)) ($text $text)))))\n")))))) ()))
+(= (ctx:inside-messages $text) (case (preq:get (preq:parse $text) "messages" JsonNull) (((JsonArray $items) $items) ($none ()))))
+(= (ctx:inside-question $root $sdk $core $artifacts $fixture)
+   (let* (($world (ctx:world $root $sdk $core $artifacts $fixture "compaction-inside"))
+          ($_ (ctx:populate $world 40 "guide"))
+          ($_ (ctx:reply $world "stop" "{\"kind\": \"godelclaw-handoff-v1\", \"summary\": \"HANDOFF_INSIDE\", \"claims\": []}"))
+          ($out (ctx:inside-turns $world "turn" (400000 57500)))
+          ($before (ctx:inside-messages (fs:read-text (nq:path $world "turn-400000.txt")))) ($after (fs:read-text (nq:path $world "turn-57500.txt")))
+          ($asked (ctx:body $world 1)) ($messages (ctx:messages $asked)) ($question (ctx:message-text (last $messages)))
+          ($n (- (size-atom $before) 1))
+          ; A number in the question is the one task-history goes by: the entry of
+          ; that number is the step itself, and its neighbour's is not.
+          ($numbered (ctx:value $world (str:join "" (
+             "(let* (($view (task:conversation-view \"guide\" \"continuation-tick\")) ($offset (task:checkpoint-number $view \"offset\"))"
+             "       ($call (turns:call (index-atom (task:items $view \"transcript\") 3))))"
+             "  (Numbered (map-atom (3 4) $step (> (size-atom (str:split $call (task-history (+ $offset $step) 1))) 1))))"))))
+          ($_ (nt:require a-step-is-numbered-as-task-history-numbers-it (== (ctx:count $numbered "(Numbered (true false))") 1)))
+          ($_ (nt:require the-summary-is-asked-for-as-the-next-message
+                (and (and (== (nq:posts $world) 1) (== (preq:canonical (JsonArray (list:take $n $messages))) (preq:canonical (JsonArray (list:take $n $before)))))
+                     (and (and (!= (preq:get $asked "tools" JsonNull) JsonNull) (str:starts-with $question "[now]\nThis conversation is nearly as long as you can see at once."))
+                          (and (ctx:mentions $after "HANDOFF_INSIDE") (ctx:parent-unchanged? $world))))))
+          ($_ (nq:close $world))
+          ($other (ctx:world $root $sdk $core $artifacts $fixture "compaction-inside-refused"))
+          ($_ (ctx:populate $other 40 "guide"))
+          ($_ (ctx:reply $other "stop" "I would rather go on with the work."))
+          ($refused (fs:read-text (nq:path $other "response.body")))
+          ($_ (ctx:reply $other "stop" "{\"kind\": \"godelclaw-handoff-v1\", \"summary\": \"HANDOFF_FROM_THE_RECORD\", \"claims\": []}"))
+          ($_ (fs:write (nq:path $other "response-1.body") $refused))
+          ($_ (ctx:inside-turns $other "turn" (400000 57500)))
+          ($again (ctx:body $other 2)) ($made (fs:read-text (nq:path $other "turn-57500.txt")))
+          ($_ (nt:require an-answer-that-is-no-summary-is-asked-for-from-the-record
+                (and (and (== (nq:posts $other) 2) (== (preq:get $again "tools" JsonNull) JsonNull))
+                     (and (ctx:mentions (ctx:message-text (last (ctx:messages $again))) "Below is the older part of an agent's record") (ctx:mentions $made "HANDOFF_FROM_THE_RECORD")))))
+          ($_ (nq:close $other)))
+     True))
+
 (= (ctx:run $root $sdk $core $artifacts $fixture)
    (let* (($_ (ctx:input-middle $root $sdk $core $artifacts $fixture))
           ($_ (ctx:summary-middle $root $sdk $core $artifacts $fixture))
@@ -635,5 +680,6 @@
           ($_ (ctx:empty-seed $root $sdk $core $artifacts $fixture))
           ($_ (ctx:commentary-contract $root $sdk $core $artifacts $fixture))
           ($_ (ctx:size-rejection $root $sdk $core $artifacts $fixture))
-          ($_ (ctx:uncertain-conversation $root $sdk $core $artifacts $fixture)))
+          ($_ (ctx:uncertain-conversation $root $sdk $core $artifacts $fixture))
+          ($_ (ctx:inside-question $root $sdk $core $artifacts $fixture)))
      NativeContextCompactionCasesPassedV1))

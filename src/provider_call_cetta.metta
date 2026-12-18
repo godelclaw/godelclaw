@@ -57,7 +57,9 @@
      (((JsonString $level) $level) ($other "default"))))
 (= (pcall:metadata $request $encoding $profile $prompt $active $model $layout)
    (let* (($canonical (preq:canonical $request)) ($fingerprint (str:sha256 $canonical))
-          ($bytes (str:byte-length $prompt)))
+          ; What the provider counts as the input: the prompt and the tools offered.
+          ($tools (preq:get $request "tools" JsonNull))
+          ($bytes (+ (str:byte-length $prompt) (if (== $tools JsonNull) 0 (str:byte-length (preq:render $tools))))))
      (preq:object ((preq:pair "fingerprint" (preq:string $fingerprint))
        (preq:pair "encoding" (preq:string $encoding)) (preq:pair "prompt_layout" $profile)
        (preq:pair "prompt_bytes" (preq:number (preq:repr $bytes)))

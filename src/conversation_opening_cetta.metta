@@ -48,6 +48,11 @@
 (= (opening:tools)
    (case (get-state &opening) (((OpeningV1 $key $text $tools) (if (== $tools "") (tools:list-text) $tools)) ($none (tools:list-text)))))
 
+; The size of what stands in every request besides the conversation: BASE, and the
+; tools offered.
+(= (opening:bytes $base) (+ (request:bytes $base) (opening:tool-bytes)))
+(= (opening:tool-bytes) (if (tools:on?) (str:byte-length (opening:tools)) 0))
+
 ; What the present TEXT says otherwise than the one a conversation began with.
 (= (opening:changed $was $text)
    (if (== $was $text) ""

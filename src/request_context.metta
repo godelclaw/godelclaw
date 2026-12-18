@@ -104,10 +104,10 @@
               ($system (request:message "system" (request:opening $standing $advertised $instructions)))
               ($now (request:with-facts $latest (request:paragraphs ($observations $facts))))
               ($all (cons-atom $system (request:joined $history $now))))
-         (json-stringify (JsonObject
-           ((JsonPair "kind" (JsonString "role-context-v1"))
-            (JsonPair "messages" (JsonArray $all)))))))
+         (request:envelope $all)))
       ($plain $plain))))
+(= (request:envelope $messages)
+   (json-stringify (JsonObject ((JsonPair "kind" (JsonString "role-context-v1")) (JsonPair "messages" (JsonArray $messages))))))
 (= (request:bytes $request) (str:byte-length (request:render $request)))
 
 ; Only a caller-authored outer envelope declares roles. Content is never

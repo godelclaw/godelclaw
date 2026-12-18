@@ -144,6 +144,18 @@
 (= (effects:usage-path)
    (let $path (effects:completion-path)
      (if (== $path "") "" (path:join (path:dirname $path) "llm-usage.jsonl"))))
+; The line of a call that is no turn of the agent's, a summary or a reading to
+; keep a conversation, so that its cost is seen like any other's. CONTEXT names
+; the provider, the model and the purpose.
+(= (effects:tell-usage $now $usage $context)
+   (let $path (effects:usage-path)
+     (if (== $path "") True
+       (let* (((JsonObject $counts) (effects:cache-observation $usage)) ($thinking (ue:thinking $usage))
+              ($output (effects:get $usage "output_tokens" (effects:get $usage "completion_tokens" JsonNull)))
+              ($said (effects:append ((JsonPair "observed_at" $now) (JsonPair "transport" "native") (JsonPair "output_tokens" $output))
+                                     (if (== $thinking JsonNull) () ((JsonPair "thinking_tokens" $thinking)))))
+              ($line (effects:put-all (effects:put-all (JsonObject $said) $counts) (effects:pairs $context))))
+         (effects:append-line $path (json:stringify-python $line))))))
 (= (effects:usage-view $count) (effects:usage-view-at (effects:usage-path) $count))
 (= (effects:usage-view-at $path $count)
    (if (== $path "") "llm-usage: no usage record in this runtime"
