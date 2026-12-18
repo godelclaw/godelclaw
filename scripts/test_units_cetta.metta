@@ -45,6 +45,7 @@
     ("tests/unit/iter_request.metta" "UNIT_ITER_REQUEST_OK")
     ("tests/unit/iter_request.metta" "UNIT_ITER_TOOL_FAILURE_OK")
     ("tests/unit/iter_request.metta" "UNIT_ITER_REFUSAL_OK")
+    ("tests/unit/iter_request.metta" "UNIT_ITER_WORDS_OK")
     ("tests/unit/hierarchy_stamp.metta" "UNIT_HIERARCHY_STAMP_OK")
     ("tests/unit/hierarchy_stamp.metta" "UNIT_HIERARCHY_EDGES_OK")
     ("tests/unit/telegram_clock.metta" "UNIT_TELEGRAM_CLOCK_OK")

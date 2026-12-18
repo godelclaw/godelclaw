@@ -75,7 +75,10 @@
           ($surface (ih:memory-surface $memory (<= $length $max-memory)))
           ($response (iter:structured $history $temporary $tools $transforms (ih:get $skills "surface") $surface)))
      (if (turn:failed? $response) $response (iter:answer $history $base $response $tools))))
-; A reply without a tool call is asked again, as upstream asks.
+; A reply without a tool call is asked again, as upstream asks, but not without
+; end: each time costs a whole answer. The third in a row fails the step, and
+; the steps after it wait as after any other failure (iter:failure-wait).
+!(bind! &iter-wordy (new-state 0))
 (= (iter:answer $history $base $response $tools)
    (let* (($message (ih:get $response "message"))
           ($content (ih:optional $message "content"))
@@ -83,12 +86,16 @@
                   (ih:put $message "content" (ih:concat $content "\n[NOT DELIVERED TO ANY CHANNEL. IF THIS WAS INTENDED AS COMMUNICATION, USE send.]")) True))
           ($calls (ih:optional $message "tool_calls")))
      (if (iter:true (ih:truth $calls))
-         (progn (ih:put $message "tool_calls" (ih:take $calls (ih:cfg-max-tool-calls)))
+         (progn (change-state! &iter-wordy 0)
+                (ih:put $message "tool_calls" (ih:take $calls (ih:cfg-max-tool-calls)))
                 (iter:response $message $tools))
-         (iter:request $history $base
-            (if (iter:true (ih:equal (ih:get $response "finish") "length"))
-                "[OUTPUT TOKEN LIMIT REACHED. CALL THE REQUIRED TOOL CONCISELY.]"
-                (ih:retry-no-tool (ih:optional $message "content")))))))
+         (if (>= (+ (get-state &iter-wordy) 1) 3)
+             (progn (change-state! &iter-wordy 0) (Error iter:answer (NoToolCall "three answers in a row without a tool call")))
+             (progn (change-state! &iter-wordy (+ (get-state &iter-wordy) 1))
+                    (iter:request $history $base
+                      (if (iter:true (ih:equal (ih:get $response "finish") "length"))
+                          "[OUTPUT TOKEN LIMIT REACHED. CALL THE REQUIRED TOOL CONCISELY.]"
+                          (ih:retry-no-tool (ih:optional $message "content")))))))))
 
 ; The native provider call. Its request and reply cross the host as JSON
 ; files, so model text never becomes an interned symbol.
