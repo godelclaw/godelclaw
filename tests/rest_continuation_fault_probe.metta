@@ -84,7 +84,7 @@
         ($_ (assertEqual (state:ledger "actions" ("all")) ()))
         ($_ (assertEqual (strategy:batch) none))
         ($_ (assertEqual (not (== (loop-pending-continuation (process-periphery $state-a)) no-continuation)) True))
-        ($_ (assertEqual (case (working:rest-pending) ((("continuation-value" $_) True) ($other False))) True))
+        ($_ (assertEqual (case (working:rest-pending) ((("continuation-text" $text $json) True) ($other False))) True))
         ($health-a (health:read))
         ($_ (assertEqual (sf:get $health-a "last_failure_type" "") "host-transition-error"))
         ($_ (assertEqual (sf:get $health-a "local_failure_count" 0) 1))

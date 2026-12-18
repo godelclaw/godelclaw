@@ -742,8 +742,8 @@
 (= (preq:wire $body $provider $protocol $kind $stream $visible $cache)
    (let* (($base (if (and (== $protocol "responses") (== $kind "command")) (preq:drop $body "include") $body))
           ($adapted (if (== $provider "synthetic") (preq:synthetic $base) $base))
-          ($shown (if $visible (preq:visible $adapted $protocol) $adapted))
           ($active (or $stream $visible))
+          ($shown (if $active (preq:visible $adapted $protocol) $adapted))
           ($streamed (if (and $active (== $protocol "chat-completions"))
             (preq:put (preq:put $shown "stream" (preq:bool True)) "stream_options"
               (preq:object ((preq:pair "include_usage" (preq:bool True))))) $shown))

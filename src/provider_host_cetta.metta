@@ -123,7 +123,9 @@
        (host-native:refused-seed $kind $purpose $provider "ValueError")
        (if (not (system:env-nonempty? $credential-env))
          (host-native:refused-seed $kind $purpose $provider "RuntimeError")
-         (let* (($stream (and (== $protocol "chat-completions") (== (system:getenv-or-default "METTACLAW_LLM_STREAM" "0") "1")))
+         ; Every protocol and purpose streams: an unstreamed reply sends its first
+         ; byte only when it is whole, and a long one outlasts the first-byte wait.
+         (let* (($stream (== (system:getenv-or-default "METTACLAW_LLM_STREAM" "0") "1"))
                 ($visible (host-native:visible $purpose))
                 ($cap (lp:python-int (system:getenv-or-default "METTACLAW_LLM_RESPONSE_BYTES" "67108864")))
                 ($base (host-native:rstrip-slash (system:getenv-or-default $base-env $default))))

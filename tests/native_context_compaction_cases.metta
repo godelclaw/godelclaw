@@ -644,6 +644,22 @@
           ($_ (nq:close $world)))
      True))
 
+; A handoff is asked for as a stream on every protocol, though it is never
+; shown: an unstreamed one sends no byte until it is whole, so a long one
+; outlasts the first-byte wait and the window is cut afresh each turn.
+(= (ctx:streamed-handoff $root $sdk $core $artifacts $fixture $model $protocol)
+   (let* (($world (ctx:world $root $sdk $core $artifacts $fixture (str:concat "compaction-stream-" $protocol)))
+          ($_ (fs:write (nq:path $world "response.body") (nq:long-sse $protocol)))
+          ($out (nq:output (nq:guest $world $model "petta"
+                  (str:join "" ((ctx:prelude $world) "!(println! (HANDOFF (context:ask " (preq:repr $model) " 4096 \"high\" \"SOURCE_RECORDS fixture\")))\n"))
+                  (ctx:env $world (("METTACLAW_LLM_STREAM" "1") ("METTACLAW_STREAM_DIR" (nq:path $world "display")))))))
+          ($_ (nt:require a-handoff-is-streamed-on-every-protocol
+                (and (and (ctx:mentions $out "(HANDOFF (ContextSummary \"(nop)\"") (== (nq:posts $world) 1))
+                     (nt:equal (preq:field (nq:request-body $world) "stream") (JsonBool True)))))
+          ($_ (nt:require a-streamed-handoff-is-not-shown (not (nt:contains (nq:display $world) "weighing the fixture"))))
+          ($_ (nq:close $world)))
+     True))
+
 (= (ctx:run $root $sdk $core $artifacts $fixture)
    (let* (($_ (ctx:input-middle $root $sdk $core $artifacts $fixture))
           ($_ (ctx:summary-middle $root $sdk $core $artifacts $fixture))
@@ -660,6 +676,8 @@
           ($_ (ctx:incomplete-handoff $root $sdk $core $artifacts $fixture))
           ($_ (ctx:transient $root $sdk $core $artifacts $fixture))
           ($_ (ctx:private-handoff $root $sdk $core $artifacts $fixture))
+          ($_ (ctx:streamed-handoff $root $sdk $core $artifacts $fixture "claude-fixture" "anthropic"))
+          ($_ (ctx:streamed-handoff $root $sdk $core $artifacts $fixture "kimi:fixture" "responses"))
           ($_ (ctx:topic-notes $root $sdk $core $artifacts $fixture))
           ($_ (ctx:failed-maintenance $root $sdk $core $artifacts $fixture))
           ($_ (ctx:legacy-backlog $root $sdk $core $artifacts $fixture))
