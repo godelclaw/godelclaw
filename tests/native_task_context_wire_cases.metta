@@ -37,9 +37,11 @@
 ; message differs, and it has no mark.
 (= (tcw:marked? $block) (nt:contains (preq:canonical $block) "\"cache_control\""))
 ; Two messages of one side in a row travel as one message of two blocks.
-(= (tcw:blocks $body)
-   (collapse (let $message (superpose (tcw:items (preq:get $body "messages" JsonNull)))
-               (superpose (tcw:items (preq:get $message "content" JsonNull))))))
+(= (tcw:blocks $body) (tcw:blocks-of (tcw:items (preq:get $body "messages" JsonNull))))
+(= (tcw:blocks-of $messages)
+   (if (== $messages ()) ()
+     (let* (($blocks (tcw:items (preq:get (car-atom $messages) "content" JsonNull))) ($others (tcw:blocks-of (cdr-atom $messages))))
+       (union-atom $blocks $others))))
 (= (tcw:block-text $block) (case (preq:get $block "text" JsonNull) (((JsonString $text) $text) ($no-text ""))))
 (= (tcw:only-now-differs $root $sdk $core $artifacts $fixture)
    (let* (($world (nq:world $root $sdk $core $artifacts $fixture "task-revision"))

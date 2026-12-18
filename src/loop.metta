@@ -98,7 +98,7 @@
 ; With the ledger, what somebody said is already in the conversation.
 (= (loop:new-words $lastmessage)
    (case $lastmessage
-     (((NEW_ACTIVITY: $message) (if (strategy:enabled?) "" (heard:view (loop-host:text $message))))
+     (((NEW_ACTIVITY: $message) (if (strategy:enabled?) "" (heard:view (request:text $message))))
       ($alone ""))))
 (= (loop:alone-words $lastmessage)
    (case $lastmessage (((NEW_ACTIVITY: $message) "") ($alone "Nobody has written since your last step."))))
@@ -267,18 +267,15 @@
 
 ;; The request one model turn sends, from the periphery and the turn's activity
 ;; line.  The loop and the prompt-layout probe share it, so the probe checks the
-;; layout that is actually sent.  Only the active policy's request is built:
-;; assembling the context advances its change markers, so building both would
-;; count every turn twice and leave a structured request its markers consumed.
+;; layout that is actually sent.
 (= (turnRequest $periphery $lastmessage)
    (turnRequest $periphery $lastmessage (model:current syn:large:text)))
 (= (turnRequest $periphery $lastmessage $model)
    (let* (($policy (loop-active-policy $periphery))
           ($standing (loop:standing-text $model))
           ($now (loop:now $periphery $model $lastmessage))
-          ($lines (utils:py-str (loop:lines (getSkills))))
-          ($request (addition-prepare-request $policy "" $standing $now $lines)))
-     (coding-with-catalogue $request $lines $lines)))
+          ($commands (utils:py-str (loop:lines (getSkills)))))
+     (addition-prepare-request $policy "" $standing $now $commands)))
 
 
 ;; One model-and-tools episode.  It returns a candidate periphery; rest and nop

@@ -61,7 +61,7 @@
          ($_ (assertEqual (loop-budget $reboot) 0))
          ($_ (assertEqual (coordinate-get-or banked-loops 0 $reboot) $renewed))
          ($_ (assertEqual (working:rest-until) $deadline))
-         ($_ (assertEqual (str:ends-with (loop-last-results $reboot) "WOKE_FROM_REST: resume fixture") True))
+         ($_ (assertEqual (str:ends-with (loop-last-results $reboot) "You had been resting, to: resume fixture") True))
          ($_ (assertEqual (restoreAfterWait $reboot 1) $reboot))
          ($saved (working-state:read))
          ($_ (assertEqual (working-state:wait-at $saved 36000 (- $deadline 1810) 1800 (- $deadline 15)) 5))

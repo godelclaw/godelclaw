@@ -22,49 +22,29 @@
 !(initMemory)
 !(configure commchannel telegram)
 
-;; The RUNTIME_STATE lines of request $n's messages.
-(= (rc:lines $n)
+;; What request $n says to the agent, after its standing text.
+(= (rc:now $n)
    (let (JsonArray $messages)
         (json:get (json:parse (fs:read-text (scripted:path (format-args "request-{}.body" ($n))))) "messages")
-     (rc:message-lines $messages)))
-(= (rc:message-lines $messages)
-   (if (== $messages ()) ()
-     (let $content (json:get (car-atom $messages) "content")
-       (rc:append (rc:state-lines (str:split "\n" $content)) (rc:message-lines (cdr-atom $messages))))))
-(= (rc:state-lines $lines)
-   (if (== $lines ()) ()
-     (let $rest (rc:state-lines (cdr-atom $lines))
-       (if (str:starts-with (car-atom $lines) "RUNTIME_STATE ") (cons-atom (car-atom $lines) $rest) $rest))))
-(= (rc:append $front $back) (if (== $front ()) $back (cons-atom (car-atom $front) (rc:append (cdr-atom $front) $back))))
-;; Request $n's facts: its one RUNTIME_STATE line, read as JSON.
-(= (rc:facts $n)
-   (let ($line) (rc:lines $n)
-     (json:parse (str:byte-slice $line 14 (str:byte-length $line)))))
-;; After a call, the prompt's facts show it returned and the turn pending.
-(= (rc:returned $facts)
-   (and (== (json:get (json:get $facts "call") "phase") "returned") (== (json:get $facts "turnPending") true)))
+     (str:join "\n" (map-atom (cdr-atom $messages) $message (json:get $message "content")))))
+(= (rc:says? $n $words) (case (str:find (rc:now $n) $words) (((TextNotFound $missing) False) ($at True))))
+(= (rc:cut-off) "Your chat channel is not connected right now.")
 
 !(let* (($initial (initLoop))
          ($first (process-step $initial (turnProcess (process-periphery $initial))))
-         ($facts1 (rc:facts 1))
-         ($_ (assertEqual (json:get $facts1 "localChannelReady") true))
-         ;; No provider call precedes the first prompt.
-         ($_ (assertEqual (json:get (json:get $facts1 "call") "phase") "unknown"))
-         ($_ (assertEqual (json:get (json:get $facts1 "humanInbox") "pending") 1))
-         ($_ (assertEqual (>= (json:get (json:get $facts1 "humanInbox") "newestAgeSeconds") 40) True))
+         ;; A channel that works is nothing to speak of.
+         ($_ (assertEqual (rc:says? 1 "[now]") True))
+         ($_ (assertEqual (rc:says? 1 (rc:cut-off)) False))
          ($_ (rc:status False))
          ($second (process-step $first (turnProcess (process-periphery $first))))
-         ;; A failed channel gives no inbox assurance.
-         ($facts2 (rc:facts 2))
-         ($_ (assertEqual (json:get $facts2 "localChannelReady") false))
-         ($_ (assertEqual (rc:returned $facts2) True))
-         ($_ (assertEqual (json:get $facts2 "humanInbox") JsonNull))
-         ;; Omitted, the facts are absent.
+         ;; One that failed is said, once.
+         ($_ (assertEqual (size-atom (str:split (rc:cut-off) (rc:now 2))) 2))
+         ;; Left out, nothing is said of it.
          ($_ (collapse (match &self (= (runtime:projection) $body)
                   (remove-atom &self (= (runtime:projection) $body)))))
          ($_ (add-atom &self (= (runtime:projection) "")))
          ($third (process-step $second (turnProcess (process-periphery $second))))
-         ($_ (assertEqual (rc:lines 3) ()))
+         ($_ (assertEqual (rc:says? 3 (rc:cut-off)) False))
          ($_ (assertEqual (scripted:calls) 3))
          ;; Observations do not complete retained work.
          ($_ (assertEqual (size-atom (state:ledger "actions" ("all"))) 3))

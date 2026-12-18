@@ -44,19 +44,6 @@
 (= (coding-request-prompt (coding-prepared-request $prepared-json))
    (iter-process-render-request $prepared-json))
 
-;; Keep the exact input seen by Iter. Only an unchanged advertisement
-;; can use the original lines. Replacements retain their own rendering.
-(= (coding-request-prompt (coding-with-catalogue $request $encoded $lines))
-   (case $request
-     (((coding-prepared-request (iter-native-result (coding-view $messages $caps) $events))
-       (if (== $caps (coding-capability-list
-                       (coding-capability command-batch $encoded) coding-capabilities-empty))
-         (iter-process-roles $messages $lines $events)
-         (coding-request-prompt $request)))
-      ($other (coding-request-prompt $other)))))
-(= (coding-request-observations (coding-with-catalogue $request $_ $_))
-   (coding-request-observations $request))
-
 (= (coding-request-observations (coding-legacy-request $request)) "")
 (= (coding-request-observations (coding-prepared-request $prepared-json))
    (iter-process-request-observations $prepared-json))
