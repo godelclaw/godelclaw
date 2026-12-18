@@ -17,7 +17,9 @@
          ($_ (assertEqual (coding-request-observations $legacy) ""))
          ($structured
           (coding-prepare-request godelclaw legacy system activity advertised))
-         ($_ (coding-request-prompt $structured))
-         ($observations (coding-request-observations $structured))
-         ($_ (assertEqual (== $observations "") False)))
+         ;; The world's transformation adds a message; having worked, it is not
+         ;; spoken of.
+         ($prompt (request:render (coding-request-prompt $structured)))
+         ($_ (assertEqual (> (size-atom (str:split "native-iter" $prompt)) 1) True))
+         ($_ (assertEqual (coding-request-observations $structured) "")))
      (println! STRUCTURED_REQUEST_OK))

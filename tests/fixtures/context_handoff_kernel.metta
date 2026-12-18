@@ -23,9 +23,9 @@
           ($cas-check (nt:require stale-base-refused (nt:equal $stale (ContextPreparationFailed "context-checkpoint-changed"))))
           ($changed (fs:write $path "changed"))
           ($rendered (task:checkpoint-handoff $root $checkpoint))
-          ($old-check (nt:require old-version-still-visible (nt:contains $rendered $recorded)))
-          ($current (str:concat "sha256:" (str:sha256 "changed")))
-          ($new-check (nt:require changed-version-visible (nt:contains $rendered $current)))
+          ($change-check (nt:require what-changed-since-is-said
+             (and (nt:contains $rendered "Continue from the actual evidence.")
+                  (nt:contains $rendered (str:join "" ("- source inspected [" $path ", changed since]"))))))
           ($bound (task:checkpoint-handoff-bound $root $checkpoint))
           ($cost-check (nt:require complete-serialized-handoff-is-bounded (<= (str:byte-length $rendered) (str:byte-length $bound))))
           ($observed-view (task:conversation-projection "input:evidence" "continuation-tick" 0 8))

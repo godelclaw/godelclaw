@@ -33,22 +33,19 @@
          ;; A renewal after running out continues the task. The model
          ;; answers in prose, which reaches no one.
          ($first (cognitiveTurn $ran-out "" False False True False))
-         ($_ (assertEqual (scripted:prompt-has 1 "NO_ADDITIONAL_USER_INPUT_CONTINUE_THE_CURRENT_TASK") 1))
-         ($_ (assertEqual (scripted:prompt-has 1 "TASK_COMPLETE_PICK_A_GOAL") 0))
-         ($_ (assertEqual (burst:history-has "UNDELIVERED") 1))
+         ($_ (assertEqual (scripted:prompt-has 1 "Nobody has written since your last step.") 1))
+         ($_ (assertEqual (burst:history-has "these did not arrive") 1))
          ($_ (assertEqual (burst:history-has "Hello there, I finished.") 1))
          ;; The next turn sees that prose, marked undelivered; it ends the
          ;; burst with nop.
          ($second (cognitiveTurn (next-turn $first) "" False False False False))
-         ($_ (assertEqual (scripted:prompt-has 2 "UNDELIVERED") 1))
+         ($_ (assertEqual (scripted:prompt-has 2 "Words outside a command reach nobody; these did not arrive: ") 1))
          ($_ (assertEqual (scripted:prompt-has 2 "Hello there, I finished.") 1))
-         ($_ (assertEqual (scripted:prompt-has 2 "NOT_DELIVERED_TO_ANY_CHANNEL_USE_send") 1))
          ($_ (assertEqual (coordinate-get-or burst-end none $second) nop))
          ;; The renewal after nop reconsiders work without claiming completion.
          ($third (cognitiveTurn (applyAutonomousBurst (next-turn $second) True) "" False False True False))
-         ($_ (assertEqual (scripted:prompt-has 3 "TASK_COMPLETE_PICK_A_GOAL") 0))
-         ($_ (assertEqual (scripted:prompt-has 3 "RECONSIDER_UNFINISHED_WORK") 1))
-         ($_ (assertEqual (scripted:prompt-has 3 "CONTINUE_THE_CURRENT_TASK") 0))
+         ($_ (assertEqual (scripted:prompt-has 3 "Nobody has written since your last step.") 1))
+         ($_ (assertEqual (scripted:prompt-has 3 "these did not arrive") 0))
          ($_ (assertEqual (scripted:calls) 3))
          ;; Every assertion has succeeded and the scripted effects are not
          ;; repeatable. End the fixture's residual choice points here, after

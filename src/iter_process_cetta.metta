@@ -36,7 +36,7 @@
    (case $outcomes
      (((native-iter-worker-results ((success (coding-view $messages $advertised))))
        (iter:outcome (success (coding-view $messages $advertised)) ""))
-      ((native-iter-worker-results (failure)) (iter:outcome failure "transformation failed"))
+      ((native-iter-worker-results (failure)) (iter:outcome failure ""))
       ($other (iter:outcome failure (str:concat "malformed transformation result: " (repr $other)))))))
 (= (iter:invoke $source $visible)
    (let* (($id (space:request-id))

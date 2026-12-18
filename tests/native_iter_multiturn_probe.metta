@@ -69,23 +69,24 @@
          ($_ (assertEqual (scripted:calls) 4))
          ($_ (assertEqual (iter-stage:each-prompt-has 4 "GODEL_NATIVE_ITER_PERSONA") True))
          ($_ (assertEqual (iter-stage:each-prompt-has 4 "GODEL_NATIVE_ITER_PIN") True))
-         ($_ (assertEqual (scripted:prompt-has 1 "ITER_PROCESS_OBSERVATIONS") 1))
+         ;; A transformation that worked is not spoken of.
+         ($_ (assertEqual (scripted:prompt-has 1 "Your transformation") 0))
          ;; Each stage's message is visible to its turn only.
-         ($_ (assertEqual (scripted:user-message? 1 "iter-stage-first") True))
+         ($_ (assertEqual (scripted:prompt-has 1 "iter-stage-first") 1))
          ($_ (assertEqual (scripted:prompt-has 1 "iter-stage-second") 0))
-         ($_ (assertEqual (scripted:user-message? 2 "iter-stage-second") True))
+         ($_ (assertEqual (scripted:prompt-has 2 "iter-stage-second") 1))
          ($_ (assertEqual (scripted:prompt-has 2 "iter-stage-first") 0))
-         ($_ (assertEqual (scripted:user-message? 4 "iter-stage-fourth") True))
+         ($_ (assertEqual (scripted:prompt-has 4 "iter-stage-fourth") 1))
          ($_ (assertEqual (scripted:prompt-has 4 "iter-stage-first") 0))
          ($_ (assertEqual (scripted:prompt-has 4 "iter-stage-second") 0))
          ;; A failed transformation is observed, and the turn after it holds the
          ;; previous turn's command result.
-         ($_ (assertEqual (scripted:prompt-has 2 "\"10_failure.metta\" failure") 1))
+         ($_ (assertEqual (scripted:prompt-has 2 "Your transformation 10_failure.metta failed and changed nothing.") 1))
          ($_ (assertEqual (scripted:prompt-has 2 "usage: (send") 1))
          ;; A transformation that times out stutters: no stage's message shows.
          ($_ (assertEqual (scripted:prompt-has 3 "iter-stage-first") 0))
          ($_ (assertEqual (scripted:prompt-has 3 "iter-stage-second") 0))
          ($_ (assertEqual (scripted:prompt-has 3 "iter-stage-fourth") 0))
-         ($_ (assertEqual (scripted:prompt-has 3 "\"10_timeout.metta\" failure \"timeout\"") 1))
+         ($_ (assertEqual (scripted:prompt-has 3 "Your transformation 10_timeout.metta failed (timeout) and changed nothing.") 1))
          ($_ (assertEqual (scripted:prompt-has 3 "usage: (pin") 1)))
      (println! NATIVE_ITER_MULTITURN_OK))

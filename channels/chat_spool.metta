@@ -30,6 +30,7 @@
 !(import! &self (library str))
 !(import! &self (library system))
 !(import! &self ./src/state_file_cetta.metta)
+!(import! &self ./src/message_head.metta)
 !(import! &self ./src/activity_source_cetta.metta)
 
 !(bind! &chat-state (new-space))
@@ -129,7 +130,7 @@
               ($written (chat:write $folder (chat:file-name $key) (JsonObject ((JsonPair "key" $key) (JsonPair "text" $text))))))
          (if (== $written True) (str:concat "durably queued: " $key) (format-args "send not queued: {}" ($written)))))))
 ; The messages of the inbox not yet committed, oldest first, as
-; (NAME ID SENDER TEXT NOTE PROVENANCE); a message an earlier turn already
+; (NAME ID SENDER TEXT NOTE PROVENANCE AT); a message an earlier turn already
 ; committed is removed unread.
 (= (chat:pending $kind) (chat:pending-from (chat:inbox $kind) (chat:names (chat:inbox $kind))))
 (= (chat:pending-from $folder $names)
@@ -142,27 +143,30 @@
            (if (== (activity-source:already-committed $id) 1)
              (let $_ (fs:remove (path:join $folder $name)) $rest)
              (cons-atom ($name $id (chat:field $item "sender") (chat:field $item "text") (chat:field $item "note")
-                         (chat:field $item "provenance"))
+                         (chat:field $item "provenance") (chat:time $item))
                         $rest)))))))
 
-; What a message reads as: "SENDER: TEXT", the access policy's label for a
-; sender who is not trusted after the sender.
-(= (chat:line ($name $id $sender $text $note $provenance))
-   (if (== $provenance "") (str:join "" ($sender ": " $text))
-     (str:join "" ($sender " (" $provenance "): " $text))))
+(= (chat:time $item)
+   (let $at (json-object-get $item "at")
+     (if (== (get-type $at) Number) (system:format-time "%Y-%m-%d %H:%M" $at "local") "")))
 
-; The conversation a turn reads: every pending message, " | " between them,
-; "" when there is none. The messages read are remembered for the turn.
+; What a message reads as: its words, under the line that says who wrote it,
+; on which channel and when (src/message_head.metta).
+(= (chat:line $kind ($name $id $sender $text $note $provenance $at))
+   (heard:head "chat" (("from" $sender) ("provenance" $provenance) ("on" (chat:kind-name $kind)) ("at" $at)) $text))
+
+; The conversation a turn reads: every pending message, "" when there is none.
+; The messages read are remembered for the turn.
 (= (chat:receive $kind)
    (let* (($pending (chat:pending $kind))
           ($_ (chat:remember-presented $pending)))
-     (str:join " | " (map-atom $pending $message (chat:line $message)))))
+     (str:join "\n\n" (map-atom $pending $message (chat:line $kind $message)))))
 (= (chat:remember-presented $pending)
    (let $_ (collapse (match &chat-state (ChatPresented $old) (remove-atom &chat-state (ChatPresented $old))))
      (add-atom &chat-state (ChatPresented $pending))))
 (= (chat:presented)
    (case (collapse (match &chat-state (ChatPresented $pending) $pending)) ((() ()) ($found (car-atom $found)))))
-(= (chat:presented-ids) (map-atom (chat:presented) $message (let ($name $id $sender $text $note $provenance) $message $id)))
+(= (chat:presented-ids) (map-atom (chat:presented) $message (let ($name $id $sender $text $note $provenance $at) $message $id)))
 
 ; Whether the messages read may keep a parked agent waiting: all silent.
 (= (chat:quiet-batch?)
@@ -170,7 +174,7 @@
      (if (== $pending ()) False (chat:all-silent? $pending))))
 (= (chat:all-silent? $pending)
    (if (== $pending ()) True
-     (let ($name $id $sender $text $note $provenance) (car-atom $pending)
+     (let ($name $id $sender $text $note $provenance $at) (car-atom $pending)
        (if (== $note "silent") (chat:all-silent? (cdr-atom $pending)) False))))
 
 ; The turn that read the messages is committed: they leave the inbox. 1 when
@@ -179,7 +183,7 @@
    (let $pending (chat:presented)
      (if (== $pending ()) 1
        (if (== (activity-source:committed (str:join "," (chat:presented-ids))) 1)
-         (let* (($_ (map-atom $pending $message (let ($name $id $sender $text $note $provenance) $message
+         (let* (($_ (map-atom $pending $message (let ($name $id $sender $text $note $provenance $at) $message
                                                   (fs:remove (path:join (chat:inbox $kind) $name)))))
                 ($_ (chat:remember-presented ())))
            1)

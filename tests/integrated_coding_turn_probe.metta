@@ -20,7 +20,7 @@
           ($second (fs:read-text (probe:world "request-2.body"))))
      (and (>= $count 2)
           (and (probe:has $first "native-iter")
-               (and (probe:has $second "LAST_SKILL_USE_RESULTS:")
+               (and (probe:has $second "[result")
                     (or (probe:has $second "usage: (send") (probe:has $second "api:help")))))))
 ;; Without the test world there is no provider to script: stop before any write.
 !(assert (not (== (system:getenv-or-default "NATIVE_TEST_WORLD" "") "")))

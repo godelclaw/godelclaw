@@ -110,14 +110,14 @@
           ($_ (nt:require prose-is-kept-publishes-nothing-and-the-next-turn-is-told
                 (and (and (nt:contains $prose-out "(RESULT \"()\")") (== (cm:notes $prose-log) ()))
                      (and (and (nt:contains (repr $calls) "command-output:invalid-envelope") (nt:contains (repr $calls) "\"completed\""))
-                          (and (nt:contains $feedback "PREVIOUS_COMMAND_OUTPUT_REJECTED")
+                          (and (nt:contains $feedback "Your last answer could not be read as commands")
                                (and (nt:contains $feedback "A substantive review that has not been sent to its requester.")
-                                    (nt:contains $feedback "No commands")))))))
+                                    (nt:contains $feedback "so nothing in it ran")))))))
           ($_ (fs:write (nq:path $prose "response.body") (ct:reply "prose-then-valid")))
           ($valid-out (ct:run $prose $prose-log "fixture-model" (ct:command "fixture-model") "1" ()))
           ($cleared (ct:run $prose $prose-log "fixture-model" (format-args "!(import! &self {})\n!(println! (FEEDBACK (turn:lifetime-context)))" ($receipts)) "1" ()))
           ($_ (nt:require a-reply-that-satisfies-the-contract-ends-the-notice
-                (and (nt:contains $valid-out "(RESULT \"((nop))\")") (not (nt:contains $cleared "PREVIOUS_COMMAND_OUTPUT_REJECTED")))))
+                (and (nt:contains $valid-out "(RESULT \"((nop))\")") (not (nt:contains $cleared "could not be read as commands")))))
           ($_ (nq:close $prose))
           ($_ (nt:require a-fenced-envelope-keeps-the-separation
                 (car-atom (ct:simple $root $sdk $core $artifacts $fixture "fenced" "fixture-model" "((nop))" ("Checked the source.")))))

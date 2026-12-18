@@ -1386,7 +1386,7 @@
    (let $route (tg:route-view)
      (let $path (tg:ledger)
        (if (or (== $path "") (not (fs:exists $path)))
-         (format-args "{}\n\n(no prior conversation events)" ($route))
+         $route
          (let $size (tg:file-size $path)
            (let $frontier (tg:get context-frontier -1)
              (let $end (if (or (< $frontier 0) (> $frontier $size)) $size $frontier)
@@ -1398,9 +1398,7 @@
                      ; goes, and a trimmed front would drop it.
                      (let $budget (- 30000 (+ (str:char-length $route) 2))
                      (let $chosen (tg:choose-events (tg:reverse $events ()) $budget $max-events 0 0 ())
-                       (let $history (if (== $chosen ()) "(no prior conversation events)"
-                                       (str:join "\n\n" (tg:list $chosen)))
-                         (format-args "{}\n\n{}" ($route $history)))))))))))))))
+                       (str:join "\n\n" (heard:present (cons-atom $route (tg:list $chosen))))))))))))))))
 
 (= (tg:context-chat-records $records $chat)
    (if (== $chat "") $records
@@ -1476,21 +1474,19 @@
              (let $text (str:trim $raw)
                (if (and (== $kind "outbound") (tg:control-reply? $text)) ()
                  (let $cut (if (> (str:char-length $text) 6000) (str:concat (str:char-slice $text 0 5999) "…") $text)
-                   (let $stamp (tg:str (tg:at $record "received_at"))
+                   (let $stamp (str:join " " (str:split "T" (str:char-slice (tg:str (tg:at $record "received_at")) 0 16)))
                      (let $from (tg:str (tg:at $record "from"))
-                       (let $who (if (== $kind "outbound") "GODEL" (if (== $from "") "unknown" $from))
-                         (let $direction (if (== $kind "outbound") "OUT" "IN")
-                           (let $title (tg:str (tg:at $record "chat_title"))
-                             (let $id (tg:str (tg:at $record "chat_id"))
-                               (let $chat (if (not (== $title "")) $title (if (not (== $id "")) $id "?"))
-                                 (let $message (tg:str (tg:at $record "message_id"))
-                                   (let $base (if (== $message "")
-                                                (format-args "[{} {} {} chat={}" ($stamp $direction $who $chat))
-                                                (format-args "[{} {} {} chat={} message_id={}" ($stamp $direction $who $chat $message)))
-                                     (let $head (case (tg:field "provenance" (tg:str (tg:at $record "provenance")))
-                                                  ((() $base)
-                                                   (($label) (format-args "{} {}" ($base $label)))))
-                                       ((format-args "{}]\n{}" ($head $cut))))))))))))))))))))))
+                       (let $title (tg:str (tg:at $record "chat_title"))
+                         (let $id (tg:str (tg:at $record "chat_id"))
+                           (let $chat (heard:plain (if (not (== $title "")) $title (if (not (== $id "")) $id "a chat without a name")))
+                             (let $message (heard:named "message " (tg:str (tg:at $record "message_id")))
+                               (let $label (tg:str (tg:at $record "provenance"))
+                                 (let $who (str:concat (if (== $from "") "somebody" (heard:plain $from))
+                                                       (if (== $label "") "" (str:join "" (" (" $label ")"))))
+                                   (let $head (if (== $kind "outbound")
+                                                (str:join "" ("[you wrote, " (str:join ", " (heard:present ((str:concat "in " $chat) $stamp $message))) "]"))
+                                                (heard:line $who (str:concat "in " $chat) $stamp ($message)))
+                                     ((str:join "\n" ($head (heard:plain-lines $cut))))))))))))))))))))))
 
 ; From the newest back, as many as fit; the newest alone is cut to fit.
 (= (tg:choose-events $newest-first $limit $max $used $count $chosen)

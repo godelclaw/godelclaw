@@ -41,7 +41,6 @@
    (map-atom (filter-atom (ip:messages $frame) $m (== (ip:text (ip:get $m "role")) "user")) $m (ip:text (ip:get $m "content"))))
 (= (ip:last $items) (if (== (cdr-atom $items) ()) (car-atom $items) (ip:last (cdr-atom $items))))
 (= (ip:runs-empty? $dir) (== (fs:entries (path:join $dir "runs")) ()))
-(= (ip:unquoted $text) (str:join "" (str:split "\"" (str:join "" (str:split "\\\"" $text)))))
 
 !(let* (($repo (nt:required-env "TEST_REPOSITORY")) ($home (nt:required-env "HOME"))
          ; Ordered sources; a failure in the middle is a result.
@@ -55,10 +54,9 @@
            "        ($observations (iter-process-request-observations $request)))"
            "   (progn (println! (request:render $prompt)) (println! $observations) (println! ITER_OK)))" ""))))
          ($_ (nt:require sources-run-in-order-past-a-failure
-               (== (car-atom (str:split "\n\nYour transformations reported:\n" (str:join " / " (ip:user-contents (ip:frame $out1))))) "activity / first / second")))
-         ($_ (nt:require each-source-reports-its-result
-               (and (nt:contains (ip:unquoted $out1) "20_failure.metta failure")
-                    (nt:contains (ip:unquoted $out1) "30_second.metta success"))))
+               (== (str:join " / " (ip:user-contents (ip:frame $out1))) "activity / first / second\n\nYour transformation 20_failure.metta failed and changed nothing.")))
+         ($_ (nt:require only-the-failed-source-is-spoken-of
+               (and (nt:contains $out1 "Your transformation 20_failure.metta failed") (not (nt:contains $out1 "Your transformation 30_second.metta")))))
          ($_ (nt:require each-run-removes-its-files (ip:runs-empty? $ordered)))
          ; A timeout is a result, and a later source still runs.
          ($slow (path:join $home "slow")) ($_ (fs:make-directories $slow 448))
@@ -69,7 +67,7 @@
            "   (progn (println! (request:render (iter-process-render-request $request))) (println! ITER_OK)))" ""))))
          ($_ (nt:require a-timeout-is-a-result (nt:contains $out2 "timeout")))
          ($_ (nt:require a-later-source-runs-after-a-timeout
-               (str:starts-with (ip:text (ip:get (ip:last (ip:messages (ip:frame $out2))) "content")) "after-timeout\n\nYour transformations reported:\n")))
+               (str:starts-with (ip:text (ip:get (ip:last (ip:messages (ip:frame $out2))) "content")) "after-timeout\n\nYour transformation 10_timeout.metta failed (timeout) and changed nothing.")))
          ($_ (nt:require a-timed-out-run-removes-its-files (ip:runs-empty? $slow)))
          ; The syntax checker reads bang forms and never runs them.
          ($source (path:join $home "input.metta")) ($marker (path:join $home "effect"))

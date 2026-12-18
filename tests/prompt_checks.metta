@@ -35,17 +35,23 @@
       ($other False))))
 
 ; What lets a provider reuse a request it has read: two requests from turns in
-; a row agree in all but their last message, the system message holds nothing
-; that changes every turn, and the last message says when it is. The answer is
-; the list of violations, empty when sound.
+; a row are the same up to the message that says how things stand now, and the
+; system message holds nothing that changes every turn. (A transformation may
+; add messages of its own after that one.) The answer is the list of
+; violations, empty when sound.
 (= (pc:per-turn-marks) ("steps before you rest" "The machine: " "after your last step"))
+(= (pc:before-now $messages $seen)
+   (if (== $messages ()) NoNowMessage
+     (let ($role $text) (car-atom $messages)
+       (if (and (== $role "user") (pc:has? $text "[now]")) (Before (list:reverse $seen))
+         (pc:before-now (cdr-atom $messages) (cons-atom ($role $text) $seen))))))
 (= (pc:layout-violations $first $second)
    (case ((pc:packet $first) (pc:packet $second))
      ((((Packet $a) (Packet $b))
        (let* (($system (str:join "\n" (pc:contents (pc:with-roles $a ("system")))))
-              ($kept (- (size-atom $a) 1)) ($last (index-atom $a $kept)))
-         (list:append (if (== (list:take $kept $a) (list:take $kept $b)) () ("something before the last message differs"))
-           (list:append (if (and (== (car-atom $last) "user") (pc:has? (index-atom $last 1) "[now]")) () ("the last message does not say how things stand now"))
+              ($before-a (pc:before-now $a ())) ($before-b (pc:before-now $b ())))
+         (list:append (if (== $before-a $before-b) () ("something before how things stand now differs"))
+           (list:append (if (== $before-a NoNowMessage) ("no message says how things stand now") ())
              (map-atom (filter-atom (pc:per-turn-marks) $m (pc:has? $system $m)) $m (str:concat "in the standing text: " $m))))))
       ($plain ("not a conversation with roles")))))
 (= (pc:layout-sound? $first $second)

@@ -21,11 +21,19 @@
             (iter-native-run default $visible)
             (iter-native-result $visible iter-observations-empty))))
 
+;; What the agent hears of its transformations: the ones that failed, and so
+;; changed nothing.
 (= (iter-native-render-observations $observations)
-   (if (== $observations iter-observations-empty)
-       ""
-       (string_concat "ITER_PROCESS_OBSERVATIONS "
-                      (swrite $observations))))
+   (str:join "\n" (iter-process-failures $observations)))
+(= (iter-process-failures $observations)
+   (case $observations
+     (((iter-observation-list (iter-observation $name $outcome $detail) $rest)
+        (let $others (iter-process-failures $rest)
+          (if (== $outcome success) $others
+            (cons-atom (str:join "" ("Your transformation " (request:text $name) " failed"
+                                     (if (== $detail "") "" (str:join "" (" (" (request:text $detail) ")"))) " and changed nothing."))
+                       $others))))
+      ($none ()))))
 
 (= (iter-process-request-observations
       (iter-native-result $visible $observations))
@@ -41,6 +49,4 @@
         (if (== (get-type $lines) String) $lines (repr $advertised)))
       ($changed (repr $changed)))))
 (= (iter-process-roles $messages $text $observations)
-   (RoleContext $messages $text
-       (if (== $observations iter-observations-empty) ""
-         (str:concat "Your transformations reported:\n" (repr $observations))) () "" ""))
+   (RoleContext $messages $text (iter-native-render-observations $observations) () "" ""))

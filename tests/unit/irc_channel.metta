@@ -77,15 +77,16 @@
         ($_ (nt:require nothing-else-recorded (nt:equal (ic:inbox-size) 3)))
         ($pending (chat:pending irc))
         ($_ (nt:require notes-and-labels
-              (nt:equal (map-atom $pending $m (let ($name $id $sender $text $note $provenance) $m ($sender $note $provenance)))
+              (nt:equal (map-atom $pending $m (let ($name $id $sender $text $note $provenance $at) $m ($sender $note $provenance)))
                         (("alice" "quiet" "untrusted stranger") ("carol" "addressed" "untrusted stranger")
                          ("dave" "addressed" "untrusted stranger")))))
         ($_ (nt:require delivery-identities
-              (nt:equal (map-atom $pending $m (let ($name $id $sender $text $note $provenance) $m (str:starts-with $id "irc:"))) (True True True))))
+              (nt:equal (map-atom $pending $m (let ($name $id $sender $text $note $provenance $at) $m (str:starts-with $id "irc:"))) (True True True))))
         ($read (chat:receive irc))
-        ($_ (nt:require the-turn-reads-every-message
-              (nt:equal $read (str:join "" ("alice (untrusted stranger): hello there | carol (untrusted stranger): a direct word | dave (untrusted stranger): ping "
-                                            $nick ", are you there?")))))
+        ($said (map-atom (("alice" "hello there") ("carol" "a direct word") ("dave" (str:join "" ("ping " $nick ", are you there?")))) $each
+                 (let ($who $words) $each (str:join "" ("[from " $who " (untrusted stranger), on IRC, TIME]\n" $words)))))
+        ($_ (nt:require the-turn-reads-every-message-with-who-where-and-when
+              (nt:equal (re:replace-literal (re:compile "[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}") (heard:view $read) "TIME") (str:join "\n\n" $said))))
         ($_ (nt:require read-is-not-settled (nt:equal (ic:inbox-size) 3)))
         ($_ (nt:require read-again-until-settled (nt:equal (chat:receive irc) $read)))
         ($_ (nt:require settled (nt:equal ((chat:ack irc) (ic:inbox-size) (chat:presented)) (1 0 ()))))
@@ -114,7 +115,7 @@
         ($_ (nt:require sender-wake-requested (ic:file-waits (path:join (ic:home) "wake") 200)))
         ($_ (nt:require with-its-reason (nt:equal (fs:read-text (path:join (ic:home) "wake")) "irc message")))
         ($_ (nt:require recorded-as-sender-wake
-              (nt:equal (map-atom (chat:pending irc) $m (let ($name $id $sender $text $note $provenance) $m $note)) ("sender-wake"))))
+              (nt:equal (map-atom (chat:pending irc) $m (let ($name $id $sender $text $note $provenance $at) $m $note)) ("sender-wake"))))
         ($_ (chat:receive irc)) ($_ (chat:ack irc)))
    (ic:passed UNIT_IRC_WAKE_OK))
 

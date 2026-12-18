@@ -13,7 +13,7 @@
 ;   [telegram from="@ada" name="Ada" chat_type="private" chat_id="7" ...]
 ;   [from Ada (@ada), in a private Telegram chat (id 7), 2026-12-18 10:51]
 !(bind! &heard-record (new-state (re:compile
-   "(?m)^\\[(telegram|terminal|mail)((?: [a-z_]+=(?:\"(?:[^\"\\\\]|\\\\.)*\"|true|false))+)\\]$")))
+   "(?m)^\\[(telegram|terminal|mail|chat)((?: [a-z_]+=(?:\"(?:[^\"\\\\]|\\\\.)*\"|true|false))+)\\]$")))
 !(bind! &heard-field (new-state (re:compile "([a-z_]+)=(\"(?:[^\"\\\\]|\\\\.)*\"|true|false)")))
 ; Mail recorded before it had a record line.
 !(bind! &heard-old-mail (new-state (re:compile "(?m)^\\[(automatic )?mail from ([^;\\]\\n]+); id=[^\\]\\n]+\\] ")))
@@ -119,12 +119,20 @@
        (str:join "" ("[automatic message from " (str:join ", " (heard:present ((heard:plain $from) $when))) "]"))
        (heard:line (heard:plain $from) "by mail" $when ()))))
 
+; A channel named by its kind only.
+(= (heard:chat $facts)
+   (let $kind (heard:fact $facts "on")
+     (heard:line (heard:who $facts)
+       (str:concat "on " (case $kind (("irc" "IRC") ("mattermost" "Mattermost") ($other $other))))
+       (heard:fact $facts "at") ())))
+
 (= (heard:record $match $text)
    (let* (($channel (re:group-text $match $text 1)) ($facts (heard:facts (re:group-text $match $text 2))))
      (if (== $channel "telegram") (heard:telegram $facts)
        (if (== $channel "terminal")
          (heard:terminal (heard:fact $facts "name") (heard:fact $facts "at"))
-         (heard:mail (heard:fact $facts "from") (== (heard:fact $facts "automatic") "true") (heard:fact $facts "at"))))))
+         (if (== $channel "chat") (heard:chat $facts)
+           (heard:mail (heard:fact $facts "from") (== (heard:fact $facts "automatic") "true") (heard:fact $facts "at")))))))
 (= (heard:old-mail $match $text)
    (let (re:match $start $end $groups) $match
      (str:concat (heard:mail (re:group-text $match $text 2)
@@ -158,7 +166,7 @@
 
 ; The record line a channel writes for what it received, and the words under
 ; it. A line of the words that begins like a record line gets a backslash.
-!(bind! &heard-forged (new-state (re:compile "(?m)^\\[(?=(?:telegram|terminal|mail) [a-z_]+=)")))
+!(bind! &heard-forged (new-state (re:compile "(?m)^\\[(?=(?:telegram|terminal|mail|chat) [a-z_]+=)")))
 (= (heard:words $text) (re:replace-literal (get-state &heard-forged) $text "\\["))
 (= (heard:head $channel $facts $text)
    (str:join "" ("[" $channel

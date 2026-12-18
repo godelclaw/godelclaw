@@ -89,12 +89,12 @@
         ($_ (sleep 0.3))
         ($pending (chat:pending mattermost))
         ($_ (nt:require only-new-channel-posts-of-others
-              (nt:equal (map-atom $pending $m (let ($name $id $sender $text $note $provenance) $m ($id $sender $note)))
+              (nt:equal (map-atom $pending $m (let ($name $id $sender $text $note $provenance $at) $m ($id $sender $note)))
                         (("mattermost:p1" "Alice Liddell" "quiet") ("mattermost:p4" "bob" "addressed")))))
         ($_ (nt:require one-name-request-a-new-post (nt:equal (mc:count) 3)))
         ($_ (nt:require the-turn-reads-them
-              (nt:equal (chat:receive mattermost)
-                        "Alice Liddell (untrusted stranger): hello there | bob (untrusted stranger): @bot do you hear me?")))
+              (nt:equal (re:replace-literal (re:compile "[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}") (heard:view (chat:receive mattermost)) "TIME")
+                        "[from Alice Liddell (untrusted stranger), on Mattermost, TIME]\nhello there\n\n[from bob (untrusted stranger), on Mattermost, TIME]\n@bot do you hear me?")))
         ($_ (nt:require settled (nt:equal ((chat:ack mattermost) (chat:names (chat:inbox mattermost))) (1 ())))))
    (mc:passed UNIT_MATTERMOST_INBOX_OK))
 
