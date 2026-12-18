@@ -37,9 +37,9 @@
    (let* (($loads (str:split-whitespace (runtime-support:read "/proc/loadavg")))
           ($memory (runtime-support:memory-used (runtime-support:memory)))
           ($cpu (max 1 (runtime-support:cpus)))
-          ($load (if (== $loads ()) "" (str:concat "load " (str:concat (car-atom $loads) (str:concat "/" (repr $cpu))))))
-          ($mem (if (< $memory 0) "" (str:concat "mem " (str:concat (repr $memory) "%")))))
-     (str:join " | " (filter-atom ($load $mem) $part (!= $part "")))))
+          ($load (if (== $loads ()) "" (str:join "" ("load " (car-atom $loads) " of " (repr $cpu)))))
+          ($mem (if (< $memory 0) "" (str:join "" ("memory " (repr $memory) "% used")))))
+     (str:join ", " (filter-atom ($load $mem) $part (!= $part "")))))
 ; The newest turn's time, for the first wake after a start: the last
 ; timestamp in the final 64 KiB of the history, a local time read as mktime
 ; reads it; none without history.
@@ -93,10 +93,11 @@
    (let (WakeViewV1 $last $previous $cached) (get-state &native-wake-view)
      (if (and (== $last (turn:text $iteration)) (!= $cached "")) $cached
        (let* (($since (if (> $previous 0) $previous (runtime-support:last-turn)))
-              ($gap (if (== $since none) "" (str:join "" ("+" (claw-text:duration (- $now $since)) " since last turn"))))
-              ($view (str:join " | " (filter-atom ($gap $machine) $part (!= $part ""))))
+              ($gap (if (== $since none) "" (str:join "" (", " (claw-text:duration (- $now $since)) " after your last step"))))
+              ($clock (system:format-time "%A %Y-%m-%d %H:%M" $now "local"))
+              ($view (str:join "" ($clock $gap "." (if (== $machine "") "" (str:join "" (" The machine: " $machine "."))))))
               ($_ (change-state! &native-wake-view (WakeViewV1 (turn:text $iteration) $now $view))))
-         (if (== $view "") "unavailable" $view)))))
+         $view))))
 (= (runtime-support:cgroup)
    (let $lines (str:split "\n" (runtime-support:read "/proc/self/cgroup"))
      (runtime-support:cgroup-of $lines)))

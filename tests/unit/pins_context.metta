@@ -11,6 +11,7 @@
 ; A supplied body replaces the reader and shares its history; a blank, a
 ; non-text or an old-key body is ignored, and a broken native view costs
 ; only its own source.
+!(import! &self ../recorded_context_form.metta)
 !(import! &self ../native_test_support.metta)
 !(import! &self ../../src/context_sources_cetta.metta)
 !(import! &self ../../src/turn_additions.metta)
@@ -94,7 +95,14 @@
 
 ; The bundle's pins source on the turn's own path: the native view, when it
 ; answers, supplied as the pins body; otherwise the source's own reader.
-(= (pc:bundle) (ctx:layout (ctx:project (CtxLoadersV1 (addition-pins-views-native) "") (("pins" 6000 True)) "unmanaged")))
+(= (pc:observed) (ctx:project (CtxLoadersV1 (addition-pins-views-native) "") (("pins" 6000 True)) "unmanaged"))
+; A file without pins was recorded as the text "(no pins)"; it is now absent.
+(= (pc:recorded $observation)
+   (case $observation
+     (((CtxObservation "pins" "absent" "" $_ $epoch)
+       (CtxObservation "pins" "known" "(no pins)" (ctx:revision "(no pins)") $epoch))
+      ($known $known))))
+(= (pc:bundle) (recorded:layout (map-atom (pc:observed) $observation (pc:recorded $observation))))
 (= (pc:reset) (let* (($a (change-state! &context-marks ())) ($b (change-state! &ctx-known ())) ($c (change-state! &ctx-epoch ""))) True))
 (= (pc:sequence-wrong $sequence $path)
    (let* (($reset (pc:reset))
@@ -206,7 +214,7 @@
         ($h (ctx:pins (("pins-body" $body) ("pins-body" 42)))))
    (nt:require a-supplied-body-is-used-marked-and-shares-one-history
      (and (and (== $a (str:concat " " $body)) (== $b (str:concat " (unchanged for 1 turn) " $body)))
-          (and (and (== $c "(no pins)") (== $d (str:concat " (unchanged for 2 turns) " $body)))
+          (and (and (== $c "") (== $d (str:concat " (unchanged for 2 turns) " $body)))
                (and (and (== $e (str:concat " (changed) " $on-file)) (== $f (str:concat " (unchanged for 1 turn) " $on-file)))
                     (and (== $g (str:concat " (changed) " $body)) (== $h (str:concat " (unchanged for 1 turn) " $body))))))))
 
@@ -220,10 +228,10 @@
         ($added (add-atom &self (= (pinsctx:context-views) (Error pinsctx:context-views "simulated"))))
         ($views (addition-pins-views-native))
         ($reset (pc:reset))
-        ($bundle (pc:bundle))
+        ($bundle (ctx:layout (pc:observed)))
         ($back (remove-atom &self (= (pinsctx:context-views) (Error pinsctx:context-views "simulated"))))
         ($restored (map-atom $saved $body (add-atom &self (= (pinsctx:context-views) $body)))))
    (nt:require a-broken-native-view-costs-only-its-own-source
-     (and (== $views ()) (and (nt:contains $bundle "SOURCE[pins] status=known") (nt:contains $bundle "real pin")))))
+     (and (== $views ()) (and (nt:contains $bundle "SOURCE[pins]\n") (nt:contains $bundle "real pin")))))
 
 !(println! UNIT_PINS_CONTEXT_OK)

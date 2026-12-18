@@ -73,4 +73,4 @@
 (= (iter-process-roles $messages $text $observations)
    (RoleContext $messages $text
        (if (== $observations iter-observations-empty) ""
-         (str:concat "ITER_PROCESS_OBSERVATIONS " (repr $observations))) () "" "" ""))
+         (str:concat "Your transformations reported:\n" (repr $observations))) () "" ""))

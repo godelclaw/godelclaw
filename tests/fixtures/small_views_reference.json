@@ -2,10 +2,6 @@
  "about": "Answers of the Python small-view loaders (active_queries, commitment_projection, task_phase, development_state, project_capabilities, project_evidence) after each step, with each step's file operations as shell; recorded before the Python loaders were retired.",
  "fake_default_inventory": "Languages:\n  petta implemented Native 日 🙂\n  future planned Not yet\nignored implemented no indent",
  "development_inner_error": "{\"iter_transformations\":{\"error_kind\":\"ValueError\",\"state\":\"unavailable\"},\"schema\":2}",
- "capability_model_projection": [
-  "petta Native 日 🙂",
-  "unicode λ"
- ],
  "cases": [
   {
    "name": "active-queries",
@@ -94,15 +90,15 @@
    "expected": [
     [
      "value",
-     "[\"operator-stimulus\",\"active-goals\",\"task-phase\",\"effect-outcomes\",\"source-currentness\"]"
+     ""
     ],
     [
      "value",
-     "[\"operator-stimulus\",\"active-goals\",\"task-phase\",\"effect-outcomes\",\"source-currentness\",\"x\",\"日🙂\",\"é\",\"quote\\\"\\\\\\n\\u0000\"]"
+     "[\"x\",\"日🙂\",\"é\",\"quote\\\"\\\\\\n\\u0000\"]"
     ],
     [
      "value",
-     "[\"operator-stimulus\",\"active-goals\",\"task-phase\",\"effect-outcomes\",\"source-currentness\"]"
+     ""
     ],
     [
      "unavailable"
@@ -121,11 +117,11 @@
     ],
     [
      "value",
-     "[\"operator-stimulus\",\"active-goals\",\"task-phase\",\"effect-outcomes\",\"source-currentness\",\"recovered\"]"
+     "[\"recovered\"]"
     ],
     [
      "value",
-     "[\"operator-stimulus\",\"active-goals\",\"task-phase\",\"effect-outcomes\",\"source-currentness\",\"recovered\"]"
+     "[\"recovered\"]"
     ]
    ],
    "probes": [
@@ -568,15 +564,15 @@
    "expected": [
     [
      "value",
-     "{\"iter_transformations\":{\"active\":[],\"disabled\":[],\"revision\":\"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855\",\"schema\":1,\"state\":\"observed\"},\"schema\":2}"
+     ""
     ],
     [
      "value",
-     "{\"iter_transformations\":{\"active\":[{\"name\":\"日.metta\",\"sha256\":\"56b7fc2e0afd1b991cee8aae2ec2eceeb50e547cec5d503570a1859e5725a602\"}],\"disabled\":[{\"name\":\"_a.metta\",\"sha256\":\"d06f1525f791397809f9bc98682b5c13318eca4c3123433467fd4dffda44fd14\"}],\"revision\":\"08bf51d7f3ac08db234cfeb495028ae21f5db9f974c6b738405c12844652c5b1\",\"schema\":1,\"state\":\"observed\"},\"schema\":2}"
+     "{\"iter_transformations\":{\"active\":[{\"name\":\"日.metta\",\"sha256\":\"56b7fc2e0afd1b991cee8aae2ec2eceeb50e547cec5d503570a1859e5725a602\"}],\"disabled\":[{\"name\":\"_a.metta\",\"sha256\":\"d06f1525f791397809f9bc98682b5c13318eca4c3123433467fd4dffda44fd14\"}],\"revision\":\"08bf51d7f3ac08db234cfeb495028ae21f5db9f974c6b738405c12844652c5b1\",\"schema\":1,\"state\":\"observed\"}}"
     ],
     [
      "value",
-     "{\"iter_transformations\":{\"active\":[{\"name\":\"日.metta\",\"sha256\":\"d67e2e944994496c8d8ec76eed0cf9f09679448d584b532bebf941852a37f5ed\"}],\"disabled\":[],\"revision\":\"a764d57f80dfd15fd582f6984f260ae3a2978ecc4ef927f863ebabd0a495b820\",\"schema\":1,\"state\":\"observed\"},\"schema\":2}"
+     "{\"iter_transformations\":{\"active\":[{\"name\":\"日.metta\",\"sha256\":\"d67e2e944994496c8d8ec76eed0cf9f09679448d584b532bebf941852a37f5ed\"}],\"disabled\":[],\"revision\":\"a764d57f80dfd15fd582f6984f260ae3a2978ecc4ef927f863ebabd0a495b820\",\"schema\":1,\"state\":\"observed\"}}"
     ]
    ],
    "probes": [
@@ -602,7 +598,7 @@
    "expected": [
     [
      "value",
-     "{\"iter_transformations\":{\"error\":\"AuthoringError: transformation entry is not a regular file\",\"name\":\"\",\"operation\":\"list\",\"schema\":1,\"state\":\"error\"},\"schema\":2}"
+     "{\"iter_transformations\":{\"error\":\"AuthoringError: transformation entry is not a regular file\",\"name\":\"\",\"operation\":\"list\",\"schema\":1,\"state\":\"error\"}}"
     ]
    ],
    "probes": [
@@ -626,7 +622,7 @@
    "expected": [
     [
      "value",
-     "{\"iter_transformations\":{\"error\":\"AuthoringError: transformation entry is not a regular file\",\"name\":\"\",\"operation\":\"list\",\"schema\":1,\"state\":\"error\"},\"schema\":2}"
+     "{\"iter_transformations\":{\"error\":\"AuthoringError: transformation entry is not a regular file\",\"name\":\"\",\"operation\":\"list\",\"schema\":1,\"state\":\"error\"}}"
     ]
    ],
    "probes": [
@@ -650,692 +646,11 @@
    "expected": [
     [
      "value",
-     "{\"iter_transformations\":{\"error\":\"PermissionError: [Errno 13] Permission denied: '{dir}/iter/日.metta'\",\"name\":\"\",\"operation\":\"list\",\"schema\":1,\"state\":\"error\"},\"schema\":2}"
+     "{\"iter_transformations\":{\"error\":\"PermissionError: [Errno 13] Permission denied: '{dir}/iter/日.metta'\",\"name\":\"\",\"operation\":\"list\",\"schema\":1,\"state\":\"error\"}}"
     ]
    ],
    "probes": [
     []
-   ]
-  },
-  {
-   "name": "capability-cache",
-   "source": "project-capabilities",
-   "setup": [
-    "native-fake {dir}/fake-cetta"
-   ],
-   "steps": [
-    {
-     "script": "printf '%s' '' > '{dir}/mode'",
-     "env": {},
-     "command": [
-      "{dir}/fake-cetta",
-      "{dir}/mode",
-      "{dir}/count"
-     ],
-     "sleep": 0
-    },
-    {
-     "script": "printf '%s' 'fail=1\n' > '{dir}/mode'",
-     "env": {},
-     "command": [
-      "{dir}/fake-cetta",
-      "{dir}/mode",
-      "{dir}/count"
-     ],
-     "sleep": 0
-    },
-    {
-     "script": "touch -h -d @1700000000.000000001 '{dir}/fake-cetta'",
-     "env": {},
-     "command": [
-      "{dir}/fake-cetta",
-      "{dir}/mode",
-      "{dir}/count"
-     ],
-     "sleep": 0
-    },
-    {
-     "script": "",
-     "env": {},
-     "command": [
-      "{dir}/fake-cetta",
-      "{dir}/mode",
-      "{dir}/count"
-     ],
-     "sleep": 0
-    },
-    {
-     "script": "printf '%s' 'version='\"'\"'changed 🙂'\"'\"'\n' > '{dir}/mode'",
-     "env": {},
-     "command": [
-      "{dir}/fake-cetta",
-      "{dir}/mode",
-      "{dir}/count"
-     ],
-     "sleep": 0
-    },
-    {
-     "script": "printf '%s' 'timeout=1\n' > '{dir}/mode'\ntouch -h -d @1700000000.000000002 '{dir}/fake-cetta'",
-     "env": {},
-     "command": [
-      "{dir}/fake-cetta",
-      "{dir}/mode",
-      "{dir}/count"
-     ],
-     "sleep": 0
-    },
-    {
-     "script": "printf '%s' 'inventory='\"'\"'no inventory'\"'\"'\n' > '{dir}/mode'",
-     "env": {},
-     "command": [
-      "{dir}/fake-cetta",
-      "{dir}/mode",
-      "{dir}/count"
-     ],
-     "sleep": 0
-    },
-    {
-     "script": "printf '%s' '' > '{dir}/mode'",
-     "env": {},
-     "command": [
-      "{dir}/fake-cetta",
-      "{dir}/mode",
-      "{dir}/count"
-     ],
-     "sleep": 0
-    },
-    {
-     "script": "",
-     "env": {},
-     "command": [
-      "{dir}/missing"
-     ],
-     "sleep": 0
-    },
-    {
-     "script": "",
-     "env": {},
-     "command": [
-      "{dir}/fake-cetta",
-      "{dir}/mode",
-      "{dir}/count"
-     ],
-     "sleep": 0
-    },
-    {
-     "script": "",
-     "env": {},
-     "command": [
-      "{dir}/fake-cetta",
-      "{dir}/mode",
-      "{dir}/count",
-      "extra-prefix-argument"
-     ],
-     "sleep": 0
-    },
-    {
-     "script": "native-fake-suffix '{dir}/fake-cetta' '\\0012'\ntouch -h -d @1700000000.000000002 '{dir}/fake-cetta'",
-     "env": {},
-     "command": [
-      "{dir}/fake-cetta",
-      "{dir}/mode",
-      "{dir}/count",
-      "extra-prefix-argument"
-     ],
-     "sleep": 0
-    },
-    {
-     "script": "native-fake-suffix '{dir}/fake-cetta' ' '\nprintf '%s' 'fail=1\n' > '{dir}/mode'\ntouch -h -d @1700000000.000000002 '{dir}/fake-cetta'",
-     "env": {},
-     "command": [
-      "{dir}/fake-cetta",
-      "{dir}/mode",
-      "{dir}/count",
-      "extra-prefix-argument"
-     ],
-     "sleep": 0
-    }
-   ],
-   "expected": [
-    [
-     "value",
-     "artifact=cetta revision=fixture 日 r1 inventory-sha256=720058d12b114693\nimplemented petta — Native 日 🙂\nplanned future — Not yet"
-    ],
-    [
-     "value",
-     "artifact=cetta revision=fixture 日 r1 inventory-sha256=720058d12b114693\nimplemented petta — Native 日 🙂\nplanned future — Not yet"
-    ],
-    [
-     "unavailable"
-    ],
-    [
-     "unavailable"
-    ],
-    [
-     "value",
-     "artifact=cetta revision=changed 🙂 inventory-sha256=ac58d8bafcadd57c\nimplemented petta — Native 日 🙂\nplanned future — Not yet"
-    ],
-    [
-     "unavailable"
-    ],
-    [
-     "unavailable"
-    ],
-    [
-     "value",
-     "artifact=cetta revision=fixture 日 r1 inventory-sha256=720058d12b114693\nimplemented petta — Native 日 🙂\nplanned future — Not yet"
-    ],
-    [
-     "missing"
-    ],
-    [
-     "value",
-     "artifact=cetta revision=fixture 日 r1 inventory-sha256=720058d12b114693\nimplemented petta — Native 日 🙂\nplanned future — Not yet"
-    ],
-    [
-     "value",
-     "artifact=cetta revision=fixture 日 r1 inventory-sha256=720058d12b114693\nimplemented petta — Native 日 🙂\nplanned future — Not yet"
-    ],
-    [
-     "value",
-     "artifact=cetta revision=fixture 日 r1 inventory-sha256=720058d12b114693\nimplemented petta — Native 日 🙂\nplanned future — Not yet"
-    ],
-    [
-     "value",
-     "artifact=cetta revision=fixture 日 r1 inventory-sha256=720058d12b114693\nimplemented petta — Native 日 🙂\nplanned future — Not yet"
-    ]
-   ],
-   "probes": [
-    [
-     "--version",
-     "--list-languages"
-    ],
-    [
-     "--version",
-     "--list-languages"
-    ],
-    [
-     "--version",
-     "--list-languages",
-     "--version"
-    ],
-    [
-     "--version",
-     "--list-languages",
-     "--version",
-     "--version"
-    ],
-    [
-     "--version",
-     "--list-languages",
-     "--version",
-     "--version",
-     "--version",
-     "--list-languages"
-    ],
-    [
-     "--version",
-     "--list-languages",
-     "--version",
-     "--version",
-     "--version",
-     "--list-languages",
-     "--version"
-    ],
-    [
-     "--version",
-     "--list-languages",
-     "--version",
-     "--version",
-     "--version",
-     "--list-languages",
-     "--version",
-     "--version",
-     "--list-languages"
-    ],
-    [
-     "--version",
-     "--list-languages",
-     "--version",
-     "--version",
-     "--version",
-     "--list-languages",
-     "--version",
-     "--version",
-     "--list-languages",
-     "--version",
-     "--list-languages"
-    ],
-    [
-     "--version",
-     "--list-languages",
-     "--version",
-     "--version",
-     "--version",
-     "--list-languages",
-     "--version",
-     "--version",
-     "--list-languages",
-     "--version",
-     "--list-languages"
-    ],
-    [
-     "--version",
-     "--list-languages",
-     "--version",
-     "--version",
-     "--version",
-     "--list-languages",
-     "--version",
-     "--version",
-     "--list-languages",
-     "--version",
-     "--list-languages"
-    ],
-    [
-     "--version",
-     "--list-languages",
-     "--version",
-     "--version",
-     "--version",
-     "--list-languages",
-     "--version",
-     "--version",
-     "--list-languages",
-     "--version",
-     "--list-languages",
-     "--version",
-     "--list-languages"
-    ],
-    [
-     "--version",
-     "--list-languages",
-     "--version",
-     "--version",
-     "--version",
-     "--list-languages",
-     "--version",
-     "--version",
-     "--list-languages",
-     "--version",
-     "--list-languages",
-     "--version",
-     "--list-languages",
-     "--version",
-     "--list-languages"
-    ],
-    [
-     "--version",
-     "--list-languages",
-     "--version",
-     "--version",
-     "--version",
-     "--list-languages",
-     "--version",
-     "--version",
-     "--list-languages",
-     "--version",
-     "--list-languages",
-     "--version",
-     "--list-languages",
-     "--version",
-     "--list-languages"
-    ]
-   ]
-  },
-  {
-   "name": "capability-replaced-inode",
-   "source": "project-capabilities",
-   "setup": [
-    "native-fake {dir}/fake-cetta"
-   ],
-   "steps": [
-    {
-     "script": "printf '%s' '' > '{dir}/mode'",
-     "env": {},
-     "command": [
-      "{dir}/fake-cetta",
-      "{dir}/mode",
-      "{dir}/count"
-     ],
-     "sleep": 0
-    },
-    {
-     "script": "printf '%s' 'fail=1\n' > '{dir}/mode'\ncat '{dir}/fake-cetta' > '{dir}/fake-cetta'.replacement && chmod 700 '{dir}/fake-cetta'.replacement && mv '{dir}/fake-cetta'.replacement '{dir}/fake-cetta'\ntouch -h -d @1700000000.000000000 '{dir}/fake-cetta'",
-     "env": {},
-     "command": [
-      "{dir}/fake-cetta",
-      "{dir}/mode",
-      "{dir}/count"
-     ],
-     "sleep": 0
-    },
-    {
-     "script": "touch -h -d @1700000000.000000001 '{dir}/fake-cetta'",
-     "env": {},
-     "command": [
-      "{dir}/fake-cetta",
-      "{dir}/mode",
-      "{dir}/count"
-     ],
-     "sleep": 0
-    }
-   ],
-   "expected": [
-    [
-     "value",
-     "artifact=cetta revision=fixture 日 r1 inventory-sha256=720058d12b114693\nimplemented petta — Native 日 🙂\nplanned future — Not yet"
-    ],
-    [
-     "value",
-     "artifact=cetta revision=fixture 日 r1 inventory-sha256=720058d12b114693\nimplemented petta — Native 日 🙂\nplanned future — Not yet"
-    ],
-    [
-     "unavailable"
-    ]
-   ],
-   "probes": [
-    [
-     "--version",
-     "--list-languages"
-    ],
-    [
-     "--version",
-     "--list-languages"
-    ],
-    [
-     "--version",
-     "--list-languages",
-     "--version"
-    ]
-   ]
-  },
-  {
-   "name": "capability-symlink",
-   "source": "project-capabilities",
-   "setup": [
-    "native-fake {dir}/fake-cetta",
-    "ln -s fake-cetta {dir}/artifact-link"
-   ],
-   "steps": [
-    {
-     "script": "printf '%s' '' > '{dir}/mode'",
-     "env": {},
-     "command": [
-      "{dir}/artifact-link",
-      "{dir}/mode",
-      "{dir}/count"
-     ],
-     "sleep": 0
-    },
-    {
-     "script": "printf '%s' 'fail=1\n' > '{dir}/mode'",
-     "env": {},
-     "command": [
-      "{dir}/artifact-link",
-      "{dir}/mode",
-      "{dir}/count"
-     ],
-     "sleep": 0
-    },
-    {
-     "script": "touch -h -d @1700000000.000000001 '{dir}/fake-cetta'",
-     "env": {},
-     "command": [
-      "{dir}/artifact-link",
-      "{dir}/mode",
-      "{dir}/count"
-     ],
-     "sleep": 0
-    },
-    {
-     "script": "printf '%s' 'version='\"'\"'symlink recovery'\"'\"'\n' > '{dir}/mode'",
-     "env": {},
-     "command": [
-      "{dir}/artifact-link",
-      "{dir}/mode",
-      "{dir}/count"
-     ],
-     "sleep": 0
-    },
-    {
-     "script": "rm -f '{dir}/fake-cetta'",
-     "env": {},
-     "command": [
-      "{dir}/artifact-link",
-      "{dir}/mode",
-      "{dir}/count"
-     ],
-     "sleep": 0
-    }
-   ],
-   "expected": [
-    [
-     "value",
-     "artifact=cetta revision=fixture 日 r1 inventory-sha256=720058d12b114693\nimplemented petta — Native 日 🙂\nplanned future — Not yet"
-    ],
-    [
-     "value",
-     "artifact=cetta revision=fixture 日 r1 inventory-sha256=720058d12b114693\nimplemented petta — Native 日 🙂\nplanned future — Not yet"
-    ],
-    [
-     "unavailable"
-    ],
-    [
-     "value",
-     "artifact=cetta revision=symlink recovery inventory-sha256=3ee7b34030c3b8b6\nimplemented petta — Native 日 🙂\nplanned future — Not yet"
-    ],
-    [
-     "missing"
-    ]
-   ],
-   "probes": [
-    [
-     "--version",
-     "--list-languages"
-    ],
-    [
-     "--version",
-     "--list-languages"
-    ],
-    [
-     "--version",
-     "--list-languages",
-     "--version"
-    ],
-    [
-     "--version",
-     "--list-languages",
-     "--version",
-     "--version",
-     "--list-languages"
-    ],
-    [
-     "--version",
-     "--list-languages",
-     "--version",
-     "--version",
-     "--list-languages"
-    ]
-   ]
-  },
-  {
-   "name": "capability-inventory-0",
-   "source": "project-capabilities",
-   "setup": [
-    "native-fake {dir}/fake-cetta"
-   ],
-   "steps": [
-    {
-     "script": "printf '%s' 'fail_on='\"'\"'--list-languages'\"'\"'\n' > '{dir}/mode'",
-     "env": {},
-     "command": [
-      "{dir}/fake-cetta",
-      "{dir}/mode",
-      "{dir}/count"
-     ],
-     "sleep": 0
-    }
-   ],
-   "expected": [
-    [
-     "unavailable"
-    ]
-   ],
-   "probes": [
-    [
-     "--version",
-     "--list-languages"
-    ]
-   ]
-  },
-  {
-   "name": "capability-inventory-1",
-   "source": "project-capabilities",
-   "setup": [
-    "native-fake {dir}/fake-cetta"
-   ],
-   "steps": [
-    {
-     "script": "printf '%s' 'timeout_on='\"'\"'--list-languages'\"'\"'\n' > '{dir}/mode'",
-     "env": {},
-     "command": [
-      "{dir}/fake-cetta",
-      "{dir}/mode",
-      "{dir}/count"
-     ],
-     "sleep": 0
-    }
-   ],
-   "expected": [
-    [
-     "unavailable"
-    ]
-   ],
-   "probes": [
-    [
-     "--version",
-     "--list-languages"
-    ]
-   ]
-  },
-  {
-   "name": "capability-inventory-2",
-   "source": "project-capabilities",
-   "setup": [
-    "native-fake {dir}/fake-cetta"
-   ],
-   "steps": [
-    {
-     "script": "printf '%s' 'raw_stdout='\"'\"'\\0377'\"'\"'\n' > '{dir}/mode'",
-     "env": {},
-     "command": [
-      "{dir}/fake-cetta",
-      "{dir}/mode",
-      "{dir}/count"
-     ],
-     "sleep": 0
-    }
-   ],
-   "expected": [
-    [
-     "unavailable"
-    ]
-   ],
-   "probes": [
-    [
-     "--version"
-    ]
-   ]
-  },
-  {
-   "name": "capability-inventory-3",
-   "source": "project-capabilities",
-   "setup": [
-    "native-fake {dir}/fake-cetta"
-   ],
-   "steps": [
-    {
-     "script": "printf '%s' 'raw_stderr='\"'\"'\\0377'\"'\"'\n' > '{dir}/mode'",
-     "env": {},
-     "command": [
-      "{dir}/fake-cetta",
-      "{dir}/mode",
-      "{dir}/count"
-     ],
-     "sleep": 0
-    }
-   ],
-   "expected": [
-    [
-     "unavailable"
-    ]
-   ],
-   "probes": [
-    [
-     "--version"
-    ]
-   ]
-  },
-  {
-   "name": "capability-inventory-4",
-   "source": "project-capabilities",
-   "setup": [
-    "native-fake {dir}/fake-cetta"
-   ],
-   "steps": [
-    {
-     "script": "printf '%s' 'version='\"'\"''\"'\"'\n' > '{dir}/mode'",
-     "env": {},
-     "command": [
-      "{dir}/fake-cetta",
-      "{dir}/mode",
-      "{dir}/count"
-     ],
-     "sleep": 0
-    }
-   ],
-   "expected": [
-    [
-     "unavailable"
-    ]
-   ],
-   "probes": [
-    [
-     "--version",
-     "--list-languages"
-    ]
-   ]
-  },
-  {
-   "name": "capability-inventory-5",
-   "source": "project-capabilities",
-   "setup": [
-    "native-fake {dir}/fake-cetta"
-   ],
-   "steps": [
-    {
-     "script": "printf '%s' 'inventory='\"'\"'Header\n \u001fname\u001fimplemented\u001fUnicode 日 🙂\u001f\n\tplan\tplanned\tdesc'\"'\"'\n' > '{dir}/mode'",
-     "env": {},
-     "command": [
-      "{dir}/fake-cetta",
-      "{dir}/mode",
-      "{dir}/count"
-     ],
-     "sleep": 0
-    }
-   ],
-   "expected": [
-    [
-     "value",
-     "artifact=cetta revision=fixture 日 r1 inventory-sha256=3d066f298b8e6f9e\nimplemented name — Unicode 日 🙂\nplanned plan — desc"
-    ]
-   ],
-   "probes": [
-    [
-     "--version",
-     "--list-languages"
-    ]
    ]
   },
   {
@@ -1381,18 +696,18 @@
    "expected": [
     [
      "value",
-     "PROJECT EVIDENCE: Git state and immutable report identities are regenerated from their sources; report claims remain self-reports.\nPROJECT 日\ncheckout role=checkout branch=fixture head=4bc6698a4d40d826198eb842ddb917e74942b1e4 tracked-dirty=false\nreport=2.md sha256=50d3beb6c195d5fc title=日 🙂 2 title\nreport=3.md sha256=5eeaf1a6ae0798b0 title=日 🙂 3 title\nreport=4.md sha256=d0a6ab6e6ffcb604 title=日 🙂 4 title\nreport=5.md sha256=edafdd3f6257584f title=日 🙂 5 title"
+     "日\n  checkout: fixture at 4bc6698a4d\n  report 2.md: 日 🙂 2 title\n  report 3.md: 日 🙂 3 title\n  report 4.md: 日 🙂 4 title\n  report 5.md: 日 🙂 5 title"
     ],
     [
      "value",
-     "PROJECT EVIDENCE: Git state and immutable report identities are regenerated from their sources; report claims remain self-reports.\nPROJECT 日\ncheckout role=checkout branch=fixture head=4bc6698a4d40d826198eb842ddb917e74942b1e4 tracked-dirty=false\nreport=2.md sha256=50d3beb6c195d5fc title=日 🙂 2 title\nreport=3.md sha256=5eeaf1a6ae0798b0 title=日 🙂 3 title\nreport=4.md sha256=d0a6ab6e6ffcb604 title=日 🙂 4 title\nreport=5.md sha256=edafdd3f6257584f title=日 🙂 5 title"
+     "日\n  checkout: fixture at 4bc6698a4d\n  report 2.md: 日 🙂 2 title\n  report 3.md: 日 🙂 3 title\n  report 4.md: 日 🙂 4 title\n  report 5.md: 日 🙂 5 title"
     ],
     [
      "unavailable"
     ],
     [
      "value",
-     "PROJECT EVIDENCE: Git state and immutable report identities are regenerated from their sources; report claims remain self-reports."
+     ""
     ]
    ],
    "probes": [
@@ -1435,15 +750,15 @@
    "expected": [
     [
      "value",
-     "PROJECT EVIDENCE: Git state and immutable report identities are regenerated from their sources; report claims remain self-reports.\nPROJECT demo\ncheckout role=canonical branch=main head=cfa038cd9b431e20eb75dc2d67eeb4502a6b58c4 tracked-dirty=false\nreports-adapter=unconfigured"
+     "demo\n  canonical: main at cfa038cd9b"
     ],
     [
      "value",
-     "PROJECT EVIDENCE: Git state and immutable report identities are regenerated from their sources; report claims remain self-reports.\nPROJECT demo\ncheckout role=canonical branch=main head=cfa038cd9b431e20eb75dc2d67eeb4502a6b58c4 tracked-dirty=false\nreports=absent"
+     "demo\n  canonical: main at cfa038cd9b"
     ],
     [
      "value",
-     "PROJECT EVIDENCE: Git state and immutable report identities are regenerated from their sources; report claims remain self-reports.\nPROJECT demo\ncheckout role=canonical branch=main head=cfa038cd9b431e20eb75dc2d67eeb4502a6b58c4 tracked-dirty=false\nreport=2026-08-25-test.md sha256=d50416e2844d43c0 title=Verified finding"
+     "demo\n  canonical: main at cfa038cd9b\n  report 2026-08-25-test.md: Verified finding"
     ]
    ],
    "probes": [
@@ -1572,32 +887,7 @@
    "expected": [
     [
      "value",
-     "{\"iter_transformations\":{\"active\":[],\"disabled\":[],\"revision\":\"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855\",\"schema\":1,\"state\":\"observed\"},\"schema\":2}"
-    ]
-   ],
-   "probes": [
-    []
-   ]
-  },
-  {
-   "name": "empty-directory-project-capabilities",
-   "source": "project-capabilities",
-   "setup": [
-    "mkdir -p {dir}/empty"
-   ],
-   "steps": [
-    {
-     "script": "",
-     "env": {},
-     "command": [
-      "{dir}/empty"
-     ],
-     "sleep": 0
-    }
-   ],
-   "expected": [
-    [
-     "missing"
+     ""
     ]
    ],
    "probes": [

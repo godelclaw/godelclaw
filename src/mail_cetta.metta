@@ -3,6 +3,7 @@
 !(import! &self str)
 !(import! &self (library io))
 !(import! &self ./input_scope_cetta.metta)
+!(import! &self ./message_head.metta)
 !(import! &self ./inquiry_cues_cetta.metta)
 (= (mail:socket) (system:getenv-or-default "METTACLAW_MAIL_SOCKET" ""))
 (= (mail:space) (system:getenv-or-default "METTACLAW_MAIL_SPACE" "agent-mail"))
@@ -62,10 +63,12 @@
       ($other (mail:text $other)))))
 ; LOGIN/AGENT is delivered into that account's own inbox space, mail@LOGIN;
 ; any other name is a peer on this account's space.
-(= (mail:route $to)
-   (case (str:split "/" $to)
-     ((($account $agent) (mail:route-to (str:join "" ("mail@" $account)) $agent))
-      ($other (mail:route-to (mail:space) $to)))))
+; "terminal" is the terminal beside this agent.
+(= (mail:route $called)
+   (let $to (if (== $called "terminal") (mail:terminal) $called)
+     (case (str:split "/" $to)
+       ((($account $agent) (mail:route-to (str:join "" ("mail@" $account)) $agent))
+        ($other (mail:route-to (mail:space) $to))))))
 (= (mail:send $to $body)
    (if (mail:enabled?)
      (let $id
@@ -126,14 +129,18 @@
 (= (mail:local-console? $sender)
    (case $sender
      (((from (account $uid $login) $agent)
-       (let* (($user (system:getenv-or-default "USER" ""))
-              ($state (system:getenv-or-default "METTACLAW_ENGINE_STATE_PATH" "")))
-         (if (or (== $user "") (or (!= (mail:text $login) $user) (== $state ""))) False
-           (case (fs:try-canonical-path (path:join (path:dirname $state) "terminal-client"))
-             (((FS:CanonicalPath $dir)
-               (== (mail:text $agent) (str:concat "console-" (str:byte-slice (str:sha256 $dir) 0 24))))
-              ($missing False))))))
+       (let $terminal (mail:terminal)
+         (and (!= $terminal "") (== (mail:who $sender) $terminal))))
       ($other False))))
+; The address of the terminal beside this agent, "" without one.
+(= (mail:terminal)
+   (let* (($user (system:getenv-or-default "USER" ""))
+          ($state (system:getenv-or-default "METTACLAW_ENGINE_STATE_PATH" "")))
+     (if (or (== $user "") (== $state "")) ""
+       (case (fs:try-canonical-path (path:join (path:dirname $state) "terminal-client"))
+         (((FS:CanonicalPath $dir)
+           (str:join "" ($user "/console-" (str:byte-slice (str:sha256 $dir) 0 24))))
+          ($missing ""))))))
 (= (mail:inquiry-input $identity $sender $body $auto)
    (if (and (not $auto) (iq:enabled?))
      (if (mail:local-console? $sender) (iq:prepare channel-event $identity $body) ()) ()))
@@ -150,9 +157,10 @@
                             ($_ (input-scope:prepare ($identity)))
                             ($auto (mail:auto-submitted? $body))
                             ($_ (collapse (catch (mail:inquiry-input $identity $sender $body $auto))))
-                            ($label (if $auto "[automatic mail from "
-                                      (if (mail:local-console? $sender) "[your operator, from " "[mail from "))))
-                       (str:join "" ($label (mail:who $sender) "; id=" $id "] " $body))))
+                            ($at (system:format-time "%Y-%m-%d %H:%M" (system:wall-time) "local")))
+                       (if (mail:local-console? $sender)
+                         (heard:head "terminal" (("name" (heard:terminal-name)) ("at" $at)) $body)
+                         (heard:head "mail" (("from" (mail:who $sender)) ("at" $at) ("automatic" (if $auto true ""))) $body))))
               ($fault "MAIL_ERROR: input settlement observation unavailable")))))
         ($error (let $text (repr $error) (str:join "" ("MAIL_ERROR " $text))))))
      ""))

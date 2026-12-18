@@ -3,16 +3,19 @@
 !(import! &self ../../src/provider_request_cetta.metta)
 !(import! &self (library json))
 ; Anthropic reuses a cached prefix only at marked blocks, looking back at most
-; 20 blocks, so the marks must end the shared prefix: the request index (whose
-; last chunk alone a new request rewrites), the immutable transcript and the
-; trusted instructions. A mark on the per-call observations or data is written
-; at the cache-write price on every call and never read back.
-(= (acp:context $index $data)
+; 20 blocks, so one mark ends the conversation so far and one the system text.
+; A mark on what changes every call is written at the cache-write price and
+; never read back.
+(= (acp:turns $count)
+   (if (== $count 0) ()
+     (append (acp:turns (- $count 1))
+       ((request:message "assistant" (str:concat "A" (repr $count))) (request:message "user" (str:concat "R" (repr $count)))))))
+(= (acp:context $count $facts)
    (RoleContext (coding-message-list (coding-message system "S")
-                  (coding-message-list (coding-message user "U") coding-messages-empty))
-                "ADV" "OBS" ("H1" "H2") $index $data ""))
-(= (acp:points $index)
-   (json-object-get (json-parse (request:render (acp:context $index "DATA"))) "cache_points"))
+                  (coding-message-list (coding-message user "now") coding-messages-empty))
+                "COMMANDS" "" (if (== $count 0) () (cons-atom (request:message "user" "U") (acp:turns $count))) $facts ""))
+(= (acp:points $count)
+   (json-object-get (json-parse (request:render (acp:context $count "FACTS"))) "cache_points"))
 (= (acp:numbers $values)
    (JsonArray (map-atom $values $v (JsonNumber (repr $v)))))
 (= (acp:body $prompt)
@@ -33,16 +36,15 @@
      (let* (($here (acp:marked (preq:items (preq:head $messages) "content")))
             ($later (acp:marked-messages (preq:tail $messages))))
        (append $here $later))))
-(= (acp:wire-marks $index $data)
-   (let* (($body (acp:body (request:render (acp:context $index $data))))
+(= (acp:wire-marks $count $facts)
+   (let* (($body (acp:body (request:render (acp:context $count $facts))))
           ($system (acp:marked (preq:items $body "system")))
           ($messages (acp:marked-messages (preq:items $body "messages"))))
      (append $system $messages)))
-!(let* (($_ (nt:require index-chunks-marked (== (acp:points ("I1" "" "I2" "I3")) (acp:numbers (6 5 3 1)))))
-        ($_ (nt:require one-chunk-index (== (acp:points ("I1")) (acp:numbers (4 3 1)))))
-        ($_ (nt:require no-index (== (acp:points ()) (acp:numbers (3 1)))))
-        ($marks (acp:wire-marks ("I1" "" "I2" "I3") "DATA"))
-        ($_ (nt:require wire-marks-end-shared-prefix
-              (== $marks ((JsonString "S") (JsonString "H2") (JsonString "I2") (JsonString "I3")))))
-        ($_ (nt:require marks-ignore-per-call-data (== (acp:wire-marks ("I1" "" "I2" "I3") "DATA-2") $marks))))
+(= (acp:system) (JsonString "S\n\n# Your commands\n\nCOMMANDS"))
+!(let* (($_ (nt:require the-conversation-and-the-system-text-are-marked (== (acp:points 2) (acp:numbers (5 0)))))
+        ($_ (nt:require without-a-conversation-only-the-system-text (== (acp:points 0) (acp:numbers (0)))))
+        ($_ (nt:require the-wire-marks-the-end-of-the-conversation (== (acp:wire-marks 2 "FACTS") ((acp:system) (JsonString "R2")))))
+        ($_ (nt:require what-changes-every-call-is-never-marked (== (acp:wire-marks 2 "OTHER FACTS") ((acp:system) (JsonString "R2")))))
+        ($_ (nt:require the-mark-moves-with-the-conversation (== (acp:wire-marks 3 "FACTS") ((acp:system) (JsonString "R3"))))))
    (println! UNIT_ANTHROPIC_CACHE_POINTS_OK))

@@ -338,6 +338,7 @@
 ; Boot is a pure persisted/cache transition followed by at most one persistence
 ; of intent consumption or interrupted-timer retirement. Running commands are
 ; reported unknown and removed, never replayed.
+(= (working-state:restarted) "You were restarted at ")
 (= (working-state:boot-transition $state $now $stamp)
    (if (== $state (JsonObject ())) (WorkingBootV1 $state $state False)
      (let* (($intent (erv:get $state "intent" ErMissing))
@@ -345,11 +346,11 @@
             ($data (working-state:remove $state "intent")) ($cache (working-state:remove $state "intent"))
             ($timer (erv:get $data "rest_timer" (JsonObject ())))
             ($status (erv:get $timer "status" ""))
-            ($base (str:concat "CONTINUITY: resumed " $stamp))
+            ($base (str:join "" ((working-state:restarted) $stamp ".")))
             ($with-intent (if (and $has-intent (erv:truth $intent))
-              (str:join "" ($base " | WOKE_FROM_REST: " (erv:str $intent))) $base))
+              (str:join "" ($base " You had been resting, to: " (str:join " " (str:split "\n" (erv:str $intent))))) $base))
             ($marker (if (== $status "running")
-              (str:join "" ($with-intent " | SCHEDULED_COMMAND_INTERRUPTED: outcome unknown; not replayed: "
+              (str:join "" ($with-intent " A scheduled command was running when you stopped; its outcome is unknown and it was not run again: "
                 (erv:repr (erv:get $timer "command" JsonNull)))) $with-intent))
             ($persisted (if (== $status "running") (working-state:remove $data "rest_timer") $data))
             ($held (working-state:rest-until-at $data $now))

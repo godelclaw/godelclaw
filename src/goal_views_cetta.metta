@@ -279,9 +279,7 @@
           (case (gv:parse $lines)
             (((GvMalformed $number) (str:concat "work state unavailable: malformed goal record at line " (repr $number)))
              ((GvParsed $goals $flags)
-               (let $body (gv:work-body $path $goals $flags $max-chars $note-chars)
-                 (if (== $body "") ""
-                   (str:join "\n" ((mark:context "work-state" $body) $body)))))))))))))
+               (gv:work-body $path $goals $flags $max-chars $note-chars))))))))))
 (= (gv:kernel $path)
    (case (gv:read (gv:neighbor $path "goals_kernel.json"))
      ((GvMissing (JsonObject ()))
@@ -329,7 +327,7 @@
 (= (gv:affect $path)
    (let* (($state (gv:kernel $path)) ($mood (sv:field $state "mood" (JsonObject ()))))
      (if (sv:truth $mood)
-       (str:concat "gamma:0.69 " (str:join " " (map-atom ("Cn" "C" "Ct" "I" "J" "A" "S" "Co" "Sp") $dim
+       (str:concat "" (str:join " " (map-atom ("Cn" "C" "Ct" "I" "J" "A" "S" "Co" "Sp") $dim
          (str:join ":" ($dim (gv:r (sv:field $mood $dim 0.0)))))))
        "")))
 (= (gv:goals $path $fair)

@@ -1,10 +1,9 @@
 ; The context bundle through the turn's own caller (addition-context-sources),
-; with the Telegram renderers as fixtures: the conversation is the chat window
-; in chat mode (always without the observed strategy, and for an operator
-; event with it) and the route view in task mode; a fresh process knows no
-; projection, so nothing starts stale; and a source that fails (here a goals
-; file that is not UTF-8) costs only itself: stale-known while the others stay
-; as they are, known again once it recovers.
+; with the Telegram renderers as fixtures: without the ledger the conversation
+; is the chat window, with it only where the agent can write; a fresh process
+; knows no projection, so nothing starts stale; and a source that fails (here a
+; goals file that is not UTF-8) costs only itself: last known while the others
+; stay as they are, known again once it recovers.
 !(import! &self ../native_test_support.metta)
 !(import! &self ../../src/turn_additions.metta)
 
@@ -27,8 +26,9 @@
 (= (turn:trigger) (get-state &cc-trigger))
 
 (= (cc:status $bundle $id)
-   (let $parts (str:split (str:join "" ("SOURCE[" $id "] status=")) $bundle)
-     (if (< (size-atom $parts) 2) missing (car-atom (str:split " " (index-atom $parts 1))))))
+   (let $heading (ctx:heading $id)
+     (if (nt:contains $bundle (str:concat $heading ":\n")) "known"
+       (if (nt:contains $bundle (str:concat $heading " (could not be read now; this was last known):\n")) "stale-known" missing))))
 (= (cc:statuses $bundle)
    (map-atom ("work-state" "pins" "relevant-files" "development-state" "conversation") $id ($id (cc:status $bundle $id))))
 (= (cc:statuses-but $bundle $id $status)
@@ -46,9 +46,9 @@
                                      ("METTACLAW_PROJECT_ROOT" $home) ("METTACLAW_OBSERVED_STRATEGY" "0"))))
         ($fresh (addition-context-sources))
         ($_ (nt:require a-fresh-process-starts-with-nothing-stale
-              (and (not (nt:contains $fresh "status=stale-known")) (== (cc:status $fresh "work-state") "known"))))
+              (and (not (nt:contains $fresh "last known")) (== (cc:status $fresh "work-state") "known"))))
         ($_ (nt:require without-the-strategy-the-conversation-is-the-chat-window
-              (and (nt:contains $fresh "SOURCE[conversation] status=known") (nt:contains $fresh "\nCHAT WINDOW"))))
+              (nt:contains $fresh "Where you can write:\nCHAT WINDOW")))
         ($_ (nt:exit-ok (proc:run ("sh" "-c" "printf '(goal bad \\377)\\n' > \"$0\"" $goals) $home
                                   (("PATH" (__cetta_lib_system_getenv_or_default "PATH" "/usr/bin:/bin"))) 30000 4096)))
         ($failed (addition-context-sources))
@@ -64,7 +64,7 @@
         ($task (addition-context-sources))
         ($_ (change-state! &cc-trigger "operator-event"))
         ($operator (addition-context-sources)))
-   (nt:require with-the-strategy-a-task-turn-sees-the-route-and-an-operator-event-the-chat
-     (and (nt:contains $task "\nROUTE VIEW") (nt:contains $operator "\nCHAT WINDOW"))))
+   (nt:require with-the-ledger-the-chat-is-read-as-the-conversation-not-again-as-a-window
+     (and (nt:contains $task "\nROUTE VIEW") (and (nt:contains $operator "\nROUTE VIEW") (not (nt:contains $operator "CHAT WINDOW"))))))
 
 !(println! UNIT_CONTEXT_CALLER_OK)

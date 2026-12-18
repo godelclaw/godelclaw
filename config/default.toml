@@ -59,7 +59,7 @@ people = "invited"
 note_bytes = 0
 
 [agent]
-owner = "$USER"
+owner = ""
 # Any OpenAI-compatible provider. Put the key in config/secrets.env.
 synthetic_base_url = "https://api.synthetic.new/openai/v1"
 synthetic_model = "syn:large:text"

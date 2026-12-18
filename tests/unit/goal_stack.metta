@@ -143,7 +143,7 @@
         (($_ $affect) (gs:run $repo $path ((gs:pass-log $path) (gs:affect $path)))))
    (nt:require the-mood-is-a-gamma-average-of-the-traces-sent
      (and (nt:contains (gs:view $path) "(mood Cn:0.593 ")
-          (nt:contains $affect "gamma:0.69 Cn:0.593 "))))
+          (nt:contains $affect "Cn:0.593 "))))
 
 !(let* (($repo (nt:required-env "TEST_REPOSITORY")) ($home (nt:required-env "HOME"))
         ($path (gs:stack $home "decay" ((gs:free))))
@@ -261,7 +261,7 @@
         (($a) (gs:run $repo $nan ((gs:affect $nan))))
         (($b) (gs:run $repo $surrogate ((str:join "" ("(catch " (gs:affect $surrogate) ")"))))))
    (nt:require kernel-state-only-python-read-is-refused-whole
-     (and (== $a "(OUT \"gamma:0.69 (no affect observations yet)\")") (nt:contains $b "(OUT (Error "))))
+     (and (== $a "(OUT \"\")") (nt:contains $b "(OUT (Error "))))
 
 ; Faults, injected as a directory where the writer needs a file.
 !(let* (($repo (nt:required-env "TEST_REPOSITORY")) ($home (nt:required-env "HOME"))

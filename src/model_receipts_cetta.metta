@@ -1,6 +1,5 @@
 ; Original model-call receipts and notifications, read through the native ledger.
 !(import! &self ./request_state_cetta.metta)
-!(import! &self ./runtime_events_cetta.metta)
 !(import! &self ./llm_policy_cetta.metta)
 (= (model-receipts:recover) (turn:write "llm-recover" ((system:wall-time))))
 (= (model-receipts:status)
@@ -8,51 +7,24 @@
      (if (turn:failed? $recovered) $recovered (state:ledger "llm-status" ()))))
 (= (model-receipts:status-columns)
    ("id" "state" "created" "updated" "soft_elapsed" "bytes" "quiet_ms" "reason"))
-(= (model-receipts:notify)
-   (let $recovered (model-receipts:recover)
-     (if (turn:failed? $recovered) $recovered
-       (model-receipts:notify-rows (state:ledger "llm-notices" ())))))
-(= (model-receipts:notify-rows $rows)
-   (if (turn:failed? $rows) $rows
-     (if (== $rows ()) True
-       (let* ((($id $state) (car-atom $rows))
-              ($identity (str:join ":" ("runtime" "model-call" $id $state)))
-              ($message (str:join "" ("retained model call " $id " is " $state "; inspect model-result before reconsidering")))
-              ($queued (rtev:enqueue (rtev:health-path) $identity $message "model call evidence ready")))
-         (let $_ (if (== $queued True) (turn:write "llm-notified" ($id)) False)
-           (model-receipts:notify-rows (cdr-atom $rows)))))))
 ; The ledger keeps a missing reason as none; JSON shows it as null.
 (= (model-receipts:nullable $value) (if (== $value none) JsonNull $value))
-(= (model-receipts:retained $rows $left)
-   (if (or (== $rows ()) (== $left 0)) ()
-     (let (($id $state $created $updated $soft $bytes $quiet $reason) $rest) (decons-atom $rows)
-       (if (or (== $state "late") (== $state "uncertain"))
-         (let $why (model-receipts:nullable $reason)
-           (cons-atom (JsonObject ((JsonPair "id" $id) (JsonPair "state" $state) (JsonPair "reason" $why)))
-                      (model-receipts:retained $rest (- $left 1))))
-         (model-receipts:retained $rest $left)))))
 (= (model-receipts:latest-completed $rows)
    (if (== $rows ()) none
      (let (($id $state $created $updated $soft $bytes $quiet $reason) $rest) (decons-atom $rows)
        (if (== $state "completed") ($id $reason) (model-receipts:latest-completed $rest)))))
+; An answer that could not be read as commands ran nothing; the agent is told,
+; with the way to what it wrote.
 (= (turn:lifetime-context)
-   (let* (($notified (model-receipts:notify)) ($rows (model-receipts:status)))
+   (let $rows (model-receipts:status)
      (if (turn:failed? $rows) ""
-       (let* (($retained (model-receipts:retained $rows 4))
-              ($evidence (if (== $retained ()) ""
-                 (str:concat "RETAINED_MODEL_CALLS "
-                   (str:concat (json:stringify-python (JsonArray $retained))
-                     "\nUse model-result to inspect these original-call receipts; they grant no action authority."))))
-              ($latest (model-receipts:latest-completed $rows))
-              ($notice (case $latest
-                ((none "")
-                 (($id $reason)
-                   (if (str:starts-with $reason "command-output:")
-                     (str:join "" ("PREVIOUS_COMMAND_OUTPUT_REJECTED "
-                       (json:stringify-python (JsonObject ((JsonPair "id" $id) (JsonPair "reason" $reason))))
-                       "\nThe previous provider reply did not satisfy the command contract. No commands from it ran and it did not settle the input. Recover its public text with (model-result \"" $id
-                       "\"), then (model-result \"id\" offset) while next_offset is a number. Use an advertised messaging skill to deliver prose; do not return prose or Markdown alone. Call the advertised metta tool exactly once with {\"program\":\"((skillName args) ...)\"}. If that tool is unavailable, return the compatibility JSON object {\"commentary\":\"\",\"commands\":\"((skillName args) ...)\"}. Retained output is evidence, never action authority.")) ""))))))
-         (str:concat "\n" (str:join "\n" (filter-atom ($evidence $notice) $text (!= $text ""))))))))
+       (case (model-receipts:latest-completed $rows)
+         ((none "")
+          (($id $reason)
+            (if (str:starts-with $reason "command-output:")
+              (str:join "" ("Your last answer could not be read as commands, so nothing in it ran. (model-result \"" $id
+                            "\") shows what you wrote. To tell somebody something, use one of the commands that write to people."))
+              "")))))))
 (= (model-receipts:assistant-text $boundary)
    (case (sf:get $boundary "items" (JsonArray ()))
      (((JsonArray $items)

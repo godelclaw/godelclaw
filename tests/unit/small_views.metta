@@ -54,7 +54,7 @@
         ($failed (filter-atom (json:array-items (json:get $reference "cases")) $case (not (== (collapse (not (sv-test:case $case))) (False))))))
    (nt:require every-view-answers-as-recorded (== (map-atom $failed $c (json:get $c "name")) ())))
 !(nt:require the-native-only-checks-pass
-   (== (filter-atom ("inner-error" "legacy-metadata" "artifact-key" "model-projection" "json-gaps") $extra
+   (== (filter-atom ("inner-error" "json-gaps") $extra
          (not (== (collapse (let* (($name (str:concat "extra:" $extra)) ($directory (sv-test:prepare $extra))
                 ($run (sv-test:guest $name $directory)))
            (case $run

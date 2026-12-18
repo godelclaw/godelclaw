@@ -61,7 +61,7 @@
    (case $id
      (("active-query-declaration" (sv:load $id)) ("commitment-state" (sv:load $id))
       ("task-phase" (sv:load $id)) ("development-state" (sv:load $id))
-      ("project-capabilities" (sv:load $id)) ("project-evidence" (sv:load $id))
+      ("project-evidence" (sv:load $id))
       ("work-state" (gv:load $id)) ("affect-gestalt" (gv:load $id))
       ("effect-receipts" (er:context-load)) ("coding-sessions" (estate:load))
       ($retained (ctx:source (CtxSourceV1 $views $conversation $id))))))
@@ -90,34 +90,38 @@
    (case $answers
      ((($text) (if (== (get-type $text) String) ("value" $text) ("unavailable")))
       ($other ("unavailable")))))
-; What the agent reads: the source's name and its text. A source with nothing
-; to say takes no space; one that could not be read says so.
+; What the agent reads: what it is, and its text. A source with nothing to say
+; takes no space; one that could not be read says so.
+(= (ctx:heading $id)
+   (case $id
+     (("work-state" "Your goals") ("commitment-state" "Your commitment") ("task-phase" "Where the task stands")
+      ("active-query-declaration" "Questions in play") ("affect-gestalt" "How you have felt lately")
+      ("pins" "Your pins") ("effect-receipts" "Your recent commands") ("development-state" "Your transformations")
+      ("recent-proposals" "Your recent answers") ("relevant-files" "Files you named lately")
+      ("project-evidence" "Your projects") ("coding-sessions" "Your coding sessions")
+      ("conversation" "Where you can write") ($other $other))))
 (= (ctx:render-one $observation)
    (let (CtxObservation $id $status $text $revision $epoch) $observation
      (case $status
        (("absent" "")
-        ("unavailable" (str:join "" ("SOURCE[" $id "] could not be read")))
-        ("stale-known" (str:join "" ("SOURCE[" $id "] could not be read now; last known:\n" $text)))
-        ($known (str:join "" ("SOURCE[" $id "]\n" $text)))))))
+        ("unavailable" (str:join "" ((ctx:heading $id) ": could not be read.")))
+        ("stale-known" (str:join "" ((ctx:heading $id) " (could not be read now; this was last known):\n" $text)))
+        ($known (str:join "" ((ctx:heading $id) ":\n" $text)))))))
 (= (ctx:group $observations $group)
    (if (== $observations ()) ()
      (let* ((($item $rest) (decons-atom $observations))
             ((CtxObservation $id $status $text $revision $epoch) $item)
             ($others (ctx:group $rest $group))
             ($belongs (if (== $group "turn")
-                        (not (or (== $id "project-capabilities")
-                          (or (== $id "development-state")
-                            (or (== $id "project-evidence")
-                              (or (== $id "coding-sessions") (== $id "conversation"))))))
+                        (not (is-alpha-member $id ("development-state" "project-evidence" "coding-sessions" "conversation")))
                         (== $id $group))))
        (if $belongs
          (let $shown (ctx:render-one $item) (if (== $shown "") $others (cons-atom $shown $others)))
          $others))))
 (= (ctx:layout $observations)
-   (let $stable (union-atom (ctx:group $observations "project-capabilities")
-                 (union-atom (ctx:group $observations "development-state")
-                   (union-atom (ctx:group $observations "project-evidence")
-                               (ctx:group $observations "coding-sessions"))))
+   (let $stable (union-atom (ctx:group $observations "development-state")
+                  (union-atom (ctx:group $observations "project-evidence")
+                              (ctx:group $observations "coding-sessions")))
      (str:join "\n\n"
        (union-atom $stable
          (union-atom (ctx:group $observations "conversation") (ctx:group $observations "turn"))))))
@@ -128,7 +132,8 @@
 ; of these can silently choose context_sources.bundle on the native route.
 (= (ctx:safe $answers)
    (case $answers
-     ((($text) (if (== (get-type $text) String) $text "SOURCE[context-bundle] could not be read"))
-      ($other "SOURCE[context-bundle] could not be read"))))
+     ((($text) (if (== (get-type $text) String) $text (ctx:unread)))
+      ($other (ctx:unread)))))
+(= (ctx:unread) "Your goals, pins and projects could not be read.")
 (= (context-bundle:with-views $views $conversation)
    (ctx:safe (collapse (catch (ctx:build (ctx:native-prepare $views $conversation))))))

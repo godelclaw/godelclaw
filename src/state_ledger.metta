@@ -99,6 +99,5 @@
    (case (state:ledger "topic-context" ())
        ((($name $notes)
          (if (== $notes "") ""
-           (str:concat "TOPIC_NOTES " (state:encoded (JsonObject ((JsonPair "name" (JsonString $name))
-                                                                  (JsonPair "notes" (JsonString $notes))))))))
+           (str:join "" ("Your notes on " $name ":\n" $notes))))
         ($other ""))))

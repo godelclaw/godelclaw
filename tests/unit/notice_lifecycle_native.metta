@@ -193,7 +193,7 @@
         ($facts (ncl:context)) ($inbox (ncl:context-inbox $facts))
         ($_ (nt:require context-shows-pending-and-age-without-message-text
               (and (and (== (rt:get $inbox "pending") (JsonNumber "1")) (ncl:positive-age? $inbox))
-                   (not (nt:contains (runtime:render $facts) "ordinary question")))))
+                   (not (nt:contains (runtime:words $facts) "ordinary question")))))
         ($inputs (ncl:inputs-after ""))
         ($_ (nt:require the-input-owner-can-acknowledge (ncl:ack (car-atom $inputs))))
         ($_ (nt:require acknowledgement-clears-the-context-gauge (ncl:await (ncl:inbox-is 0))))

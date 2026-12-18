@@ -59,10 +59,7 @@
     ("tests/unit/console_history.metta" "UNIT_CONSOLE_HISTORY_OK" (("CONSOLE_HISTORY_HOME" "{home}")))
     ("tests/unit/console_editor_depth.metta" "UNIT_CONSOLE_EDITOR_DEPTH_OK")
     ("tests/unit/console_painter.metta" "UNIT_CONSOLE_PAINTER_OK" (("TMUX" "/tmp/unit-tmux,1,0")))
-    ("tests/unit/chatgpt_context_roles.metta" "UNIT_CHATGPT_EVIDENCE_ROLES_OK")
-    ("tests/unit/chatgpt_context_roles.metta" "UNIT_REQUEST_INDEX_CHUNKS_OK")
-    ("tests/unit/chatgpt_context_roles.metta" "UNIT_TASK_INDEX_CHUNKS_OK")
-    ("tests/unit/chatgpt_context_roles.metta" "UNIT_TASK_INDEX_SPLIT_OK")
+    ("tests/unit/conversation_view.metta" "UNIT_CONVERSATION_VIEW_OK" (("METTACLAW_OWNER" "Ada")))
     ("tests/unit/identity_files.metta" "UNIT_IDENTITY_METADATA_OK"
      (("METTACLAW_PROMPT_PATH" "{home}/soul.md") ("METTACLAW_AGENTS_PATH" "{home}/agents.md") ("METTACLAW_METADATA_PATH" "{home}/metadata.md") ("METTACLAW_COGNITIVE_HEALTH_PATH" "{home}/state/health.json")))
     ("tests/unit/identity_files.metta" "UNIT_IDENTITY_AUTHORITY_OK"
@@ -590,16 +587,27 @@
    (units:one $root $engine $artifacts ($file $marker () ())))
 (= (units:one $root $engine $artifacts ($file $marker $extra))
    (units:one $root $engine $artifacts ($file $marker $extra ())))
+; A unit that fails is named with the end of what it printed, and the others
+; still run.
+!(bind! &units-failed (new-state ()))
+(= (units:failed $file $why)
+   (let* (($_ (println! (UNIT_FAILED $file $why))) ($_ (change-state! &units-failed (cons-atom $file (get-state &units-failed))))) 0))
+(= (units:ending $text)
+   (let $length (str:char-length $text) (str:char-slice $text (max 0 (- $length 1500)) $length)))
 (= (units:one $root $engine $artifacts ($file $marker $extra $checks))
    (let* (($directory (nt:join $artifacts (str:concat "u-" (str:byte-slice (system:uuid4-hex) 0 10))))
           ($_ (fs:make-directories $directory 448))
-          ($output (nt:exit-ok (proc:run ($engine "--lang" "petta" "--profile" "extended" "--import-mode" "ancestor-walk" "--quiet" $file)
-                                         $root (units:override (units:env $directory) (units:homed $extra $directory $artifacts)) 120000 1048576)))
-          ($_ (nt:require unit-marker (nt:contains $output $marker)))
-          ($_ (units:record-passes $file $output))
-          ($_ (if (units:member? no-error-values $checks)
-                (nt:require unit-without-error-values (not (nt:contains $output "(Error "))) True))
-          ($_ (println! (UNIT_PASSED $file)))) 1))
+          ($ran (proc:run ($engine "--lang" "petta" "--profile" "extended" "--import-mode" "ancestor-walk" "--quiet" $file)
+                          $root (units:override (units:env $directory) (units:homed $extra $directory $artifacts)) 120000 1048576)))
+     (case $ran
+       (((proc:exited 0 $output $noise)
+          (let $_ (units:record-passes $file $output)
+            (if (not (nt:contains $output $marker)) (units:failed $file (units:ending $output))
+              (if (and (units:member? no-error-values $checks) (nt:contains $output "(Error "))
+                (units:failed $file "it printed an error value")
+                (let $_ (println! (UNIT_PASSED $file)) 1)))))
+        ((proc:exited $status $output $noise) (units:failed $file (str:join "" ((units:ending $output) (units:ending $noise)))))
+        ($other (units:failed $file $other))))))
 
 ;; A requirement whose case came back empty never ran and printed no PASS,
 ;; and the marker alone would pass it. So every requirement a unit's own code
@@ -657,6 +665,18 @@
    (if (== $cases ()) $count
      (let $_ (units:one $root $engine $artifacts (car-atom $cases))
        (units:run $root $engine $artifacts (cdr-atom $cases) (+ $count 1)))))
+; NATIVE_UNIT_SHARD, as "2/8", runs every eighth file from the third on, so that
+; eight runs side by side cover them all.
+(= (units:sharded $cases $shard)
+   (if (== $shard "") $cases
+     (let* ((($mine $count) (map-atom (str:split "/" $shard) $digits (str:string->number $digits)))
+            ($files (unique-atom (map-atom $cases $case (car-atom $case)))))
+       (units:files-of $cases $files $mine $count 0))))
+(= (units:files-of $cases $files $mine $count $at)
+   (if (== $files ()) ()
+     (let* (($file (car-atom $files)) ($rest (units:files-of $cases (cdr-atom $files) $mine $count (+ $at 1))))
+       (if (== (% $at $count) $mine)
+         (append (filter-atom $cases $case (== (car-atom $case) $file)) $rest) $rest))))
 (= (units:from $cases $start)
    (if (or (== $start "") (== $cases ())) $cases
      (if (nt:contains (car-atom (car-atom $cases)) $start) $cases
@@ -676,12 +696,15 @@
           ($_ (nt:exit-ok (proc:run ("cc" "-std=c11" "-O2" "-Wall" "-Wextra" "-Werror"
                         "tests/fixtures/native_http_peer.c" "-o" $http) $root (nt:environment $artifacts) 30000 65536)))
           ($only (system:getenv-or-default "NATIVE_UNIT" ""))
-          ($cases (units:selected (units:from (units:all) (system:getenv-or-default "NATIVE_UNIT_START" "")) $only))
+          ($cases (units:sharded (units:selected (units:from (units:all) (system:getenv-or-default "NATIVE_UNIT_START" "")) $only)
+                                 (system:getenv-or-default "NATIVE_UNIT_SHARD" "")))
           ($_ (nt:require unit-selection-nonempty (not (== $cases ())))))
      (let* (($count (units:run $root $engine $artifacts $cases 0))
             ($never (units:never-ran $root (unique-atom (map-atom $cases $case (car-atom $case)))))
             ($_ (map-atom $never $row (println! (UNIT_REQUIREMENTS_NEVER_RAN $row))))
             ($_ (map-atom (units:skipped) $skip (println! (UNIT_REQUIREMENT_SKIPPED $skip))))
+            ($failed (get-state &units-failed))
+            ($_ (nt:require every-unit-passed (== $failed ())))
             ($_ (nt:require every-unit-requirement-ran (== $never ()))))
        $count)))
 !(let $count (units:main) (println! (NATIVE_UNITS_PASSED $count)))

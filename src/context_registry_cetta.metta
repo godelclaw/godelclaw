@@ -23,7 +23,7 @@
     ("effect-receipts" 14000 True) ("development-state" 10000 True)
     ("recent-proposals" 10000 True) ("relevant-files" 4000 False)
     ("project-evidence" 8000 False) ("coding-sessions" 2000 False)
-    ("project-capabilities" 5000 False) ("conversation" 30000 True)))
+    ("conversation" 30000 True)))
 (= (ctx:supplied $views $id)
    (if (== $views ()) Missing
      (let $later (ctx:supplied (cdr-atom $views) $id)
@@ -51,8 +51,9 @@
       ((PinsctxText $_) (ctx:pins-text (pinsctx:render-read $read)))
       ((Error $where $why) (Error ctx:pins $why))
       ($bad (Error ctx:pins unsupported-read-outcome)))))
-(= (ctx:pins-text $text) (if (== $text "(no pins)") "" (mark:pins $text)))
-(= (ctx:files-text $text) (if (== $text "(none)") "" $text))
+(= (ctx:pins-text $text) (if (== $text "(no pins)") "" $text))
+; With the ledger the conversation itself shows what was done and named.
+(= (ctx:files-text $text) (if (or (strategy:enabled?) (== $text "(none)")) "" $text))
 (= (ctx:retained (CtxSourceV1 $views $conversation $id))
    (case $id
      (("pins" (ctx:pins $views))

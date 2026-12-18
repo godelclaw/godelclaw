@@ -64,7 +64,6 @@
     (IllV1 "(request-page ,0)" "request-page: the offset must be a number; got ,0")
     (IllV1 "(request-read \"input:1\" ,4000)" "request-read: the offset must be a number; got ,4000")
     (IllV1 "(task-read \"call:1\" x)" "task-read: the offset must be a number; got x")
-    (IllV1 "(task-history 5)" "task-history: the request id must be text in quotes; got 5")
     (IllV1 "(task-history \"input:1\" \"0\" twenty)" "task-history: the count must be a number; got twenty")
     (IllV1 "(command-receipts 5)" "command-receipts: the cursor must be text in quotes; got 5")
     (IllV1 "(model-result \"r1\" \"0\")" "model-result: the offset must be a number; got \"0\"")
@@ -102,7 +101,7 @@
     "(memory-node \"n\" task \"t\" \"x\" () (\"s\"))" "(memory-find \"phrase\")" "(memory-find phrase \"root\")"
     "(memory-open \"n\")" "(memory-open \"n\" 2)" "(memory-focus \"n\" 1)" "(memory-window 8000)" "(memory-original \"n\" 3)"
     "(request-page 0)" "(request-page \"0\")" "(request-page 0 \"8\")" "(request-read \"input:1\" \"4000\")" "(request-read \"input:1\" 0)"
-    "(task-read \"call:1\")" "(task-read \"call:1\" \"0\")" "(task-read \"call:1\" 0 8192)" "(task-history \"input:1\" 0 20)"
+    "(task-history)" "(task-history 5)" "(task-history 5 0)" "(task-read \"call:1\")" "(task-read \"call:1\" \"0\")" "(task-read \"call:1\" 0 8192)" "(task-history \"input:1\" 0 20)"
     "(task-history \"input:1\" \"0\" \"20\")" "(command-receipts)" "(command-receipts \"1:2\")" "(model-result \"r1\")" "(model-result \"r1\" 0)"
     "(rest)" "(rest 30)" "(rest \"30\")" "(rest 1.5)" "(rest 30 \"why\")" "(rest 30 (quote (pins)))"
     "(delete-my-recent \"1\" 3)" "(recent-messages \"chat\" 5)" "(recent-messages 123 5 40)"

@@ -29,12 +29,14 @@
         ($other False)))
      False))
 
-; Only the stored command spelling is optional. Unknown receipt fields
-; must still break the run, and the rendering must keep the original spelling.
+; Only the stored spelling of the command and its time are optional. Unknown
+; receipt fields must still break the run, and the rendering must keep both.
 (= (task:idle-with-call $pair $view)
-   (case (state:json-field $pair "call")
+   (task:idle-with $pair "at" (task:idle-with $pair "call" $view)))
+(= (task:idle-with $pair $key $view)
+   (case (state:json-field $pair $key)
      (((JsonString $text)
-       (if (== $text "") $view (state:json-set $view "call" (JsonString $text))))
+       (if (== $text "") $view (state:json-set $view $key (JsonString $text))))
       ($other $view))))
 
 ; Extra or missing fields make a receipt ineligible. This keeps the display

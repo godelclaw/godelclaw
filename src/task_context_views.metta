@@ -1,15 +1,17 @@
-; Selection, recoverable compaction and paging are MeTTa policy. The original
-; database rows remain unchanged and addressable after every excerpt.
+; The conversation the agent reads, from the ledger's rows: which steps are in
+; view, what stands for the earlier ones, and how the older rows are paged. The
+; original rows remain unchanged and addressable.
 !(import! &self ./src/task_context_cetta)
 !(import! &self ./src/turn_frame_cetta.metta)
 !(import! &self ./src/request_context)
+!(import! &self ./src/conversation_view.metta)
+!(import! &self ./src/text_cetta.metta)
 !(import! &self (library math))
 !(import! &self (library list))
 !(import! &self ./src/task_idle_views)
 !(import! &self ./src/handoff_evidence_cetta.metta)
 !(import! &self ./src/llm_policy_cetta.metta)
 
-!(bind! &task-req-cache (new-state TaskReqCacheNone))
 !(bind! &task-prefix-cache (new-state TaskPrefixNone))
 !(bind! &task-prefix-seen (new-space))
 !(bind! &task-temp-seen (new-space))
@@ -18,8 +20,7 @@
    (let $done (collapse (match $sp $atom (remove-atom $sp $atom))) True))
 
 (= (task:render-caches-reset)
-   (let* (($r1 (change-state! &task-req-cache TaskReqCacheNone))
-          ($r2 (change-state! &task-prefix-cache TaskPrefixNone))
+   (let* (($r2 (change-state! &task-prefix-cache TaskPrefixNone))
           ($r3 (task:clear-seen-space &task-prefix-seen))
           ($r4 (task:clear-seen-space &task-temp-seen))
           ($r5 (task:conv-mirror-reset)))
@@ -86,72 +87,76 @@
                      ((ContextPreparationFailed $why) (Error task-read $why))
                      ($ok (task:find (task:items $ok "transcript") $identity))))))
                ($other (Error task-read $other))))))))))
-(= (task:page-end $raw $offset $end $size)
-   (if (<= (str:byte-length (str:char-slice $raw $offset $end)) $size) $end
-     (task:page-end $raw $offset (+ $offset (math:floor (/ (- $end $offset) 2))) $size)))
-(= (task:page $identity $value $offset $size)
-   (if (or (< $offset 0) (<= $size 0)) (Error task-read invalid-page)
-     (let* (($raw (state:encoded $value)) ($characters (str:char-length $raw))
-            ($start (min $offset $characters))
-            ($end (task:page-end $raw $start (min $characters (+ $start $size)) $size))
-            ($next (if (< $end $characters) (task:number $end) JsonNull))
-            ($digest (str:concat "sha256:" (str:sha256 $raw)))
-            ($text (str:char-slice $raw $start $end)))
-       (if (and (== $start $end) (< $start $characters)) (Error task-read page-cannot-hold-next-character)
-         (JsonObject ((JsonPair "id" (JsonString $identity)) (JsonPair "digest" (JsonString $digest))
-           (JsonPair "offset" (task:number $offset)) (JsonPair "text" (JsonString $text))
-           (JsonPair "next" $next) (JsonPair "characters" (task:number $characters))))))))
-(= (task:read $id $offset $size)
-   (let $value (if (str:starts-with $id "task-frame:")
-                  (let $full (task:projection (str:char-slice $id 11 (str:char-length $id)) "continuation-tick")
-                    (case $full
-                      (((JsonObject $fields)
-                        (let $remaining (state:json-without $fields "transcript") (JsonObject $remaining)))
-                       ((ContextPreparationFailed $reason) (Error task-read $reason))
-                       ($error $error))))
-                  (task:call $id))
-     (case $value (((Error $where $reason) $value) ($other (task:page $id $value $offset $size))))))
-(= (task-read $id) (task-read $id 0 8192))
-(= (task-read $id $offset) (task-read $id $offset 8192))
+;; -------------------------------------------- earlier steps, when asked for
+; A page of a step: the call and the whole result, or somebody's whole message.
+(= (task:page-size) 39000)
+(= (task:page $id $text $from $size)
+   (if (or (< $from 0) (<= $size 0)) (Error task-read invalid-page)
+     (let* (($length (str:char-length $text)) ($start (min $from $length)) ($end (min $length (+ $start $size)))
+            ($page (str:char-slice $text $start $end)))
+       (if (and (== $start 0) (== $end $length)) $page
+         (str:join "" ("Characters " (repr $start) " to " (repr $end) " of " (repr $length)
+                       (if (< $end $length) (str:join "" ("; (task-read " (repr $id) " " (repr $end) ") goes on")) "") ".\n\n" $page))))))
+(= (task:read $id $from $size)
+   (let $pair (task:call $id)
+     (case $pair
+       (((Error $where $reason) $pair)
+        ($found (task:page $id
+          (if (task:input? $pair) (heard:view (task:result-text $pair))
+            (str:join "" ((turns:call $pair) (turns:note $pair) "\n" (task:result-text $pair)))) $from $size))))))
+(= (task-read $id) (task-read $id 0))
+(= (task-read $id $from) (task-read $id $from (task:page-size)))
 (= (task:argument-number $value) (turn:argument-number $value))
-(= (task-read $id $offset $size)
-   (case (catch (task:read $id (task:argument-number $offset) (task:argument-number $size)))
-     (((Error $where $reason) (str:concat "TASK_READ_FAILED: " (repr $reason)))
-      ($page (state:encoded $page)))))
-(= (task:index-entry $pair)
-   (let $id (task:string $pair "id")
-     (JsonObject ((JsonPair "id" (JsonString $id)) (JsonPair "command" (json-object-get $pair "command"))
-       (JsonPair "disposition" (json-object-get $pair "disposition"))
-       (JsonPair "retrieve" (JsonArray ((JsonString "task-read") (JsonString $id) (JsonNumber "0"))))))))
-(= (task:index-entries $pairs)
-   (if (== $pairs ()) () (cons-atom (task:index-entry (car-atom $pairs)) (task:index-entries (cdr-atom $pairs)))))
-(= (task:history $request $offset $count)
-   (if (or (< $offset 0) (< $count 0)) (Error task-history invalid-page)
+(= (task-read $id $from $size)
+   (let $answer (catch (task:read $id (task:argument-number $from) (task:argument-number $size)))
+     (case $answer
+       (((Error $where $reason) (str:concat "That step could not be read: " (repr $reason)))
+        ($page $page)))))
+; One line a step: its place, its identity, and the call or that somebody wrote.
+(= (task:step-line $at $pair)
+   (str:join "" ((repr $at) "  " (task:string $pair "id") "  "
+     (if (or (task:input? $pair) (== (state:json-field $pair "command") JsonNull)) "somebody wrote to you"
+       (let $call (turns:call $pair)
+         (str:concat (if (> (str:char-length $call) 200) (str:concat (str:char-slice $call 0 199) "…") $call) (turns:note $pair)))))))
+(= (task:step-lines $pairs $at $out)
+   (if (== $pairs ()) (str:join "\n" (list:reverse $out))
+     (let $line (task:step-line $at (car-atom $pairs))
+       (task:step-lines (cdr-atom $pairs) (+ $at 1) (cons-atom $line $out)))))
+(= (task:steps-page $subject $pairs $from $total)
+   (let* (($end (+ $from (size-atom $pairs)))
+          ($next (if (< $end $total) (str:join "" ("; (task-history " $subject (repr $end) ") goes on")) "")))
+     (if (== $pairs ()) (str:join "" ("No steps from " (repr $from) " on; there are " (repr $total) "."))
+       (str:join "" ("Steps " (repr $from) " to " (repr (- $end 1)) " of " (repr $total) $next
+                     ". (task-read \"id\") shows one whole.\n" (task:step-lines $pairs $from ()))))))
+(= (task:history $request $from $count)
+   (if (or (< $from 0) (< $count 0)) (Error task-history invalid-page)
      (if (str:starts-with $request "conversation:")
-       (if (== $request (task:conversation-root)) (task:conversation-history $request $offset $count)
+       (if (== $request (task:conversation-root)) (task:conversation-history $from $count)
          (Error task-history another-ledger))
-       (task:family-history $request $offset $count))))
-(= (task:family-history $request $offset $count)
-     (let* (($view (task:projection $request "continuation-tick")) ($all (task:items $view "transcript"))
-            ($tail (task:drop $all $offset)) ($page (if (== $count 0) $tail (task:take $tail $count)))
-            ($entries (task:index-entries $page)) ($total (length $all)) ($end (+ $offset (length $page))))
-       (JsonObject ((JsonPair "root" (json-object-get $view "root")) (JsonPair "entries" (JsonArray $entries))
-         (JsonPair "total" (task:number $total)) (JsonPair "next" (if (< $end $total) (task:number $end) JsonNull))))))
-; The cross-frame archive index does not read or encode result bodies.
-(= (task:conversation-history $root $offset $count)
-   (task:native-conversation-history $root $offset $count))
-(= (task:native-conversation-history $root $offset $count)
-   (case (state:ledger "conversation-history" ($offset $count))
+       (task:family-history $request $from $count))))
+(= (task:family-history $request $from $count)
+   (let* (($view (task:projection $request "continuation-tick")) ($all (task:items $view "transcript"))
+          ($tail (list:drop $from $all)) ($page (if (== $count 0) $tail (list:take $count $tail))))
+     (task:steps-page (str:concat (repr $request) " ") $page $from (size-atom $all))))
+; The whole conversation's index does not read or encode result bodies.
+(= (task:conversation-history $from $count)
+   (case (state:ledger "conversation-history" ($from $count))
      (((history $total $rows)
-       (let* (($pairs (task:row-pairs $rows (state:text (state:meta "owner"))))
-              ($entries (task:index-entries $pairs)) ($end (+ $offset (length $pairs))))
-         (JsonObject ((JsonPair "root" (JsonString $root)) (JsonPair "entries" (JsonArray $entries))
-           (JsonPair "total" (task:number $total)) (JsonPair "next" (if (< $end $total) (task:number $end) JsonNull))))))
+       (task:steps-page "" (task:row-pairs $rows (state:text (state:meta "owner"))) $from $total))
       ($other $other))))
-(= (task-history $request) (task-history $request 0 20))
-(= (task-history $request $offset) (task-history $request $offset 20))
-(= (task-history $request $offset $count)
-   (state:encoded (task:history $request (task:argument-number $offset) (task:argument-number $count))))
+; (task-history), (task-history FROM), (task-history FROM COUNT) read the whole
+; conversation; a request's identity before them reads that request's steps.
+(= (task:place? $value) (== (get-type (catch (task:argument-number $value))) Number))
+(= (task-history) (task-history (task:conversation-root) 0 20))
+(= (task-history $first)
+   (if (task:place? $first) (task-history (task:conversation-root) $first 20) (task-history $first 0 20)))
+(= (task-history $first $second)
+   (if (task:place? $first) (task-history (task:conversation-root) $first $second) (task-history $first $second 20)))
+(= (task-history $request $from $count)
+   (let $answer (catch (task:history $request (task:argument-number $from) (task:argument-number $count)))
+     (case $answer
+       (((Error $where $reason) (str:concat "Those steps could not be read: " (repr $reason)))
+        ($page $page)))))
 (= (task-note $text) (task-note $text "[]"))
 (= (task-note $text $sources)
    (let* ((($references) (collapse (json-parse $sources)))
@@ -161,7 +166,7 @@
        (case $references
          (((JsonArray $_)
            (case (state:ledger "task-note" ($request $text $encoded (state:request-id)))
-               ((ok "TASK_NOTE_SAVED: agent interpretation; original sources remain accessible")
+               ((ok "Noted.")
                 ($error (str:concat "task-note: " (repr $error))))))
           ($other "task-note: sources must be a JSON list"))))))
 
@@ -194,99 +199,13 @@
    (case (json-object-get (context:policy) "task_tokens")
      (((JsonNumber $text) (max 0 (str:string->number $text)))
       ($other (parse (system:getenv-or-default "METTACLAW_TASK_CONTEXT_TOKENS" (repr (context:default-tokens))))))))
-(= (task:archive $root $count)
-   (if (== $count 0) JsonNull
-     (JsonObject ((JsonPair "count" (task:number $count))
-       (JsonPair "retrieve" (JsonArray ((JsonString "task-history") (JsonString $root) (JsonNumber "0"))))))))
-(= (task:excerpt $text $allowance $ratio)
-   (if (or (<= (math:ceil (/ (str:byte-length $text) $ratio)) $allowance) (<= (str:char-length $text) 128)) $text
-     (let* (($length (str:char-length $text)) ($part (math:floor (/ $length 4)))
-            ($next (str:join "" ((str:char-slice $text 0 $part) "\n[excerpt; full request via request-read]\n" (str:char-slice $text (- $length $part) $length)))))
-       (task:excerpt $next $allowance $ratio))))
-(= (task:excerpt-requests $requests $allowance $ratio)
-   (if (== $requests ()) ()
-     (let* (($item (car-atom $requests)) ($text (task:string $item "content"))
-            ($short (task:excerpt $text $allowance $ratio))
-            ($result (if (== $short $text) $item
-              (let* (($marked (state:json-set $item "truncated" (JsonBool true)))
-                     ($with-text (state:json-set $marked "content" (JsonString $short)))
-                     ($id (task:string $item "id")))
-                (state:json-set $with-text "retrieve" (JsonArray ((JsonString "request-read") (JsonString $id) (JsonNumber "0"))))))))
-       (cons-atom $result (task:excerpt-requests (cdr-atom $requests) $allowance $ratio)))))
-(= (task:frame $base $root $budget $ratio)
-   (if (<= (context:measure $base $ratio) (/ $budget 2)) $base
-     (let* (($requests (task:items $base "requests")) ($notes (task:items $base "notes"))
-            ($allowance (max 32 (math:floor (/ $budget (max 4 (* 2 (length $requests)))))))
-            ($next (state:json-set $base "requests" (JsonArray (task:excerpt-requests $requests $allowance $ratio))))
-            ($frame (JsonObject ((JsonPair "compacted" (JsonBool true))
-                      (JsonPair "retrieve" (JsonArray ((JsonString "task-read") (JsonString (str:concat "task-frame:" $root)) (JsonNumber "0"))))
-                      (JsonPair "requests" (task:number (length $requests))) (JsonPair "notes" (task:number (length $notes)))))))
-       (task:trim-notes (state:json-set $next "frame" $frame) $budget $ratio))))
-(= (task:trim-notes $view $budget $ratio)
-   (let $notes (task:items $view "notes")
-     (if (or (== $notes ()) (<= (context:measure $view $ratio) (/ $budget 2))) $view
-       (task:trim-notes (state:json-set $view "notes" (JsonArray (cdr-atom $notes))) $budget $ratio))))
-(= (task:recent $reverse $space $ratio $chosen)
-   (if (== $reverse ()) $chosen
-     (let* (($pair (car-atom $reverse)) ($size (+ 1 (context:measure $pair $ratio))))
-       (if (> $size $space) $chosen
-         (task:recent (cdr-atom $reverse) (- $space $size) $ratio (cons-atom $pair $chosen))))))
-(= (task:with-offset $view $root $start)
-   (state:json-set (state:json-set $view "offset" (task:number $start))
-                   "archive" (task:archive $root $start)))
-(= (task:fit $view $root $total $chosen $budget $ratio)
-   (let $next (task:with-offset (state:json-set $view "transcript" (JsonArray $chosen))
-                              $root (- $total (length $chosen)))
-     (if (or (== $chosen ()) (<= (context:measure $next $ratio) $budget)) $next
-       (task:fit $view $root $total (cdr-atom $chosen) $budget $ratio))))
-(= (task:stub $pair $allowance $ratio)
-   (let* (($entry (task:index-entry $pair))
-          ($text (state:text (json-object-get $pair "result")))
-          ($preview (task:excerpt $text $allowance $ratio))
-          ($with-preview (state:json-set $entry "result_preview" (JsonString $preview))))
-     (state:json-set $with-preview "compacted" (JsonBool true))))
-; The encoding is never shorter than its strings' raw bytes, so a view whose
-; strings alone exceed the budget skips the full encoding: a long task's whole
-; history otherwise goes through json-stringify on every turn.
-(= (task:text-bytes $value)
-   (case $value
-     (((JsonString $text) (str:byte-length $text))
-      ((JsonObject $pairs) (task:pair-text-bytes $pairs 0))
-      ((JsonArray $items) (task:item-text-bytes $items 0))
-      ($other 0))))
-(= (task:pair-text-bytes $pairs $total)
-   (if (== $pairs ()) $total
-     (let (JsonPair $key $child) (car-atom $pairs)
-       (task:pair-text-bytes (cdr-atom $pairs) (+ $total (task:text-bytes $child))))))
-(= (task:item-text-bytes $items $total)
-   (if (== $items ()) $total
-     (task:item-text-bytes (cdr-atom $items) (+ $total (task:text-bytes (car-atom $items))))))
-(= (task:fits $view $budget $ratio)
-   (if (> (math:ceil (/ (task:text-bytes $view) $ratio)) $budget) False
-     (<= (context:measure $view $ratio) $budget)))
-(= (task:compact $view $budget $ratio)
-   (let* (($root (task:string $view "root"))
-          ($offset (max 0 (task:checkpoint-number $view "offset")))
-          ($anchored (if (> $offset 0) (task:with-offset $view $root $offset) $view)))
-     (if (task:fits $anchored $budget $ratio) $anchored
-       (let* (($pairs (task:items $anchored "transcript"))
-              ($total (+ $offset (length $pairs)))
-              ($base (task:with-offset
-                       (state:json-set $anchored "transcript" (JsonArray ())) $root $total))
-              ($frame (task:frame $base $root $budget $ratio))
-              ($space (max 0 (- $budget (context:measure $frame $ratio))))
-              ($reverse (reverse $pairs))
-              ($recent (task:recent $reverse $space $ratio ()))
-              ($chosen (if (or (not (== $recent ())) (== $reverse ())) $recent
-                           ((task:stub (car-atom $reverse) (max 16 (math:floor (/ $space 2))) $ratio)))))
-         (task:fit $frame $root $total $chosen $budget $ratio)))))
-(= (task:append-context $prompt $focus $trigger $capacity $model)
-   (task:render-context (str:join "\n" ($prompt (topics:context))) $focus $trigger $capacity $model))
 (= (task:render-context $base $focus $trigger $capacity $model)
    (let $ratio (context:ratio $model)
      (if (== (context:mode) budget)
        (task:budget-context $base $focus $trigger $capacity $ratio)
        (task:full-context $base $focus $trigger $capacity $ratio))))
+; The same conversation with a token budget of the agent's choosing: the newest
+; steps that fit it. Nothing is folded; older steps stay in task-history.
 (= (task:budget-context $base $focus $trigger $capacity $ratio)
    (let* (($target (context:target))
           ($available (if (== $capacity "") $target
@@ -298,28 +217,30 @@
         ((TaskConversationV1 $view $checkpoint)
           (task:render-budget-view $base $view $checkpoint $available $ratio))
         ($bad (ContextPreparationFailed "context-conversation-read-failed"))))))
-
-(= (task:render-budget-view $base $source-view $checkpoint $available $ratio)
-   (let* (($root (task:string $source-view "root"))
+(= (task:render-budget-view $base $view $checkpoint $available $ratio)
+   (let* (($root (task:string $view "root")) ($all (task:items $view "transcript"))
+          ($offset (max 0 (task:checkpoint-number $view "offset")))
           ($handoff (task:checkpoint-handoff $root $checkpoint))
-          ($reserve (math:ceil (/ (str:byte-length $handoff) $ratio)))
-          ($selected (task:compact $source-view (max 0 (- $available $reserve)) $ratio))
-          ($pairs (task:items $selected "transcript"))
-          ($candidate (state:json-set $selected "transcript" (JsonArray (task:idle-pairs $pairs))))
-          ($view (if (<= (str:byte-length (state:encoded $candidate))
-                         (str:byte-length (state:encoded $selected)))
-                    $candidate $selected))
-          ($_ (task:report-carried (task:items $view "transcript")))
-          ($text (str:concat "TASK_CONTEXT " (state:encoded $view))))
-     (request:append (task:place-transcript $base ())
-       (if (== $handoff "") $text (str:join "\n\n" ($handoff $text))))))
+          ($space (max 0 (- $available (math:ceil (/ (str:byte-length $handoff) $ratio)))))
+          ($shown (task:shown-all $all))
+          ($keep (max 1 (task:keep-count (list:reverse $shown) $space $ratio 0)))
+          ($start (max 0 (- (size-atom $shown) $keep)))
+          ($pairs (list:drop $start $shown))
+          ($left (if (> $start 0) (task:left-out $root $offset (+ $offset $start)) ""))
+          ($earlier (task:earlier $handoff $left $view $pairs))
+          ($_ (task:clear-seen-space &task-temp-seen))
+          ((RenderedStepsV1 $items $carried) (task:items-carried &task-temp-seen $pairs))
+          ($_ (turn:context-presented (json-stringify (JsonArray $carried)))))
+     (request:converse $base (turns:conversation $earlier $items))))
+(= (task:left-out $root $from $until)
+   (str:join "" ("Steps " (repr $from) " to " (repr (- $until 1))
+                 " are outside this view; (task-history " (repr $from) ") lists them.")))
 
-; The whole-window view spans task frames. The transcript is append-only from a
-; saved start and is compacted when it passes 90% of the available window;
-; a successful handoff retains the newest 20%. Each result is
-; cut in the middle at about 10k tokens, as Codex cuts tool output. Complete
-; chunks of steps never change, so they sit ahead of per-turn state where a
-; provider can cache them; the newest steps stay in TASK_CONTEXT.
+; The view holds every step from a saved start on, and only grows at its end.
+; It is compacted when it passes 90% of the available window; a successful
+; handoff retains the newest 20%. Each result is cut in the middle at about
+; 10k tokens, as Codex cuts tool output. Steps are rendered eight at a time and
+; kept, so a long conversation is not rendered anew on every turn.
 (= (task:chunk-size) 8)
 (= (task:result-chars) 40000)
 (= (task:fallback-window) 200000)
@@ -382,22 +303,21 @@
                      (task:render-archive-gap $root $gap) "")))
      (if (== $notice "") $authored
        (if (== $authored "") $notice (str:join "\n\n" ($authored $notice))))))
+; Steps between an older archive and the summary that no summary covers.
 (= (task:render-archive-gap $root $gap)
-   (str:join "" (
-     "UNSUMMARIZED_ARCHIVE (operator migration; not a model-authored summary): source records ["
-     (state:text (state:json-field $gap "from")) "," (state:text (state:json-field $gap "until"))
-     ") were not summarized. Their original inputs and results remain in the ledger. Retrieve this range with "
-     (state:encoded (JsonArray ((JsonString "task-history") (JsonString $root) (state:json-field $gap "from"))))
-     ", then task-read; do not treat the retained handoff as covering this gap.")))
+   (let* (($from (state:text (state:json-field $gap "from"))) ($until (state:text (state:json-field $gap "until"))))
+     (str:join "" ("Steps " $from " to " $until " are not covered by the summary; (task-history " $from ") lists them."))))
 (= (task:render-handoff $summary)
-   (str:join "" ("CONTEXT_HANDOFF (model-authored; original inputs and results remain in task-history/task-read):\n"
-                  (task:plain $summary))))
+   (str:concat "What came before, in your own summary. The originals are in (task-history) and (task-read \"id\").\n\n" $summary))
+; A long result keeps its two ends. The ledger cuts the same way, with the
+; same mark; the reader is told how to see all of it.
+(= (task:cut-words) " tokens truncated; task-read shows the whole result…")
 (= (task:short-text $text)
    (let $length (str:char-length $text)
      (if (<= $length (task:result-chars)) $text
        (let* (($half (math:floor (/ (task:result-chars) 2))) ($cut (- $length (* 2 $half))))
          (str:join "" ((str:char-slice $text 0 $half)
-                       (str:join "" ("\n…" (repr (math:ceil (/ $cut 4))) " tokens truncated; task-read shows the whole result…\n"))
+                       (str:join "" ("\n…" (repr (math:ceil (/ $cut 4))) (task:cut-words) "\n"))
                        (str:char-slice $text (- $length $half) $length)))))))
 (= (task:shown $pair)
    (if (task:truncated? $pair) $pair (task:show-result $pair)))
@@ -405,13 +325,7 @@
    (case (state:json-field $pair "result_truncated")
      (((JsonBool $value) $value) ($other False))))
 (= (task:show-result $pair)
-   (if (== (state:json-field $pair "disposition") (JsonString "input")) $pair
-    (case (state:json-field $pair "result")
-     (((JsonString $text)
-        (let $short (task:short-text $text)
-          (if (== $short $text) $pair
-            (state:json-set (state:json-set $pair "result" (JsonString $short)) "result_truncated" (JsonBool True)))))
-      ($other $pair)))))
+   (let ($seen $unchanged) (task:shown-flagged $pair) $seen))
 (= (task:shown-flagged $pair)
    (if (task:truncated? $pair) ($pair True)
      (if (== (state:json-field $pair "disposition") (JsonString "input")) ($pair True)
@@ -424,29 +338,22 @@
           ($other ($pair True)))))))
 (= (task:shown-all $pairs)
    (if (== $pairs ()) () (cons-atom (task:shown (car-atom $pairs)) (task:shown-all (cdr-atom $pairs)))))
-; A past call as the agent wrote it: the MeTTa text its outcome keeps as
-; "call" (turn:command-result-shown), so the history shows the syntax the agent
-; must use and no JSON separator to copy into a call. A row recorded before
-; that text existed keeps its JSON, since JSON cannot tell a symbol from a
-; string.
-(= (task:call-text $pair $command)
-   (case (state:json-field $pair "call")
+(= (task:result-text $pair)
+   (case (state:json-field $pair "result")
      (((JsonString $text) $text)
-      ($call (if (== (get-type $call) String) $call (state:encoded $command))))))
-(= (task:step-text-noseen $pair $index)
-   (case (state:json-field $pair "command")
-     ((JsonNull
-        (if (== (state:json-field $pair "disposition") (JsonString "input"))
-          (str:join "" ("\n## step " (repr $index) " · input · id " (task:string $pair "id")
-                     " · request " (task:string $pair "request") "\n" (task:plain (task:result-text $pair))))
-          (str:join "" ("\n## step " (repr $index) "\n" (task:plain (state:encoded $pair))))))
-      ($command
-        (str:join "" ("\n## step " (task:step-label $pair $index) " · " (task:plain (task:call-text $pair $command))
-                      " · " (state:text (state:json-field $pair "disposition"))
-                      (task:step-id-header $pair) "\n"
-                      (task:plain (task:result-text $pair))))))))
+      ($other (state:encoded $other)))))
+; One step as a record with its identity: what a summary is written from, and
+; what a step is measured by.
+(= (task:input? $pair) (== (state:json-field $pair "disposition") (JsonString "input")))
+(= (task:record-text $pair)
+   (if (task:input? $pair)
+     (str:join "" ("\n## " (task:string $pair "id") "\n" (heard:view (task:result-text $pair))))
+     (if (== (state:json-field $pair "command") JsonNull)
+       (str:join "" ("\n## " (state:encoded $pair)))
+       (str:join "" ("\n## " (task:string $pair "id") " · " (turns:call $pair) (turns:note $pair) "\n" (task:result-text $pair))))))
+(= (task:records-text $pairs) (str:join "" (map-atom $pairs $pair (task:record-text $pair))))
 (= (task:pair-tokens $pair $ratio)
-   (math:ceil (/ (+ 24 (str:byte-length (task:step-text-noseen $pair 0))) $ratio)))
+   (math:ceil (/ (+ 96 (str:byte-length (task:record-text $pair))) $ratio)))
 (= (task:sum-tokens $pairs $ratio $total)
    (if (== $pairs ()) $total
      (task:sum-tokens (cdr-atom $pairs) $ratio (+ $total (task:pair-tokens (car-atom $pairs) $ratio)))))
@@ -467,319 +374,71 @@
               ($start (- $total (min $keep $total))))
          (Window $start (task:drop $shown (- $start $saved)))))))
 (= (task:chunk-view $pairs) (task:idle-pairs $pairs))
-(= (task:escape $text $needle $replacement)
-   (case (str:find $text $needle)
-     (((TextNotFound $_) $text)
-      ($at (str:join "" ((str:byte-slice $text 0 $at) $replacement
-             (task:escape (str:byte-slice $text (+ $at (str:byte-length $needle)) (str:byte-length $text)) $needle $replacement)))))))
-(= (task:escape-json-markers $text)
-   (case (str:find $text "_cache_")
-     (((TextNotFound $_) $text)
-      ($at (task:escape (task:escape $text "_cache_boundary_" "\\u005fcache_boundary_")
-             "_cache_chunk_" "\\u005fcache_chunk_")))))
-; JSON escapes protect structure while retaining the decoded request values.
-; Completed groups retain their endpoints when another request arrives.
-(= (task:index-chunks $requests $first)
-   (if (== $requests ()) ()
-     (let* (($group (task:take $requests (task:chunk-size)))
-            ($body (task:escape-json-markers (state:encoded (JsonArray $group))))
-            ($text (str:join "" ("TASK_REQUESTS entries " (repr $first) "-"
-                     (repr (+ $first (- (length $group) 1))) ":\n" $body)))
-            ($tail (task:index-chunks (task:drop $requests (task:chunk-size)) (+ $first (length $group)))))
-       (cons-atom $text $tail))))
-; A role context carries the chunks as a list, one evidence message each, so a
-; new request changes only the last chunk's message. Prompt text joins them.
-(= (task:index-list $requests)
-   (if (== $requests ()) ("TASK_REQUESTS []") (task:index-chunks $requests 0)))
-(= (task:index-text $requests)
-   (let $chunks (task:index-list $requests) (str:join "\n_cache_chunk_\n" $chunks)))
-; Planning and rendering must reserve the same request-index framing. A
-; renderer-only reserve can demand a fold after the driver decided to skip it.
-; A role context sends each chunk as its own message: reserve one message
-; wrapper per chunk ({"role":"developer","content":""}, and its comma).
-(= (task:index-overhead-of $requests $chunks $ratio)
-   (max 0 (math:ceil (/ (+ (- (str:byte-length (str:join "\n_cache_chunk_\n" $chunks))
-                              (str:byte-length (state:encoded (JsonArray $requests))))
-                           (* 34 (length $chunks))) $ratio))))
-(= (task:index-overhead $requests $ratio)
-   (task:index-overhead-of $requests (task:index-list $requests) $ratio))
-(= (task:working-cost-with $frame $requests $chunks $ratio)
-   (+ (context:measure $frame $ratio) (task:index-overhead-of $requests $chunks $ratio)))
-(= (task:working-cost $frame $ratio)
-   (let* (($requests (task:quiet-focus (task:items $frame "requests")
-                                       (task:string $frame "focus") (task:string $frame "trigger")))
-          ($chunks (task:index-list $requests)))
-     (task:working-cost-with $frame $requests $chunks $ratio)))
-; Single-pass working-frame + request-index + working-cost, reused when the
-; server certifies requests/notes/offset are unchanged for the same focus/trigger.
-(= (task:frame-and-cost-cached $view $cert $available $ratio)
-   (let* (($focus (task:string $view "focus"))
-          ($trigger (task:string $view "trigger"))
-          ($offset (str:string->number (state:text (state:json-field $view "offset"))))
-          ($pending (state:json-field $view "pending_history")))
-     (case $cert
-       (((ConvCertV1 $sock $own $gen $rr $nr $er $coff $df $rsame $nsame)
-         (if (and (== $pending JsonNull) (== $offset $coff))
-           (case (get-state &task-req-cache)
-             (((TaskReqCacheV1 $csock $cown $cgen $crr $cnr $coff2 $cfoc $ctrig $cavail $cratio $cframe $creqs $cidx $ccost)
-               (if (and (== $csock $sock) (and (== $cown $own) (and (== $cgen $gen)
-                   (and (== $crr $rr) (and (== $cnr $nr) (and (== $coff2 $offset)
-                   (and (== $cfoc $focus) (and (== $ctrig $trigger)
-                   (and (== $cavail $available) (== $cratio $ratio))))))))))
-                 (FrameCostV1 $cframe $creqs $cidx $ccost)
-                 (let* (($frame (task:working-frame $view $available $ratio))
-                        ($requests (task:quiet-focus (task:items $frame "requests") $focus $trigger))
-                        ($index (task:index-list $requests))
-                        ($cost (task:working-cost-with $frame $requests $index $ratio))
-                        ($save (change-state! &task-req-cache
-                                 (TaskReqCacheV1 $sock $own $gen $rr $nr $offset $focus $trigger $available $ratio
-                                   $frame $requests $index $cost))))
-                   (FrameCostV1 $frame $requests $index $cost))))
-              ($miss
-               (let* (($frame (task:working-frame $view $available $ratio))
-                      ($requests (task:quiet-focus (task:items $frame "requests") $focus $trigger))
-                      ($index (task:index-list $requests))
-                      ($cost (task:working-cost-with $frame $requests $index $ratio))
-                      ($save (change-state! &task-req-cache
-                               (TaskReqCacheV1 $sock $own $gen $rr $nr $offset $focus $trigger $available $ratio
-                                 $frame $requests $index $cost))))
-                 (FrameCostV1 $frame $requests $index $cost)))))
-           (let* (($frame (task:working-frame $view $available $ratio))
-                  ($requests (task:quiet-focus (task:items $frame "requests") $focus $trigger))
-                  ($index (task:index-list $requests))
-                  ($cost (task:working-cost-with $frame $requests $index $ratio)))
-             (FrameCostV1 $frame $requests $index $cost))))
-        ($none
-         (let* (($frame (task:working-frame $view $available $ratio))
-                ($requests (task:quiet-focus (task:items $frame "requests") $focus $trigger))
-                ($index (task:index-list $requests))
-                ($cost (task:working-cost-with $frame $requests $index $ratio)))
-           (FrameCostV1 $frame $requests $index $cost)))))))
-; A step reads as a short header and its result as plain text. A long
-; result identical to an earlier one in the window is a pointer to that step;
-; the pointer only looks back, so complete chunks stay unchanged.
-; Text shown inside a step can carry neither the transcript's cache markers
-; nor its step header, so no call or result can split the transcript or forge
-; a step: a line that begins like a step header gets a backslash.
-(= (task:plain $text)
-   (task:plain-steps
-     (case (str:find $text "_cache_")
-       (((TextNotFound $_) $text)
-        ($at (task:escape (task:escape $text "_cache_boundary_" "_cache-boundary_")
-               "_cache_chunk_" "_cache-chunk_"))))))
-(= (task:plain-steps $text)
-   (let $inner (case (str:find $text "\n## step ")
-                 (((TextNotFound $_) $text) ($at (task:escape $text "\n## step " "\n\\## step "))))
-     (if (str:starts-with $inner "## step ") (str:concat "\\" $inner) $inner)))
-(= (task:result-text $pair)
-   (case (state:json-field $pair "result")
-     (((JsonString $text) $text)
-      ($other (state:encoded $other)))))
-(= (task:seen-step $digest $seen)
-   (if (== $seen ()) None
-     (let (Seen $known $step) (car-atom $seen)
-       (if (== $known $digest) $step (task:seen-step $digest (cdr-atom $seen))))))
-(= (task:space-seen-step $sp $digest)
-   (case (collapse (match $sp (TaskSeen $digest $step) $step))
-     ((($step) $step) ($other None))))
 (= (task:push-rev $items $acc)
    (if (== $items ()) $acc
      (task:push-rev (cdr-atom $items) (cons-atom (car-atom $items) $acc))))
-(= (task:step-text-space-carried $sp $pair $index)
-   (case (state:json-field $pair "command")
-     ((JsonNull
-        (let $text (task:step-text-noseen $pair $index)
-          (if (== (state:json-field $pair "disposition") (JsonString "input"))
-            (RenderedStepV1 $text ())
-            (RenderedStepV1 $text (task:carried-ids ($pair))))))
-      ($command
-        (let* (($result (task:result-text $pair))
-               ($digest (if (and (not (task:truncated? $pair)) (> (str:byte-length $result) 512)) (str:sha256 $result) short))
-               ($earlier (if (== $digest short) None (task:space-seen-step $sp $digest)))
-               ($body (if (== $earlier None) (task:plain $result)
-                        (str:join "" ("(same result as step " (repr $earlier) ")"))))
-               ($ins (if (or (== $digest short) (not (== $earlier None))) True
-                       (add-atom $sp (TaskSeen $digest $index))))
-               ($id-hdr (task:step-id-header $pair))
-               ($car (task:carried-ids-of-rendered-step $pair $id-hdr))
-               ($text (str:join "" ("\n## step " (task:step-label $pair $index) " · " (task:plain (task:call-text $pair $command))
-                                    " · " (state:text (state:json-field $pair "disposition"))
-                                    $id-hdr "\n" $body))))
-          (RenderedStepV1 $text $car))))))
-(= (task:step-text-space $sp $pair $index)
-   (let (RenderedStepV1 $text $_) (task:step-text-space-carried $sp $pair $index) $text))
-(= (task:steps-text-space-carried $sp $pairs $index $out $car-out)
-   (if (== $pairs ())
-     (RenderedStepsV1 (str:join "" (list:reverse $out)) (list:reverse $car-out))
-     (let* ((($head $tail) (decons-atom $pairs))
-            ((RenderedStepV1 $text $car) (task:step-text-space-carried $sp $head $index)))
-       (task:steps-text-space-carried $sp $tail (+ $index (task:step-span $head))
-         (cons-atom $text $out) (task:push-rev $car $car-out)))))
-(= (task:steps-text-space $sp $pairs $index $out)
-   (let (RenderedStepsV1 $text $_) (task:steps-text-space-carried $sp $pairs $index $out ()) $text))
-(= (task:chunk-text-space-carried $sp $chunk $index)
-   (let (RenderedStepsV1 $body $car) (task:steps-text-space-carried $sp (task:chunk-view $chunk) $index () ())
-     (RenderedStepsV1
-       (str:join "" ("TASK_TRANSCRIPT steps " (repr $index) "-" (repr (+ $index (- (size-atom $chunk) 1)))
-                     " (oldest first; newer steps follow in TASK_RECENT):" $body))
-       $car)))
-(= (task:chunk-text-space $sp $chunk $index)
-   (let (RenderedStepsV1 $text $_) (task:chunk-text-space-carried $sp $chunk $index) $text))
-(= (task:chunks-space-carried $sp $pairs $index $out $car-out)
-   (if (< (size-atom $pairs) (task:chunk-size))
-     (ChunksCarriedV1 (list:reverse $out) (list:reverse $car-out))
-     (let* (($chunk (list:take (task:chunk-size) $pairs))
-            ((RenderedStepsV1 $text $car) (task:chunk-text-space-carried $sp $chunk $index)))
-       (task:chunks-space-carried $sp (list:drop (task:chunk-size) $pairs) (+ $index (task:chunk-size))
-         (cons-atom $text $out) (task:push-rev $car $car-out)))))
-(= (task:chunks-space $sp $pairs $index $out)
-   (let (ChunksCarriedV1 $chunks $_) (task:chunks-space-carried $sp $pairs $index $out ()) $chunks))
-(= (task:step-text-ro-carried $sp $pair $index $local-seen)
-   (case (state:json-field $pair "command")
-     ((JsonNull
-        (let $text (task:step-text-noseen $pair $index)
-          (if (== (state:json-field $pair "disposition") (JsonString "input"))
-            (SteppedCarriedV1 $text $local-seen ())
-            (SteppedCarriedV1 $text $local-seen (task:carried-ids ($pair))))))
-      ($command
-        (let* (($result (task:result-text $pair))
-               ($digest (if (and (not (task:truncated? $pair)) (> (str:byte-length $result) 512)) (str:sha256 $result) short))
-               ($earlier (if (== $digest short) None
-                           (let $in-sp (task:space-seen-step $sp $digest)
-                             (if (== $in-sp None) (task:seen-step $digest $local-seen) $in-sp))))
-               ($body (if (== $earlier None) (task:plain $result)
-                        (str:join "" ("(same result as step " (repr $earlier) ")"))))
-               ($next (if (or (== $digest short) (not (== $earlier None))) $local-seen
-                        (cons-atom (Seen $digest $index) $local-seen)))
-               ($id-hdr (task:step-id-header $pair))
-               ($car (task:carried-ids-of-rendered-step $pair $id-hdr))
-               ($text (str:join "" ("\n## step " (task:step-label $pair $index) " · " (task:plain (task:call-text $pair $command))
-                                    " · " (state:text (state:json-field $pair "disposition"))
-                                    $id-hdr "\n" $body))))
-          (SteppedCarriedV1 $text $next $car))))))
-(= (task:step-text-ro $sp $pair $index $local-seen)
-   (let (SteppedCarriedV1 $text $next $_) (task:step-text-ro-carried $sp $pair $index $local-seen)
-     (Stepped $text $next)))
-(= (task:steps-text-ro-carried $sp $pairs $index $local-seen $out $car-out)
-   (if (== $pairs ())
-     (RenderedStepsV1 (str:join "" (list:reverse $out)) (list:reverse $car-out))
-     (let* ((($head $tail) (decons-atom $pairs))
-            ((SteppedCarriedV1 $text $next $car) (task:step-text-ro-carried $sp $head $index $local-seen)))
-       (task:steps-text-ro-carried $sp $tail (+ $index (task:step-span $head)) $next
-         (cons-atom $text $out) (task:push-rev $car $car-out)))))
-(= (task:steps-text-ro $sp $pairs $index $local-seen $out)
-   (let (RenderedStepsV1 $text $_) (task:steps-text-ro-carried $sp $pairs $index $local-seen $out ()) $text))
-(= (task:step-text $pair $index $seen)
-   (case (state:json-field $pair "command")
-     ((JsonNull
-        (if (== (state:json-field $pair "disposition") (JsonString "input"))
-          (Stepped (str:join "" ("\n## step " (repr $index) " · input · id " (task:string $pair "id")
-                     " · request " (task:string $pair "request") "\n" (task:plain (task:result-text $pair)))) $seen)
-          (Stepped (str:join "" ("\n## step " (repr $index) "\n" (task:plain (state:encoded $pair)))) $seen)))
-      ($command
-        (let* (($result (task:result-text $pair))
-               ($digest (if (and (not (task:truncated? $pair)) (> (str:byte-length $result) 512)) (str:sha256 $result) short))
-               ($earlier (if (== $digest short) None (task:seen-step $digest $seen)))
-               ($body (if (== $earlier None) (task:plain $result)
-                        (str:join "" ("(same result as step " (repr $earlier) ")"))))
-               ($next (if (or (== $digest short) (not (== $earlier None))) $seen (cons-atom (Seen $digest $index) $seen))))
-          (Stepped (str:join "" ("\n## step " (task:step-label $pair $index) " · " (task:plain (task:call-text $pair $command))
-                                 " · " (state:text (state:json-field $pair "disposition"))
-                                 (task:step-id-header $pair) "\n" $body)) $next))))))
 ; A collapsed run of identical steps counts as all of them.
 (= (task:step-span $pair)
    (case (state:json-field $pair "count")
      (((JsonNumber $text) (max 1 (str:string->number $text))) ($other 1))))
-(= (task:step-label $pair $index)
-   (let $span (task:step-span $pair)
-     (if (== $span 1) (repr $index)
-       (str:join "" ((repr $index) "-" (repr (+ $index (- $span 1))) " (" (repr $span) " identical steps)")))))
-(= (task:steps-text $pairs $index $seen $out)
-   (if (== $pairs ()) (Stepped (str:join "" (reverse $out)) $seen)
-     (let (Stepped $text $next) (task:step-text (car-atom $pairs) $index $seen)
-       (task:steps-text (cdr-atom $pairs) (+ $index (task:step-span (car-atom $pairs))) $next (cons-atom $text $out)))))
-(= (task:chunk-text $chunk $index $seen)
-   (let (Stepped $body $next) (task:steps-text (task:chunk-view $chunk) $index $seen ())
-     (Stepped (str:join "" ("TASK_TRANSCRIPT steps " (repr $index) "-" (repr (+ $index (- (length $chunk) 1)))
-                            " (oldest first; newer steps follow in TASK_RECENT):" $body)) $next)))
-(= (task:chunks $pairs $index $seen $out)
-   (if (< (length $pairs) (task:chunk-size)) (Chunks (reverse $out) $seen)
-     (let (Stepped $text $next) (task:chunk-text (task:take $pairs (task:chunk-size)) $index $seen)
-       (task:chunks (task:drop $pairs (task:chunk-size)) (+ $index (task:chunk-size)) $next (cons-atom $text $out)))))
-; Completed history precedes current project facts: a source revision must
-; not invalidate the much larger immutable transcript. Conversation and
-; per-turn state follow both. Keep three region boundaries, with a separate
-; wire block for each complete transcript chunk.
-(= (task:place-transcript $base $chunks)
-   (task:place-transcript $base $chunks ()))
-(= (task:place-transcript $base $chunks $index)
-   (case $base
-     (((RoleContext $messages $advertised $observations $history $old-index $data $instructions)
-       (request:place $base $chunks $index))
-      ($plain (task:place-transcript-text $plain $chunks
-                (if (== $index ()) "" (str:join "\n_cache_chunk_\n" $index)))))))
-; A prompt cache reuses only an unchanged prefix, so whatever follows a growing
-; region is sent again whenever it grows. The transcript gains a chunk every
-; few steps; a request index placed whole after it was sent again each time.
-; Index chunks whose requests all came before the transcript window began
-; therefore precede the transcript (after the handoff); later chunks, where new
-; requests and their status changes land, follow it. The window's first input
-; step names the first request of the window; with none, every request came
-; before it. The split moves only when the window starts later, which renders
-; the transcript anew in any case.
-(= (task:request-position $requests $id $at)
-   (if (== $requests ()) None
-     (if (== (task:string (car-atom $requests) "id") $id) $at
-       (task:request-position (cdr-atom $requests) $id (+ $at 1)))))
-(= (task:window-first-request $pairs $requests)
-   (if (== $pairs ()) (length $requests)
-     (let $pair (car-atom $pairs)
-       (if (== (state:json-field $pair "disposition") (JsonString "input"))
-         (let $at (task:request-position $requests (task:string $pair "request") 0)
-           (if (== $at None) (task:window-first-request (cdr-atom $pairs) $requests) $at))
-         (task:window-first-request (cdr-atom $pairs) $requests)))))
-(= (task:settled-index-count $requests $pairs)
-   (math:floor (/ (task:window-first-request $pairs $requests) (task:chunk-size))))
-(= (task:history-with-index $handoff $chunks $index $settled)
-   (let $earlier (list:take $settled $index)
-     (if (== $handoff "") (list:append $earlier $chunks)
-       (cons-atom $handoff (list:append $earlier $chunks)))))
-(= (task:place-window $base $handoff $chunks $index $requests $pairs)
-   (let $settled (task:settled-index-count $requests $pairs)
-     (task:place-transcript $base (task:history-with-index $handoff $chunks $index $settled)
-       (list:drop $settled $index))))
-(= (task:place-transcript-text $base $chunks $index)
-   (case (str:find $base "_cache_boundary_")
-     (((TextNotFound $_) $base)
-      ($first
-        (let* (($head (str:byte-slice $base 0 (+ $first 16)))
-               ($rest (str:byte-slice $base (+ $first 16) (request:bytes $base))))
-          (case (str:find $rest "_cache_boundary_")
-            (((TextNotFound $_) $base)
-             ($second
-               (let* (($facts (str:byte-slice $rest 0 (+ $second 16)))
-                      ($after (str:byte-slice $rest (+ $second 16) (str:byte-length $rest)))
-                      ($slot (if (== $chunks ()) "" (str:join "\n_cache_chunk_\n" $chunks))))
-                 (case (str:find $after "_cache_boundary_")
-                   (((TextNotFound $_) $base)
-                    ($third
-                      (let* (($conversation (str:byte-slice $after 0 $third))
-                             ($turn (str:byte-slice $after (+ $third 16) (str:byte-length $after))))
-                        (str:join "" ($head "\n\n" $slot "\n\n_cache_boundary_"
-                          (if (== $index "") "" (str:concat $index "\n_cache_chunk_\n"))
-                          $facts $conversation $turn)))))))))))))))
-(= (task:full-context $base $focus $trigger $capacity $ratio)
-   (let $view (task:conversation-view $focus $trigger)
-     (case $view
-       (((ContextPreparationFailed $_) $view)
-        ((Error $_ $_) (ContextPreparationFailed "context-conversation-read-failed"))
-        ($ok (task:full-context-view $base $ok $capacity $ratio))))))
-; The calls a render carries with their complete results, reported to the host, which binds
-; them to the rendered prompt's native receipt: call ids of the rows whose disposition is not
-; not_run, uncertain or input, excluding truncated/clipped results (result_truncated: true),
-; compacted/preview stubs and archive-only entries (task:stub / task:index-entry).
-; Grouped identical-rest runs carry every member ID that appears in the rendered text alongside
-; the complete result (lean/pettaclaw/ObservedReceipts.lean: presents).
+
+;; ------------------------------------------------ the steps as they are read
+; A long result identical to an earlier one in view is a pointer to the call
+; that gave it. The pointer only looks back, so what was rendered stays. KEEP
+; puts a digest into the space; a step still likely to be rendered again
+; keeps it in a list of its own.
+(= (task:gave-it $sp $local $digest)
+   (case (collapse (match $sp (TaskSeen $digest $call) $call))
+     ((() (task:gave-it-here $local $digest)) ($found (car-atom $found)))))
+(= (task:gave-it-here $local $digest)
+   (if (== $local ()) ""
+     (let (TaskSeen $known $call) (car-atom $local)
+       (if (== $known $digest) $call (task:gave-it-here (cdr-atom $local) $digest)))))
+(= (task:pointer $call)
+   (str:join "" ("(the same as "
+     (if (> (str:char-length $call) 160) (str:concat (str:char-slice $call 0 159) "…") $call) " gave above)")))
+(= (task:item $sp $keep $local $pair)
+   (if (task:input? $pair)
+     (TaskItemV1 (Heard (heard:view (task:result-text $pair))) () $local)
+     (let* (($result (task:result-text $pair)) ($call (turns:call $pair)) ($ids (task:row-id-strings $pair))
+            ($id (if (== $ids ()) (task:string $pair "id") (car-atom $ids)))
+            ($digest (if (and (not (task:truncated? $pair)) (> (str:byte-length $result) 512)) (str:sha256 $result) short))
+            ($giver (if (== $digest short) "" (task:gave-it $sp $local $digest)))
+            ($new (and (not (== $digest short)) (== $giver "")))
+            ($_ (if (and $new $keep) (add-atom $sp (TaskSeen $digest $call)) True))
+            ($next (if (and $new (not $keep)) (cons-atom (TaskSeen $digest $call) $local) $local))
+            ($text (if (== $giver "")
+                     (if (task:truncated? $pair)
+                       (claw-text:replace $result (task:cut-words)
+                         (str:join "" (" tokens left out; (task-read " (repr $id) ") shows all of it…")))
+                       $result)
+                     (task:pointer $giver))))
+       (TaskItemV1 (turns:did $pair $id $text (task:step-span $pair)) (task:carried-ids-of-row $pair) $next))))
+(= (task:items-from $sp $keep $local $pairs $out $car)
+   (if (== $pairs ()) (RenderedStepsV1 (list:reverse $out) (list:reverse $car))
+     (let (TaskItemV1 $item $carried $next) (task:item $sp $keep $local (car-atom $pairs))
+       (task:items-from $sp $keep $next (cdr-atom $pairs) (cons-atom $item $out) (task:push-rev $carried $car)))))
+; Complete groups of eight steps, whose rendering is kept.
+(= (task:sealed-items $sp $pairs $out $car)
+   (if (== $pairs ()) (RenderedStepsV1 (list:reverse $out) (list:reverse $car))
+     (let (RenderedStepsV1 $items $carried)
+            (task:items-from $sp True () (task:chunk-view (list:take (task:chunk-size) $pairs)) () ())
+       (task:sealed-items $sp (list:drop (task:chunk-size) $pairs)
+         (task:push-rev $items $out) (task:push-rev $carried $car)))))
+(= (task:recent-items $sp $pairs)
+   (task:items-from $sp False () (task:chunk-view $pairs) () ()))
+; The same steps rendered at once, as the kept groups and the rest would be.
+(= (task:items-carried $sp $pairs)
+   (let* (($complete (* (task:chunk-size) (math:floor (/ (size-atom $pairs) (task:chunk-size)))))
+          ((RenderedStepsV1 $sealed $sealed-car) (task:sealed-items $sp (list:take $complete $pairs) () ()))
+          ((RenderedStepsV1 $rest $rest-car) (task:recent-items $sp (list:drop $complete $pairs))))
+     (RenderedStepsV1 (union-atom $sealed $rest) (union-atom $sealed-car $rest-car))))
+
+; The calls a render carries with their complete results, reported to the host,
+; which binds them to the rendered prompt's native receipt: call ids of the rows
+; whose disposition is not not_run, uncertain or input, excluding cut results.
+; A run of identical rests carries every member
+; (lean/pettaclaw/ObservedReceipts.lean: presents).
 (= (task:preview-or-stub? $pair)
    (or (task:truncated? $pair)
      (or (== (state:json-field $pair "compacted") (JsonBool True))
@@ -811,40 +470,11 @@
        (let $ids (task:json-string-list $items)
          (if (!= $ids ()) $ids (task:single-id-list $pair))))
       ($other (task:single-id-list $pair)))))
-(= (task:step-id-header $pair)
-   (let $ids (task:row-id-strings $pair)
-     (if (> (size-atom $ids) 1)
-       (str:concat " · ids " (str:join ", " $ids))
-       (str:concat " · id " (state:text (state:json-field $pair "id"))))))
-(= (task:header-rendered-ids $id-header)
-   (if (str:starts-with $id-header " · ids ")
-     (str:split ", " (str:byte-slice $id-header (str:byte-length " · ids ") (str:byte-length $id-header)))
-     (if (str:starts-with $id-header " · id ")
-       ((str:byte-slice $id-header (str:byte-length " · id ") (str:byte-length $id-header)))
-       ())))
-(= (task:filter-header-ids $ids $rendered-ids)
-   (if (== $ids ()) ()
-     (let* ((($id $rest) (decons-atom $ids))
-            ($tail (task:filter-header-ids $rest $rendered-ids)))
-       (if (or (== $id "") (or (str:starts-with $id "task-input:")
-                               (not (is-alpha-member $id $rendered-ids))))
-         $tail
-         (cons-atom (JsonString $id) $tail)))))
-(= (task:carried-ids-of-rendered-step $pair $id-header)
-   (if (not (task:row-eligible-for-observation? $pair)) ()
-     (task:filter-header-ids (task:row-id-strings $pair) (task:header-rendered-ids $id-header))))
 (= (task:valid-carried-id-list $ids)
-   (if (== $ids ()) ()
-     (let* ((($id $rest) (decons-atom $ids))
-            ($tail (task:valid-carried-id-list $rest)))
-       (if (or (== $id "") (str:starts-with $id "task-input:")) $tail
-         (cons-atom (JsonString $id) $tail)))))
+   (map-atom (filter-atom $ids $id (not (or (== $id "") (str:starts-with $id "task-input:")))) $id (JsonString $id)))
 (= (task:carried-ids-of-row $pair)
    (if (not (task:row-eligible-for-observation? $pair)) ()
      (task:valid-carried-id-list (task:row-id-strings $pair))))
-(= (task:carried-id $pair)
-   (let $ids (task:carried-ids-of-row $pair)
-     (if (== $ids ()) (empty) (superpose $ids))))
 (= (task:carried-ids-acc $pairs $acc)
    (if (== $pairs ()) (list:reverse $acc)
      (task:carried-ids-acc (cdr-atom $pairs)
@@ -853,6 +483,43 @@
 (= (task:report-carried $pairs)
    (turn:context-presented (json-stringify (JsonArray (task:carried-ids $pairs)))))
 
+;; -------------------------------------------- what stands for earlier steps
+; A note the agent wrote is in view where it wrote it. Once that step is out
+; of view, the note stands with the summary.
+(= (task:note-text $command)
+   (case $command
+     (((JsonArray $items)
+        (if (or (< (size-atom $items) 2) (not (== (car-atom $items) (JsonString "task-note")))) ""
+          (case (index-atom $items 1) (((JsonString $text) $text) ($other "")))))
+      ($other ""))))
+(= (task:notes-in-view $pairs)
+   (heard:present (map-atom $pairs $pair (task:note-text (state:json-field $pair "command")))))
+(= (task:notes-words $texts)
+   (if (== $texts ()) "" (str:concat "Your notes from then:\n" (str:join "\n" (map-atom $texts $text (str:concat "- " $text))))))
+(= (task:earlier-notes $view $pairs)
+   (let $notes (map-atom (task:items $view "notes") $note (task:string $note "text"))
+     (if (== $notes ()) ""
+       (let $visible (task:notes-in-view $pairs)
+         (task:notes-words (filter-atom $notes $text (not (is-alpha-member $text $visible))))))))
+; At most what the notes can add to the opening message.
+(= (task:notes-cost $view $ratio)
+   (math:ceil (/ (str:byte-length (task:notes-words
+     (map-atom (task:items $view "notes") $note (task:string $note "text")))) $ratio)))
+(= (task:earlier $summary $notice $view $pairs)
+   (let $parts (heard:present ($summary $notice (task:earlier-notes $view $pairs)))
+     (if (== $parts ()) "" (str:concat "[earlier]\n" (str:join "\n\n" $parts)))))
+(= (task:pending-handoff $view)
+   (let $gap (state:json-field $view "pending_history")
+     (if (== $gap JsonNull) ""
+       (str:join "" ("Steps " (task:string $gap "from") " to " (task:string $gap "until")
+         " could not be summarized yet (" (task:string $gap "reason") "); (task-history " (task:string $gap "from") ") lists them.")))))
+
+(= (task:full-context $base $focus $trigger $capacity $ratio)
+   (let $view (task:conversation-view $focus $trigger)
+     (case $view
+       (((ContextPreparationFailed $_) $view)
+        ((Error $_ $_) (ContextPreparationFailed "context-conversation-read-failed"))
+        ($ok (task:full-context-view $base $ok $capacity $ratio))))))
 (= (task:shown-and-measure $pairs $ratio $toks $unch $shown-out $carried-out)
    (if (== $pairs ())
      (MeasuredTailV1 (list:reverse $shown-out) $toks $unch (list:reverse $carried-out))
@@ -863,9 +530,9 @@
             ($next-carried (task:push-rev $cids $carried-out)))
        (task:shown-and-measure $rest $ratio (+ $toks $pt) (and $unch $same) (cons-atom $sp $shown-out) $next-carried))))
 
-; Incremental prefix-chunk check & render for context:drive-detailed / full-context-view-prepared.
-; Reuses immutable 8-step prefix chunks, token sums, carried ids, and &task-prefix-seen
-; whenever the server certifies [0..cprefix-len) is untouched and start/ratio match.
+; The window and its rendered steps. The kept groups of eight, their token sums
+; and carried ids are reused whenever the ledger certifies that the steps they
+; cover are untouched and the start and ratio are the same.
 (= (task:window-and-chunks-cached $pairs $offset $saved-start $space $ratio $cert)
    (let* (($n (size-atom $pairs))
           ($total (+ $offset $n))
@@ -882,15 +549,15 @@
               ($limit-toks (math:floor (* 0.9 $space)))
               ($hit (case ($cert (get-state &task-prefix-cache))
                       ((((ConvCertV1 $ksock $kown $kgen $krr $knr $ker $koff $kdf $krsame $knsame)
-                         (TaskPrefixCacheV1 $csock $cown $cgen $cstart $cratio $kplen $kchunks $kptoks $kpunch $kpcar))
+                         (TaskPrefixCacheV1 $csock $cown $cgen $cstart $cratio $kplen $kitems $kptoks $kpunch $kpcar))
                         (if (and (== $csock $ksock) (and (== $cown $kown) (and (== $cgen $kgen)
                             (and (== $cstart $saved) (and (== $cratio $ratio)
                             (and (<= $kplen $kdf) (<= $kplen $complete)))))))
-                          (PrefixHitV1 $ksock $kown $kgen $kplen $kchunks $kptoks $kpunch $kpcar)
+                          (PrefixHitV1 $ksock $kown $kgen $kplen $kitems $kptoks $kpunch $kpcar)
                           PrefixMiss))
                        ($other PrefixMiss)))))
          (case $hit
-           (((PrefixHitV1 $hsock $hown $hgen $hplen $hchunks $hptoks $hpunch $hpcar)
+           (((PrefixHitV1 $hsock $hown $hgen $hplen $hitems $hptoks $hpunch $hpcar)
              (let* (($tail-pairs (list:drop $hplen $pairs))
                     ($seal-n (- $complete $hplen))
                     ($seal-pairs (if (> $seal-n 0) (list:take $seal-n $tail-pairs) ()))
@@ -904,22 +571,22 @@
                     ($total-toks (+ $hptoks (+ $seal-toks $rec-toks)))
                     ($all-unch (and $hpunch (and $seal-unch $rec-unch))))
                (if (<= $total-toks $limit-toks)
-                 (let* (((ChunksCarriedV1 $new-chunks $seal-rendered-car)
-                         (if (== $seal-shown ()) (ChunksCarriedV1 () ())
-                           (task:chunks-space-carried &task-prefix-seen $seal-shown (+ $saved $hplen) () ())))
-                        ($all-chunks (if (== $new-chunks ()) $hchunks (union-atom $hchunks $new-chunks)))
+                 (let* (((RenderedStepsV1 $new-items $seal-rendered-car)
+                         (if (== $seal-shown ()) (RenderedStepsV1 () ())
+                           (task:sealed-items &task-prefix-seen $seal-shown () ())))
+                        ($all-items (if (== $new-items ()) $hitems (union-atom $hitems $new-items)))
                         ($next-ptoks (+ $hptoks $seal-toks))
                         ($next-punch (and $hpunch $seal-unch))
                         ($next-pcar (if (== $seal-rendered-car ()) $hpcar (union-atom $hpcar $seal-rendered-car)))
                         ($save (if (> $complete $hplen)
                                  (change-state! &task-prefix-cache
                                    (TaskPrefixCacheV1 $hsock $hown $hgen $saved $ratio $complete
-                                     $all-chunks $next-ptoks $next-punch $next-pcar))
+                                     $all-items $next-ptoks $next-punch $next-pcar))
                                  True))
-                        ((RenderedStepsV1 $rec-text $rec-rendered-car)
-                         (task:steps-text-ro-carried &task-prefix-seen (task:chunk-view $rec-shown) (+ $saved $complete) () () ()))
+                        ((RenderedStepsV1 $rec-items $rec-rendered-car)
+                         (task:recent-items &task-prefix-seen $rec-shown))
                         ($all-car (if (== $rec-rendered-car ()) $next-pcar (union-atom $next-pcar $rec-rendered-car))))
-                   (WinReadyV1 $saved $n $complete $total-toks $all-unch $all-chunks $rec-text $all-car))
+                   (WinReadyV1 $saved $n $complete $total-toks $all-unch $all-items $rec-items $all-car))
                  (let* (($all-shown (task:shown-all $pairs))
                         ($keep (max 1 (task:keep-count (list:reverse $all-shown) (math:floor (* 0.2 $space)) $ratio 0)))
                         ($start (- $total (min $keep $total))))
@@ -937,144 +604,44 @@
                     ($all-unch (and $p-unch $r-unch)))
                (if (<= $total-toks $limit-toks)
                  (let* (($clr (task:clear-seen-space &task-prefix-seen))
-                        ((ChunksCarriedV1 $chunks $p-rendered-car)
-                         (if (== $p-shown ()) (ChunksCarriedV1 () ())
-                           (task:chunks-space-carried &task-prefix-seen $p-shown $saved () ())))
+                        ((RenderedStepsV1 $items $p-rendered-car)
+                         (if (== $p-shown ()) (RenderedStepsV1 () ())
+                           (task:sealed-items &task-prefix-seen $p-shown () ())))
                         ($save (case $cert
                                  (((ConvCertV1 $msock $mown $mgen $mrr $mnr $mer $moff $mdf $mrsame $mnsame)
                                    (change-state! &task-prefix-cache
                                      (TaskPrefixCacheV1 $msock $mown $mgen $saved $ratio $complete
-                                       $chunks $p-toks $p-unch $p-rendered-car)))
+                                       $items $p-toks $p-unch $p-rendered-car)))
                                   ($none (change-state! &task-prefix-cache TaskPrefixNone)))))
-                        ((RenderedStepsV1 $rec-text $r-rendered-car)
-                         (task:steps-text-ro-carried &task-prefix-seen (task:chunk-view $r-shown) (+ $saved $complete) () () ()))
+                        ((RenderedStepsV1 $rec-items $r-rendered-car)
+                         (task:recent-items &task-prefix-seen $r-shown))
                         ($all-car (if (== $r-rendered-car ()) $p-rendered-car (union-atom $p-rendered-car $r-rendered-car))))
-                   (WinReadyV1 $saved $n $complete $total-toks $all-unch $chunks $rec-text $all-car))
+                   (WinReadyV1 $saved $n $complete $total-toks $all-unch $items $rec-items $all-car))
                  (let* (($all-shown (if (== $p-shown ()) $r-shown (union-atom $p-shown $r-shown)))
                         ($keep (max 1 (task:keep-count (list:reverse $all-shown) (math:floor (* 0.2 $space)) $ratio 0)))
                         ($start (- $total (min $keep $total))))
                    (WinCompactV1 $start (list:drop (- $start $saved) $all-shown))))))))))))
 
+
 (= (task:full-context-view-prepared $base $view $capacity $ratio
-     (PreparedRenderV1 $frame $requests $index $handoff $start $n $complete $chunks $recent-text $carried-ids))
-   (let* (($window (if (== $capacity "") (task:fallback-window) (str:string->number $capacity)))
-          ($available (max 0 (- (- $window (math:ceil (/ (request:bytes $base) $ratio))) 128)))
-          ($root (task:string $view "root"))
-          ($offset (str:string->number (state:text (state:json-field $view "offset"))))
-          ($placed (task:place-window $base $handoff $chunks $index $requests
-                     (list:drop (max 0 (- $start $offset)) (task:items $view "transcript"))))
-          ($no-slot (== $placed $base))
-          ($first (if $no-slot $start (+ $start $complete)))
-          ((RenderedStepsV1 $final-recent-text $final-carried-ids)
-           (if $no-slot
-             (let* (($clr (task:clear-seen-space &task-temp-seen))
-                    ($all-shown (task:shown-all (task:items $view "transcript"))))
-               (task:steps-text-space-carried &task-temp-seen (task:chunk-view $all-shown) $start () ()))
-             (RenderedStepsV1 $recent-text $carried-ids)))
-          ($request-view (if $no-slot (JsonArray $requests)
-             (JsonObject ((JsonPair "source" (JsonString "TASK_REQUESTS"))
-                          (JsonPair "count" (task:number (length $requests)))))))
-          ($with-requests (state:json-set $frame "requests" $request-view))
-          ($meta (state:json-set (state:json-set $with-requests "transcript" (JsonArray ())) "archive" (task:archive $root $start)))
-          ($window-info (JsonObject ((JsonPair "mode" (JsonString "full"))
-                          (JsonPair "transcript_steps" (task:number $n))
-                          (JsonPair "first_step_here" (task:number $first))
-                          (JsonPair "available_tokens" (task:number $available)))))
-          ($context (state:json-set $meta "window" $window-info)))
-     (if (> $start $offset) (ContextPreparationFailed "context-compaction-required")
-       (let $_ (turn:context-presented (json-stringify (JsonArray $final-carried-ids)))
-         (request:append
-           (request:recent
-             (request:append $placed (if $no-slot $handoff ""))
-             (str:concat "TASK_RECENT newest steps, oldest first:" $final-recent-text))
-           (str:concat "TASK_CONTEXT " (state:encoded (task:without-empty $context))))))))
-; What the agent reads of the task's state: a field with nothing in it is left out.
-(= (task:without-empty $object)
-   (case $object
-     (((JsonObject $pairs)
-       (JsonObject (filter-atom $pairs $pair
-         (let (JsonPair $key $value) $pair
-           (not (or (== $value JsonNull) (== $value (JsonArray ()))))))))
-      ($other $other))))
+     (PreparedRenderV1 $earlier $start $items $recent $carried))
+   (if (> $start (str:string->number (state:text (state:json-field $view "offset"))))
+     (ContextPreparationFailed "context-compaction-required")
+     (let $_ (turn:context-presented (json-stringify (JsonArray $carried)))
+       (request:converse $base (turns:conversation $earlier (union-atom $items $recent))))))
 
 (= (task:full-context-view $base $view $capacity $ratio)
    (let* (($window (if (== $capacity "") (task:fallback-window) (str:string->number $capacity)))
           ($available (max 0 (- (- $window (math:ceil (/ (request:bytes $base) $ratio))) 128)))
           ($root (task:string $view "root"))
-          ($handoff (task:joined-handoff $root $view))
+          ($summary (task:handoff-text $root))
           ($pairs (task:items $view "transcript"))
           ($offset (str:string->number (state:text (state:json-field $view "offset"))))
-          ((FrameCostV1 $frame $requests $index $working-cost)
-           (task:frame-and-cost-cached $view ConvCertNone $available $ratio))
-          ($space (max 0 (- (- $available $working-cost)
-                         (math:ceil (/ (str:byte-length $handoff) $ratio)))))
-          ((Window $start $shown) (task:window-from $root $pairs $offset $space $ratio))
-          ($complete (* (task:chunk-size) (math:floor (/ (length $shown) (task:chunk-size)))))
-          ($clr (task:clear-seen-space &task-temp-seen))
-          ((ChunksCarriedV1 $chunks $chunk-car)
-           (task:chunks-space-carried &task-temp-seen (list:take $complete $shown) $start () ()))
-          ($placed (task:place-window $base $handoff $chunks $index $requests
-                     (list:drop (max 0 (- $start $offset)) $pairs)))
-          ($no-slot (== $placed $base))
-          ($recent (if $no-slot $shown (list:drop $complete $shown)))
-          ($first (if $no-slot $start (+ $start $complete)))
-          ((RenderedStepsV1 $recent-text $recent-car)
-           (if $no-slot
-             (let $clr2 (task:clear-seen-space &task-temp-seen)
-               (task:steps-text-space-carried &task-temp-seen (task:chunk-view $recent) $first () ()))
-             (task:steps-text-ro-carried &task-temp-seen (task:chunk-view $recent) $first () () ())))
-          ($final-carried (if $no-slot $recent-car (if (== $recent-car ()) $chunk-car (union-atom $chunk-car $recent-car))))
-          ($request-view (if $no-slot (JsonArray $requests)
-             (JsonObject ((JsonPair "source" (JsonString "TASK_REQUESTS"))
-                          (JsonPair "count" (task:number (length $requests)))))))
-          ($with-requests (state:json-set $frame "requests" $request-view))
-          ($meta (state:json-set (state:json-set $with-requests "transcript" (JsonArray ())) "archive" (task:archive $root $start)))
-          ($window-info (JsonObject ((JsonPair "mode" (JsonString "full"))
-                          (JsonPair "transcript_steps" (task:number (length $shown)))
-                          (JsonPair "first_step_here" (task:number $first))
-                          (JsonPair "available_tokens" (task:number $available)))))
-          ($context (state:json-set $meta "window" $window-info)))
+          ($space (max 0 (- (- $available (task:notes-cost $view $ratio)) (math:ceil (/ (str:byte-length $summary) $ratio)))))
+          ((Window $start $shown) (task:window-from $root $pairs $offset $space $ratio)))
      (if (> $start $offset) (ContextPreparationFailed "context-compaction-required")
-       (let $_ (turn:context-presented (json-stringify (JsonArray $final-carried)))
-         (request:append
-           (request:recent
-             (request:append $placed (if $no-slot $handoff ""))
-             (str:concat "TASK_RECENT newest steps, oldest first:" $recent-text))
-           (str:concat "TASK_CONTEXT " (state:encoded (task:without-empty $context))))))))
-
-; Inputs have their own chronological entries. Metadata keeps request state
-; and exact retrieval addresses, without repeating every input each turn.
-(= (task:request-references $requests)
-   (if (== $requests ()) ()
-     (let* (($request (car-atom $requests)) ($id (task:string $request "id"))
-            ($next (if (== (state:json-field $request "content") JsonNull) $request
-              (state:json-set $request "content" (JsonString "(input in the continuous transcript; request-read retains the complete source)")))))
-       (cons-atom $next (task:request-references (cdr-atom $requests))))))
-(= (task:working-frame $view $available $ratio)
-   (let* (($without (state:json-set $view "transcript" (JsonArray ())))
-          ($references (task:request-references (task:items $view "requests")))
-          ($base (state:json-set $without "requests" (JsonArray $references))))
-     (task:frame $base (task:string $view "root") $available $ratio)))
-; The input that started this turn is already NEW_ACTIVITY; its request keeps
-; its identity here but not a second copy of its text.
-(= (task:quiet-focus $requests $focus $trigger)
-   (if (== $requests ()) ()
-     (let* (($item (car-atom $requests))
-            ($rest (task:quiet-focus (cdr-atom $requests) $focus $trigger)))
-       (if (and (not (== (state:json-field $item "content") JsonNull))
-                (and (not (== $trigger "continuation-tick")) (== (task:string $item "id") $focus)))
-         (cons-atom (state:json-set $item "content" (JsonString "(this turn's NEW_ACTIVITY)")) $rest)
-         (cons-atom $item $rest)))))
-
-(= (task:pending-handoff $view)
-   (let $gap (state:json-field $view "pending_history")
-     (if (== $gap JsonNull) ""
-       (str:join "" ("UNFOLDED_HISTORY: records [" (task:string $gap "from") "," (task:string $gap "until")
-         ") are not summarized (" (task:string $gap "reason") "). Originals remain in the ledger. Retrieve with "
-         (state:encoded (JsonArray ((JsonString "task-history") (state:json-field $view "root") (state:json-field $gap "from"))))
-         ", then task-read. Do not infer missing findings or complete a task that depends on them without retrieving its evidence. Unrelated current work may proceed.")))))
-
-(= (task:joined-handoff $root $view)
-   (let* (($saved (task:handoff-text $root)) ($pending (task:pending-handoff $view)))
-     (if (== $pending "") $saved
-       (if (== $saved "") $pending (str:join "\n\n" ($saved $pending))))))
+       (let* (($_ (task:clear-seen-space &task-temp-seen))
+              ((RenderedStepsV1 $items $carried) (task:items-carried &task-temp-seen $shown))
+              ($_presented (turn:context-presented (json-stringify (JsonArray $carried)))))
+         (request:converse $base
+           (turns:conversation (task:earlier $summary (task:pending-handoff $view) $view $shown) $items))))))

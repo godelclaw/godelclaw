@@ -1,8 +1,7 @@
-; The runtime facts a turn is told (src/runtime_cetta.metta), on the scenarios
-; Python's runtime_context once read beside them: each reading equals Python's
-; and each rendering is Python's text (tests/fixtures/runtime_context_reference.metta);
-; an oversized projection falls back as Python's did; and the prepared context
-; appends one runtime packet, after the lifetime evidence and before the task.
+; The runtime facts (src/runtime_cetta.metta) on recorded scenarios: each is
+; read as recorded (tests/fixtures/runtime_context_reference.metta), and the
+; agent hears what is out of the ordinary in it, in words; and the prepared
+; context says it once, after the conversation.
 !(import! &self ../task_context_fixture.metta)
 !(import! &self (library lib_import))
 !(import! &self (library list))
@@ -49,34 +48,26 @@
 (= (rc:now) (case (collapse (match &self (rc:now $recorded-now) $recorded-now)) ((($now) $now))))
 (= (rc:without-process $facts) (case $facts (((JsonObject $pairs) (JsonObject (state:json-without $pairs "process"))) ($other $other))))
 (= (rc:with-process $facts) (case $facts (((JsonObject $pairs) (JsonObject (preq:append $pairs ((JsonPair "process" (rc:process)))))) ($other $other))))
-; NAME's reading and rendering equal Python's; answers the names that differ.
+; NAME is read as recorded and said in its words; answers the names that differ.
 (= (rc:replay $name $listening)
    (let* (($_ (change-state! &rc-env (rc:configure $name $listening)))
           ($facts (rc:without-process (runtime:read (rc:now))))
           ($want-facts (case (collapse (match &self (rc:facts $name $recorded-facts) $recorded-facts)) ((($found-facts) $found-facts))))
-          ($want-text (case (collapse (match &self (rc:render $name $recorded-text) $recorded-text)) ((($found-text) $found-text))))
-          ($text (runtime:render (rc:with-process $facts)))
+          ($want-text (case (collapse (match &self (rc:words $name $recorded-text) $recorded-text)) ((($found-text) $found-text))))
+          ($text (runtime:words (rc:with-process $facts)))
           ($_ (change-state! &rc-env none)))
      (if (and (== (state:encoded $facts) $want-facts) (== $text $want-text)) ()
-       (let $_ (println! (RC_DIFFERS $name (state:encoded $facts) $want-facts)) ($name)))))
+       (let $_ (println! (RC_DIFFERS $name (state:encoded $facts) $want-facts $text)) ($name)))))
 
 !(let* (($_ (tcf:start "memory-listener"))
         ($names (collapse (match &self (rc:facts $scenario $scenario-facts) $scenario)))
         ($differing (foldl-atom $names () $seen $name (preq:append $seen (rc:replay $name (tcf:socket))))))
-   (nt:require every-scenario-reads-and-renders-as-python-did
+   (nt:require every-scenario-is-read-as-recorded-and-said-in-words
      (and (== (size-atom $names) 20) (== $differing ()))))
 
-!(let* (($pair (collapse (match &self (rc:oversized $oversized-json $oversized-text) ($oversized-json $oversized-text))))
-        ((($json $text)) $pair)
-        ($rendered (runtime:render (json-parse $json))))
-   (nt:require an-oversized-projection-falls-back-as-python-did
-     (and (== $rendered $text) (rc:mentions $rendered "\"unavailable\":[\"projection-overflow\"]"))))
-
-; The prepared context: the prompt's head and the lifetime evidence, one
-; runtime packet whose revision is its body's digest and whose facts are a
-; full reading, then the task context.
+; The prepared context of a turn: the prompt's head, the conversation, and one
+; saying of the facts.
 !(let* (($owner (case (collapse (match &self (rc:evidence $who $said) $who)) ((($found-owner) $found-owner))))
-        ($evidence (case (collapse (match &self (rc:evidence $holder $told) $told)) ((($found-evidence) $found-evidence))))
         ($_ (tcf:fresh-owned "context-path" $owner))
         ($_ (tcf:call-turn (("read-file" "source")) ("inspected evidence")))
         ($home (nt:required-env "HOME")) ($root (nt:required-env "TEST_REPOSITORY"))
@@ -91,17 +82,9 @@
         ($ran (proc:run ((path:join (nt:required-env "NATIVE_TEST_CORE") "cetta") "--lang" "petta" "--import-mode" "ancestor-walk" $program)
                         $root (preq:append (nt:environment $home) $settings) 120000 4194304))
         ($text (if (fs:exists $prepared) (fs:read-text $prepared) (let $_ (println! (RC_PREPARE_FAILED $ran)) "")))
-        ($parts (str:split "SOURCE[runtime-state] revision=sha256:" $text))
-        ($after (if (== (size-atom $parts) 2) (index-atom $parts 1) ""))
-        ($revision (str:char-slice $after 0 (min 64 (str:char-length $after))))
-        ($body-lines (filter-atom (str:split "\n" $after) $line (str:starts-with $line "RUNTIME_STATE ")))
-        ($body (if (== $body-lines ()) "" (str:char-slice (car-atom $body-lines) 14 (str:char-length (car-atom $body-lines)))))
-        ($keys (case (json-parse $body) (((JsonObject $fields) (map-atom $fields $field (let (JsonPair $key $value) $field $key))) ($not-facts ()))))
-        ($want-keys (case (collapse (match &self (rc:fact-keys $k1 $k2 $k3 $k4 $k5 $k6 $k7 $k8 $k9 $k10 $k11 $k12 $k13) ($k1 $k2 $k3 $k4 $k5 $k6 $k7 $k8 $k9 $k10 $k11 $k12 $k13))) ((($row) $row)))))
-   (nt:require the-context-path-appends-one-runtime-packet-after-the-evidence
-     (and (and (== (size-atom $parts) 2) (== (rc:rstrip (car-atom $parts)) (rc:rstrip (str:concat "PROMPT-HEAD" $evidence))))
-          (and (and (== (- (size-atom (str:split "RUNTIME_STATE " $text)) 1) 1) (== (str:sha256 $body) $revision))
-               (and (and (== (size-atom $keys) (size-atom $want-keys)) (== (filter-atom $keys $key (not (preq:member? $key $want-keys))) ()))
-                    (rc:mentions (str:concat "" (index-atom (str:split $body $text) 1)) "TASK_CONTEXT"))))))
+        ($said "Of your last 16 commands, 2 have an unknown outcome."))
+   (nt:require the-prepared-context-says-the-facts-once-after-the-conversation
+     (and (str:starts-with $text "PROMPT-HEAD")
+          (and (== (- (size-atom (str:split $said $text)) 1) 1) (rc:mentions $text "inspected evidence")))))
 
-!(let* (($_ (tcf:stop)) ($_ (nt:all-ran 3))) (println! UNIT_RUNTIME_CONTEXT_REPLAY_OK))
+!(let* (($_ (tcf:stop)) ($_ (nt:all-ran 2))) (println! UNIT_RUNTIME_CONTEXT_REPLAY_OK))

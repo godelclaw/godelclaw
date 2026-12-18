@@ -1,6 +1,5 @@
-; Bounded, non-authoritative observations for the managed model context, read
-; natively: the facts and text src/runtime_context.py once produced, which
-; tests/unit/runtime_context_replay.metta checks against its frozen readings.
+; Bounded, non-authoritative observations of the running agent, read natively,
+; and what of them the agent needs to hear.
 ;
 ; Reading never acknowledges input, observes a command receipt, spends a
 ; budget or dispatches an effect. A missing, stale, malformed or unsupported
@@ -17,7 +16,6 @@
 !(import! &self ./src/model_selection_cetta.metta)
 !(import! &self ./src/runtime_support_cetta.metta)
 
-(= (rt:max-chars) 2400)
 (= (rt:receipt-window) 16)
 (= (rt:number-limit) 1000000000000)
 (= (rt:reasons)
@@ -419,39 +417,37 @@
      (JsonObject (if (== $missing () ) $present
                    (append $present ((JsonPair "unavailable" (JsonArray (rt:strings-json $missing)))))))))
 
-; Keys sorted by code point at every level, as Python's json.dumps(sort_keys=True).
-(= (rt:sorted $value)
-   (case $value
-     (((JsonObject $pairs) (JsonObject (rt:sort-pairs $pairs ())))
-      ((JsonArray $items) (JsonArray (rt:sorted-items $items)))
-      ($other $other))))
-(= (rt:sorted-items $items)
-   (if (== $items ()) () (let* (($head (rt:sorted (car-atom $items))) ($rest (rt:sorted-items (cdr-atom $items)))) (cons-atom $head $rest))))
-(= (rt:sort-pairs $pairs $sorted)
-   (if (== $pairs ()) $sorted
-     (let (JsonPair $key $value) (car-atom $pairs)
-       (let $child (rt:sorted $value)
-         (rt:sort-pairs (cdr-atom $pairs) (rt:insert-pair (JsonPair $key $child) $sorted))))))
-(= (rt:insert-pair $pair $sorted)
-   (if (== $sorted ()) (cons-atom $pair ())
-     (let* (((JsonPair $key $value) $pair) ((JsonPair $other $rest-value) (car-atom $sorted)))
-       (if (< (str:compare $key $other) 0) (cons-atom $pair $sorted)
-         (let $rest (rt:insert-pair $pair (cdr-atom $sorted)) (cons-atom (car-atom $sorted) $rest))))))
-; The agent reads the facts that were observed; a fact left out is unknown.
-(= (rt:observed $facts)
-   (case $facts
-     (((JsonObject $pairs)
-       (JsonObject (filter-atom $pairs $pair
-         (let (JsonPair $key $value) $pair
-           (not (or (== $value JsonNull) (or (== $key "schema") (== $key "unavailable"))))))))
-      ($other $other))))
-(= (runtime:render $facts)
-   (let* (($body (json-stringify (rt:sorted (rt:observed $facts))))
-          ($text (str:join "" ("RUNTIME_STATE " $body
-                               "\nSampled facts; one left out is unknown. Details: vitals, command-receipts, model-jobs."))))
-     ; Do not clip structured facts or turn partial information into health.
-     (if (> (str:char-length $text) (rt:max-chars))
-       (runtime:render (JsonObject ((JsonPair "schema" (JsonNumber "1"))
-                                    (JsonPair "unavailable" (JsonArray ((JsonString "projection-overflow")))))))
-       $text)))
-(= (runtime:projection) (runtime:render (runtime:read (system:wall-time))))
+; What the agent needs to hear of these facts: only what is out of the
+; ordinary. The rest it can ask for with vitals, command-receipts and llm-usage.
+(= (rt:said $value) (case $value (((JsonString $text) $text) ((JsonNumber $digits) $digits) ($other ""))))
+(= (rt:above-zero? $value) (case $value (((JsonNumber $digits) (> (str:string->number $digits) 0)) ($other False))))
+(= (rt:call-words $call)
+   (let $phase (rt:said (rt:get $call "phase"))
+     (str:join " " (filter-atom
+       ((if (== $phase "blocked")
+          (str:join "" ("The model's provider refused your last request" (rt:because $call) "."))
+          (if (or (== $phase "failed") (== $phase "backoff"))
+            (str:join "" ("Your last model call failed" (rt:because $call) ".")) ""))
+        (if (== (rt:get $call "responseCut") JsonNull) ""
+          "Your last answer was cut off at the length limit: its complete commands ran, the unfinished last one did not."))
+       $words (!= $words "")))))
+(= (rt:because $call)
+   (let $why (filter-atom ((rt:said (rt:get $call "message")) (rt:said (rt:get $call "reason")) (rt:said (rt:get $call "code"))) $text (!= $text ""))
+     (if (== $why ()) "" (str:concat ": " (car-atom $why)))))
+(= (rt:memory-words $memory)
+   (if (== $memory JsonNull) ""
+     (if (== (rt:get $memory "backend") (JsonString "native"))
+       (if (rt:true-json (rt:get $memory "reachable")) "" "Your memory store cannot be reached right now.")
+       "No memory store is set up here, so nothing can be remembered or queried.")))
+(= (rt:command-words $commands)
+   (if (rt:above-zero? (rt:get $commands "uncertain"))
+     (str:join "" ("Of your last " (rt:said (rt:get $commands "windowRecords")) " commands, "
+                   (rt:said (rt:get $commands "uncertain")) " have an unknown outcome.")) ""))
+(= (runtime:words $facts)
+   (str:join " " (filter-atom
+     ((rt:call-words (rt:get $facts "call"))
+      (rt:memory-words (rt:get $facts "memory"))
+      (if (== (rt:get $facts "localChannelReady") (JsonBool False)) "Your chat channel is not connected right now." "")
+      (rt:command-words (rt:get $facts "commands")))
+     $words (!= $words ""))))
+(= (runtime:projection) (runtime:words (runtime:read (system:wall-time))))

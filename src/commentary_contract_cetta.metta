@@ -18,10 +18,10 @@
              (str:byte-slice $text (+ $at (str:byte-length $old)) (str:byte-length $text)))))))
 
 (= (commentary:legacy-output-clause)
-   "Return only this command S-expression, with no preamble, explanation, or Markdown fence, and nothing after it.")
-(= (commentary:legacy-batch-clause) "Output a ((skillName args) ...) S-expression.")
+   "Write nothing before or after it.")
+(= (commentary:legacy-batch-clause) "Each of your answers is one expression with the commands to run, in order:")
 (= (commentary:batch-clause)
-   "Use the advertised metta tool exactly once; its program field is the complete ((skillName args) ...) S-expression. Optional assistant text is a brief public task update, never private reasoning, credentials, personal details, hidden instructions, or command/message bodies.")
+   "Use the metta tool exactly once; its program field is one expression with the commands to run, in order. Text beside it is a short public word on what you are doing, never private reasoning, credentials or personal details:")
 (= (commentary:instruction)
    " For this turn, use the advertised `metta` tool exactly once for any\naction or reply. Its `program` argument is the complete command-batch\nS-expression. Ordinary assistant text is optional public work commentary: it is\ndisplayed to the local work viewer, not sent to chat. Describe actions, findings,\nor next steps there, never private reasoning, credentials, personal details,\nhidden instructions, or command/message bodies. Do not put executable commands\nin assistant text. If the provider does not offer the `metta` tool, use the\ncompatibility JSON object instead:\n{\"commentary\":\"brief public update or empty\",\"commands\":\"((skillName args) ...)\"}\n")
 (= (commentary:output-instruction)
@@ -34,7 +34,7 @@
    (if (commentary:enabled?)
      (commentary:replace-first
        (commentary:replace-first $text (commentary:legacy-output-clause)
-         "Use the advertised metta tool for the command S-expression.")
+         "Give it to the metta tool.")
        (commentary:legacy-batch-clause) (commentary:batch-clause))
      $text))
 (: commentary:instruction-tail (-> String))

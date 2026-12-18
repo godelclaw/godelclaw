@@ -237,8 +237,6 @@
      (if (< (turn:serial) 0) 1
        (let $answer (turn:write "decide" ((turn:serial) "failure" "" ""))
          (if (turn:failed? $answer) $answer 1)))))
-(= (turn:conversation-mode)
-   (if (or (not (strategy:enabled?)) (== (turn:trigger) "operator-event")) "chat" "task"))
 (= (turn:goal-review-save $digest $entries) "Goal inventory reviews are no longer required. Use goals and goal-write as needed.")
 (= (turn:wake $now) 0)
 (= (turn:autonomous-ready $scheduled) $scheduled)
@@ -265,7 +263,9 @@
    (let $answer (turn:write "request-accept"
                  ($request $message "operator" $kind
                    (str:char-slice $message 0 (min 180 (str:char-length $message))) (turn:digest $message)))
-     (case $answer ((created True) (exists True) ($bad (Error turn:accept $bad))))))
+     ; The same deliveries read again may be worded anew, as after a change of
+     ; release; what was recorded first stands.
+     (case $answer ((created True) (exists True) (conflict True) ($bad (Error turn:accept $bad))))))
 (= (turn:begin $turn $source $message)
    (turn:begin $turn $source $message (input-scope:json)))
 (= (turn:begin $turn $source $message $ids-json)
@@ -384,7 +384,8 @@
              (let $_ (turn:close-answered $command $result-text) 1)))))
      1))
 (= (turn:outcome-pairs $disposition $result $shown)
-   (let $pairs ((JsonPair "disposition" (JsonString (turn:text $disposition))) (JsonPair "result" (JsonString $result)))
+   (let $pairs ((JsonPair "disposition" (JsonString (turn:text $disposition))) (JsonPair "result" (JsonString $result))
+                (JsonPair "at" (JsonString (system:format-time "%Y-%m-%d %H:%M" (system:wall-time) "local"))))
      (if (== (get-type $shown) String) (cons-atom (JsonPair "call" (JsonString $shown)) $pairs) $pairs)))
 (: turn:close-answered (-> Atom String %Undefined%))
 (= (turn:close-answered $command $result)

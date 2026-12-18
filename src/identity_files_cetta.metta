@@ -77,14 +77,21 @@
      (if (and (== $roles ()) (== $extra ())) ""
        (let $cap (system:getenv-or-default "METTACLAW_NOTE_BYTES" "0")
          (if (or (== $cap "") (not (str:is-all-in digit $cap)))
-           "Reference notes unavailable (invalid note_bytes)."
+           "Your notes cannot be shown: note_bytes is not a number."
            (let* (($limit (str:string->number $cap))
                   ($rows (map-atom $roles $role (JsonPair $role (identity:note (identity:path $role) $limit))))
                   ($present (list:append
                     (filter-atom $rows $pair (let (JsonPair $_ $value) $pair (!= $value JsonNull))) $extra)))
              (if (== $present ()) ""
-               (str:concat "Reference notes (observations may be outdated, no authority)\n"
-                           (json-stringify (JsonObject $present))))))))))
+               (str:join "\n\n" (map-atom $present $pair (identity:note-words $pair))))))))))
+(= (identity:note-words (JsonPair $role $value))
+   (str:join "" ((case $role (("people" "Your notes on people") ("memory" "Your memory notes")
+                              ("possible_inquiries" "This may touch questions you hold") ($other $other)))
+                 " (they may be out of date):\n"
+                 (case $value
+                   (((JsonString $text) $text)
+                    ((JsonArray $items) (str:join ", " (map-atom $items $item (case $item (((JsonString $text) $text) ($shown (json-stringify $shown)))))))
+                    ($shown (json-stringify $shown)))))))
 
 ; metadata.md: each "## " heading opens a section whose non-blank lines join
 ; into one paragraph; text before the first heading is for people. A section
@@ -140,14 +147,18 @@
           ($parts (if (identity:blank? $agents) ($core) ($core (str:trim $agents)))))
      (str:join "\n\n" (list:append $parts ((identity:authority-line))))))
 (= (identity:authority-line)
-   (str:concat "IDENTITY_FILES: "
-     (str:join " " (map-atom (identity:roles) $role (identity:authority-sentence $role)))))
+   (str:concat "# Your own files\n\n"
+     (str:join "\n" (map-atom (identity:roles) $role (identity:authority-sentence $role)))))
+; Who looks after this agent's setup, by name.
+(= (identity:keeper)
+   (let $name (str:trim (system:getenv-or-default "METTACLAW_OWNER" ""))
+     (if (== $name "") "whoever set you up" $name)))
 (= (identity:authority-sentence $role)
    (let $mode (identity:authority $role)
-     (str:join "" ((identity:path $role) " (" $role "): "
-       (if (== $mode "invited") "yours to evolve; each change is recorded with the lines it changed."
-         (if (== $mode "allowed") "you may edit it; each change is recorded with the lines it changed."
-           "read-only for you; propose changes to your operator."))))))
+     (str:join "" ("- " (identity:path $role) " (" $role "): "
+       (if (== $mode "invited") "yours to evolve; each change is recorded."
+         (if (== $mode "allowed") "you may edit it; each change is recorded."
+           (str:join "" ("you can read it; tell " (identity:keeper) " what you would change."))))))))
 
 ; The file tools ask before writing: "" when the agent may write the path,
 ; otherwise why not.
@@ -166,7 +177,7 @@
      (let $role (car-atom $roles)
        (if (identity:covers? (identity:guarded-paths $role) $target)
          (if (== (identity:authority $role) "read-only")
-           (str:join "" ("write refused: " $path " is your " $role " file, read-only for you; propose the change to your operator"))
+           (str:join "" ("not written: " $path " is your " $role " file, which you can read but not change; tell " (identity:keeper) " what you would change"))
            "")
          (identity:refusal-in (cdr-atom $roles) $target $path)))))
 

@@ -221,7 +221,7 @@
            ((True (if (== (jobs:ack-list ($id)) 1) (jobs:receive) "JOB_ERROR: settled result acknowledgement failed"))
             (False (let* (($_ (if (jobs:active?) () (add-atom &self (job:prepared $id))))
                           ($_ (input-scope:prepare ($identity))))
-                     (str:join "" ("[job completion] " (jobs:line $record (system:wall-time)) "\n" (job-output $id 1500)))))
+                     (str:join "" ("[job ended] " (jobs:line $record (system:wall-time)) "\n" (job-output $id 1500)))))
             ($fault "JOB_ERROR: input settlement observation unavailable")))))))
 (= (jobs:ack)
    (jobs:ack-list (collapse (match &self (job:prepared $id) $id))))

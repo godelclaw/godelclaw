@@ -68,7 +68,8 @@
 (= (sv:queries)
    (let $path (sv:env "METTACLAW_ACTIVE_QUERIES_PATH")
      (if (== $path "") ""
-       (json:stringify (JsonArray (sv:query-add (sv:json $path) ()))))))
+       (let $own (sv:query-add (sv:json $path) ())
+         (if (== $own ()) "" (json:stringify (JsonArray $own)))))))
 (= (sv:query-add $value $seen)
    (case $value
      (((JsonArray $items) (sv:query-items $items $seen))
@@ -287,56 +288,6 @@
 (= (sv:iter-unavailable $kind)
    (JsonObject ((JsonPair "error_kind" $kind) (JsonPair "state" "unavailable"))))
 
-!(bind! &sv-cap-cache (new-state ()))
-; Requires the native modified-metadata capability. Match Python's complete
-; command, mtime_ns, size key: device/inode are deliberately NOT key fields.
-; Older engines or unavailable metadata yield only this source's unavailable
-; outcome, never an external command or Python metadata/loader fallback.
-(= (sv:artifact-key $command)
-   (case (fs:metadata (car-atom $command) follow-modified)
-     (((fs:info $kind $size (fs:identity $_ $_) (fs:modified $seconds $nanoseconds))
-       ($command (+ (* $seconds 1000000000) $nanoseconds) $size))
-      ($other (Error sv:artifact-key missing-native-mtime)))))
-(= (sv:capabilities)
-   ; The command is native; retained Python capability execution is unchanged.
-   (let $command (sv:command (engine:command "cetta"))
-     (if (or (== $command ()) (not (fs:is-file (car-atom $command)))) SvMissing
-       (sv:capabilities-command $command))))
-(= (sv:command $parts)
-   (map-atom $parts $part
-     (if (== (get-type $part) String) $part (str:symbol->string $part))))
-(= (sv:capabilities-command $command)
-   (let $key (sv:artifact-key $command)
-     (case $key
-       (((Error $_ $_) (Error sv:capabilities missing-native-mtime))
-        ($identity (case (get-state &sv-cap-cache)
-          ((($old $text) (if (== $key $old) $text (sv:cap-refresh $key $command)))
-           ($other (sv:cap-refresh $key $command)))))))))
-!(bind! &sv-inventory (new-state (re:compile (str:join ""
-   ("\\A" (prose:pattern space) "+(" (prose:pattern word) ")"
-    (prose:pattern space) "+(implemented|planned)" (prose:pattern space)
-    "+(.+?)" (prose:pattern space) "*\\z")))))
-(= (sv:inventory $lines)
-   (if (== $lines ()) ()
-     (let* (($line (car-atom $lines)) ($match (re:captures (get-state &sv-inventory) $line))
-            ($rest (sv:inventory (cdr-atom $lines))))
-       (case $match
-         (((re:match $_ $_ $_) (cons-atom
-           ((re:group-text $match $line 1) (re:group-text $match $line 2) (re:group-text $match $line 3)) $rest))
-          ($other $rest))))))
-(= (sv:cap-refresh $key $command)
-   (let $version (sv:run (append $command ("--version")) 3000)
-     (if (== (get-type $version) String) (sv:cap-inventory $key $command $version)
-       (Error sv:capabilities version-probe-failed))))
-(= (sv:cap-inventory $key $command $version)
-   (let* (($raw (sv:run (append $command ("--list-languages")) 3000))
-          ($rows (sv:inventory (sv:splitlines $raw))))
-     (if (or (== $version "") (== $rows ())) (Error sv:capabilities no-inventory)
-       (let* (($text (str:join "\n" (cons-atom (str:concat $version ", dialects:")
-                (map-atom (filter-atom $rows $row (let ($name $status $description) $row (== $status "implemented")))
-                  $row (let ($name $status $description) $row (str:join "" ($name " — " $description)))))))
-              ($result (sv:cache-text &sv-cap-cache $key $text))) $result))))
-
 !(bind! &sv-evidence-cache (new-state ()))
 ; Bind the default checkout to this module's location, not the caller's cwd.
 ; The location is found from the checkout root; imported from elsewhere, the
@@ -345,14 +296,10 @@
 !(bind! &sv-root (new-state
    (let $module (fs:canonical-path "src/small_views_cetta.metta")
      (if (== (get-type $module) String) (path:dirname (path:dirname $module)) ""))))
-(= (sv:default-project)
-   (JsonObject ((JsonPair "id" "pettaclaw") (JsonPair "report_namespace" "pettaclaw")
-     (JsonPair "checkouts" (JsonArray
-       ((JsonObject ((JsonPair "path" (get-state &sv-root)) (JsonPair "role" "active")))))))))
 (= (sv:registry)
    (let $path (sv:env "METTACLAW_PROJECT_REGISTRY_PATH")
      (let $value (if (== $path "")
-       (JsonObject ((JsonPair "schema" 1) (JsonPair "projects" (JsonArray ((sv:default-project))))))
+       (JsonObject ((JsonPair "schema" 1) (JsonPair "projects" (JsonArray ()))))
        (sv:json $path))
        (if (sv:schema-one? (sv:field $value "schema" JsonNull))
          (case (sv:field $value "projects" JsonNull)
@@ -367,8 +314,8 @@
           ($head (sv:git $path ("rev-parse" "HEAD")))
           ($branch (sv:git $path ("branch" "--show-current")))
           ($dirty (sv:git $path ("status" "--porcelain=v1" "--untracked-files=no"))))
-     (str:join "" ("checkout role=" $role " branch=" (if (== $branch "") "detached" $branch)
-       " head=" $head " tracked-dirty=" (if (== $dirty "") "false" "true")))))
+     (str:join "" ("  " $role ": " (if (== $branch "") "no branch" $branch) " at " (str:char-slice $head 0 (min 10 (str:char-length $head)))
+       (if (== $dirty "") "" ", with uncommitted changes")))))
 (= (sv:checkouts $value)
    (case $value
      (((JsonArray $items) (map-atom $items $item (sv:checkout $item)))
@@ -392,28 +339,25 @@
           ($title (sv:report-title (sv:splitlines $text)
                     (if (== $name ".md") ".md" (str:char-slice $name 0 (- (str:char-length $name) 3)))))
           ($dense (re:replace-literal (get-state &sv-words) (sv:strip $title) " ")))
-     (str:join "" ("report=" $name " sha256=" (str:char-slice (str:sha256 $raw) 0 16)
-       " title=" (str:char-slice $dense 0 (min 180 (str:char-length $dense)))))))
+     (str:join "" ("  report " $name ": " (str:char-slice $dense 0 (min 180 (str:char-length $dense)))))))
 (= (sv:last-four $names)
    (if (> (size-atom $names) 4) (sv:last-four (cdr-atom $names)) $names))
 (= (sv:reports $namespace)
    (let $root (sv:env "METTACLAW_REPORTS_ROOT")
-     (if (== $root "") ("reports-adapter=unconfigured")
+     (if (== $root "") ()
        (let* (($directory (path:join $root $namespace))
               ($names (if (sv:directory? $directory)
                 (filter-atom (fs:entries $directory) $name (str:ends-with $name ".md")) ())))
-         (if (== $names ()) ("reports=absent")
+         (if (== $names ()) ()
            (map-atom (sv:last-four (sort-atom $names)) $name (sv:report $directory $name)))))))
 (= (sv:project $project)
    (let $id (sv:text (sv:field $project "id" ""))
      (if (== $id "") (Error sv:project missing-id)
-       (append ((str:concat "PROJECT " $id))
+       (append ($id)
          (append (sv:checkouts (sv:field $project "checkouts" (JsonArray ())))
            (sv:reports (sv:text (sv:field $project "report_namespace" $id))))))))
 (= (sv:evidence-render)
-   (str:join "\n" (cons-atom
-     "PROJECT EVIDENCE: Git state and immutable report identities are regenerated from their sources; report claims remain self-reports."
-     (sv:projects (sv:registry)))))
+   (str:join "\n" (sv:projects (sv:registry))))
 (= (sv:projects $projects)
    (if (== $projects ()) ()
      (append (sv:project (car-atom $projects)) (sv:projects (cdr-atom $projects)))))
@@ -435,5 +379,5 @@
      (case $id
        (("active-query-declaration" (sv:queries))
         ("commitment-state" (sv:commitment)) ("task-phase" (sv:task))
-        ("development-state" (sv:development)) ("project-capabilities" (sv:capabilities))
+        ("development-state" (sv:development))
         ("project-evidence" (sv:evidence))))))))

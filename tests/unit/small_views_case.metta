@@ -77,38 +77,6 @@
      (nt:require a-failed-listing-is-named-not-hidden
        (== (json:parse (json:stringify (JsonArray (sv:load "development-state"))))
            (JsonArray ("value" (json:get $reference "development_inner_error")))))))
-(= (svc:extra "legacy-metadata" $reference)
-   ; Metadata without a modification time, or none at all, makes the
-   ; capability view unavailable without launching the engine.
-   (let* (($_ (svc:shell "native-fake {dir}/fake-cetta && : > {dir}/mode"))
-          ($_ (change-state! &svc-command ((svc:fill "{dir}/fake-cetta") (svc:fill "{dir}/mode") (svc:fill "{dir}/count"))))
-          ($_ (match &self (= (fs:metadata $path $links) $body) (remove-atom &self (= (fs:metadata $path $links) $body))))
-          ($_ (add-atom &self (= (fs:metadata $path $links) (fs:failed fs:denied metadata $path 13 (fs:progress 0 known-position) "fixture"))))
-          ($denied (sv:load "project-capabilities"))
-          ($_ (match &self (= (fs:metadata $path $links) $body) (remove-atom &self (= (fs:metadata $path $links) $body))))
-          ($_ (add-atom &self (= (fs:metadata $path $links) (fs:info regular 1 (fs:identity "1" "2")))))
-          ($legacy (sv:load "project-capabilities")))
-     (nt:require unusable-metadata-is-unavailable-and-launches-nothing
-       (and (== $denied ("unavailable"))
-       (and (== $legacy ("unavailable")) (not (fs:exists (svc:fill "{dir}/count"))))))))
-(= (svc:extra "artifact-key" $reference)
-   ; The cache key is the command, the modification time in nanoseconds,
-   ; negative ones included, and the size.
-   (let* (($_ (svc:shell "native-fake {dir}/fake-cetta"))
-          ($command ((svc:fill "{dir}/fake-cetta") (svc:fill "{dir}/mode") (svc:fill "{dir}/count")))
-          ($size (fs:size (svc:fill "{dir}/fake-cetta")))
-          ($keys (map-atom (("@1700000000.000000000" 1700000000000000000) ("@0.000000001" 1) ("@-0.000000001" -1)) $pair
-                   (let ($stamp $nanoseconds) $pair
-                     (let $_ (svc:shell (str:join "" ("touch -h -d " $stamp " {dir}/fake-cetta")))
-                       (== (sv:artifact-key $command) ($command $nanoseconds $size)))))))
-     (nt:require the-artifact-key-is-nanoseconds-and-size (== $keys (True True True)))))
-(= (svc:extra "model-projection" $reference)
-   ; The implemented rows of an inventory are what the capability model projects.
-   (nt:require the-inventory-matches-the-capability-model
-     (== (map-atom (filter-atom (sv:inventory ("  petta implemented Native 日 🙂" "  future planned Not yet" "  unicode implemented λ"))
-                     $row (== (index-atom $row 1) "implemented"))
-                   $row (str:join " " ((index-atom $row 0) (index-atom $row 2))))
-         (json:array-items (json:get $reference "capability_model_projection")))))
 (= (svc:extra "json-gaps" $reference)
    ; JSON outside the standard (a lone surrogate, NaN) is refused, not
    ; guessed at; Python's reader accepted both.

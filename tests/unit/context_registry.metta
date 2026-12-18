@@ -5,7 +5,7 @@
         ($_ (nt:require fault-is-unavailable (== (ctx:source-text ((Error reader failed))) ("unavailable"))))
         ($_ (nt:require ambiguous-observation-is-unavailable (== (ctx:source-text ("a" "b")) ("unavailable"))))
         ($_ (nt:require blank-supplied-view-demands-native-source (== (ctx:supplied (("pins-body" " ")) "pins-body") Missing)))
-        ($_ (nt:require fourteen-source-contract (== (size-atom (ctx:specs)) 14)))
+        ($_ (nt:require thirteen-sources (== (size-atom (ctx:specs)) 13)))
         ($_ (nt:require unchanged-first-observation-has-no-claim (== (mark:context "unit-source" "a") "")))
         ($_ (nt:require repeated-source-has-marker (nt:contains (mark:context "unit-source" "a") "unchanged for 1 turn")))
         ($_ (nt:require corrected-source-is-visible (== (mark:context "unit-source" "b") " (changed)")))

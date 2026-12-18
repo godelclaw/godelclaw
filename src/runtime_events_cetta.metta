@@ -122,7 +122,7 @@
               ($padded (str:concat (str:byte-slice "00000000000000000000" 0 (max 0 (- 20 (str:char-length $order)))) $order))
               ($path (path:join $folder (str:concat $padded $suffix)))
               ($item (JsonObject
-                 ((JsonPair "chat" "runtime") (JsonPair "text" (str:concat "[runtime] " $text))
+                 ((JsonPair "chat" "runtime") (JsonPair "text" (str:concat "[notice] " $text))
                   (JsonPair "from_bot" False) (JsonPair "tier" "light")
                   (JsonPair "update_id" $identity) (JsonPair "wake" $reason)))))
          (sf:replace $path (json:stringify-python-with $item ((ensure-ascii False))) 432 True)))))

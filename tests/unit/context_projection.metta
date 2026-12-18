@@ -11,6 +11,7 @@
 ; this is the projector and layout alone.
 !(import! &self ../native_test_support.metta)
 !(import! &self ../../src/context_sources_cetta.metta)
+!(import! &self ../recorded_context_form.metta)
 !(import! &self (library json))
 !(import! &self (library math))
 
@@ -48,7 +49,8 @@
 
 (= (cp:step-answers $steps $specs)
    (map-atom $steps $step
-     (cp:digest (ctx:build ((CpFixtureV1 (cp:get $step "values")) $specs (cp:get $step "epoch"))))))
+     (let* (($epoch (cp:get $step "epoch")) ($_ (ctx:begin-epoch $epoch)))
+       (cp:digest (recorded:layout (ctx:project (CpFixtureV1 (cp:get $step "values")) $specs $epoch))))))
 (= (cp:case-mismatch $case $specs)
    (let* (($reset (cp:reset))
           ($actual (cp:step-answers (cp:items (cp:get $case "steps")) $specs))
@@ -60,7 +62,7 @@
 (= (cp:single-mismatch $entry)
    (let* (($reset (cp:reset))
           ($rendered (map-atom (cp:items (cp:get $entry "sequence")) $n
-                       (ctx:render-one (ctx:observe "replay" 20 False (cp:outcome $n))))))
+                       (recorded:line (ctx:observe "replay" 20 False (cp:outcome $n))))))
      (if (== (cp:digest (str:join "\n" $rendered)) (cp:answer (cp:get $entry "answer"))) ()
        ((cp:items (cp:get $entry "sequence"))))))
 
@@ -69,7 +71,8 @@
                             (("PATH" (system:getenv-or-default "PATH" "/usr/bin:/bin"))) 60000 16777216)
                       (((proc:exited 0 $decoded $_) (json:parse $decoded)) ($failed (Failed $failed)))))
         ($specs (map-atom (cp:items (cp:get $reference "specs")) $spec (cp:items $spec)))
-        ($_ (nt:require the-sources-and-their-limits-are-the-pythons (== $specs (ctx:specs))))
+        ($_ (nt:require the-sources-and-their-limits-are-as-recorded
+              (== (filter-atom $specs $spec (not (== (car-atom $spec) "project-capabilities"))) (ctx:specs))))
         ($singles (cp:items (cp:get $reference "single")))
         ($single-wrong (collapse (let $entry (superpose $singles) (let ($first) (cp:single-mismatch $entry) $first))))
         ($_ (map-atom $single-wrong $sequence (println! (SINGLE-MISMATCH $sequence))))
@@ -81,10 +84,19 @@
    (nt:require every-caller-turn-projects-and-lays-out-as-python-did
      (and (== $case-wrong ()) (== (size-atom $cases) 18))))
 
+; What the agent reads: a name and its text; nothing for a source with nothing
+; to say; and a plain word for one that could not be read.
+!(nt:require a-source-reads-as-its-name-and-text
+   (and (== (ctx:render-one (CtxObservation "pins" "known" "a pin" "sha256:x" "e")) "SOURCE[pins]\na pin")
+        (and (== (ctx:render-one (CtxObservation "pins" "absent" "" "sha256:x" "e")) "")
+             (and (== (ctx:render-one (CtxObservation "pins" "unavailable" "" "" "e")) "SOURCE[pins] could not be read")
+                  (== (ctx:render-one (CtxObservation "pins" "stale-known" "a pin" "sha256:x" "e"))
+                      "SOURCE[pins] could not be read now; last known:\na pin")))))
+
 !(nt:require a-failed-bundle-is-unavailable-never-another-route
-   (and (== (ctx:safe ()) "SOURCE[context-bundle] status=unavailable")
-        (and (== (ctx:safe ("a" "b")) "SOURCE[context-bundle] status=unavailable")
-             (== (ctx:safe ((Error x y))) "SOURCE[context-bundle] status=unavailable"))))
+   (and (== (ctx:safe ()) "SOURCE[context-bundle] could not be read")
+        (and (== (ctx:safe ("a" "b")) "SOURCE[context-bundle] could not be read")
+             (== (ctx:safe ((Error x y))) "SOURCE[context-bundle] could not be read"))))
 
 ;; The epoch a projection is bound to: unmanaged without the observed strategy;
 ;; with it, the digest of the task, the workspace and the instructions' bytes,

@@ -41,14 +41,13 @@
    (let* (($action (addition-action-views))
           ($pins (addition-pins-views)))
      (union-atom $action $pins)))
-(= (addition-chat-mode?)
-   (== (host:text (turn:conversation-mode)) "chat"))
 (= (addition-context-sources)
    (let* (($views (addition-context-views))
           ($conversation
-            (if (addition-chat-mode?)
-                (tg:conversation-window-for (tg:conversation-events) (tg:get reply-chat ""))
-                (tg:route-view))))
+            ; With the ledger the conversation itself is read; without it, the
+            ; chat's last messages are all there is.
+            (if (strategy:enabled?) (tg:route-view)
+                (tg:conversation-window-for (tg:conversation-events) (tg:get reply-chat "")))))
      (context-bundle:with-views $views $conversation)))
 
 (= (addition-effect-turn-begin $turn)

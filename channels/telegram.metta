@@ -23,6 +23,7 @@
 !(import! &self system)
 !(import! &self (library path))
 !(import! &self ./src/progress_receipt_cetta.metta)
+!(import! &self ./src/message_head.metta)
 !(import! &self ./src/working_state_cetta.metta)
 !(import! &self ./src/boot_state_cetta.metta)
 !(import! &self ./channels/energy.metta)
@@ -333,6 +334,7 @@
                                   (tg:field "thread_id" (tg:str (tg:at $message "message_thread_id")))
                                   (tg:flag "is_topic" (tg:truthy (tg:at $message "is_topic_message")))
                                   (tg:field "from" (tg:display-user $sender))
+                                  (tg:field "name" (tg:str (tg:at $sender "first_name")))
                                   (tg:field "from_id" (tg:str (tg:at $sender "id")))
                                   (tg:flag "from_is_bot" (tg:truthy (tg:at $sender "is_bot")))
                                   (tg:field "provenance" $provenance)
@@ -343,7 +345,7 @@
                                   (tg:forward-fields $message)
                                   (tg:reply-fields $message)))
              (let $line (str:join " " (tg:list $header))
-               (format-args "[{}]\n{}" ($line $text)))))))))
+               (let $words (heard:words $text) (format-args "[{}]\n{}" ($line $words))))))))))
 
 ;; -------------------------------------------------------------- ledger
 ;; The append-only conversation ledger, one JSON object per line, in the
@@ -1371,11 +1373,11 @@
    (let $primary (tg:primary)
      (if (not (== $primary ""))
        (let $known (tg:chat-title $primary)
-         (let $title (if (== $known $primary) "primary operator" $known)
-           (format-args "TELEGRAM ROUTE: plain (send ...) is bound to {} chat_id={}. For every other audience use (send-telegram-chat chat_id \"message\"). Reading another chat cannot change this route." ($title $primary))))
+         (let $title (if (== $known $primary) "your main Telegram chat" (str:join "" ("the Telegram chat " $known)))
+           (format-args "(send \"...\") goes to {} (id {}); (send-telegram-chat \"id\" \"...\") goes to any other." ($title $primary))))
        (let $current (tg:get reply-chat "")
-         (let $shown (if (== $current "") "" (str:concat " chat_id=" $current))
-           (format-args "TELEGRAM ROUTE: no primary chat is configured; plain (send ...) uses the current reply chat{}. Prefer an explicit addressed send when multiple chats are visible." ($shown)))))))
+         (if (== $current "") ""
+           (format-args "(send \"...\") goes to the Telegram chat you were last written in (id {}); (send-telegram-chat \"id\" \"...\") goes to any other." ($current)))))))
 
 (= (tg:conversation-window $max-events)
    (tg:conversation-window-for $max-events ""))

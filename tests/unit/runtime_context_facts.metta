@@ -124,7 +124,7 @@
      (and (and (== (map-atom ("returned" "withheld" "deferred" "uncertain" "failed" "windowRecords") $key (rtc:field $counts $key))
                    ((JsonNumber "14") (JsonNumber "1") (JsonNumber "1") (JsonNumber "0") (JsonNumber "0") (JsonNumber "16")))
                (== (rtc:field $counts "reasons") (JsonArray ((JsonString "other") (JsonString "stale")))))
-          (not (rtc:mentions (runtime:render $facts) "CANARY_PRIVATE")))))
+          (not (rtc:mentions (runtime:words $facts) "CANARY_PRIVATE")))))
 
 !(let* (($_ (rtc:standing))
         ($_ (rtc:write "receipts.jsonl" "{\"command\": \"probe\", \"disposition\": \"exception\"}\n"))
@@ -146,17 +146,6 @@
      (and (and (== $before $after) (== (rtc:field $facts "background") JsonNull))
           (and (and (== (rtc:keys $memory) ("backend" "supported")) (== (rtc:field $memory "supported") (JsonBool False)))
                (and (== $databases "") (and (== $budget (JsonString "no-volume-caps")) (not (preq:member? "budget" (rtc:keys $facts)))))))))
-
-!(let* (($_ (rtc:standing))
-        ($packet (runtime:render (rtc:read)))
-        ($line (index-atom (str:split "\n" $packet) 1))
-        ($body (json-parse (str:char-slice $line 14 (str:char-length $line))))
-        ($fallback (runtime:render (JsonObject ((JsonPair "unknown" (JsonString (str:join "" (map-atom (list:range 0 10000) $n "x"))))))))
-        ($fallback-line (index-atom (str:split "\n" $fallback) 1)))
-   (nt:require the-compact-projection-is-bounded-and-structured
-     (and (and (<= (str:char-length $packet) (rt:max-chars)) (str:starts-with $line "RUNTIME_STATE "))
-          (and (and (== (rtc:field $body "turnPending") (JsonBool True)) (<= (str:char-length $fallback) (rt:max-chars)))
-               (== $fallback-line "RUNTIME_STATE {\"schema\":1,\"unavailable\":[\"projection-overflow\"]}")))))
 
 !(let* (($_ (rtc:standing))
         ($_ (rtc:write "health.json" (str:concat "{" (str:join "" (map-atom (list:range 0 70000) $n "x")))))

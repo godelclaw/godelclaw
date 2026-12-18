@@ -82,7 +82,7 @@
      "(= (gr:digest $path $name) (str:byte-slice (if (== $name \"goals_compost.log\") (str:sha256 (re:replace-literal (get-state &gr-stamp) (fs:read-text $path) \"STAMP \")) (case (fs:sha256-file $path) (((fs:hashed-v1 $hex $_) $hex) ($other (repr $other))))) 0 16))"
      "(= (gr:files $dir $names) (map-atom (sort-atom (map-atom (filter-atom (fs:entries $dir) $name (and (fs:is-file (str:join \"/\" ($dir $name))) (gr:member $name $names))) $name ($name (gr:digest (str:join \"/\" ($dir $name)) $name)))) $pair (let ($name $hex) $pair (str:join \" \" ($name $hex)))))"
      "(= (gr:member $x $items) (if (== $items ()) False (if (== (car-atom $items) $x) True (gr:member $x (cdr-atom $items)))))"
-     "(= (gr:unmark $text) (if (== (get-type $text) String) (if (> (size-atom (str:split \"Active (by last self-reported check\" $text)) 1) (str:join \"\\n\" (cdr-atom (str:split \"\\n\" $text))) $text) $text))"
+     "(= (gr:unmark $text) (if (and (== (get-type $text) String) (or (str:starts-with $text \"\\n\") (or (str:starts-with $text \" (unchanged for \") (str:starts-with $text \" (changed)\")))) (str:join \"\\n\" (cdr-atom (str:split \"\\n\" $text))) $text))"
      "(= (gr:answer $x $dir $names) (str:join \"\\n\" (cons-atom (gr:show $x) (gr:files $dir $names))))"
      "")))
 ; The goal stack's files for a call: its goals file, kernel state and compost
@@ -96,6 +96,16 @@
 (= (gr:unmark $text)
    (if (> (size-atom (str:split "Active (by last self-reported check" $text)) 1)
      (str:join "\n" (cdr-atom (str:split "\n" $text))) $text))
+; The recorded work view, without the sections and the note that only say
+; that there is nothing: the view leaves them out.
+(= (gr:without-empty $text)
+   (if (== $text "(no goals yet — add one with (goal-write ...))") ""
+     (str:join "\n" (gr:without-none (str:split "\n" $text)))))
+(= (gr:without-none $lines)
+   (if (== $lines ()) ()
+     (let* (($line (car-atom $lines)) ($rest (cdr-atom $lines)))
+       (if (and (not (== $rest ())) (== (car-atom $rest) "  (none)")) (gr:without-none (cdr-atom $rest))
+         (let $kept (gr:without-none $rest) (cons-atom $line $kept))))))
 ; A view that refuses (unreadable bytes, a value that is no number) leaves
 ; its source unavailable, whatever the refusal says; the writer's refusals
 ; are compared word for word.
@@ -108,7 +118,10 @@
             ((GrAbsent (str:concat "raises " (gr:nth (gr:items (gr:get $record "raises")) 1)))
              ((JsonArray ($applied $message)) $message)
              ((JsonArray ($fresh $applied $message)) (str:join " " ((repr $fresh) (repr $applied) $message)))
-             ($text (if (== (gr:get $record "op") "work_state_view") (gr:unmark $text) $text)))))
+             ($text (case (gr:get $record "op")
+                      (("work_state_view" (gr:without-empty (gr:unmark $text)))
+                       ("affect_view" (if (== $text "gamma:0.69 (no affect observations yet)") "" $text))
+                       ($other $text)))))))
           ($files (map-atom (sort-atom (map-atom (gr:pairs (gr:get $record "after")) $pair (let (JsonPair $name $hex) $pair ($name $hex))))
                     $pair (let ($name $hex) $pair (str:join " " ($name $hex))))))
      (str:join "\n" (cons-atom $answer $files))))

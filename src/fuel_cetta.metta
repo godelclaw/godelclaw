@@ -98,10 +98,10 @@
 (= (fuel:context-view $loops)
    (let $name (fuel:current-result)
      (if (mv:failed? $name) (mv:raise $name)
-       (if (== $name "unlimited") "FUEL: unlimited"
+       (if (== $name "unlimited") ""
          (let $remaining (mv:budget $loops)
            (if (mv:failed? $remaining) (mv:raise $remaining)
-             (format-args "LOOPS_LEFT: {}" (cons-atom $remaining ()))))))))
+             (format-args "You have {} steps before you rest." (cons-atom $remaining ()))))))))
 (= (fuel:list-lines $names $current)
    (if (== $names ()) ()
      (let* (($name (car-atom $names))

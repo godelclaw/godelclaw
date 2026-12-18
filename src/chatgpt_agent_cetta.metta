@@ -214,25 +214,9 @@
          (JsonObject ((JsonPair "role" (JsonString "system"))
                       (JsonPair "content" (JsonString $text))))
          (chatgpt:system-messages (cdr-atom $parts))))))
-; This route reuses a cached prefix at the boundaries of system and developer
-; items, but reuses user or assistant items only when a request extends the
-; previous one whole. Evidence changes near its end every turn: as assistant
-; items, consecutive 550k-token turns reused 0.6% of their input; as developer
-; items, one per chunk, 97%. Evidence before the first user message therefore
-; travels as developer here. It never becomes system, and the conversation
-; keeps its roles. A marked reference is a fallible note on every route.
-(= (chatgpt:evidence-roles $messages $conversation)
-   (chatgpt:evidence-roles $messages $conversation -1))
-(= (chatgpt:evidence-roles $messages $conversation $reference)
-   (if (== $messages ()) ()
-     (let* (($message (car-atom $messages)) ($rest (cdr-atom $messages))
-            ($role (llm:v1:get $message "role"))
-            ($started (or $conversation (== $role (JsonString "user"))))
-            ($tail (chatgpt:evidence-roles $rest $started (- $reference 1))))
-       (cons-atom
-         (if (and (!= $reference 0) (and (not $started) (== $role (JsonString "assistant"))))
-           (llm:v1:with $message "role" (JsonString "developer")) $message)
-         $tail))))
+; This route reuses what an earlier request sent up to its last turn, whatever
+; follows it: measured on 18 December, a conversation that grew by one turn
+; reused 99% of the request before it.
 ; A subscription call is prepared natively and owned like an API-key call.
 ; The account's session supplies the base, the credential alias and the
 ; session id; the host keeps only the effects handle of the call.
@@ -250,8 +234,7 @@
           ($tool (json-parse (commentary:tool-schema-text)))
           ($system-messages (chatgpt:system-messages $stable))
           ($messages (case $frame
-             (((RoleMessages $explicit $_) (chatgpt:evidence-roles $explicit False))
-              ((RoleMessagesWithNotes $explicit $_ $at) (chatgpt:evidence-roles $explicit False $at))
+             (((RoleMessages $explicit $_) $explicit)
               ($legacy (llm:v1:append $system-messages
                 ((JsonObject ((JsonPair "role" (JsonString "user"))
                               (JsonPair "content" (JsonString $user))))))))))

@@ -1,0 +1,31 @@
+; The text form in which the recorded context references were taken. The tests
+; that replay them check what the projection knows about each source (its
+; status, text and revision); the words the agent reads may change freely.
+(= (recorded:role $id)
+   (case $id (("pins" "assistant-memory") ("work-state" "assistant-memory")
+     ("recent-proposals" "assistant-memory") ("conversation" "conversation-record")
+     ($other "operational-observation"))))
+(= (recorded:line (CtxObservation $id $status $text $revision $epoch))
+   (str:join "" ("SOURCE[" $id "] status=" $status " revision="
+     (if (== $revision "") "unavailable" $revision)
+     " context-epoch=" (if (== $epoch "") "unbound" $epoch)
+     " evidence=" (recorded:role $id)
+     (if (== $text "") "" (str:concat "\n" $text)))))
+(= (recorded:of $observations $id)
+   (if (== $observations ()) ()
+     (let* ((($item $rest) (decons-atom $observations)) ((CtxObservation $key $s $t $r $e) $item)
+            ($others (recorded:of $rest $id)))
+       (if (== $key $id) (cons-atom (recorded:line $item) $others) $others))))
+(= (recorded:turn $observations)
+   (if (== $observations ()) ()
+     (let* ((($item $rest) (decons-atom $observations)) ((CtxObservation $key $s $t $r $e) $item)
+            ($others (recorded:turn $rest)))
+       (if (is-alpha-member $key ("project-capabilities" "development-state" "project-evidence" "coding-sessions" "conversation"))
+         $others (cons-atom (recorded:line $item) $others)))))
+(= (recorded:layout $observations)
+   (str:join "\n\n_cache_boundary_\n\n"
+     ((str:join "\n\n" (union-atom (recorded:of $observations "project-capabilities")
+         (union-atom (recorded:of $observations "development-state")
+           (union-atom (recorded:of $observations "project-evidence") (recorded:of $observations "coding-sessions")))))
+      (str:join "\n\n" (recorded:of $observations "conversation"))
+      (str:join "\n\n" (recorded:turn $observations)))))
