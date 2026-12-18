@@ -446,7 +446,8 @@
                   (max 1 (+ (- $height $rows) 1))
                   (max 1 (min $height (cc:get "region-top" 1))))))
      (str:join "" ((cc:erase-from $top $height)
-       "\u001b[0m\u001b[?7h\u001b[?25h\u001b[?2004lDetached; cognition continues.\r\n"))))
+       "\u001b[0m\u001b[?7h\u001b[?25h\u001b[?2004l"
+       (if (cc:chat?) "The conversation has ended. ./run.sh --chat goes on with it.\r\n" "Detached; cognition continues.\r\n")))))
 
 (= (cc:publish $terminal $now)
    (let* (($owner (cc:get "output" ConsoleNoBufferV1)) ((HostBufferInfo $size $_) (buffer:info $owner))

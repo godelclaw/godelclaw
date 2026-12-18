@@ -287,7 +287,7 @@
         (((SourceSnapshotFailed $why) $_) (CbFailed 2 $why))
         (($_ (SourceSnapshotFailed $why)) (CbFailed 2 $why))))))
 (= (cb:options $opts)
-   (let* (($profile (sf:get $opts "--profile" "python")) ($prolog (sf:get $opts "--prolog" "auto"))
+   (let* (($profile (sf:get $opts "--profile" "native")) ($prolog (sf:get $opts "--prolog" "auto"))
           ($jobs (cli:number (sf:get $opts "--jobs" (system:getenv-or-default "BUILD_JOBS" "1")) 0))
           ($requested (sf:get $opts "--ref" (str:trim (fs:read-text (path:join (cb:root) "CETTA_REF"))))))
      (if (not (re:is-match (get-state &cb-ref-regex) $requested)) (CbFailed 2 "select a full commit ID in CETTA_REF or --ref")

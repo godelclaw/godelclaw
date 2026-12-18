@@ -27,6 +27,11 @@
 ; Case 1: Production-shaped tool completions (finish omits command & name),
 ; duplicate terminal replay (same seq AND higher seq), equal commands not merged,
 ; failed exit, withheld outcome, and orphan completion without borrowed command.
+(= (cp:returned $sequence $item $command $text)
+   (JsonObject ((JsonPair "kind" "tool.finished") (JsonPair "epoch" "initial") (JsonPair "producer" "p")
+     (JsonPair "sequence" $sequence) (JsonPair "time" (+ 1003 $sequence)) (JsonPair "session" "godel") (JsonPair "parent_session" "")
+     (JsonPair "attempt" "a1") (JsonPair "item" $item) (JsonPair "command" $command) (JsonPair "text" $text)
+     (JsonPair "source" "executor") (JsonPair "status" "returned"))))
 (= (cp:case-tools)
    (let* (($_ (cp:reset-case "godel" False))
           ($heredoc "cat > /tmp/probe.metta <<'EOF'\n!(println! ok)\nEOF\ncetta /tmp/probe.metta")
@@ -94,7 +99,13 @@
             (JsonObject ((JsonPair "kind" "tool.finished") (JsonPair "epoch" "initial") (JsonPair "producer" "p")
               (JsonPair "sequence" 13) (JsonPair "time" 1016) (JsonPair "session" "godel") (JsonPair "parent_session" "")
               (JsonPair "attempt" "a1") (JsonPair "item" "m2") (JsonPair "command" "['check']")
-              (JsonPair "text" "(Error bad)") (JsonPair "source" "executor") (JsonPair "status" "returned")))))
+              (JsonPair "text" "(Error bad)") (JsonPair "source" "executor") (JsonPair "status" "returned")))
+            ; Commands as the agent writes them: short, long, and an answer to
+            ; the person at the console, which is shown when it arrives
+            (cp:returned 14 "m3" "(shell \"ls\" 60)" "a b")
+            (cp:returned 15 "m4" (str:join "" ("(grep-files \"" (str:join " " (list:repeat 30 "pattern")) "\" \"/srv\")")) "none")
+            (cp:returned 16 "m5" "(mail-send \"terminal\" \"HELLO_BACK\")" "MAILED terminal id=1")
+            (cp:returned 17 "m6" "(mail-send \"terminal\" \"LOST\")" "(Error no mailbox)")))
           ($_ (cp:feed $events))
           ($out (cp:drain))
           ($wrapped (str:concat "\n" $out))
@@ -108,6 +119,10 @@
           ($_ (nt:require orphan-text-shown (== (cp:count $out "ORPHAN_RESULT_09") 1)))
           ($_ (nt:require metta-rest-success (== (cp:count $wrapped "\n✓ (rest)") 1)))
           ($_ (nt:require metta-error-failed (== (cp:count $wrapped "\n✗ (check)") 1)))
+          ($_ (nt:require commands-go-by-their-own-name
+                (and (== (cp:count $wrapped "\n✓ (shell \"ls\" 60)") 1) (== (cp:count $wrapped "\n✓ grep-files · ") 1))))
+          ($_ (nt:require an-answer-is-no-command-unless-it-failed
+                (and (not (nt:contains $out "HELLO_BACK")) (== (cp:count $wrapped "\n✗ (mail-send \"terminal\" \"LOST\")") 1))))
           ($_ (nt:require no-lifecycle-noise (not (or (nt:contains $out "tool.dispatching") (nt:contains $out "tool.started")))))
           ($_ (nt:require no-trailing-spaces (not (cp:has-trailing-space? (str:split "\n" $out)))))) True))
 

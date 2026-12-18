@@ -107,14 +107,17 @@
      (let (JsonPair $name $value) (car-atom $pairs) (if (== $name $key) $value (tools:given (cdr-atom $pairs) $key)))))
 ; The arguments in the order the command takes them. A name that is not the
 ; declared one stands for the next argument without a value; a gap before a
-; given one is written as missing, for the argument check to name.
-(= (tools:ordered $specs $pairs $strays)
+; given one takes the value the shorter command would, or is written as missing,
+; for the argument check to name.
+(= (tools:ordered $command $specs $pairs $strays)
    (if (== $specs ()) (map-atom $strays $stray (tools:value any $stray))
      (let* (((TArgV1 $name $kind $about) (tools:spec (car-atom $specs))) ($key (tools:key $name)) ($found (tools:given $pairs $key))
             (($value $left) (if (and (== $found JsonNull) (!= $strays ())) ((car-atom $strays) (cdr-atom $strays)) ($found $strays)))
-            ($rest (tools:ordered (cdr-atom $specs) $pairs $left)))
-       (if (== $value JsonNull) (if (== $rest ()) () (cons-atom "missing" $rest))
+            ($rest (tools:ordered $command (cdr-atom $specs) $pairs $left)))
+       (if (== $value JsonNull) (if (== $rest ()) () (let $usual (tools:left-out $command $name) (cons-atom $usual $rest)))
          (let $written (tools:value $kind $value) (cons-atom $written $rest))))))
+(= (tools:left-out $command $name)
+   (case (collapse (once (match &self (ArgumentLeftOutV1 $command $name $value) $value))) ((($value) $value) ($none "missing"))))
 (= (tools:strays $specs $pairs)
    (let $keys (map-atom $specs $spec (let $declared (tools:spec-name $spec) (tools:key $declared)))
      (filter-atom (map-atom $pairs $pair (let (JsonPair $name $value) $pair (if (is-alpha-member $name $keys) JsonNull $value)))
@@ -124,7 +127,7 @@
      (case (catch (json-parse $arguments))
        (((JsonObject $pairs)
           (if (== $name "command") (tools:through $pairs $arguments)
-            (let* (($specs (tools:specs $name)) ($strays (tools:strays $specs $pairs)) ($given (tools:ordered $specs $pairs $strays)))
+            (let* (($specs (tools:specs $name)) ($strays (tools:strays $specs $pairs)) ($given (tools:ordered $name $specs $pairs $strays)))
               (str:join "" ("(" (str:join " " (cons-atom $name $given)) ")")))))
         ($unread (if (== (str:trim $arguments) "") (str:join "" ("(" $name ")"))
                    (str:join "" ("(" $name " " (repr $arguments) ")"))))))))

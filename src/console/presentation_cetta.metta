@@ -85,7 +85,9 @@
    (let* (($clean (cc:clean $text))
           ($lines (map-atom (str:split "\n" (cc:expand-tabs $clean)) $l (cc:rtrim $l))))
      (cc:emit-raw (str:concat (str:join "\n" $lines) "\n"))))
-; The operator's message under its own header, as a reply has one:
+; With --chat the agent runs only as long as the conversation (run.sh --chat).
+(= (cc:chat?) (sf:get (cc:settings) "--chat" False))
+; The person's message under its own header, as a reply has one:
 ; "Zar → Lila · 02:35:41", then the text verbatim.
 (= (cc:operator-label)
    (let $name (cc:str-field (cc:settings) "operator" "you")
@@ -553,10 +555,16 @@
               ($rem (max 0 (- (terminal:cells $title) (* 3 (max 10 (- $w 2))))))
               ($note (str:concat "  " (cc:style "2" (str:join "" ("… " (repr $rem) " more characters"))))))
          (list:append $shown ($note))))))
+; What a command written as (name argument ...) is called.
+(= (cc:command-name $command)
+   (let $words (str:split-whitespace (str:char-slice $command 1 (str:char-length $command)))
+     (if (or (== $words ()) (not (str:starts-with $command "("))) "metta" (str:strip-python (car-atom $words) "()"))))
+; An answer to the person at this console is shown as an answer when it comes.
+(= (cc:answer? $command) (str:starts-with (erv:command-text $command) "(mail-send \"terminal\" "))
 (= (cc:emit-tool $rec $prime)
    (let (ConsoleToolItemV1 $epoch $sid $attempt $item $kind $name $command $started $dispatched $updated $raw-status $has-code $code $raw-text $artifact $terminal) $rec
      (let* (($state (cc:classify $raw-status $terminal $has-code $code False $raw-text)))
-       (if (== $state "proposed") True
+       (if (or (== $state "proposed") (and (== $state "ok") (cc:answer? $command))) True
          (let* (($maint-ok (and (== $kind "maintenance")
                             (and $terminal (is-alpha-member (str:lower $raw-status) ("stop" "tool_calls" "finished" "completed" "done")))))
                 ($state2 (if (and (== $kind "maintenance") $terminal) (if $maint-ok "ok" "failed") $state))
@@ -574,7 +582,7 @@
                 ($detail1 (if (and $has-code (or (cc:shell-tool? $name) (!= $code 0)))
                             (list:append $detail0 ((str:concat "exit " (repr $code)))) $detail0))
                 ($detail2 (if (!= $took "") (list:append $detail1 ($took)) $detail1))
-                ($shell (and (!= $command "") (or (cc:shell-tool? $name) (not (str:starts-with $command "[")))))
+                ($shell (and (!= $command "") (or (cc:shell-tool? $name) (not (or (str:starts-with $command "[") (str:starts-with $command "("))))))
                 ($lead-glyph (str:concat (cc:style (cc:glyph-style $state2) (cc:glyph $state2)) " "))
                 ($w (cc:display-width))
                 ($tsec (if (> $updated 0) $updated $started)))
@@ -587,7 +595,7 @@
                               ($room (- (- (- $w 2) $meta-len) 4)))
                          (if (or (cc:get "viewer-full" False) (<= (terminal:cells $title) $room))
                            ($title () $text0)
-                           ("metta" (cc:metta-wrapped-lines $title) $text0)))
+                           ((cc:command-name $title) (cc:metta-wrapped-lines $title) $text0)))
                        (if (== $kind "maintenance")
                          (let $t (cc:one-line $text0)
                            ((if (== $t "") "maintenance"
@@ -881,7 +889,7 @@
           ($idle
            (let* (($_ (cc:set-changed "status-animated" False)) ($fault (cc:get "display-fault" "")))
              (if (!= $fault "") (cc:clip (cc:one-line $fault) $width)
-               (cc:clip "Enter sends · Alt-Enter new line · /help commands · Ctrl-D detaches" $width)))))))))
+               (cc:clip (str:concat "Enter sends · Alt-Enter new line · /help commands · " (if (cc:chat?) "Ctrl-D ends the conversation" "Ctrl-D detaches")) $width)))))))))
 (= (cc:status-fit $items $width)
    (let $text (str:join " · " (map-atom $items $it (let ($_ $s) $it $s)))
      (if (<= (terminal:cells $text) $width) $text

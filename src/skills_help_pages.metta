@@ -64,7 +64,7 @@
 (HelpPageV1 "request-read" "usage: (request-read \"id\" offset)\nRead the next 4000 characters of the retained original input.")
 (HelpPageV1 "request-status" "usage: (request-status \"id\")\nRead kind, workflow status, processing flag and original input excerpt. next_offset continues with request-read.")
 (HelpPageV1 "requests" "usage: (requests)\nWhat you have been asked and what came of it, with counts. (request-page n) goes further back.")
-(HelpPageV1 "rest" "usage: (rest) | (rest seconds) | (rest seconds \"why\") | (rest seconds (quote (command ...)))\nEnds this burst. A bare rest lasts until somebody writes, something you started ends, or the next\nheartbeat. A timed rest keeps its time through heartbeats; a message or /wake can end it early.\nWhether and how long you rest is yours to choose.")
+(HelpPageV1 "rest" "usage: (rest) | (rest seconds) | (rest seconds \"why\") | (rest seconds (quote (command ...)))\nEnds this burst. A bare rest, or one of 0 seconds, lasts until somebody writes, something you started ends, or the next\nheartbeat. A timed rest keeps its time through heartbeats; a message or /wake can end it early.\nWhether and how long you rest is yours to choose.")
 (HelpPageV1 "search" "usage: (search \"query\") returns plain TITLE/URL/SNIPPET rows; (search \"q1\" \"q2\" ...) or one query per line runs up to six queries together, merged, each result tagged with its query (Q1, Q2, ...). Each argument is one query. Local metasearch first, Tavily when it finds nothing; also (search-tavily ...), (search-ddg ...).")
 (HelpPageV1 "search-ddg" "")
 (HelpPageV1 "search-tavily" "")

@@ -41,7 +41,7 @@
     ""
     "## Rest"
     "(rest)  Rest until somebody writes or something you started ends."
-    "(rest seconds [\"why\"])  Rest for a time. (rest seconds (quote (command ...))) runs one command at the end of it without another step of yours."
+    "(rest seconds [\"why\"])  Rest for a time; with 0 until somebody writes. (rest seconds (quote (command ...))) runs one command at the end of it without another step of yours."
     "(nop)  End this burst without resting."
     ""
     "## Goals"
@@ -129,7 +129,7 @@
 (= (rest:duration $seconds)
    (case (erv:int (erv:cross $seconds))
      (((ErFailure $class $message $_) (Error rest (Unsolvable ($class $message))))
-      ($number (if (== (get-type $number) Number) (max 1 $number)
+      ($number (if (== (get-type $number) Number) (if (== $number 0) 0 (max 1 $number))
                  (Error rest (Unsolvable invalid-duration)))))))
 
 (= (rest)
@@ -139,11 +139,16 @@
           (loop-directive-set pending-continuation (quote no-continuation))
           (RESTING budget-banked)))
 
+;; With 0 seconds a rest lasts like a bare one, until somebody writes.
+(= (rest:until-heard $why)
+   (progn (rest)
+          (working:intent-save (utils:decode-safe $why))
+          (RESTING budget-banked intent (utils:decode-safe $why))))
 (= (rest $seconds)
    ;; Rest duration remains the agent's decision. An authenticated owner
    ;; message or /wake may deliberately end it; other activity queues.
    (let $n (rest:duration $seconds)
-     (if (turn:failed? $n) $n
+     (if (or (turn:failed? $n) (== $n 0)) (if (== $n 0) (rest) $n)
         (progn (working:rest-cancel)
                (working:rest-hold $n)
                (loop-directive-set rest-await-input 0)
@@ -157,7 +162,7 @@
    ;; The opaque constructor keeps the command inert when it is read from the
    ;; generic coordinate store.  The wait adapter is the sole consumer that
    ;; unwraps it after the timer expires.
-   (let $n (rest:duration $seconds)
+   (let* (($given (rest:duration $seconds)) ($n (if (== $given 0) 1 $given)))
      (if (turn:failed? $n) $n
         (progn (working:rest-schedule $n (quote $continuation))
                (working:rest-hold $n)
@@ -174,7 +179,7 @@
    ;; Preserve the original intention-bearing rest.  Unlike a quoted command,
    ;; text is context for the next waking rather than executable data.
    (let $n (rest:duration $seconds)
-     (if (turn:failed? $n) $n
+     (if (or (turn:failed? $n) (== $n 0)) (if (== $n 0) (rest:until-heard $why) $n)
         (progn (working:rest-cancel)
                (working:rest-hold $n)
                (loop-directive-set rest-await-input 0)

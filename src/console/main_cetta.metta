@@ -27,7 +27,8 @@
 ; material is shown, never acknowledged or retried again), and the agent's
 ; current activity.
 (= (cc:attach-preview)
-   (let* (($_ (cc:note (str:join "" ("Attached to " (cc:label) ". /help lists commands; Ctrl-D detaches and cognition keeps running."))))
+   (let* (($_ (cc:note (if (cc:chat?) (str:join "" ("You are talking to " (cc:label) ". Ctrl-D ends the conversation; the agent remembers it."))
+                         (str:join "" ("Attached to " (cc:label) ". /help lists commands; Ctrl-D detaches and cognition keeps running.")))))
           ($pending (cc:get "pending-count" 0))
           ($_ (if (> $pending 0)
                 (cc:note (str:join "" ((repr $pending) " inputs await confirmed acceptance; /retry reuses their IDs."))) True))
@@ -35,7 +36,7 @@
           ($_ (if (== $recent ()) True
                 (let $_ (cc:note "Recent stored replies; /replies shows the complete local archive.")
                   (map-atom $recent $entry (cc:show-stored-reply $entry)))))
-          ($_ (cc:command "/activity"))) True))
+          ($_ (if (cc:chat?) True (cc:command "/activity")))) True))
 (= (cc:recent-replies $count)
    (let $root (path:join (cc:client) "received")
      (if (not (fs:exists $root)) ()

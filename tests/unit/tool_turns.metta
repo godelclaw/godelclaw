@@ -42,6 +42,10 @@
 !(nt:require a-command-may-wait-for-the-end-of-a-rest
    (and (tt:writes "rest" "{\"duration\": 60, \"intention\": \"(shell \\\"date\\\")\"}" "(rest 60 (shell \"date\"))")
         (tt:writes "rest" "{\"duration\": 60, \"intention\": \"until the build ends\"}" "(rest 60 \"until the build ends\")")))
+!(nt:require a-gap-takes-the-value-the-shorter-command-would
+   (and (tt:writes "rest" "{\"intention\": \"until the next message\"}" "(rest 0 \"until the next message\")")
+   (and (tt:writes "read-lines" "{\"path\": \"a\", \"count\": 5}" "(read-lines \"a\" 1 5)")
+        (tt:writes "ls-tree" "{\"dir\": \"a\", \"offset\": 1000}" "(ls-tree \"a\" 2 1000 1000)"))))
 !(nt:require a-gap-is-left-for-the-argument-check-to-name
    (tt:writes "query" "{\"phrase\": \"x\", \"selector\": \"similarity\"}" "(query \"x\" missing \"similarity\")"))
 ; The form itself serves any provider, whichever models it is used for.
@@ -178,4 +182,4 @@
 !(nt:require a-call-without-its-parts-is-refused
    (== (map-atom ("{\"role\":\"assistant\",\"content\":\"\",\"reasoning_content\":\"\",\"tool_calls\":[]}" "{\"role\":\"tool\",\"content\":\"x\"}" "{\"role\":\"assistant\",\"reasoning_content\":\"x\"}" "{\"role\":\"user\",\"tool_calls\":[{}]}")
           $message (preq:role-items? ((preq:parse $message)))) (False False False False)))
-!(let* (($_ (tools:begin "syn:large:text")) ($_ (nt:all-ran 22))) (println! UNIT_TOOL_TURNS_OK))
+!(let* (($_ (tools:begin "syn:large:text")) ($_ (nt:all-ran 23))) (println! UNIT_TOOL_TURNS_OK))

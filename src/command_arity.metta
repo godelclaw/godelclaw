@@ -168,6 +168,15 @@
 (CommandArgumentsV1 "work-archive" ((ArgV1 "id" any) (ArgV1 "reason" text)))
 (CommandArgumentsV1 "context-policy" ((ArgV1 "task_tokens" (OrLiteralV1 "full" number) "a number of tokens or \"full\"")))
 
+; What an argument stands for when it is left out and a later one is given, as
+; arguments with names allow: the value its shorter form would take.
+(ArgumentLeftOutV1 "read-lines" "start" "1")
+(ArgumentLeftOutV1 "ls-tree" "depth" "2")
+(ArgumentLeftOutV1 "ls-tree" "limit" "1000")
+(ArgumentLeftOutV1 "grep-files" "limit" "200")
+(ArgumentLeftOutV1 "task-read" "offset" "0")
+(ArgumentLeftOutV1 "rest" "duration" "0")
+
 (= (arity:equation-commands) ("memory-health" "context-policy"))
 (= (arity:base-rows)
    (sort-atom (unique-atom (collapse (match &self

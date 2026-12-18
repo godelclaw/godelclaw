@@ -58,6 +58,16 @@
                        (> (working:rest-until) (+ (system:wall-time) 71900)))))))
         ($_ (rc:schedule))
         ($_ (loop-directives-clear))
+        ($_ (rest 0 "Until the next message."))
+        ($heard (loop-directives-apply (rc:base)))
+        ($why (erv:get (working-state:read-file) "intent" none))
+        ($_ (nt:require a-rest-of-no-time-lasts-until-somebody-writes
+              (and (rc:banked? $heard)
+                (and (rc:cancelled? $heard)
+                  (and (== (coordinate-get-or rest-await-input 0 $heard) 1)
+                    (and (== (working:rest-holding) 0) (== $why "Until the next message.")))))))
+        ($_ (rc:schedule))
+        ($_ (loop-directives-clear))
         ($_ (rest 90000 "Finish the proof after resting."))
         ($intended (loop-directives-apply (rc:base)))
         ($snapshot (working-state:read-file))
@@ -79,5 +89,5 @@
         ($_ (nt:require nop-only-ends-the-current-burst
               (and (== $ended $expected)
                    (== (fs:read-text (working-state:path)) $before))))
-        ($_ (nt:all-ran 6)))
+        ($_ (nt:all-ran 7)))
    (println! UNIT_REST_COMMANDS_OK))

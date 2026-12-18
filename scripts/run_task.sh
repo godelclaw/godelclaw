@@ -1,25 +1,30 @@
 #!/usr/bin/env bash
-# One task, from a fresh start to its end, with nobody looking on:
-#   run.sh --task FILE [--model NAME] [--effort LEVEL] [--context TOKENS] [--until COMMAND]
+# An agent in this terminal, without any service to set up:
+#   run.sh --chat      talk with it; it stops when you leave, and remembers
+#   run.sh --task FILE [--until COMMAND]      one task, with nobody looking on
+#   both take [--model NAME] [--effort LEVEL] [--context TOKENS]
 # FILE holds the instructions, the agent's first message. COMMAND decides the
 # end: the run stops when it exits 0. If the agent comes to rest before that,
 # it is reminded to go on. Without --until, the run ends when the agent rests.
-# The provider's key comes from the environment (KIMI_API_KEY, ...). Memory and
-# state stay in this checkout and in $XDG_STATE_HOME.
+# The provider's key comes from the environment (KIMI_API_KEY, ...) or from
+# config/secrets.env. Memory and state stay in this checkout and in
+# $XDG_STATE_HOME.
 set -euo pipefail
 root=$(cd -- "$(dirname -- "$0")/.." && pwd)
-task="" until="" model="" effort="" context=""
+task="" chat="" until="" model="" effort="" context=""
 while [ $# -gt 0 ]; do
     case "$1" in
+        --chat) chat=1; shift ;;
+        --task) task=${2:-}; shift; [ $# = 0 ] || shift ;;
         --until) until=$2; shift 2 ;;
         --model) model=$2; shift 2 ;;
         --effort) effort=$2; shift 2 ;;
         --context) context=$2; shift 2 ;;
-        *) task=$1; shift ;;
+        *) chat="" task=""; break ;;
     esac
 done
-[ -s "$task" ] || { echo "usage: run.sh --task FILE [--model NAME] [--effort LEVEL] [--context TOKENS] [--until COMMAND]" >&2; exit 2; }
-task=$(realpath -- "$task")
+[ -n "$chat" ] || [ -s "$task" ] || { echo "usage: run.sh --chat | --task FILE [--until COMMAND]   [--model NAME] [--effort LEVEL] [--context TOKENS]" >&2; exit 2; }
+[ -z "$task" ] || task=$(realpath -- "$task")
 cd "$root"
 
 export USER=${USER:-$(id -un)}
@@ -40,9 +45,28 @@ export METTACLAW_COGNITIVE_HEALTH_PATH=$state/cognitive-health.json
 export METTACLAW_INPUT_LEDGER_SOCKET=$state/ledger/ledger.sock
 export METTACLAW_MAIL_SOCKET=$state/mail.sock METTACLAW_MAIL_NAME=$METTACLAW_INSTANCE METTACLAW_MAIL_SPACE=agent-mail
 export CETTA_SHARED_MAIL_SOCKET=$METTACLAW_MAIL_SOCKET
-if [ -n "$model" ]; then export SYNTHETIC_MODEL=$model; fi
+# A model named here is the agent's from now on, as /model makes it; without
+# one, the choice made last holds.
+choice=${METTACLAW_MODEL_STATE_PATH:-$root/memory/persistent.metta}
+if [ -n "$model" ]; then
+    sed -i '/^[[:space:]]*(active-model[[:space:]]/d' "$choice"
+    printf '(active-model %s)\n' "$model" >> "$choice"
+fi
+chosen=$(sed -nE 's/^[[:space:]]*\(active-model[[:space:]]+([^[:space:]()]+).*/\1/p' "$choice" | head -n 1)
+export SYNTHETIC_MODEL=${chosen:-${SYNTHETIC_MODEL:-}}
 if [ -n "$effort" ]; then export METTACLAW_REASONING_EFFORT=$effort; fi
 if [ -n "$context" ]; then export METTACLAW_CONTEXT_WINDOW_TOKENS=$context; fi
+if [ -n "$chat" ]; then export METTACLAW_STREAM_DIR=$state/display; mkdir -p "$state/display"; fi
+
+# Without the key of the model's provider nothing can begin.
+case "${SYNTHETIC_MODEL:-}" in
+    deepseek:*) key=DEEPSEEK_API_KEY ;; kimi:*) key=KIMI_API_KEY ;; openai:*) key=OPENAI_API_KEY ;;
+    claude-*) key=ANTHROPIC_API_KEY ;; chatgpt:*) key="" ;; *) key=SYNTHETIC_API_KEY ;;
+esac
+if [ -n "$key" ] && [ -z "${!key:-}" ]; then
+    echo "The model ${SYNTHETIC_MODEL:-} needs $key, in the environment or in config/secrets.env. Another model: --model NAME, for instance deepseek:deepseek-flash, kimi:k3.1-pro or claude-opus-5-5." >&2
+    exit 1
+fi
 
 # Coding sessions and the browser run beside the agent. Without systemd a small
 # stand-in keeps track of them.
@@ -70,12 +94,14 @@ ready || { echo "the ledger or the mailbox did not start; see $logs" >&2; exit 1
 console() {
     "$cetta" --no-results --lang petta --profile extended --import-mode ancestor-walk \
         scripts/agent_console_cetta.metta --agent "$METTACLAW_MAIL_NAME" --root "$root" --state "$state" \
-        --client-state "$state/terminal-client" --dir "$state/display" --json "$@"
+        --client-state "$state/terminal-client" --dir "$state/display" "$@"
 }
-console --submit-file "$task" >> "$logs/submit.log" 2>&1
 printf '{"schema": 1, "state": "running"}' > "$METTACLAW_LIFECYCLE_PATH"
 start() { ./run.sh run.metta >> "$logs/agent.log" 2>&1 & agent=$!; started=$SECONDS; }
+if [ -n "$chat" ]; then start; console --chat; exit; fi
+console --json --submit-file "$task" >> "$logs/submit.log" 2>&1
 start
+echo "The agent is at work with ${SYNTHETIC_MODEL}; what it does is in $logs/agent.log"
 
 finished() { [ -n "$until" ] && bash -c "$until" > /dev/null 2>&1; }
 # At rest until input, or out of steps. A rest with a time of its own is a choice, and is left alone.
@@ -95,6 +121,6 @@ while ! finished; do
     for _ in $(seq 15); do sleep 2; if finished; then exit 0; fi; done
     if resting; then
         [ -n "$until" ] || exit 0
-        console --submit-file "$state/continue.txt" >> "$logs/submit.log" 2>&1
+        console --json --submit-file "$state/continue.txt" >> "$logs/submit.log" 2>&1
     fi
 done

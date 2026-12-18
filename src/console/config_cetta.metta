@@ -2,7 +2,7 @@
 !(import! &self (library toml))
 !(import! &self (library list))
 (= (cc:option-args $args)
-   (let $parsed (cli:options (cli:strings $args) ("--json" "--status" "--help" "--check-console-imports")
+   (let $parsed (cli:options (cli:strings $args) ("--json" "--status" "--help" "--check-console-imports" "--chat")
                   ("--agent" "--instances" "--root" "--state" "--client-state" "--mail-script" "--dir"
                    "--submit" "--submit-file" "--command"))
      (case $parsed

@@ -6,8 +6,7 @@ if [ "${1:-}" = "--shadow-eval" ]; then
     shift
     exec bash "$ROOT/scripts/shadow_eval.sh" "$@"
 fi
-if [ "${1:-}" = "--task" ]; then
-    shift
+if [ "${1:-}" = "--task" ] || [ "${1:-}" = "--chat" ]; then
     exec bash "$ROOT/scripts/run_task.sh" "$@"
 fi
 # Terminal modes do not initialize an agent identity or load instance secrets.

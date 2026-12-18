@@ -12,6 +12,32 @@ whose compact agent core was inspired by Nanobot. It adds CeTTa execution,
 selectable Iter and Omega loops, independent channel controls, and an optional
 execution gateway.
 
+## Start
+
+On Ubuntu 24.04 or newer:
+
+```sh
+sudo apt install build-essential git pkg-config python3 \
+  libgmp-dev libcurl4-openssl-dev libpcre2-dev libsqlite3-dev libyaml-dev
+git clone https://github.com/godelclaw/godelclaw.git
+cd godelclaw
+./scripts/build_cetta.sh            # CeTTa, the MeTTa engine it runs on
+export DEEPSEEK_API_KEY=...         # or KIMI_API_KEY, ANTHROPIC_API_KEY, OPENAI_API_KEY
+./run.sh --chat --model deepseek:deepseek-flash
+```
+
+Ctrl-D ends the conversation. The agent remembers it: `./run.sh --chat` goes on
+from there, with the model you used last.
+
+Or write a task into a file and walk away. The agent works until the command
+after `--until` succeeds:
+
+```sh
+./run.sh --task task.md --until "test -e done.txt"
+```
+
+## What it is made of
+
 `main` is the tested, shareable runtime. The matching CeTTa source is pinned
 in [CETTA_REF](CETTA_REF) and published on
 [godelclaw/CeTTa, branch experimental](https://github.com/godelclaw/CeTTa/tree/experimental).
@@ -124,10 +150,10 @@ identity. Instance paths and credentials belong in private configuration.
 
 ## Run ITER or Omega at a terminal
 
-The bundled engine detects the optional SWI-Prolog provider at build time.
-`./scripts/build_cetta.sh --prolog 1` requires it, `--prolog auto` detects it
-(the default), and `--prolog 0` builds without it. Prolog-enabled CeTTa can call
-Prolog through `lib_prolog` while ordinary agent tools use the native path.
+The engine is built without Python and Prolog, which the agents do not need. One
+with both comes from `./scripts/build_cetta.sh --profile python`: it uses
+SWI-Prolog where it finds it, `--prolog 1` insists on it and `--prolog 0` leaves
+it out. Such a CeTTa can call Prolog through `lib_prolog`.
 Core upstream modes remain available through the separate SWI-PeTTa backend;
 full native settings and ECAN features require CeTTa.
 
@@ -139,7 +165,7 @@ requested Python coding tool still runs Python as an external program.
 ```sh
 git clone https://github.com/godelclaw/godelclaw.git
 cd godelclaw
-./scripts/build_cetta.sh --profile native --prolog 0
+./scripts/build_cetta.sh
 export CETTA_BIN="$PWD/.runtime/cetta/cetta"
 ./run.sh --mode iter
 ```
@@ -548,7 +574,7 @@ sudo apt install build-essential git pkg-config python3 libgmp-dev \
   libcurl4-openssl-dev libpcre2-dev libsqlite3-dev libyaml-dev
 ```
 
-`./scripts/build_cetta.sh --profile native --prolog 0` fetches the
+`./scripts/build_cetta.sh` fetches the
 exact [CETTA_REF](CETTA_REF), builds the Python-disabled engine and native services,
 and installs their libraries/tools together under `.runtime/cetta`. Signing in
 with a ChatGPT subscription needs `--profile native-agent` instead, with cJOSE
@@ -566,7 +592,7 @@ upstream pins.
 ```sh
 git clone https://github.com/godelclaw/godelclaw.git
 cd godelclaw
-./scripts/build_cetta.sh --profile native --prolog 0
+./scripts/build_cetta.sh
 ./initialize.sh
 ```
 

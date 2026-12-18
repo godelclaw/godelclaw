@@ -9,7 +9,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 WORKDIR /opt/godelclaw
 # Owned by the account that runs it, so the checkout's umask does not matter.
 COPY --chown=10001:10001 . .
-RUN ./scripts/build_cetta.sh --profile native --prolog 0 --prefix /opt/cetta \
+RUN ./scripts/build_cetta.sh --prefix /opt/cetta \
     && rm -rf .build \
     && useradd --create-home --uid 10001 agent \
     && mkdir -p /state && chown agent:agent /state
