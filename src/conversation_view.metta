@@ -9,10 +9,14 @@
 !(import! &self ./src/message_head.metta)
 !(import! &self ./src/state_ledger.metta)
 !(import! &self ./src/request_context.metta)
+!(import! &self ./src/tool_turns_cetta.metta)
 
 ; One recorded step as it is read:
 ;   (Heard TEXT)                        what somebody said
-;   (Did TURN CALL NAME NOTE RESULT)    a command of the agent's, and what came of it
+;   (Did TURN CALL NAME NOTE RESULT COMMAND THOUGHT)
+;                                       a command of the agent's, and what came of
+;                                       it; what it had thought stands with the
+;                                       first command of an answer
 
 ; The call in the words the agent wrote. A row recorded before those words were
 ; kept has only the command's JSON; it is written out the same way, with every
@@ -62,7 +66,9 @@
    (if (str:starts-with $text "(RESTING ") (turns:rests $count)
      (if (== (str:trim $text) "") "(nothing)" (heard:plain-lines $text))))
 (= (turns:did $pair $id $text $count)
-   (Did (turns:answer-of $id) (turns:call $pair) (turns:name $pair) (turns:note $pair) (turns:result $pair $text $count)))
+   (Did (turns:answer-of $id) (turns:call $pair) (turns:name $pair) (turns:note $pair) (turns:result $pair $text $count)
+        (state:json-field $pair "command") (turns:thought $pair)))
+(= (turns:thought $pair) (case (state:json-field $pair "thought") (((JsonString $text) $text) ($none ""))))
 
 ; The commands of one answer stand in one message, as they were written; what
 ; came of them stands in the next.
@@ -70,31 +76,42 @@
    (if (== $items ()) (TurnGroup (list:reverse $taken) ())
      (let $item (car-atom $items)
        (case $item
-         (((Did $of $call $name $note $result)
+         (((Did $of $call $name $note $result $command $thought)
             (if (== $of $answer) (turns:same-answer $answer (cdr-atom $items) (cons-atom $item $taken))
               (TurnGroup (list:reverse $taken) $items)))
           ($heard (TurnGroup (list:reverse $taken) $items)))))))
 (= (turns:written $group)
-   (str:join "" ("(" (str:join " " (map-atom $group $did (let (Did $of $call $name $note $result) $did $call))) ")")))
+   (str:join "" ("(" (str:join " " (map-atom $group $did (let (Did $of $call $name $note $result $command $thought) $did $call))) ")")))
 (= (turns:numbered $group $at $count $out)
    (if (== $group ()) (str:join "\n\n" (list:reverse $out))
-     (let* (((Did $of $call $name $note $result) (car-atom $group))
+     (let* (((Did $of $call $name $note $result $command $thought) (car-atom $group))
             ($shown (str:join "" ("[result " (repr $at) " of " (repr $count) ": " $name $note "]\n" $result))))
        (turns:numbered (cdr-atom $group) (+ $at 1) $count (cons-atom $shown $out)))))
 (= (turns:came-of $group)
    (if (== (size-atom $group) 1)
-     (let (Did $of $call $name $note $result) (car-atom $group) (str:join "" ("[result" $note "]\n" $result)))
+     (turns:came (car-atom $group))
      (turns:numbered $group 1 (size-atom $group) ())))
+(= (turns:came (Did $of $call $name $note $result $command $thought)) (str:join "" ("[result" $note "]\n" $result)))
+; The same two messages, or a call and a result for each command in a model's
+; own form (src/tool_turns_cetta.metta). Newest first, as they are gathered.
+(= (turns:exchange $group $out)
+   (if (tools:on?)
+     (let* ((($calls $results) (turns:calls $group 0 () ())) ($thoughts (map-atom $group $did (let (Did $of $call $name $note $result $command $thought) $did $thought))))
+       (append $results (cons-atom (tools:message (str:join "" $thoughts) $calls) $out)))
+     (cons-atom (request:message "user" (turns:came-of $group)) (cons-atom (request:message "assistant" (turns:written $group)) $out))))
+(= (turns:calls $group $at $calls $results)
+   (if (== $group ()) ((list:reverse $calls) $results)
+     (let* (($did (car-atom $group)) ((Did $of $call $name $note $result $command $thought) $did) ($id (tools:call-id $of $at))
+            ($one (tools:call $id $command $call)) ($came (turns:came $did)) ($answer (tools:result $id $came)))
+       (turns:calls (cdr-atom $group) (+ $at 1) (cons-atom $one $calls) (cons-atom $answer $results)))))
 (= (turns:walk $items $out)
    (if (== $items ()) (list:reverse $out)
      (let $item (car-atom $items)
        (case $item
          (((Heard $said) (turns:walk (cdr-atom $items) (cons-atom (request:message "user" $said) $out)))
-          ((Did $answer $call $name $note $result)
+          ((Did $answer $call $name $note $result $command $thought)
             (let (TurnGroup $group $others) (turns:same-answer $answer $items ())
-              (let* (($mine (request:message "assistant" (turns:written $group)))
-                     ($theirs (request:message "user" (turns:came-of $group))))
-                (turns:walk $others (cons-atom $theirs (cons-atom $mine $out)))))))))))
+              (turns:walk $others (turns:exchange $group $out)))))))))
 ; A conversation is opened by what came before it, when there is something;
 ; every provider wants it to begin with a user message.
 (= (turns:conversation $earlier $items)

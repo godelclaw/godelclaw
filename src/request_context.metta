@@ -76,6 +76,16 @@
            (let $said (car-atom (request:contents (cons-atom $last ())))
              (append $before ((request:message "user" (request:paragraphs ($said $facts))))))
            (append $latest ((request:message "user" $facts))))))))
+; How things stand closes the last message. After the result of a tool it
+; stands in that result: a message of its own would be somebody speaking.
+(= (request:joined $history $now)
+   (if (or (== $history ()) (!= (size-atom $now) 1)) (union-atom $history $now)
+     (let $last (last $history)
+       (if (!= (json-object-get $last "role") (JsonString "tool")) (union-atom $history $now)
+         (let* (((JsonString $id) (json-object-get $last "tool_call_id")) (($came $stands) (request:contents ($last (car-atom $now)))))
+           (append (list:take (- (size-atom $history) 1) $history)
+             ((JsonObject ((JsonPair "role" (JsonString "tool")) (JsonPair "tool_call_id" (JsonString $id))
+                           (JsonPair "content" (JsonString (request:paragraphs ($came $stands)))))))))))))
 ; Cache points index the rendered messages (the system message is 0). Only the
 ; Anthropic route reads them: it reuses a cached prefix only at a marked block,
 ; looking back at most 20 blocks for an earlier entry. The history only grows
@@ -91,7 +101,7 @@
               ($commands (if (== $advertised "") "" (str:concat "# Your commands\n\n" $advertised)))
               ($system (request:message "system" (request:paragraphs (append $standing ($commands $instructions)))))
               ($now (request:with-facts $latest (request:paragraphs ($observations $facts))))
-              ($all (cons-atom $system (union-atom $history $now))))
+              ($all (cons-atom $system (request:joined $history $now))))
          (json-stringify (JsonObject
            ((JsonPair "kind" (JsonString "role-context-v1"))
             (JsonPair "messages" (JsonArray $all))

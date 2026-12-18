@@ -305,9 +305,25 @@
          (and (preq:member? (preq:field $message "role")
                 ((preq:string "system") (preq:string "developer") (preq:string "user") (preq:string "assistant")))
               (preq:valid-text? (preq:field $message "content"))))) ($other False))))
+; A conversation in a model's own form (src/tool_turns_cetta.metta) also has
+; calls with the thought beside them, and the result of each.
+(= (preq:call-message? $message)
+   (case $message
+     (((JsonObject $pairs)
+       (if (== (preq:field $message "role") (preq:string "tool"))
+         (and (== (preq:size $pairs) 3) (and (preq:valid-text? (preq:field $message "content")) (preq:valid-text? (preq:field $message "tool_call_id"))))
+         (and (and (== (preq:size $pairs) 4) (== (preq:field $message "role") (preq:string "assistant")))
+              (and (and (preq:valid-text? (preq:field $message "content")) (preq:valid-text? (preq:field $message "reasoning_content")))
+                   (case (preq:field $message "tool_calls") (((JsonArray $calls) (!= $calls ())) ($none False)))))))
+      ($other False))))
+; All that a message holds, for its size and its digest.
+(= (preq:message-text $message)
+   (if (preq:has $message "tool_calls") (preq:render $message)
+     (let (JsonString $text) (preq:field $message "content") $text)))
 (= (preq:role-items? $messages)
    (if (== $messages ()) True
-     (and (preq:role-message? (preq:head $messages)) (preq:role-items? (preq:tail $messages)))))
+     (let $first (preq:head $messages)
+       (and (or (preq:role-message? $first) (preq:call-message? $first)) (preq:role-items? (preq:tail $messages))))))
 (= (preq:frame $text)
    (if (not (str:starts-with $text "{")) LegacyPrompt
      (let $frame (preq:parse $text)
@@ -326,7 +342,7 @@
 (= (preq:all-chunks $parts) (preq:flatten-chunked (preq:chunked-parts $parts)))
 (= (preq:message-profile $messages)
    (if (== $messages ()) ()
-     (let* (($message (preq:head $messages)) ((JsonString $text) (preq:field $message "content")))
+     (let* (($message (preq:head $messages)) ($text (preq:message-text $message)))
        (preq:cons (preq:object ((preq:pair "role" (preq:field $message "role"))
                               (preq:pair "chars" (preq:number (preq:repr (str:codepoint-count $text))))
                               (preq:pair "digest" (preq:string (str:sha256 $text)))))
@@ -349,7 +365,7 @@
 (= (preq:role-observation-scan $messages)
    (if (== $messages ()) (RoleObservationScanV1 () () 0 0)
      (let* (($message (preq:head $messages)) ($role (preq:field $message "role"))
-            ((JsonString $text) (preq:field $message "content"))
+            ($text (preq:message-text $message))
             ($chars (str:codepoint-count $text))
             ($digest (str:sha256 $text))
             ($entry (preq:object ((preq:pair "role" $role)
@@ -479,7 +495,8 @@
           ($reasoned (if (preq:member? $effort ("default" "" "None")) $base
                         (preq:put $base "reasoning" (preq:object ((preq:pair "effort" (preq:string $effort))))))))
      (if (== $tool JsonNull) $reasoned
-       (preq:put (preq:put $reasoned "tools" (preq:array ($tool))) "tool_choice" (preq:string "auto")))))
+       (let $tools (case $tool (((JsonArray $several) $tool) ($one (preq:array ($one)))))
+         (preq:put (preq:put $reasoned "tools" $tools) "tool_choice" (preq:string "auto"))))))
 (= (preq:command-request $protocol $model $tokens $requested $parts $frame $tool $ttl)
    (let $chunked (case $frame
                    (((ProviderRoleFrameV1 $m $p) ())

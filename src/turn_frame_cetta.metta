@@ -378,7 +378,7 @@
        (if (== $ticket "") 1
          (let* (($command-text (turn:command-json $command))
                 ($result-text (erv:str (erv:cross $result)))
-                ($outcome (turn:json (JsonObject (turn:outcome-pairs $disposition $result-text $shown))))
+                ($outcome (turn:json (JsonObject (append (turn:outcome-pairs $disposition $result-text $shown) (turn:thought-pairs $position)))))
                 ($recorded (turn:write "attempt-result" ($ticket $position $command-text $outcome))))
            (if (turn:failed? $recorded) $recorded
              (let $_ (turn:close-answered $command $result-text) 1)))))
@@ -387,6 +387,12 @@
    (let $pairs ((JsonPair "disposition" (JsonString (turn:text $disposition))) (JsonPair "result" (JsonString $result))
                 (JsonPair "at" (JsonString (system:format-time "%Y-%m-%d %H:%M" (system:wall-time) "local"))))
      (if (== (get-type $shown) String) (cons-atom (JsonPair "call" (JsonString $shown)) $pairs) $pairs)))
+; What the model thought before this answer, kept with its first command, for
+; the models that are given it back (src/tool_turns_cetta.metta).
+(= (turn:thought-pairs $position)
+   (if (!= $position 0) ()
+     (let* (($thought (turn:get "thought" "")) ($taken (turn:put "thought" "")))
+       (if (== $thought "") () ((JsonPair "thought" (JsonString $thought)))))))
 (: turn:close-answered (-> Atom String %Undefined%))
 (= (turn:close-answered $command $result)
    (if (or (!= (turn:get "context-incomplete" 1) 0) (== $command ())) 0
