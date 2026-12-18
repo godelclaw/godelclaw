@@ -340,11 +340,35 @@
      (if (> (size-atom $specs) (ca:most $name)) (let $_ (println! (TOO_MANY $name)) False)
        (if (== (filter-atom $specs $spec (not (ca:spec-ok? $spec))) ()) True
          (let $_ (println! (BAD_SPEC $name)) False)))))
+; The list of commands and the help pages call an argument what its tool calls it.
+; A word with | between its parts stands for the values themselves; task-history
+; and context-policy take an argument of either of two kinds.
+!(bind! &ca-form (new-state (re:compile "\\(([a-z][a-z0-9-]*)((?: (?:\\[[^()]*\\]|\"[^\"]*\"|[^\\s()\"\\[\\]]+))*)\\)")))
+!(bind! &ca-word (new-state (re:compile "\"([^\"]*)\"|([^\\s\\[\\]\"]+)")))
+(= (ca:found $found) (case $found (((re:matches $matches) (ca:found $matches)) (LNil ()) ((LCons $match $others) (let $rest (ca:found $others) (cons-atom $match $rest))))))
+(= (ca:plain $word) (str:join " " (str:split "-" $word)))
+(= (ca:words $arguments)
+   (map-atom (ca:found (re:find-all (get-state &ca-word) $arguments)) $match
+     (let $quoted (re:group-text $match $arguments 1) (if (== (get-type $quoted) String) $quoted (re:group-text $match $arguments 2)))))
+(= (ca:names $command) (map-atom (tools:specs $command) $spec (tools:spec-name $spec)))
+(= (ca:same? $words $names)
+   (if (== $words ()) True (if (== $names ()) False
+     (if (if (nt:contains (car-atom $words) "|") True (== (ca:plain (car-atom $words)) (ca:plain (car-atom $names)))) (ca:same? (cdr-atom $words) (cdr-atom $names)) False))))
+(= (ca:other-words $text)
+   (filter-atom (map-atom (ca:found (re:find-all (get-state &ca-form) $text)) $match
+       (let* (($command (re:group-text $match $text 1)) ($names (ca:names $command)) ($words (ca:words (re:group-text $match $text 2))))
+         (if (or (== $names ()) (or (is-alpha-member $command ("task-history" "context-policy")) (ca:same? $words $names))) "" ($command $words))))
+     $one (!= $one "")))
+(= (ca:usage-lines) (str:join "\n" (filter-atom (str:split "\n" (str:join "\n" (map-atom (help:page-rows) $row (let (HelpPageV1 $name $text) $row $text)))) $line (str:starts-with $line "usage:"))))
+!(nt:require the-list-and-the-pages-use-the-words-of-the-tools
+   (let ($list $pages) ((ca:other-words (str:join "\n" (getLegacySkills))) (ca:other-words (ca:usage-lines)))
+     (if (and (== $list ()) (== $pages ())) (== (ca:other-words "(send \"text\") (shell \"command\" [timeout])") (("send" ("text")))) (let $_ (println! (OTHER_WORDS $list $pages)) False))))
+
 !(let* (($rows (collapse (match &self (CommandArgumentsV1 $n $s) (DeclV1 $n $s))))
         ($names (map-atom $rows $row (let (DeclV1 $name $specs) $row $name)))
         ($_ (nt:require every-declaration-was-loaded (== (size-atom $rows) 45)))
         ($_ (nt:require each-command-is-declared-once (== (size-atom (unique-atom $names)) (size-atom $names))))
         ($_ (nt:require declarations-name-known-commands-and-fit-their-arity
               (== (filter-atom $rows $row (not (ca:declaration-ok? $row))) ())))
-        ($_ (nt:all-ran 79)))
+        ($_ (nt:all-ran 80)))
    (println! UNIT_COMMAND_ARGUMENTS_TABLE_OK))

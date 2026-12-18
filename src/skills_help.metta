@@ -79,8 +79,8 @@
          (if (!= $page "") $page
            (case (arity:bounds $name)
              (((ArityBoundsV1 $lo $hi)
-               (str:join "" ($name " takes " (help:argument-count $lo $hi)
-                             " args; no longer page yet.")))
+               (str:join "" ($name " takes " (if (== $hi 0) "no" (help:argument-count $lo $hi))
+                             (if (== $hi 1) " argument" " arguments") "; your list of commands says what it does.")))
               ($unknown (str:concat "no help for "
                           (str:concat (help:repr-string $name)
                             " — (help) lists everything"))))))))))
