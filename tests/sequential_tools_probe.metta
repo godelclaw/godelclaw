@@ -48,6 +48,6 @@
          ($_ (assertEqual (probe:pending-free) True))
          ($_ (assertEqual (probe:result-has 6 "SIX_SECOND_COMMAND") True))
          ($_ (assertEqual (probe:result-has 7 "PARTIAL_OUTPUT") True))
-         ($_ (assertEqual (probe:result-has 7 "SHELL_TIMEOUT") True))
+         ($_ (assertEqual (probe:result-has 7 "Still running after 1 second. It goes on in the background") True))
          ($_ (assertEqual (probe:result-has 8 "FINAL_COMMAND") True)))
    (println! SEQUENTIAL_TOOLS_OK))

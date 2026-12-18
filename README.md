@@ -1046,11 +1046,11 @@ Reasoning uses the provider default unless the agent or instance selects an
 explicit effort. The stable prompt prefix requests caching on providers that
 support it; measured usage reports actual cache hits, not an assumed guarantee.
 
-Shell uses MeTTa over CeTTa's native process library on CeTTa; SWI-PeTTa retains
-its Prolog process backend. The default is 120 seconds. `(shell "command" 600)`
-changes the deadline for that call; zero means no deadline. Native timeouts kill
-the process group and retain partial output. Standard output and error share
-one file, with complete capture by default. Background descendants do not delay
+Shell uses MeTTa over CeTTa's native process library. The agent waits for a
+command 120 seconds, with `(shell "command" 600)` ten minutes, with zero to its
+end. A command that takes longer is not killed: it goes on as a background job,
+the agent gets what it has printed so far, and is woken when it ends. Standard
+output and error share one file, complete. Background descendants do not delay
 a finished shell's return. Native progress updates keep long calls visible to
 the service watchdog without Python process polling.
 `read-lines` preserves complete lines and defaults to 2,000 lines.
@@ -1222,7 +1222,7 @@ An uncertain Telegram delivery never causes an automatic resend and does not
 block new messages to that chat.
 
 Offline checks include real evaluator dispatch, failed reads followed by useful
-work, long-running shells, retained timeout output and timer restoration:
+work, long-running shells, commands that go on as jobs and timer restoration:
 
 ```sh
 CETTA_BIN=/path/to/cetta python3 -m unittest discover -s tests -p 'test_command_dispatch_engine.py'

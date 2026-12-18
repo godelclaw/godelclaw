@@ -1,7 +1,8 @@
 ; The native shell's process contract: output and errors in order, quoting
 ; kept, the checkout as working directory, exit codes and signals reported
-; (never as timeouts), deadlines that kill descendants, no capture limit, a
-; background child that never delays the return, the service watchdog renewed
+; (never as time running out), a command that takes longer going on as a job
+; whose end is announced, no capture limit, a background child that never delays
+; the return, the service watchdog renewed
 ; through a long wait, and progress receipts where the engine state says.
 !(import! &self ../native_test_support.metta)
 !(import! &self (library list))
@@ -10,7 +11,7 @@
 (= (se:environment $work $extra)
    (list:append (list:append $extra
                   (("METTACLAW_ENGINE_STATE_PATH" (path:join $work "engine.json"))
-                   ("METTACLAW_PROGRESS_PATH" (path:join $work "progress.json"))
+                   ("METTACLAW_PROGRESS_PATH" (path:join $work "progress.json")) ("METTACLAW_JOBS_DIR" (path:join $work "jobs"))
                    ("METTACLAW_SHELL_TIMEOUT_SECONDS" "120") ("SHELL_TEST_VALUE" "λ 🌸")))
                 (nt:environment $work)))
 ; Run $program over the shell module, from the checkout; (code output error).
@@ -47,7 +48,6 @@
            (se:check "pwd" (str:concat $repo "\n"))
            (se:check "true" "SHELL_OK_NO_OUTPUT (exit 0)")
            (se:check "printf failure >&2; exit 7" "SHELL_ERROR exit 7\nfailure")
-           (se:check-timed "printf partial; sleep 2; printf late" "0.1" "SHELL_TIMEOUT after 0.1 seconds\npartial")
            (se:check-timed "printf no-deadline" "0" "no-deadline")
            (se:check-timed "printf string-timeout" "\"1\"" "string-timeout")
            (se:check "sleep 6; printf survived" "survived")
@@ -67,14 +67,31 @@
                      (se:check-timed "printf should-not-run" "-0.000001" "SHELL_ERROR timeout seconds must be nonnegative")
                      "!(println! CODES_OK)\n")) ())
                  (and (== $c2 0) (and (nt:contains $o2 "CODES_OK") (not (nt:contains $e2 "Assertion failed")))))))
-         ; A deadline kills the command's descendants too.
+         ; What takes longer goes on as a job, and its end is announced.
+         ($longer (se:work $home "longer"))
+         ($_ (nt:require what-takes-longer-goes-on-and-its-end-is-announced
+               (let ($c7 $o7 $e7) (se:run $repo $longer (str:join "" (
+                     "!(let* (($said (shell " (se:quoted "printf partial; sleep 0.6; printf late") " 0.1)) ($listed (jobs)) ($early (jobs:pending?))\n"
+                     "        ($_ (io:sleep 1500)) ($due (jobs:pending?)) ($record (car-atom (jobs:ready))) ($id (jobs:field $record \"id\" \"\")))\n"
+                     "   (progn (assert (== (str:starts-with $said \"Still running after 0.1 seconds. It goes on in the background as job \") True))\n"
+                     "          (assert (== (str:ends-with $said \"So far:\\npartial\") True)) (assert (== (size-atom (str:split $id $said)) 4))\n"
+                     "          (assert (== (str:starts-with $listed (str:join \"\" (\"job \" $id \" running for \"))) True))\n"
+                     "          (assert (== ($early $due (jobs:field $record \"exit\" -1)) (False True 0)))\n"
+                     "          (assert (== (job-output $id) (str:join \"\" (\"job \" $id \" output, 11 bytes:\\npartiallate\"))))\n"
+                     "          (println! GOES_ON_OK)))\n")) ())
+                 (if (and (== $c7 0) (nt:contains $o7 "GOES_ON_OK")) True (let $_ (println! (LONGER $c7 $o7 $e7)) False)))))
+         ; A command that ends in time leaves nothing among the jobs.
+         ($_ (nt:require a-command-that-ends-in-time-is-no-job
+               (let ($c8 $o8 $e8) (se:run $repo (se:work $home "in-time") "!(println! ((shell \"printf done\" 5) (jobs) (fs:entries (jobs:root))))\n" ())
+                 (nt:contains $o8 "(\"done\" \"no background jobs\" ())"))))
+         ; The end of the program ends what still went on, descendants too.
          ($deadline (se:work $home "deadline")) ($leaked (path:join $deadline "leaked"))
          ($timed (se:run $repo $deadline (str:join "" ("!(println! (shell "
                     (se:quoted (str:join "" ("(sleep 0.5; printf leaked > '" $leaked "') & printf partial; sleep 2"))) " 0.1))\n")) ()))
          ($_ (proc:run ("sleep" "0.6") $deadline inherit 5000 64))
-         ($_ (nt:require a-deadline-kills-descendants
+         ($_ (nt:require the-end-of-the-program-ends-what-went-on
                (let ($c3 $o3 $e3) $timed
-                 (and (and (nt:contains $o3 "SHELL_TIMEOUT after 0.1 seconds") (nt:contains $o3 "partial")) (not (fs:exists $leaked))))))
+                 (and (and (nt:contains $o3 "Still running after 0.1 seconds") (nt:contains $o3 "partial")) (not (fs:exists $leaked))))))
          ; Without a configured progress path, receipts go beside the engine state.
          ($derived (se:work $home "derived"))
          ($_ (nt:require the-progress-path-follows-the-engine-state

@@ -238,7 +238,7 @@
                     (if (str:starts-with $e "WROTE ") (== (fs:read-text $notes) "one!two\n") False) False) False))))
         ($_ (nt:require refused-background-starts-no-job
               (if (str:starts-with (ca:invoke "(background \"true\" \"90\")") "COMMAND_ERROR: background:")
-                (not (fs:exists (ca:at "jobs"))) False))))
+                (== (if (fs:exists (ca:at "jobs")) (fs:entries (ca:at "jobs")) ()) ()) False))))
    (println! UNIT_COMMAND_ARGUMENTS_RUN_OK))
 
 ; The gate reads argument syntax and never evaluates an argument; a rest

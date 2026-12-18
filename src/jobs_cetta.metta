@@ -55,27 +55,34 @@
      (let ($_ $record) (car-atom $pairs)
        (cons-atom $record (jobs:ordered (cdr-atom $pairs))))))
 
+; A new job's record, its process as $argv with what it prints in $log, and
+; the record of one that runs.
+(= (jobs:log $id) (path:join (system:cwd) (jobs:path $id ".log")))
+(= (jobs:new $id $command $log $started)
+   (let $started-text (jobs:text $started)
+     (JsonObject ((JsonPair "id" (JsonString $id))
+       (JsonPair "command" (JsonString $command)) (JsonPair "log" (JsonString $log))
+       (JsonPair "started" (JsonNumber $started-text))
+       (JsonPair "state" (JsonString "starting"))))))
+(= (jobs:submit $argv $milliseconds $log)
+   (let $cwd (system:cwd) (catch (io:submit (proc:request $argv $cwd inherit $milliseconds $log $log)))))
+(= (jobs:runs $record $handle)
+   (let* (($id (jobs:field $record "id" "")) ($pid (jobs:pid (io:status $handle)))
+          ($saved (jobs:save (jobs:set (jobs:set $record "pid" (jobs:number $pid)) "state" (JsonString "running"))))
+          ($_ (add-atom &self (job:live $id $handle))))
+     $saved))
+
 (= (background $command) (background $command 0))
 (= (background $command $seconds)
    (if (== (str:trim $command) "") "background: empty command, nothing started"
-     (let* (($id (space:request-id)) ($started (system:wall-time))
-            ($log (path:join (system:cwd) (jobs:path $id ".log")))
-            ($started-text (jobs:text $started))
-            ($cwd (system:cwd)) ($milliseconds (math:ceil (* $seconds 1000)))
-            ($record (JsonObject ((JsonPair "id" (JsonString $id))
-              (JsonPair "command" (JsonString $command)) (JsonPair "log" (JsonString $log))
-              (JsonPair "started" (JsonNumber $started-text))
-              (JsonPair "state" (JsonString "starting")))))
+     (let* (($id (space:request-id)) ($log (jobs:log $id))
+            ($record (jobs:new $id $command $log (system:wall-time)))
             ($saved (jobs:save $record)))
        (case $saved
          ((("written" $_ $_ $_ $_)
-           (case (catch (io:submit (proc:request ("bash" "-c" $command) $cwd inherit
-                              $milliseconds $log $log)))
+           (case (jobs:submit ("bash" "-c" $command) (math:ceil (* $seconds 1000)) $log)
              (((io:pending $handle)
-               (let* (($pid (jobs:pid (io:status $handle)))
-                      ($running (jobs:set (jobs:set $record "pid" (jobs:number $pid)) "state" (JsonString "running")))
-                      ($_ (jobs:save $running))
-                      ($_ (add-atom &self (job:live $id $handle))))
+               (let* (($pid (jobs:pid (io:status $handle))) ($_ (jobs:runs $record $handle)))
                  (str:join "" ("job " $id " started (pid " (jobs:text $pid) "); output: " $log "; you will be woken when it ends"))))
               ($error
                (progn (jobs:save (jobs:set $record "state" (JsonString "failed to start")))
