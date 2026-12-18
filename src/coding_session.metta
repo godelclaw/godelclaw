@@ -134,9 +134,8 @@
      (let (JsonObject $fields) (car-atom $messages)
        (cons-atom (JsonObject (coding:wire-fields $fields)) (coding:wire-messages (cdr-atom $messages))))))
 ; A request without tools is the session's history compaction.
-(= (coding:ask-once $dir $request)
+(= (coding:ask-once $dir $request $purpose)
    (let* (($text (json-stringify $request))
-          ($purpose (if (== (coding:field $request "tools") JsonNull) "compaction" "coding"))
           ($plan (llm:structured-plan $request $purpose))
           ($pending (llm:begin $plan))
           ($answer (coding:wait-provider $plan $pending))
@@ -165,15 +164,17 @@
 ; A request the provider rejected would only be rejected again: the session
 ; stops at once, and its report names the status.
 (= (coding:ask $dir $request $attempt)
-   (case (catch (coding:ask-once $dir $request))
+   (coding:ask $dir $request $attempt (if (== (coding:field $request "tools") JsonNull) "compaction" "coding")))
+(= (coding:ask $dir $request $attempt $purpose)
+   (case (catch (coding:ask-once $dir $request $purpose))
      (((Error $where $why)
         (let* (($text (coding:error-text $where $why))
                ($_ (println! (CodingCallFailed attempt $attempt $text))))
           (if (or (>= $attempt 4) (coding:rejected? $text)) (CallFailed $text)
-            (let* (($wait (* 2 (+ $attempt 1))) ($_ (sleep $wait))) (coding:ask $dir $request (+ $attempt 1))))))
+            (let* (($wait (* 2 (+ $attempt 1))) ($_ (sleep $wait))) (coding:ask $dir $request (+ $attempt 1) $purpose)))))
       ($reply (case (coding:field $reply "message")
                 ((JsonNull (if (>= $attempt 4) (CallFailed "no message in the reply")
-                             (coding:ask $dir $request (+ $attempt 1))))
+                             (coding:ask $dir $request (+ $attempt 1) $purpose)))
                  ($message (coding:validate-reply $reply))))))))
 
 (= (coding:rejected? $text)
@@ -257,10 +258,17 @@
                 ($handoff (JsonObject (cons-atom
                   (JsonPair "_coding_handoff" (JsonString (str:char-slice (system:uuid4-hex) 0 16))) $fields))))
            (coding:rewrite $dir (append $head ($handoff))))))))
-(= (coding:compact $dir $messages $effort)
+; The question for the summary is the next message of the same conversation, its
+; tools included: the provider has read all before it. A model that calls a tool
+; all the same is asked once more without them.
+(= (coding:asked-summary $dir $ask $effort $tools)
+   (let $reply (coding:ask $dir (coding:request $ask $effort $tools) 0 "compaction")
+     (if (or (== $tools ()) (== (coding:items (coding:field (coding:field $reply "message") "tool_calls")) ())) $reply
+       (coding:ask $dir (coding:request $ask $effort ()) 0 "compaction"))))
+(= (coding:compact $dir $messages $effort $tools)
    (let* (($_ (display:event "maintenance" "compaction" "Compacting task history" "running"))
           ($ask (append $messages ((coding:message "user" (claw-text:prompt (fs:read-text "identity/coding-compact.md"))))))
-          ($reply (coding:ask $dir (coding:request $ask $effort ()) 0)))
+          ($reply (coding:asked-summary $dir $ask $effort $tools)))
      (let $result (case $reply
        (((CallFailed $why) (CompactionFailed $why))
         ($ok (coding:accept-summary $dir $messages $ok))))
@@ -328,7 +336,7 @@
    (if (fs:is-file (coding:file $dir "stop")) (coding:finish $dir "stopped" "Stopped by the requester." $steps $inbox)
      (let* (((Folded $steered $next) (coding:fold-inbox $dir $messages $inbox))
             ($size (coding:estimate $dir (coding:request $steered $effort $tools)))
-            ($prepared (if (> $size (* 0.9 (coding:window))) (coding:compact $dir $steered $effort) (Compacted $steered))))
+            ($prepared (if (> $size (* 0.9 (coding:window))) (coding:compact $dir $steered $effort $tools) (Compacted $steered))))
        (case $prepared
          (((CompactionFailed $why)
             (coding:fail $dir $workdir (str:concat "The session could not compact its history: " $why) $steps $inbox))

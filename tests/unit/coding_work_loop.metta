@@ -203,7 +203,8 @@
    (nt:require a-restart-does-not-duplicate-already-recorded-steering
      (and (== (cwl:mentions $sent "ONE_STEERING_OCCURRENCE") 1) (not (nt:contains (preq:canonical $sent) "_coding_input")))))
 
-; Past ninety percent of the window the session compacts into a handoff summary.
+; Past ninety percent of the window the session compacts into a handoff summary,
+; asked for as the next message of the same conversation, tools and all.
 !(let* (($world (cw:world "work-compaction"))
         ($workspace (nq:path $world "workspace")) ($_ (fs:make-directories $workspace 448))
         ($session (cw:session $world "Survey the numbers." $workspace "session"))
@@ -217,12 +218,27 @@
         ($roles (map-atom $after $m (cw:plain (preq:get $m "role" JsonNull))))
         ($summary (cw:content (index-atom $after (- (size-atom $after) 1))))
         ($archived (filter-atom (fs:entries $session) $name (and (str:starts-with $name "messages.jsonl.") (str:ends-with $name ".archived"))))
-        ($state (cw:state $session))
+        ($state (cw:state $session)) ($first (cw:request $world 1)) ($begun (cw:messages $first))
         ($_ (nq:close $world)))
    (nt:require past-ninety-percent-the-session-compacts-into-a-handoff-summary
-     (and (and (== (preq:get $compaction "tools" JsonNull) JsonNull) (nt:contains $asked "handoff summary"))
+     (and (and (and (== (preq:canonical (preq:get $compaction "tools" JsonNull)) (preq:canonical (preq:get $first "tools" JsonNull))) (!= (preq:get $first "tools" JsonNull) JsonNull))
+               (and (== (preq:canonical (JsonArray (list:take (size-atom $begun) $compaction-messages))) (preq:canonical (JsonArray $begun))) (nt:contains $asked "handoff summary")))
           (and (and (== $roles ("system" "user" "user")) (nt:contains $summary "SUMMARY: listed 1..30000"))
                (and (== (size-atom $archived) 1) (== $state "done"))))))
+
+; A model that calls a tool instead of answering is asked once more without any.
+!(let* (($world (cw:world "work-compaction-call"))
+        ($workspace (nq:path $world "workspace")) ($_ (fs:make-directories $workspace 448))
+        ($session (cw:session $world "Survey the numbers." $workspace "session"))
+        ($_ (cw:script $world ((cw:tool-reply "Listing." (("c1" "exec_command" (cwl:args (("cmd" "seq 1 30000"))))))
+                               (cw:tool-reply "More." (("c2" "exec_command" (cwl:args (("cmd" "seq 1 10"))))))
+                               (cw:reply "SUMMARY: listed 1..30000; nothing else done.") (cw:reply "Finished after the summary."))))
+        ($_ (cw:run $world $session (("METTACLAW_CONTEXT_WINDOW_TOKENS" "40000"))))
+        ($again (cw:request $world 3)) ($asked (cw:content (last (cw:messages $again)))) ($after (cw:messages (cw:request $world 4))) ($state (cw:state $session))
+        ($_ (nq:close $world)))
+   (nt:require a-summary-question-answered-by-a-call-is-asked-without-tools
+     (and (and (== (preq:get $again "tools" JsonNull) JsonNull) (nt:contains $asked "handoff summary"))
+          (and (nt:contains (cw:content (last $after)) "SUMMARY: listed 1..30000") (== $state "done")))))
 
 ; Compaction follows the tokens the provider counted, not a byte estimate.
 !(let* (($world (cw:world "work-counted"))
@@ -239,7 +255,7 @@
         ($state (cw:state $session))
         ($_ (nq:close $world)))
    (nt:require compaction-follows-the-tokens-the-provider-counted
-     (and (== (preq:get $second "tools" JsonNull) JsonNull) (and (nt:contains $asked "handoff summary") (== $state "done")))))
+     (and (!= (preq:get $second "tools" JsonNull) JsonNull) (and (nt:contains $asked "handoff summary") (== $state "done")))))
 
 !(let* (($world (cw:world "work-chatgpt-windows"))
         ($items "{\"models\": [{\"slug\": \"small\", \"context_window\": 272000}, {\"slug\": \"large\", \"context_window\": 500000, \"max_context_window\": 872000}, {\"slug\": \"unreported\"}]}")
@@ -286,7 +302,7 @@
         ($second (cw:request $world 2)) ($state (cw:state $session))
         ($_ (nq:close $world)))
    (nt:require a-window-reported-after-the-first-step-is-used
-     (and (== (preq:get $second "tools" JsonNull) JsonNull) (== $state "done"))))
+     (and (nt:contains (cw:content (last (cw:messages $second))) "handoff summary") (== $state "done"))))
 
 ; A rewrite that fails after the archive is written keeps the live history
 ; and that one archive: the copy is swapped for one that copies and then is
@@ -415,8 +431,8 @@
         ($posts (nq:posts $world))
         ($second (cw:request $world 4)) ($third (cw:request $world 6))
         ($second-text (preq:canonical $second)) ($third-text (preq:canonical $third))
-        ($compactions (and (and (== (preq:get $second "tools" JsonNull) JsonNull) (nt:contains $second-text "FIRST_HANDOFF"))
-                           (and (== (preq:get $third "tools" JsonNull) JsonNull)
+        ($compactions (and (and (nt:contains $second-text "handoff summary") (nt:contains $second-text "FIRST_HANDOFF"))
+                           (and (nt:contains $third-text "handoff summary")
                                 (and (nt:contains $third-text "SECOND_HANDOFF") (not (nt:contains $third-text "FIRST_HANDOFF"))))))
         ($afters (and (cwl:after-ok? $world 3 "FIRST_HANDOFF" () False)
                       (and (cwl:after-ok? $world 5 "SECOND_HANDOFF" ("FIRST_HANDOFF") True)
@@ -497,7 +513,8 @@
           ($status (cw:plain (preq:get $state "status" JsonNull)))
           ($steps (cw:plain (preq:get $state "steps" JsonNull)))
           ($seen (cw:plain (preq:get $state "inbox" JsonNull))))
-     (and (and (and (== $posts (+ $before 1)) (== (preq:get $last "tools" JsonNull) JsonNull))
+     ; a reply that calls a tool is asked for once more, without any
+     (and (and (and (== $posts (+ $before (if (nt:contains $summary "tool_calls\":") 2 1))) (nt:contains (cw:content (last (cw:messages $last))) "handoff summary"))
                (and (== (fs:read-text $history) $original) (== (cwl:archives $session) ())))
           (and (and (== $status "failed") (and (== $steps 7) (== $seen 0)))
                (and (nt:contains (cw:report $session) "could not compact") (not (fs:exists (path:join $workspace "must-not-run"))))))))
@@ -1170,4 +1187,4 @@
    (if (cwl:reachable? $manager) (cwl:real-scope $manager)
      (nt:skip work-starts-a-scope-that-reports-by-mail "the user service manager is unreachable")))
 
-!(let* (($_ (cw:remove-outside)) ($_ (nt:all-ran 49))) (println! UNIT_CODING_WORK_LOOP_OK))
+!(let* (($_ (cw:remove-outside)) ($_ (nt:all-ran 50))) (println! UNIT_CODING_WORK_LOOP_OK))
