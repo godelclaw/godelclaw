@@ -218,7 +218,7 @@
    (case (llm:v1:headers-json $headers-json)
      (((llm:v1:ok $headers)
        (if (llm:submission-allowed (call:host $plan))
-         (let* (($observed (llm:observe-wire (call:host $plan) $wire)) ($_ (warm:sent $protocol (call:fact $plan "purpose" "") $url $headers $observed)))
+         (let* (($observed (llm:observe-wire (call:host $plan) $wire)) ($_ (warm:sent (call:fact $plan "selected_model" "") $protocol (call:fact $plan "purpose" "") (call:fact $plan "ttl" "") $url $headers $observed)))
            (llm:network-ready $plan $epoch $correlation $protocol $url $headers $observed $timeout $cap
                               (NativeCallWaitsV1 $connect $first $idle)))
          (llm:v1:failed $epoch $correlation submission-limit not-started)))

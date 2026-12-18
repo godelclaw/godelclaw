@@ -299,7 +299,7 @@
 ; A turn in a model's own form gives its program in tool calls.
 (= (llm:decided $plan $chat $result)
    (if (and (tools:on?) (and (call:command? $plan) (not (call:compaction? $plan))))
-     (let* (($_ (pictures:answered)) ($program (tools:answered $chat $result))) (CommentaryAcceptedV1 $program CommentaryNoPublicationV1))
+     (let* (($_ (pictures:answered)) ($_ (warm:answered)) ($program (tools:answered $chat $result))) (CommentaryAcceptedV1 $program CommentaryNoPublicationV1))
      (commentary:prepare $plan $chat)))
 (: llm:finish-rendered (-> Atom Atom Atom Atom Atom %Undefined%))
 (= (llm:finish-rendered $plan $epoch $correlation $encoded $canonical)

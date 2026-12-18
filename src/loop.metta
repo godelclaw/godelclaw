@@ -617,7 +617,7 @@
                          (runtime-support:wait-for-retry $retryWait)
                          (channel:sleep-until-message $wait $enabled)))
           ($timedOut (mode:wait-timed-out $waitResult))
-          ($_ (if (and $enabled (== $timedOut 1)) (warm:keep) ()))
+          ($_ (if (and $enabled (== $timedOut 1)) (warm:keep (model:current (LLM))) ()))
           ;; A recycle request ends the wait without waking: the rest, its
           ;; bank and any scheduled command carry over to the next process.
           ($recycling (== (runtime-support:recycle-requested) 1))

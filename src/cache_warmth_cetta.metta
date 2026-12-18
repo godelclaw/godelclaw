@@ -10,32 +10,38 @@
 !(import! &self (library system))
 !(import! &self ./src/completion_effects_cetta.metta)
 !(import! &self ./src/provider_request_cetta.metta)
+!(import! &self ./src/request_context.metta)
 
-; The last request of a turn: (WarmV1 URL HEADERS BODY READ-AT TIMES).
+; The request of the turn being asked, and the last one that was answered, as
+; (WarmV1 MODEL URL HEADERS BODY READ-AT TIMES); none where the provider keeps
+; nothing for an hour. Only what was answered has been read there.
+!(bind! &warm-asked (new-state none))
 !(bind! &warm (new-state none))
 (= (warm:again-after) 3300)
 (= (warm:gone-after) 3600)
 (= (warm:times) 40)
-(= (warm:sent $protocol $purpose $url $headers $body)
-   (if (and (== $protocol "anthropic") (and (== $purpose "turn") (> (size-atom (str:split "\"ttl\": \"1h\"" $body)) 1)))
-     (change-state! &warm (WarmV1 $url $headers $body (system:wall-time) 0)) ()))
+(= (warm:sent $model $protocol $purpose $ttl $url $headers $body)
+   (if (!= $purpose "turn") ()
+     (change-state! &warm-asked
+       (if (and (== $protocol "anthropic") (== $ttl "1h")) (let $now (system:wall-time) (WarmV1 (request:text $model) $url $headers $body $now 0)) none))))
+(= (warm:answered) (change-state! &warm (get-state &warm-asked)))
 
 ; SECONDS of waiting, cut short where the next reading is due.
 (= (warm:cap $seconds)
    (case (get-state &warm)
-     (((WarmV1 $url $headers $body $at $times)
+     (((WarmV1 $model $url $headers $body $at $times)
         (let $due (max 1 (- (+ $at (warm:again-after)) (system:wall-time))) (if (< $due $seconds) $due $seconds)))
       ($none $seconds))))
-; Read it once more if that is due; one that failed, is too late or no longer
-; pays is let go.
-(= (warm:keep)
+; Read it once more if that is due and SELECTED is still the model in use; one
+; that failed, is too late or no longer pays is let go.
+(= (warm:keep $selected)
    (case (get-state &warm)
-     (((WarmV1 $url $headers $body $at $times)
+     (((WarmV1 $model $url $headers $body $at $times)
         (let* (($now (system:wall-time)) ($age (- $now $at)))
           (if (< $age (warm:again-after)) ()
-            (let $kept (if (or (>= $times (warm:times)) (>= $age (warm:gone-after))) False
+            (let $kept (if (or (!= (request:text $selected) $model) (or (>= $times (warm:times)) (>= $age (warm:gone-after)))) False
                          (let $again (warm:body $body) (warm:recorded $now (warm:read $url $headers $again))))
-              (change-state! &warm (if $kept (WarmV1 $url $headers $body $now (+ $times 1)) none))))))
+              (change-state! &warm (if $kept (WarmV1 $model $url $headers $body $now (+ $times 1)) none))))))
       ($none ()))))
 ; The same request, whole, that asks for no answer.
 (= (warm:body $body)

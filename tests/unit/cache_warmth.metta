@@ -13,15 +13,27 @@
 (= (warm:read $url $headers $body) (let $_ (change-state! &cw-read (append (get-state &cw-read) (($url $body)))) (get-state &cw-answer)))
 !(match &self (= (effects:usage-path) $body) (remove-atom &self (= (effects:usage-path) $body)))
 (= (effects:usage-path) (path:join (nt:required-env "HOME") "usage.jsonl"))
-(= (cw:at $time) (let $_ (change-state! &cw-now $time) (warm:keep)))
+(= (cw:at $time) (let $_ (change-state! &cw-now $time) (warm:keep "claude-opus-5-5")))
+; A turn's request for this conversation, and its answer.
+(= (cw:asks $ttl) (warm:sent "claude-opus-5-5" "anthropic" "turn" $ttl "u" "h" (cw:body)))
+(= (cw:turn) (let $_ (cw:asks "1h") (warm:answered)))
 (= (cw:times) (size-atom (get-state &cw-read)))
 (= (cw:body) "{\"model\": \"claude-opus-5-5\", \"max_tokens\": 128000, \"stream\": true, \"thinking\": {\"type\": \"adaptive\"}, \"messages\": [{\"role\": \"user\", \"content\": [{\"type\": \"text\", \"text\": \"hello\", \"cache_control\": {\"type\": \"ephemeral\", \"ttl\": \"1h\"}}]}]}")
 
 !(nt:require only-a-conversation-kept-for-an-hour-is-read-again
-   (let* (($_ (warm:sent "chat-completions" "turn" "u" "h" (cw:body))) ($_ (warm:sent "anthropic" "compaction" "u" "h" (cw:body))) ($_ (warm:sent "anthropic" "turn" "u" "h" "{\"max_tokens\": 5}")))
-     (and (== (get-state &warm) none) (== (warm:cap 9000) 9000))))
+   (let* (($_ (warm:sent "claude-opus-5-5" "anthropic" "compaction" "1h" "u" "h" (cw:body))) ($_ (warm:answered)) ($summary (get-state &warm))
+          ($_ (cw:asks "5m")) ($_ (warm:answered)) ($minutes (get-state &warm)))
+     (and (and (== $summary none) (== $minutes none)) (== (warm:cap 9000) 9000))))
+!(nt:require nor-is-one-that-was-never-answered
+   (let $_ (cw:asks "1h") (and (== (get-state &warm) none) (== (warm:cap 9000) 9000))))
+!(nt:require a-turn-with-another-provider-lets-it-go
+   (let* (($_ (cw:turn)) ($kept (get-state &warm)) ($_ (warm:sent "deepseek:deepseek-flash" "chat-completions" "turn" "1h" "v" "h" "{}")) ($_ (warm:answered)))
+     (and (!= $kept none) (== (get-state &warm) none))))
+!(nt:require so-does-another-model-chosen-meanwhile
+   (let* (($_ (cw:turn)) ($_ (change-state! &cw-now 4310)) ($_ (warm:keep "deepseek:deepseek-flash")) ($left (get-state &warm)) ($_ (change-state! &cw-now 1000)))
+     (and (== $left none) (== (cw:times) 0))))
 !(nt:require the-wait-ends-where-the-next-reading-is-due
-   (let $_ (warm:sent "anthropic" "turn" "u" "h" (cw:body))
+   (let $_ (cw:turn)
      (and (== (warm:cap 60) 60) (== (warm:cap 9000) 3300))))
 !(nt:require nothing-is-read-before-that (let $_ (cw:at 4299) (== (cw:times) 0)))
 !(nt:require then-the-same-request-is-read-asking-for-no-answer
@@ -38,9 +50,9 @@
 !(nt:require a-reading-that-comes-too-late-is-not-made (let $_ (cw:at 9000) (and (== (cw:times) 1) (== (get-state &warm) none))))
 (= (cw:rest $left $time) (if (== $left 0) (cw:times) (let $_ (cw:at $time) (cw:rest (- $left 1) (+ $time 3300)))))
 !(nt:require it-ends-when-the-readings-have-cost-what-reading-anew-costs
-   (let* (($_ (change-state! &cw-read ())) ($_ (change-state! &cw-now 0)) ($_ (warm:sent "anthropic" "turn" "u" "h" (cw:body))) ($made (cw:rest 60 3300)))
+   (let* (($_ (change-state! &cw-read ())) ($_ (change-state! &cw-now 0)) ($_ (cw:turn)) ($made (cw:rest 60 3300)))
      (and (== $made 40) (== (get-state &warm) none))))
 !(nt:require a-provider-that-refuses-is-not-asked-again
-   (let* (($_ (change-state! &cw-read ())) ($_ (change-state! &cw-now 0)) ($_ (change-state! &cw-answer (http:response 529 "overloaded"))) ($_ (warm:sent "anthropic" "turn" "u" "h" (cw:body))))
+   (let* (($_ (change-state! &cw-read ())) ($_ (change-state! &cw-now 0)) ($_ (change-state! &cw-answer (http:response 529 "overloaded"))) ($_ (cw:turn)))
      (== (cw:rest 3 3300) 1)))
-!(let $_ (nt:all-ran 8) (println! UNIT_CACHE_WARMTH_OK))
+!(let $_ (nt:all-ran 11) (println! UNIT_CACHE_WARMTH_OK))
