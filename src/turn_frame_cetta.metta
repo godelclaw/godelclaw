@@ -361,7 +361,7 @@
            (if (not (strategy:enabled?)) 1
              (case (boot-state:recycle)
                ((True 1)
-                (False (if (== (health:fail "host-transition-error" 0) 1) 1
+                (False (if (== (health:fault) 1) 1
                          (Error turn:fault health-publication-unavailable)))
                 ($unknown (Error turn:fault recycle-observation-unavailable))))))))))
 (: turn:command-result (-> Number Atom Atom Atom Number %Undefined%))

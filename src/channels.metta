@@ -25,11 +25,31 @@
 ; Conversation arrivals retain their own acknowledgement path. Native mail
 ; is its own input, so settling a conversation cannot settle unrelated mail.
 (= (receive)
-   (let* (($_ (input-scope:reset)) ($_ (mail:reset)) ($_ (jobs:reset)))
-     (let $conversation (receive-channel)
-       (if (mail:empty? $conversation)
-         (channel:receive-mail-or-job)
-         (channel:capture-conversation $conversation)))))
+   (let* (($_ (input-scope:reset)) ($_ (mail:reset)) ($_ (jobs:reset))
+          ($came (case (collapse (once (catch (channel:arrived)))) ((($one) $one) ($nothing (Error receive "what arrived could not be read")))))
+          ($ids (input-scope:ids)))
+     (if (channel:hinders? $ids) (channel:plainly $ids $came) $came)))
+(= (channel:arrived)
+   (let $conversation (receive-channel)
+     (if (mail:empty? $conversation)
+       (channel:receive-mail-or-job)
+       (channel:capture-conversation $conversation))))
+; No single input may hold up all that comes behind it. Where the turn has failed
+; three times in a row at the same one, the oldest of those waiting, the agent
+; gets its plain words instead, cut short, and is told why.
+!(bind! &channel-failing (new-state (FailingV1 "" 0 "")))
+(= (channel:oldest $ids) (if (== $ids ()) "" (car-atom $ids)))
+(= (channel:failed $why)
+   (let* (($oldest (channel:oldest (input-scope:ids))) ((FailingV1 $before $times $_) (get-state &channel-failing)))
+     (change-state! &channel-failing (FailingV1 $oldest (if (== $oldest $before) (+ $times 1) 1) $why))))
+(= (channel:hinders? $ids) (if (channel:again? $ids) (let (FailingV1 $oldest $times $why) (get-state &channel-failing) (>= $times 3)) False))
+; Whether the turn has failed at these already, so that this is another try.
+(= (channel:again? $ids)
+   (let (FailingV1 $oldest $times $why) (get-state &channel-failing) (if (== $ids ()) False (if (== $times 0) False (== (car-atom $ids) $oldest)))))
+(= (channel:plainly $ids $came)
+   (let* (((FailingV1 $oldest $times $why) (get-state &channel-failing)) ($reason (str:char-slice (format-args "{}" ($why)) 0 300))
+          ($text (if (== (get-type $came) String) $came (format-args "{}" ($came)))) ($plain (json-stringify (JsonString (str:char-slice $text 0 2000)))))
+     (str:join "" ("[arrived as " (str:join ", " $ids) "]\nYour turn failed " (repr $times) " times at this (" $reason "), so here are only its plain words, cut short where they are long. What comes after it goes on.\n" $plain))))
 (= (channel:capture-conversation $conversation)
    (let $_
      (if (== (commchannel) telegram)

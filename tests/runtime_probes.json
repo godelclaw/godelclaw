@@ -111,6 +111,10 @@
     "ACTIVITY_DELIVERY_FULL_TURN_OK"
   ],
   [
+    "tests/stuck_input_probe.metta",
+    "STUCK_INPUT_OK"
+  ],
+  [
     "tests/telegram_batch_probe.metta",
     "TELEGRAM_BATCH_OK"
   ],

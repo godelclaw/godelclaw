@@ -67,7 +67,7 @@
 ; model's window is known.
 (= (nr:managed? $name)
    (preq:member? $name ("tests/task_context_probe.metta" "tests/own_calls_probe.metta" "tests/sequential_tools_probe.metta"
-     "tests/command_feedback_probe.metta" "tests/observed_strategy_probe.metta"
+     "tests/command_feedback_probe.metta" "tests/stuck_input_probe.metta" "tests/observed_strategy_probe.metta"
      "tests/strategy_fault_probe.metta" "tests/uncertain_action_probe.metta" "tests/runtime_context_probe.metta"
      "tests/cross_mode_history_probe.metta" "tests/cross_mode_own_records_probe.metta"
      "tests/cross_mode_pending_probe.metta" "tests/cross_mode_writer_probe.metta")))
@@ -83,6 +83,7 @@
 (= (nr:expected-commands "tests/sequential_tools_probe.metta") 10)
 (= (nr:expected-commands "tests/command_feedback_probe.metta")
    ("(pin \"verified note\")" "(help \"shell\")" "(not-a-tool)" "(help pin)"))
+(= (nr:expected-commands "tests/stuck_input_probe.metta") 3)
 (= (nr:expected-commands "tests/observed_strategy_probe.metta")
    ("(shell \"printf EMITTED_COMMAND\")" "(help shell)"))
 (= (nr:expected-commands "tests/strategy_fault_probe.metta")
@@ -166,6 +167,7 @@
 (= (nr:probe-settings "tests/own_calls_probe.metta") (nr:managed))
 (= (nr:probe-settings "tests/sequential_tools_probe.metta") (nr:managed))
 (= (nr:probe-settings "tests/command_feedback_probe.metta") (nr:managed))
+(= (nr:probe-settings "tests/stuck_input_probe.metta") (nr:managed))
 (= (nr:probe-settings "tests/observed_strategy_probe.metta") (nr:managed))
 (= (nr:probe-settings "tests/strategy_fault_probe.metta") (nr:managed))
 (= (nr:probe-settings "tests/uncertain_action_probe.metta") (nr:managed))

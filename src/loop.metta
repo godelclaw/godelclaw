@@ -196,7 +196,9 @@
 (= (applyHumanActivity $periphery $has-activity $is-human)
    (if (and $has-activity $is-human)
        (let* (($wake (ga:human-wake (tg:current-batch-identity)))
-              ($fresh (goal-bookkeeping:fresh $wake))
+              ;; What a person's words gave is lost with a turn that failed;
+              ;; another try at them gets it again.
+              ($fresh (if (channel:again? (input-scope:ids)) 1 (goal-bookkeeping:fresh $wake)))
               ($message (goal-bookkeeping:message $wake)))
          (if (== $fresh 1)
            (let* (($_ (working:rest-release))
@@ -473,10 +475,13 @@
                   (health:expect (loop-active-policy $ready) (loop-budget $ready))
                   _))
           ($afterTurn
-            (if (> (loop-budget $ready) 0)
-                (cognitiveTurn $ready $message $presentedActivity (and $hasActivity $isHuman)
-                               $autonomous $heartbeat)
-                $ready)))
+            (case $message
+              (((Error $source $reason) (Error $source $reason))
+               ($heard
+                 (if (> (loop-budget $ready) 0)
+                     (cognitiveTurn $ready $message $presentedActivity (and $hasActivity $isHuman)
+                                    $autonomous $heartbeat)
+                     $ready))))))
      (case $afterTurn
        (((Error $call $why) (Error $call $why))
         ($completed
@@ -509,8 +514,13 @@
          (println! (PROCESS_MALFORMED_OUTCOME $unexpected))
          failure)))))
 
+;; A turn that comes to no result has failed like one that names its fault; the
+;; loop goes on either way, and an input that keeps failing is let pass
+;; (channel:plainly, src/channels.metta).
 (= (turnProcess $periphery)
-   (protectedOutcome (catch (turnCandidate $periphery))))
+   (let* (($came (case (collapse (once (catch (turnCandidate $periphery)))) ((($one) $one) ($nothing (Error turn "it came to no result")))))
+          ($_ (case $came (((candidate $next) (health:no-fault)) ((Error $source $why) (channel:failed $why)) ($odd (channel:failed "its outcome made no sense"))))))
+     (protectedOutcome $came)))
 
 ;; A timed rest continuation is code-as-data until the timer expires.  It runs
 ;; directly, without spending a model call, and its result becomes context for

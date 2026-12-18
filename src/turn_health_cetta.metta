@@ -237,6 +237,14 @@
    (health:write (health:completed (health:read) $bytes (system:wall-time))))
 (= (health:fail $kind $retry)
    (health:write (health:failed (health:read) $kind (system:wall-time) $retry (system:uuid4-hex))))
+; A turn that failed here and not at the provider is tried again after a wait
+; that doubles with every failure in a row, from none to five minutes. What
+; passes costs little time, and what lasts costs few attempts.
+!(bind! &health-faults (new-state 0))
+(= (health:fault)
+   (let* (($before (get-state &health-faults)) ($_ (change-state! &health-faults (+ $before 1))))
+     (health:fail "host-transition-error" (health:min 300 (- (pow-math 2 (health:min $before 9)) 1)))))
+(= (health:no-fault) (change-state! &health-faults 0))
 (= (health:settle)
    (health:write (health:settled (health:read) (system:wall-time))))
 

@@ -93,4 +93,14 @@
          "[earlier]\nWhat came before, in your own summary. The originals are in (task-history) and (task-read \"id\").\n\nWe planted beans.\n\nYour notes from then:\n- old")))
 !(nt:require nothing-earlier-says-nothing (== (task:earlier "" "" (cv:view ()) ()) ""))
 
+;; ------------------------------------------- what cannot be shown as it should
+; One fault raises an error, the other gives nothing: the rest is read as ever.
+!(match &self (= (heard:words-of $recorded) $body)
+   (let $_ (remove-atom &self (= (heard:words-of $recorded) $body)) (add-atom &self (= (cv:words-of $recorded) $body))))
+(= (heard:words-of $recorded) (if (str:ends-with $recorded "thorn") (+ 1 $recorded) (if (str:ends-with $recorded "void") (empty) (cv:words-of $recorded))))
+(= (cv:plainly $text) (str:join "" ("[notice]\nThis cannot be shown as usual; as it was recorded:\n" (json-stringify (JsonString $text)))))
+!(nt:require one-message-that-cannot-be-shown-does-not-hide-the-rest
+   (== (cv:read "" ((cv:said "i:1" "before") (cv:said "i:2" "[from a]\na thorn") (cv:said "i:3" "a void") (cv:said "i:4" "after")))
+       (("user" "before") ("user" (cv:plainly "[from a]\na thorn")) ("user" (cv:plainly "a void")) ("user" "after"))))
+
 !(println! UNIT_CONVERSATION_VIEW_OK)

@@ -159,9 +159,16 @@
 (= (heard:renamed $text $old $new)
    (if (str:starts-with $text $old)
      (str:concat $new (str:byte-slice $text (str:byte-length $old) (str:byte-length $text))) $text))
+; What somebody said is read again with every step. One that cannot be shown as
+; it should is shown as it was recorded, in one line: it must not hide the rest.
+(= (heard:view $recorded)
+   (case (collapse (once (catch (heard:shown $recorded))))
+     ((($shown) (if (== (get-type $shown) String) $shown (heard:as-recorded $recorded))) ($nothing (heard:as-recorded $recorded)))))
+(= (heard:as-recorded $recorded)
+   (str:concat "[notice]\nThis cannot be shown as usual; as it was recorded:\n" (json-stringify (JsonString (heard:text $recorded)))))
 ; When the same messages were handed over again, together with later ones, the
 ; ledger keeps the first place and says where they went.
-(= (heard:view $recorded)
+(= (heard:shown $recorded)
    (if (str:starts-with $recorded "[input batch covered by ")
      "[notice]\nWhat was said here stands again further down, with what was said after it."
      (heard:words-of $recorded)))
