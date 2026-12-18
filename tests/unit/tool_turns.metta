@@ -10,7 +10,7 @@
 
 !(nt:require only-a-model-that-takes-its-thoughts-back-gets-the-form
    (== (map-atom ("deepseek:deepseek-flash" deepseek:deepseek-v4-pro "kimi:k3.1-pro" "claude-opus-5-5" "chatgpt:gpt-5.5") $model (tools:for? $model))
-       (True True False False False)))
+       (True True False True False)))
 
 ; ------------------------------------------------------------- the tools offered
 !(nt:require a-command-is-a-tool-with-its-arguments-by-name
@@ -45,7 +45,7 @@
 !(nt:require a-gap-is-left-for-the-argument-check-to-name
    (tt:writes "query" "{\"phrase\": \"x\", \"selector\": \"similarity\"}" "(query \"x\" missing \"similarity\")"))
 ; The form itself serves any provider, whichever models it is used for.
-(= (tt:speak $model) (change-state! &tools-model $model))
+(= (tt:speak $model) (tools:speak $model))
 ; A provider's answer, read as the model call reads it: (commands, what is kept).
 (= (tt:gave $protocol $body)
    (let* (((llm:v1:ok $decoded) (llm:v1:decode $protocol $body)) ($result (llm:v1:render $decoded)) ((llm:v1:ok $projected) (llm:v1:project-chat $result 0)) ($chat (llm:v1:render $projected))
@@ -104,11 +104,14 @@
    (let* (((JsonArray $messages) (json-object-get (tt:object (tt:request (tt:items (tt:rows)))) "messages")) ($last (last $messages)))
      (and (== (json-object-get $last "role") (JsonString "tool")) (== (json-object-get $last "content") (JsonString "[result, 2026-12-18 14:00]\nresting\n\n[now]\nFriday.")))))
 ; The body that goes to a provider, for steps whose first row KEEPS an answer.
+(= (tt:provider $protocol) (if (== $protocol "anthropic") "anthropic" "deepseek"))
 (= (tt:body $protocol $model $rows)
    (case (preq:prepare-command $protocol $model 1000 "high" (tt:request (tt:items $rows)) (json-parse (tools:list-text)) "5m")
      (((PreparedProviderCommandV1 $request $encoding $cache $profile)
         (case (preq:encode $protocol $encoding $request)
-          (((llm:v1:ok (llm:v1:wire $path $body)) $body) ($other (let $_ (println! (ENCODED $other)) (JsonObject ()))))))
+          (((llm:v1:ok (llm:v1:wire $path $body))
+             (let (PreparedProviderWireV1 $wire $active $name $layout) (preq:wire $body (tt:provider $protocol) $protocol "tools" False False $cache) (tt:object $wire)))
+           ($other (let $_ (println! (ENCODED $other)) (JsonObject ()))))))
       ($refused (let $_ (println! (PREPARED $refused)) (JsonObject ()))))))
 (= (tt:kept-row $kept $id $command $call $result)
    (let (JsonObject $pairs) (tt:row $id $command $call $result "") (JsonObject (append $pairs ((JsonPair "answer" $kept))))))
@@ -127,15 +130,45 @@
 !(nt:require so-does-one-with-signed-thoughts
    (let* (($_ (tt:speak "claude-opus-5-5")) (($text $kept) (tt:gave "anthropic" (tt:claude)))
           ($body (tt:body "anthropic" "claude-opus-5-5" ((tt:kept-row $kept "e:7:0" "[\"shell\",\"ls\",60]" "(shell \"ls\" 60)" "a")))) ($messages (tt:messages $body))
-          ((JsonArray ($result)) (json-object-get (index-atom $messages 2) "content")))
+          ((JsonArray ($result)) (json-object-get (index-atom $messages 2) "content")) ($note (last $messages)))
      (and (== $text " Looking. \n((shell \"ls\" 60))")
      (and (== (json-stringify (json-object-get (index-atom $messages 1) "content")) (json-stringify (json-object-get (tt:object (tt:claude)) "content")))
-          (== (json-object-get $result "tool_use_id") (JsonString "toolu_9"))))))
+     (and (== (json-object-get $result "tool_use_id") (JsonString "toolu_9"))
+     ; What a tool gave and what the program says of the moment stand apart, and
+     ; the end of the turn is marked for the next request.
+     (and (== (json-object-get $result "content") (JsonString "[result, 2026-12-18 14:00]\na"))
+     (and (!= (json-object-get $result "cache_control") JsonNull)
+          (== $note (JsonObject ((JsonPair "role" (JsonString "system")) (JsonPair "content" (JsonString "[now]\nFriday."))))))))))))
 !(nt:require another-models-answer-is-written-from-its-commands
    (let* (($_ (tt:speak "claude-opus-5-5")) (($text $theirs) (tt:gave "anthropic" (tt:claude))) ($_ (tools:begin "deepseek:deepseek-flash"))
           ($messages (tt:messages (tt:body "chat-completions" "deepseek-flash" (tt:step $theirs)))) ($step (index-atom $messages 2)))
      (and (== (json-object-get $step "reasoning_content") (JsonString ""))
           (let (JsonArray $calls) (json-object-get $step "tool_calls") (== (map-atom $calls $call (tt:at $call ("function" "name"))) ((JsonString "shell") (JsonString "nop")))))))
+; An answer of words alone leads to no step. It stands in the conversation all
+; the same, so that the next answer is not the same again, and goes with the step
+; that follows.
+(= (tt:words) "{\"id\":\"r2\",\"object\":\"chat.completion\",\"model\":\"deepseek-flash\",\"choices\":[{\"index\":0,\"finish_reason\":\"stop\",\"message\":{\"role\":\"assistant\",\"content\":\"I wait for you.\",\"reasoning_content\":\"Nothing to do.\"}}],\"usage\":{\"prompt_tokens\":1,\"completion_tokens\":1}}")
+(= (tt:claude-words) "{\"id\":\"msg_2\",\"type\":\"message\",\"role\":\"assistant\",\"model\":\"claude-opus-5-5\",\"stop_reason\":\"end_turn\",\"content\":[{\"type\":\"thinking\",\"thinking\":\"\",\"signature\":\"SIG/three==\"},{\"type\":\"text\",\"text\":\"Done. \"}],\"usage\":{\"input_tokens\":1,\"output_tokens\":1}}")
+(= (tt:unmarked $messages) (map-atom $messages $message (str:join "" (str:split ", \"cache_control\": {\"type\": \"ephemeral\"}" (preq:render $message)))))
+(= (tt:text-of $message) (let (JsonString $said) (json-object-get $message "content") $said))
+(= (tt:speaks $model $protocol $wire-model $answer $words)
+   (let* (($_ (tt:speak $model)) ($_ (turn:put "aside" ())) (($text $kept) (tt:gave $protocol $answer)) ($steps (tt:step $kept))
+          ($_ (turn:put "now" "[now]\nThursday.")) (($said $none) (tt:gave $protocol $words))
+          ($waiting (tt:messages (tt:body $protocol $wire-model $steps)))
+          (($again $next) (tt:gave $protocol $answer)) ($_ (turn:put "now" "[now]\nFriday.")) ($pairs (turn:step-pairs 0))
+          ((JsonObject $row) (tt:row "e:8:0" "[\"shell\",\"ls\",60]" "(shell \"ls\" 60)" "c" ""))
+          ($after (tt:messages (tt:body $protocol $wire-model (append $steps ((JsonObject (append $row $pairs)) (tt:row "e:8:1" "[\"nop\"]" "(nop)" "idle" "")))))))
+     ($said $none $waiting $after)))
+!(nt:require words-without-a-call-are-heard-back-and-kept
+   (let* ((($said $none $waiting $after) (tt:speaks "deepseek:deepseek-flash" "chat-completions" "deepseek-flash" (tt:deepseek) (tt:words))) ($end (last $waiting)) ($own (index-atom $waiting (- (size-atom $waiting) 2))))
+     (and (and (== $said "I wait for you.") (== $none JsonNull))
+     (and (and (== (json-object-get $own "content") (JsonString "I wait for you.")) (== (json-object-get $own "reasoning_content") (JsonString "Nothing to do.")))
+     (and (== (tt:text-of $end) (str:concat (tools:unheard) "\n\n[now]\nFriday."))
+     (and (str:ends-with (tt:text-of (index-atom $waiting (- (size-atom $waiting) 3))) "idle\n\n[now]\nThursday.")
+     (and (== (list:take (size-atom $waiting) $after) $waiting) (== (turn:get "aside" ()) ()))))))))
+!(nt:require so-they-are-with-signed-thoughts
+   (let* ((($said $none $waiting $after) (tt:speaks "claude-opus-5-5" "anthropic" "claude-opus-5-5" (tt:claude) (tt:claude-words))))
+     (and (== $said "Done. ") (== (tt:unmarked (list:take (size-atom $waiting) $after)) (tt:unmarked $waiting)))))
 ; A call can hold several commands, or none that ran.
 (= (tt:shown $ids $group) (map-atom (list:reverse (turns:results $ids $group ())) $message (let (JsonString $said) (json-object-get $message "content") $said)))
 !(nt:require calls-and-commands-need-not-be-as-many
@@ -145,4 +178,4 @@
 !(nt:require a-call-without-its-parts-is-refused
    (== (map-atom ("{\"role\":\"assistant\",\"content\":\"\",\"reasoning_content\":\"\",\"tool_calls\":[]}" "{\"role\":\"tool\",\"content\":\"x\"}" "{\"role\":\"assistant\",\"reasoning_content\":\"x\"}" "{\"role\":\"user\",\"tool_calls\":[{}]}")
           $message (preq:role-items? ((preq:parse $message)))) (False False False False)))
-!(let* (($_ (tools:begin "kimi:k3.1-pro")) ($_ (nt:all-ran 20))) (println! UNIT_TOOL_TURNS_OK))
+!(let* (($_ (tools:begin "kimi:k3.1-pro")) ($_ (nt:all-ran 22))) (println! UNIT_TOOL_TURNS_OK))

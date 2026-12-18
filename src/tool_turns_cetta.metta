@@ -24,11 +24,14 @@
 !(import! &self ./src/turn_frame_cetta.metta)
 
 ; The models that are spoken to in this form.
-(= (tools:for? $model) (let $name (request:text $model) (str:starts-with $name "deepseek:")))
+(= (tools:for? $model)
+   (let $name (request:text $model) (or (str:starts-with $name "deepseek:") (str:starts-with $name "claude-"))))
 ; The model of the turn being prepared, when it is one of them; the loop says it
 ; once. A coding session, a summary or another program of ours never is.
 !(bind! &tools-model (new-state ""))
-(= (tools:begin $model) (change-state! &tools-model (if (tools:for? $model) (request:text $model) "")))
+(= (tools:begin $model) (let $name (request:text $model) (tools:speak (if (tools:for? $model) $name ""))))
+(= (tools:speak $name)
+   (let* (($apart (str:starts-with $name "claude-")) ($_ (change-state! &request-note-apart $apart))) (change-state! &tools-model $name)))
 (= (tools:on?) (!= (get-state &tools-model) ""))
 
 ; ------------------------------------------------------------- the tools offered
@@ -140,19 +143,30 @@
           ($calls (case (json-object-get $message "tool_calls") (((JsonArray $items) $items) ($no-call ()))))
           ($kept (tools:keep $result (map-atom $calls $call (json-object-get $call "id")))))
      (tools:answer (case (json-object-get $message "content") (((JsonString $words) $words) ($silent ""))) $calls)))
-; An answer that was cut off cannot go back as it is.
+; An answer that was cut off cannot go back as it is. One that calls nothing
+; leads to no step: it waits, with what had been told before it, for the next
+; step and is kept with that.
 (= (tools:keep $result $ids)
    (case (llm:v1:replay $result 0)
      (((llm:v1:ok $message)
-        (let $whole (tools:with-thought $message)
-          (turn:put "answer" (JsonObject ((tools:text "model" (get-state &tools-model)) (JsonPair "calls" (JsonArray $ids)) (JsonPair "message" $whole))))))
+        (let* (($whole (tools:with-thought $message)) ($aside (tools:set-aside)) ($model (get-state &tools-model)))
+          (if (== $ids ())
+            (let $now (turn:get "now" "")
+              (turn:put "aside" (append $aside ((JsonObject ((tools:text "model" $model) (tools:text "now" $now) (JsonPair "message" $whole)))))))
+            (turn:put "answer" (JsonObject ((tools:text "model" $model) (JsonPair "calls" (JsonArray $ids)) (JsonPair "message" $whole)
+                                            (JsonPair "aside" (JsonArray $aside))))))))
       ($unfinished JsonNull))))
+; The answers of this model that wait for a step.
+(= (tools:set-aside)
+   (let $model (get-state &tools-model) (filter-atom (turn:get "aside" ()) $one (== (json-object-get $one "model") (JsonString $model)))))
+(= (tools:unheard)
+   "[result]\nYou called no tool, so nothing was done, and nobody heard this. To speak to somebody, use a command that does; to wait, use rest.")
 ; Where thoughts are plain text, every answer says what was thought, if only
 ; that it was nothing.
 (= (tools:with-thought $message)
    (case $message
      (((JsonObject $pairs)
-        (if (or (== (json-object-get $message "tool_calls") JsonNull) (!= (json-object-get $message "reasoning_content") JsonNull)) $message
+        (if (or (== (json-object-get $message "content") JsonNull) (!= (json-object-get $message "reasoning_content") JsonNull)) $message
           (JsonObject (append $pairs ((tools:text "reasoning_content" ""))))))
       ($other $other))))
 
@@ -191,10 +205,13 @@
 ; An answer written from its commands.
 (= (tools:message $thought $calls)
    (JsonObject ((tools:text "role" "assistant") (tools:text "content" "") (tools:text "reasoning_content" $thought) (JsonPair "tool_calls" (JsonArray $calls)))))
-; The answer KEPT with a step, if it is this model's own: (OwnAnswerV1 MESSAGE IDS).
+; The answer KEPT with a step, if it is this model's own, with those that waited
+; for it: (OwnAnswerV1 MESSAGE IDS ASIDE).
 (= (tools:own $kept)
    (case $kept
      (((JsonObject $pairs)
         (if (!= (json-object-get $kept "model") (JsonString (get-state &tools-model))) NotOwnV1
-          (let (JsonArray $ids) (json-object-get $kept "calls") (let $message (json-object-get $kept "message") (OwnAnswerV1 $message $ids)))))
+          (let* (((JsonArray $ids) (json-object-get $kept "calls")) ($message (json-object-get $kept "message"))
+                 ($aside (case (json-object-get $kept "aside") (((JsonArray $waited) $waited) ($none ())))))
+            (OwnAnswerV1 $message $ids $aside))))
       ($none NotOwnV1))))

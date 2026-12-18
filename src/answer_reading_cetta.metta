@@ -32,13 +32,13 @@
 (= (answer:commands (AnswerV1 $commands $words)) (answer:unquoted $commands))
 ; What the next turn should know: that the answer could not be read, or which
 ; of its words went nowhere. PARSED is what the reader made of the commands;
-; words beside calls stand in the conversation as they were said (BESIDE-CALLS).
+; where commands are CALLS, the words stand in the conversation as they were said.
 (= (answer:notice $answer $parsed) (answer:notice $answer $parsed False))
-(= (answer:notice (AnswerV1 $commands $words) $parsed $beside-calls)
+(= (answer:notice (AnswerV1 $commands $words) $parsed $calls)
    (case $parsed
      (((Error $call $why) (str:concat "None of this ran, because it could not be read (a quote inside a text needs a backslash before it): " $commands))
       ($read (if (== $words "") ""
-               (if (and $beside-calls (!= $commands "()")) "What you said beside your calls reached nobody."
+               (if $calls (if (== $commands "()") "" "What you said beside your calls reached nobody.")
                  (str:concat "Words outside a command reach nobody; these did not arrive: " $words)))))))
 ; History writes the commands as they are, without quotes around them: a symbol
 ; carries them, unless they hold a NUL.

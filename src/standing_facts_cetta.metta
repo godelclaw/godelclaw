@@ -36,12 +36,15 @@
      (let ($about $said) (car-atom $known) (if (== $about $heading) $said (stands:last-word $heading (cdr-atom $known))))))
 
 ; What of TEXT has to be told after the TELLINGS before it, oldest first. A last
-; word holds for (stands:holds-for) tellings.
+; word holds for fifty tellings, or ten when a person has just spoken: who is
+; asked something has the whole before them.
 (= (stands:holds-for) 50)
-(= (stands:recent $tellings)
-   (let $older (- (size-atom $tellings) (stands:holds-for)) (if (> $older 0) (list:drop $older $tellings) $tellings)))
-(= (stands:new $text $tellings)
-   (let* (($known (stands:told $tellings ())) ($late (stands:recent $tellings)) ($recent (stands:told $late ())))
+(= (stands:holds-when-asked) 10)
+(= (stands:recent $tellings $holds)
+   (let $older (- (size-atom $tellings) $holds) (if (> $older 0) (list:drop $older $tellings) $tellings)))
+(= (stands:new $text $tellings) (stands:new $text $tellings (stands:holds-for)))
+(= (stands:new $text $tellings $holds)
+   (let* (($known (stands:told $tellings ())) ($late (stands:recent $tellings $holds)) ($recent (stands:told $late ())))
      (str:join "\n\n" (filter-atom (stands:paragraphs $text) $one (stands:news? $one $known $recent)))))
 (= (stands:news? $one $known $recent)
    (let $heading (stands:heading $one)

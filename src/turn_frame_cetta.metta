@@ -393,7 +393,7 @@
 ; unchanged (src/conversation_view.metta).
 (= (turn:step-pairs $position)
    (if (!= $position 0) ()
-     (let* (($now (turn:get "now" "")) ($answer (turn:get "answer" JsonNull)) ($_ (turn:put "now" "")) ($_ (turn:put "answer" JsonNull)))
+     (let* (($now (turn:get "now" "")) ($answer (turn:get "answer" JsonNull)) ($_ (turn:put "now" "")) ($_ (turn:put "answer" JsonNull)) ($_ (turn:put "aside" ())))
        (append (if (== $now "") () ((JsonPair "now" (JsonString $now)))) (if (== $answer JsonNull) () ((JsonPair "answer" $answer)))))))
 (: turn:close-answered (-> Atom String %Undefined%))
 (= (turn:close-answered $command $result)

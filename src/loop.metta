@@ -594,9 +594,11 @@
           ($requestedWait (if $enabled
                      (max $policyWait $retryWait)
                      $policyWait))
+          ;; A timeout ends no rest, so the wait may stop where the provider
+          ;; would soon forget the conversation (src/cache_warmth_cetta.metta).
           ($wait (if $enabled
-                    (working:wait-seconds $requestedWait
-                              (loop-last-heartbeat $periphery) (heartbeatInterval))
+                    (warm:cap (working:wait-seconds $requestedWait
+                              (loop-last-heartbeat $periphery) (heartbeatInterval)))
                     $requestedWait))
           ;; Retained input cannot interrupt the retry it caused. The separate
           ;; command responder remains live, and /stop is checked once per
@@ -605,6 +607,7 @@
                          (runtime-support:wait-for-retry $retryWait)
                          (channel:sleep-until-message $wait $enabled)))
           ($timedOut (mode:wait-timed-out $waitResult))
+          ($_ (if (and $enabled (== $timedOut 1)) (warm:keep) ()))
           ;; A recycle request ends the wait without waking: the rest, its
           ;; bank and any scheduled command carry over to the next process.
           ($recycling (== (runtime-support:recycle-requested) 1))

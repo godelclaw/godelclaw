@@ -79,7 +79,11 @@ start
 finished() { [ -n "$until" ] && bash -c "$until" > /dev/null 2>&1; }
 # At rest until input, or out of steps. A rest with a time of its own is a choice, and is left alone.
 working=${METTACLAW_WORKING_SET_PATH:-$root/memory/working_set.json}
-resting() { grep -qE '"rest_await_input": *true|"loops": *0[,}]' "$working" 2> /dev/null; }
+resting() {
+    local until
+    until=$(grep -oE '"(rest_until|deadline)": *[0-9]+' "$working" 2> /dev/null | grep -oE '[0-9]+$' | sort -n | tail -n 1)
+    [ "${until:-0}" -le "$(date +%s)" ] && grep -qE '"rest_await_input": *true|"loops": *0[,}]' "$working" 2> /dev/null
+}
 printf 'The task is not finished yet. Keep working toward its goal; read the instructions again if you need them.\n' > "$state/continue.txt"
 while ! finished; do
     # A crash is not the end of the task. One that comes within a minute would only come again.

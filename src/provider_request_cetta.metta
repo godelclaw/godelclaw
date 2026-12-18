@@ -273,8 +273,9 @@
        (if (== (preq:field $message "role") (preq:string "tool"))
          (and (== (preq:size $pairs) 3) (and (preq:valid-text? (preq:field $message "content")) (preq:valid-text? (preq:field $message "tool_call_id"))))
          (and (== (preq:field $message "role") (preq:string "assistant"))
-              (or (case (preq:field $message "tool_calls") (((JsonArray $calls) (!= $calls ())) ($none False)))
-                  (or (preq:has $message "native_content") (preq:has $message "native_items"))))))
+              (if (preq:has $message "tool_calls") (case (preq:field $message "tool_calls") (((JsonArray $calls) (!= $calls ())) ($none False)))
+                (or (or (preq:has $message "native_content") (preq:has $message "native_items"))
+                    (and (preq:has $message "reasoning_content") (preq:valid-text? (preq:field $message "content"))))))))
       ($other False))))
 ; All that a message holds, for its size and its digest.
 (= (preq:message-text $message)
@@ -619,6 +620,23 @@
                (if (== $sent "default") (preq:drop $request "reasoning")
                  (preq:put $request "reasoning" (preq:put $reasoning "effort" (preq:string $sent))))))
             ($other $request)))))))
+; How things stand ([now]) is the program's own word, not a tool's or a
+; person's: to a Claude model it goes as a system message behind the turn it
+; closes, and the mark of the turn's end stays on the turn.
+(= (preq:notes-apart $body)
+   (let $turns (preq:items $body "messages") (preq:put $body "messages" (preq:array (preq:turns-apart $turns)))))
+(= (preq:turns-apart $turns)
+   (if (== $turns ()) ()
+     (let* (($turn (preq:head $turns)) ($rest (preq:turns-apart (preq:tail $turns))) ($blocks (preq:items $turn "content")))
+       (if (or (< (preq:size $blocks) 2) (!= (preq:field $turn "role") (preq:string "user"))) (preq:cons $turn $rest)
+         (let $note (preq:last $blocks)
+           (if (not (preq:note? $note)) (preq:cons $turn $rest)
+             (let* (($kept (list:take (- (preq:size $blocks) 1) $blocks)) ($mark (preq:field $note "cache_control"))
+                    ($ended (if (== $mark JsonNull) $kept (preq:mark-blocks $kept 0 ((CacheMarkV1 (- (preq:size $kept) 1) $mark))))))
+               (preq:cons (preq:put $turn "content" (preq:array $ended))
+                 (preq:cons (preq:object ((preq:pair "role" (preq:string "system")) (preq:pair "content" (preq:field $note "text")))) $rest)))))))))
+(= (preq:note? $block)
+   (case (preq:field $block "text") (((JsonString $text) (str:starts-with $text "[now]\n")) ($other False))))
 ; Thoughts given back are valid only after the very words they came from; what is
 ; no longer is to be dropped, not refused.
 (= (preq:bind-thinking $body)
@@ -633,7 +651,7 @@
             (preq:put (preq:put $shown "stream" (preq:bool True)) "stream_options"
               (preq:object ((preq:pair "include_usage" (preq:bool True))))) $shown))
           ($final (if (!= $protocol "anthropic") $streamed
-                    (preq:cache-options (if (== $kind "tools") (preq:bind-thinking $streamed) $streamed) $cache))))
+                    (preq:cache-options (if (== $kind "tools") (preq:notes-apart (preq:bind-thinking $streamed)) $streamed) $cache))))
      (case $final
        (((ProviderPreparationRefusedV1 $why) $final)
         ($valid (PreparedProviderWireV1 (preq:render $valid) $active

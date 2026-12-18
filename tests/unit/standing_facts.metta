@@ -37,6 +37,16 @@
 !(nt:require what-ended-is-said-however-long-ago-it-was-told
    (let $long (cons-atom (sf1:first) (sf1:same 80 "[now]\nt")) (== (stands:new "[now]\nt\n\nYour pins:\n(none now)" $long) "[now]\nt\n\nYour pins:\n(none now)")))
 
+; Who is asked something by a person has the whole before them.
+(= (sf1:asked $items) (let* (($_ (turns:conversation "" $items)) ((TellingsV1 $told $holds) (get-state &turns-tellings))) $holds))
+!(nt:require a-person-who-writes-is-answered-with-the-whole-in-view
+   (let* (($quiet (sf1:same 12 "[now]\nt")) ($before (cons-atom (sf1:first) $quiet)) ($person (Heard "[from Ada, in the terminal, 2026-12-18 10:50]\nhello")) ($mail (Heard "[from claw, by mail]\nhello"))
+          ($bot (Heard "[from Cleo (@cleo, a bot), in the Telegram group Garden (id 7)]\nhello")) ($timer (Heard "[automatic message from runtime, 10:50]\na job ended")))
+     (and (== (stands:new (sf1:first) $before) "[now]\nFriday 10:00.")
+     (and (== (stands:new (sf1:first) $before (stands:holds-when-asked)) (sf1:first))
+     (and (== (stands:new (sf1:first) ((sf1:first)) (stands:holds-when-asked)) "[now]\nFriday 10:00.")
+          (== (map-atom (($person) ($mail $person) ($person $mail) ($mail) ($bot) ($timer) ()) $items (sf1:asked $items)) (10 10 50 50 50 50 50)))))))
+
 ; What a turn sends, and what the next one shows of it: the same, and more.
 (= (sf1:row $id $told $thought $result)
    (JsonObject ((JsonPair "id" (JsonString $id)) (JsonPair "command" (JsonArray ((JsonString "nop")))) (JsonPair "call" (JsonString "(nop)"))
@@ -66,4 +76,4 @@
 !(nt:require and-so-it-does-in-a-models-own-form
    (and (sf1:grows "deepseek:deepseek-flash" "" ((sf1:heard "[terminal name=\"Ada\" at=\"2026-12-18 10:50\"]\nbegin")))
         (sf1:grows "deepseek:deepseek-flash" "[earlier]\nWe began." ())))
-!(let $_ (nt:all-ran 11) (println! UNIT_STANDING_FACTS_OK))
+!(let $_ (nt:all-ran 12) (println! UNIT_STANDING_FACTS_OK))

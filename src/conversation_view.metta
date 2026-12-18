@@ -11,6 +11,7 @@
 !(import! &self ./src/request_context.metta)
 !(import! &self ./src/tool_turns_cetta.metta)
 !(import! &self ./src/standing_facts_cetta.metta)
+!(import! &self ./src/conversation_opening_cetta.metta)
 
 ; One recorded step as it is read:
 ;   (Heard TEXT)                        what somebody said
@@ -104,10 +105,17 @@
      (if (not (tools:on?))
        (cons-atom (request:message "user" (turns:came-of $group)) (cons-atom (request:message "assistant" (turns:written $group)) $before))
        (case (tools:own $kept)
-         (((OwnAnswerV1 $message $ids) (turns:results $ids $group (cons-atom $message $before)))
+         (((OwnAnswerV1 $message $ids $aside)
+            (let* (($said (turns:aside $aside $out)) ($then (turns:told $said $told))) (turns:results $ids $group (cons-atom $message $then))))
           ($other
             (let* ((($calls $results) (turns:calls $group 0 () ())) ($thought (case $kept (((JsonString $text) $text) ($none "")))) ($written (tools:message $thought $calls)))
               (append $results (cons-atom $written $before)))))))))
+; What was said without a call, each after what had been told before it.
+(= (turns:aside $answers $out)
+   (if (== $answers ()) $out
+     (let* (($one (car-atom $answers)) ($before (turns:told $out (turns:aside-now $one))) ($message (json-object-get $one "message")) ($nobody (request:message "user" (tools:unheard))))
+       (turns:aside (cdr-atom $answers) (cons-atom $nobody (cons-atom $message $before))))))
+(= (turns:aside-now $one) (let (JsonString $now) (json-object-get $one "now") $now))
 ; What came of each call, in their order. What the last one shows is all that is
 ; left: a call can hold several commands.
 (= (turns:results $ids $group $out)
@@ -119,7 +127,8 @@
 ; then (request:joined).
 (= (turns:told $out $told)
    (if (== $told "") $out
-     (if (== $out ()) ((request:message "user" $told)) (cons-atom (request:closed (car-atom $out) $told) (cdr-atom $out)))))
+     (if (or (== $out ()) (get-state &request-note-apart)) (cons-atom (request:message "user" $told) $out)
+       (cons-atom (request:closed (car-atom $out) $told) (cdr-atom $out)))))
 (= (turns:calls $group $at $calls $results)
    (if (== $group ()) ((list:reverse $calls) $results)
      (let* (($did (car-atom $group)) ((Did $of $call $name $note $result $command $kept $told) $did) ($id (tools:call-id $of $at))
@@ -134,30 +143,42 @@
             (let (TurnGroup $group $others) (turns:same-answer $answer $items ())
               (turns:walk $others (turns:exchange $group $out)))))))))
 ; What the steps in view were told, oldest first, for the next telling to say
-; only what is new (src/standing_facts_cetta.metta).
-!(bind! &turns-tellings (new-state ()))
+; only what is new, and for how long a last word holds
+; (src/standing_facts_cetta.metta).
+!(bind! &turns-tellings (new-state (TellingsV1 () 50)))
+(= (turns:asked? $items)
+   (if (== $items ()) False (case (last $items) (((Heard $said) (heard:from-person? $said)) ($did False)))))
 (= (turns:tellings $items)
    (if (== $items ()) ()
      (let $rest (turns:tellings (cdr-atom $items))
        (case (car-atom $items)
-         (((Did $of $call $name $note $result $command $kept $told) (if (== $told "") $rest (cons-atom $told $rest))) ($heard $rest))))))
-; The request as it goes out: of how things stand only what is new, which is
-; kept to go with the step it leads to.
+         (((Did $of $call $name $note $result $command $kept $told)
+            (let $aside (case (tools:own $kept) (((OwnAnswerV1 $message $ids $waited) $waited) ($other ()))) (append (turns:aside-told $aside) (if (== $told "") $rest (cons-atom $told $rest)))))
+          ($heard $rest))))))
+(= (turns:aside-told $answers) (filter-atom (map-atom $answers $one (turns:aside-now $one)) $now (!= $now "")))
+; The request as it goes out: it begins as the conversation began, and of how
+; things stand it says only what is new, which is kept to go with the step it
+; leads to.
 (= (turns:settled $request)
    (case $request
      (((RoleContext $messages $advertised $observations $history $facts $instructions)
         (let (RequestParts $standing $latest) (request:partition $messages () ())
           (if (!= (size-atom $latest) 1) $request
-            (let* (($now (request:with-facts $latest (request:paragraphs ($observations $facts))))
-                   ($new (stands:new (str:join "\n\n" (request:contents $now)) (get-state &turns-tellings)))
+            (let* (($text (request:opening $standing $advertised $instructions)) ((OpeningV1 $key $opening $tools) (opening:in-use $history $text))
+                   ($since (stands:matter "Changed in your instructions since this conversation began" (opening:changed $opening $text)))
+                   ($now (request:with-facts $latest (request:paragraphs ($observations $facts $since))))
+                   ((TellingsV1 $told $holds) (get-state &turns-tellings))
+                   ($new (stands:new (str:join "\n\n" (request:contents $now)) $told $holds))
                    ($kept (turn:put "now" $new)))
-              (RoleContext (request:initial-messages (request:paragraphs $standing) $new) $advertised "" $history "" $instructions)))))
+              (RoleContext (request:initial-messages $opening $new) "" "" $history "" "")))))
       ($plain $plain))))
 ; A conversation is opened by what came before it, when there is something;
 ; every provider wants it to begin with a user message.
 (= (turns:conversation $earlier $items)
-   (let $told (change-state! &turns-tellings (turns:tellings $items))
-     (turns:walk $items (turns:opening $earlier $items))))
+   (let* (($aside (tools:set-aside)) ($tellings (append (turns:tellings $items) (turns:aside-told $aside)))
+          ($holds (if (and (== $aside ()) (turns:asked? $items)) (stands:holds-when-asked) (stands:holds-for)))
+          ($_ (change-state! &turns-tellings (TellingsV1 $tellings $holds))) ($all (turns:walk $items (turns:opening $earlier $items))))
+     (if (== $aside ()) $all (list:reverse (turns:aside $aside (list:reverse $all))))))
 (= (turns:opening $earlier $items)
    (if (!= $earlier "") ((request:message "user" $earlier))
      (if (== $items ()) ()

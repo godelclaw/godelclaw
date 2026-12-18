@@ -119,6 +119,13 @@
        (str:join "" ("[automatic message from " (str:join ", " (heard:present ((heard:plain $from) $when))) "]"))
        (heard:line (heard:plain $from) "by mail" $when ()))))
 
+; Whether what somebody SAID, as it is read, is a person's word: not mail, not a
+; bot's, not automatic.
+(= (heard:from-person? $said)
+   (let $line (car-atom (str:split "\n" $said))
+     (and (str:starts-with $line "[from ") (not (or (heard:says? $line ", by mail") (heard:says? $line "a bot"))))))
+(= (heard:says? $line $words) (> (size-atom (str:split $words $line)) 1))
+
 ; A channel named by its kind only.
 (= (heard:chat $facts)
    (let $kind (heard:fact $facts "on")

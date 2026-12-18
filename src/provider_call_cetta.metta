@@ -1,5 +1,6 @@
 ; Native request preparation bound to an existing owned provider lifecycle.
 !(import! &self ./provider_request_cetta.metta)
+!(import! &self ./cache_warmth_cetta.metta)
 !(import! &self ./effort_ceiling_cetta.metta)
 !(import! &self ./native_call_cetta.metta)
 !(import! &self ./call_gate_cetta.metta)
@@ -213,7 +214,7 @@
    (case (llm:v1:headers-json $headers-json)
      (((llm:v1:ok $headers)
        (if (llm:submission-allowed (call:host $plan))
-         (let $observed (llm:observe-wire (call:host $plan) $wire)
+         (let* (($observed (llm:observe-wire (call:host $plan) $wire)) ($_ (warm:sent $protocol (call:fact $plan "purpose" "") $url $headers $observed)))
            (llm:network-ready $plan $epoch $correlation $protocol $url $headers $observed $timeout $cap
                               (NativeCallWaitsV1 $connect $first $idle)))
          (llm:v1:failed $epoch $correlation submission-limit not-started)))

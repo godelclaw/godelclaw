@@ -151,7 +151,7 @@
                     ($headers (JsonArray $header-list)) ($header-text (turn:json $headers))
                     ($with-base (sf:put $facts "base" $base))
                     ($with-headers (sf:put $with-base "headers" $header-text))
-                    ($tool (if $turns (json:parse (tools:list-text))
+                    ($tool (if $turns (json:parse (opening:tools))
                              (if (and (and (== $kind "command") (== $purpose "turn")) (commentary:enabled?))
                                (json:parse (commentary:tool-schema-text)) JsonNull)))
                     ($with-tool (sf:put $with-headers "tool" $tool))

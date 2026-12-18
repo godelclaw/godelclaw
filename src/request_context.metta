@@ -77,9 +77,12 @@
              (append $before ((request:message "user" (request:paragraphs ($said $facts))))))
            (append $latest ((request:message "user" $facts))))))))
 ; How things stand closes the last message, and stays there (turns:told): a
-; message of its own would be somebody speaking.
+; message of its own would be somebody speaking. A Claude model takes it apart,
+; as a word of the program itself (preq:notes-apart): what stands in a tool's
+; result it does not believe.
+!(bind! &request-note-apart (new-state False))
 (= (request:joined $history $now)
-   (if (or (== $history ()) (!= (size-atom $now) 1)) (union-atom $history $now)
+   (if (or (get-state &request-note-apart) (or (== $history ()) (!= (size-atom $now) 1))) (union-atom $history $now)
      (let* (($last (last $history)) (($stands) (request:contents $now)))
        (if (== (json-object-get $last "role") (JsonString "assistant")) (union-atom $history $now)
          (let $closed (request:closed $last $stands) (append (list:take (- (size-atom $history) 1) $history) ($closed)))))))
@@ -89,12 +92,16 @@
         (JsonObject (map-atom $pairs $pair
           (case $pair (((JsonPair "content" (JsonString $said)) (JsonPair "content" (JsonString (request:paragraphs ($said $text))))) ($other $other))))))
       ($none $none))))
+; The text a request begins with: who the agent is and how it acts, its commands,
+; and the forms of what it writes.
+(= (request:opening $standing $advertised $instructions)
+   (let $commands (if (== $advertised "") "" (str:concat "# Your commands\n\n" $advertised))
+     (request:paragraphs (append $standing ($commands $instructions)))))
 (= (request:render $request)
    (case $request
      (((RoleContext $messages $advertised $observations $history $facts $instructions)
        (let* (((RequestParts $standing $latest) (request:partition $messages () ()))
-              ($commands (if (== $advertised "") "" (str:concat "# Your commands\n\n" $advertised)))
-              ($system (request:message "system" (request:paragraphs (append $standing ($commands $instructions)))))
+              ($system (request:message "system" (request:opening $standing $advertised $instructions)))
               ($now (request:with-facts $latest (request:paragraphs ($observations $facts))))
               ($all (cons-atom $system (request:joined $history $now))))
          (json-stringify (JsonObject

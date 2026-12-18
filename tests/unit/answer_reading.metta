@@ -48,7 +48,7 @@
 ; In a model's own form the words beside its calls stand in the conversation.
 !(nt:require words-beside-calls-are-not-said-twice
    (and (== (answer:notice (AnswerV1 "(nop)" "Hello there.") ((nop)) True) "What you said beside your calls reached nobody.")
-        (== (answer:notice (AnswerV1 "()" "Hello there.") () True) "Words outside a command reach nobody; these did not arrive: Hello there.")))
+        (== (answer:notice (AnswerV1 "()" "Hello there.") () True) "")))
 !(nt:require a-mood-is-not-a-message (ar:reads "(send \"hi\")\n⋄⟨Cn:.5 J:.6⟩" "((send \"hi\"))" ""))
 !(nt:require a-models-own-tool-call-is-a-command
    (ar:reads "<analysis>At (2,1).\n\n<|X| calls>\n<|X| invoke name=\"shell\">\n<|X| parameter name=\"command\" string=\"true\">ls (a)</|X| parameter>\n</|X| invoke>\n</|X| calls>"
