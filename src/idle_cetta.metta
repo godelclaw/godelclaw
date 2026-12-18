@@ -84,7 +84,7 @@
      (let ($_ $id) (car-atom $subscriptions)
        (cons-atom $id (idle:ids (cdr-atom $subscriptions))))))
 (= (idle:job-ids)
-   (collapse (match &self (job:live $_ $handle) $handle)))
+   (collapse (match &self (job:live $_ $handle $record) $handle)))
 ; Other requests in flight whose completion ends the wait, each declared by
 ; its owner as (idle:extra-io HANDLE), such as a Telegram file's download.
 (= (idle:extra-ids)

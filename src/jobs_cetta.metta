@@ -56,7 +56,8 @@
        (cons-atom $record (jobs:ordered (cdr-atom $pairs))))))
 
 ; A new job's record, its process as $argv with what it prints in $log, and
-; the record of one that runs.
+; the record of one that runs. What runs is known here with its record, so that
+; its end is told even where its beginning could not be written down.
 (= (jobs:log $id) (path:join (system:cwd) (jobs:path $id ".log")))
 (= (jobs:new $id $command $log $started)
    (let $started-text (jobs:text $started)
@@ -68,9 +69,9 @@
    (let $cwd (system:cwd) (catch (io:submit (proc:request $argv $cwd inherit $milliseconds $log $log)))))
 (= (jobs:runs $record $handle)
    (let* (($id (jobs:field $record "id" "")) ($pid (jobs:pid (io:status $handle)))
-          ($saved (jobs:save (jobs:set (jobs:set $record "pid" (jobs:number $pid)) "state" (JsonString "running"))))
-          ($_ (add-atom &self (job:live $id $handle))))
-     $saved))
+          ($running (jobs:set (jobs:set $record "pid" (jobs:number $pid)) "state" (JsonString "running")))
+          ($_ (add-atom &self (job:live $id $handle $running))))
+     (jobs:save $running)))
 
 (= (background $command) (background $command 0))
 (= (background $command $seconds)
@@ -93,20 +94,21 @@
                   ((proc:finished $pid $_ $_ $_ $_) $pid) ($other 0))))
 
 ; Consume only owned process handles; HTTP and unrelated timers stay queued.
+; A record that could not be written is written as soon as that is possible.
 (= (jobs:harvest)
-   (jobs:harvest-list (collapse (match &self (job:live $id $handle) (job:live $id $handle)))))
+   (jobs:harvest-list (collapse (match &self (job:live $id $handle $record) (job:live $id $handle $record)))))
 (= (jobs:harvest-list $live)
    (if (== $live ()) ()
-     (let (job:live $id $handle) (car-atom $live)
+     (let (job:live $id $handle $record) (car-atom $live)
        (progn
          (case (io:status $handle)
            (((proc:finished $pid $state $code $out $err)
-             (jobs:finish $id $handle $state $code))
-            ($other ())))
+             (jobs:finish $record $handle $state $code))
+            ($other (if (fs:exists (jobs:path $id ".json")) () (jobs:save $record)))))
          (jobs:harvest-list (cdr-atom $live))))))
-(= (jobs:finish $id $handle $state $code)
-   (let* (($old (jobs:load $id))
-          ($with-state (jobs:set $old "state" (jobs:string $state)))
+(= (jobs:finish $record $handle $state $code)
+   (let* (($id (jobs:field $record "id" ""))
+          ($with-state (jobs:set $record "state" (jobs:string $state)))
           ($with-code (jobs:set $with-state "exit" (jobs:number $code)))
           ($with-time (jobs:set $with-code "ended" (jobs:number (system:wall-time))))
           ($stopped (if (jobs:stop-requested? $id) (jobs:set $with-time "stop_requested" (JsonBool True)) $with-time))
@@ -115,10 +117,10 @@
        ((("written" $_ $_ $_ $_)
          (progn (io:poll $handle)
                 (remove-atom &self (job:stop-requested $id))
-                (remove-atom &self (job:live $id $handle))))
+                (remove-atom &self (job:live $id $handle $record))))
         ($error (println! (JOB_RECORD_ERROR $id $error)))))))
 (= (jobs:running-count)
-   (progn (jobs:harvest) (length (collapse (match &self (job:live $id $_) $id)))))
+   (progn (jobs:harvest) (length (collapse (match &self (job:live $id $_ $record) $id)))))
 (= (jobs:tail $record $bytes)
    (fs:tail-text (jobs:field $record "log" "") $bytes))
 (= (job-output $id) (job-output $id 8000))
@@ -135,7 +137,7 @@
 (= (job-stop $id) (job-stop $id 15))
 (= (job-stop $id $signal)
    (let $name (jobs:text $id)
-   (let $live (collapse (match &self (job:live $name $handle) $handle))
+   (let $live (collapse (match &self (job:live $name $handle $record) $handle))
      (if (== $live ()) (str:concat "job-stop: not running here: " (jobs:text $id))
          (case (collapse (catch (io:signal (car-atom $live) $signal)))
            (((())
@@ -149,7 +151,7 @@
 
 (= (jobs:description $record $id $state)
    (if (or (== $state "running") (== $state "starting"))
-     (if (== (collapse (match &self (job:live $id $_) True)) ())
+     (if (== (collapse (match &self (job:live $id $_ $kept) True)) ())
        "interrupted or outside this runtime" $state)
      (if (jobs:field $record "stop_requested" False) "was stopped"
        (case $state
@@ -208,7 +210,7 @@
      (let* (($record (car-atom $records))
             ($id (jobs:field $record "id" ""))
             ($state (jobs:field $record "state" ""))
-            ($live (collapse (match &self (job:live $id $_) True))))
+            ($live (collapse (match &self (job:live $id $_ $kept) True))))
        (progn
          (if (and (== $live ()) (or (== $state "running") (== $state "starting")))
            (jobs:save (jobs:set (jobs:set $record "state" (JsonString "interrupted; exit unknown"))
@@ -230,6 +232,9 @@
                           ($_ (input-scope:prepare ($identity))))
                      (str:join "" ("[job ended] " (jobs:line $record (system:wall-time)) "\n" (job-output $id 1500)))))
             ($fault "JOB_ERROR: input settlement observation unavailable")))))))
+; A record that is gone has nothing more to tell.
+(= (jobs:told $id)
+   (case (jobs:load $id) (((JsonObject $pairs) (jobs:save (jobs:set (JsonObject $pairs) "notified" (JsonBool True)))) ($gone ("written" gone gone gone gone)))))
 (= (jobs:ack)
    (jobs:ack-list (collapse (match &self (job:prepared $id) $id))))
 (= (jobs:ack-list $ids)
@@ -237,7 +242,7 @@
      (let $id (car-atom $ids)
        (let $identity (str:concat "job:" $id)
         (if (not (input-scope:acknowledgeable $identity)) 0
-         (case (jobs:save (jobs:set (jobs:load $id) "notified" (JsonBool True)))
+         (case (jobs:told $id)
          ((("written" $_ $_ $_ $_)
            (progn (remove-atom &self (job:prepared $id)) (jobs:ack-list (cdr-atom $ids))))
           ($error (progn (println! (JOB_ACK_ERROR $id $error)) 0))))))))

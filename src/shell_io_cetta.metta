@@ -44,11 +44,11 @@
      (io:wait $handle (math:ceil (* $limit 1000)) (shell-io:progress-path))))
 (= (shell-io:printed $log) (case (fs:read-text-result $log 0 "replace") ((("ok" $text) $text) ($none ""))))
 (= (shell-io:goes-on $id $command $log $began $handle $limit)
-   (case (jobs:runs (jobs:new $id $command $log $began) $handle)
-     ((("written" $_ $_ $_ $_)
-       (shell-io:join ("Still running after " (str:number->string $limit) (if (== $limit 1) " second" " seconds") ". It goes on in the background as job " $id
-         "; you will be woken when it ends. (job-output \"" $id "\") shows what it has printed, (job-stop \"" $id "\") ends it.\nSo far:\n" (shell-io:printed $log))))
-      ($error (shell-io:join ("SHELL_ERROR after " (str:number->string $limit) " seconds it could not go on as a job: " (repr $error)))))))
+   (let $unwritten (case (jobs:runs (jobs:new $id $command $log $began) $handle)
+                     ((("written" $_ $_ $_ $_) "")
+                      ($error (shell-io:join (" Its record could not be written yet (" (repr $error) "); if this program is started anew before it can be, you will not hear of its end.")))))
+     (shell-io:join ("Still running after " (str:number->string $limit) (if (== $limit 1) " second" " seconds") ". It goes on in the background as job " $id
+       "; you will be woken when it ends. (job-output \"" $id "\") shows what it has printed, (job-stop \"" $id "\") ends it." $unwritten "\nSo far:\n" (shell-io:printed $log)))))
 (= (shell-io:present $state $code $printed)
    (if (== $state signaled) (shell-io:join ("SHELL_ERROR signal " (str:number->string $code) "\n" $printed))
      (if (== $code 0) (if (== (str:byte-length $printed) 0) "SHELL_OK_NO_OUTPUT (exit 0)" $printed)

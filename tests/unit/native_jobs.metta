@@ -89,7 +89,7 @@
          ($_ (nt:require a-stopped-job-wakes-and-reports
                (nj:guest $repo $home $stopped (str:join "\n" (
                  "!(background \"sleep 30\")"
-                 "!(let $ids (collapse (match &self (job:live $id $_) $id))"
+                 "!(let $ids (collapse (match &self (job:live $id $_ $record) $id))"
                  "   (let $id (car-atom $ids) (progn"
                  "      (assert (str:starts-with (job-stop $id -1) \"job-stop: signal failed\"))"
                  "      (assert (not (jobs:stop-requested? $id)))"
@@ -128,5 +128,29 @@
          ($_ (nt:require the-exit-is-unknown-and-the-evidence-kept
                (and (nt:contains (json:get $recovered "state") "exit unknown")
                     (and (not (nj:has? $recovered "exit")) (== (fs:read-text $log) "retained evidence")))))
-         ($_ (nt:all-ran 13)))
+         ; A disk that is full for a while costs no end of a command, and none is
+         ; run twice: the record that could not be written is written later.
+         ($full (nj:dir $home "full")) ($marker (path:join $home "marks"))
+         ($_ (nt:require a-command-goes-on-while-nothing-can-be-written
+               (nj:guest $repo $home $full (str:join "\n" (
+                 "!(import! &self (library fs))" (str:join "" ("!(import! &self " (path:join $repo "src/shell_io_cetta.metta") ")"))
+                 "!(match &self (= (jobs:save $record) $body) (let $_ (remove-atom &self (= (jobs:save $record) $body)) (add-atom &self (= (jobs:saved $record) $body))))"
+                 "!(bind! &disk (new-state full))"
+                 "(= (jobs:save $record) (if (== (get-state &disk) full) (Error write no-space) (jobs:saved $record)))"
+                 (str:join "" ("!(let $said (shell \"echo one >> " $marker "; sleep .3; echo body\" 0.05) (progn (println! $said)"
+                               " (assert (== (get-type (str:find $said \"It goes on in the background as job \")) Number)) (assert (== (get-type (str:find $said \"could not be written yet\")) Number))))"))
+                 "!(assert (== (jobs:running-count) 1))"
+                 "!(assert (== (jobs:receive) \"\"))"
+                 "!(sleep 0.4)"
+                 "!(assert (== (jobs:running-count) 1))"
+                 "!(change-state! &disk free)"
+                 "!(assert (== (jobs:running-count) 0))"
+                 "!(let $notice (jobs:receive) (progn (assert (== (get-type (str:find $notice \"finished exit 0 after \")) Number)) (assert (== (get-type (str:find $notice \"body\")) Number))))"
+                 "!(assert (== (jobs:ack) 1))"
+                 "!(assert (not (jobs:pending?)))"
+                 "!(println! JOBS_OK)" "")))))
+         ($_ (nt:require it-ran-once-and-its-record-is-whole
+               (and (== (fs:read-text $marker) "one\n")
+                    (let $kept (nj:records $full) (and (== (size-atom $kept) 1) (let $record (car-atom $kept) (and (== (json:get $record "exit") 0) (== (json:get $record "notified") True))))))))
+         ($_ (nt:all-ran 15)))
    (println! UNIT_NATIVE_JOBS_OK))
