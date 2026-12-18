@@ -27,7 +27,7 @@
    (let $ready (case $kind
       ((post (fs:is-file (nq:path $world "request-1.body")))
        (withheld (if (fs:is-file (nq:path $world "loop.log"))
-          (nt:contains (fs:read-text (nq:path $world "loop.log")) "operator stopped cognition") False))
+          (nt:contains (fs:read-text (nq:path $world "loop.log")) "you had been stopped (/stop)") False))
        (checkpoint-wait (if (fs:is-file (nq:path $world "loop.log"))
           (nt:contains (fs:read-text (nq:path $world "loop.log")) "CHECKPOINT_PENDING") False))
        (acked (fs:is-file (nq:path $world "cwp/second-acked")))))

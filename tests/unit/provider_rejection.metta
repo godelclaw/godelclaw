@@ -221,7 +221,7 @@
         ($running (change-state! &prj-enabled ()))
         ($now (rejection:blocked?)))
    (nt:require the-blocked-wait-stays-interruptible-and-attempts-nothing
-     (and (and (== $answer "operator stopped during provider retry") (== $sleeps 2)) (== $now True))))
+     (and (and (== $answer "stopped while waiting for the provider") (== $sleeps 2)) (== $now True))))
 
 !(let* (($root (prj:case "notice"))
         ($fails (change-state! &prj-store-fails 1))

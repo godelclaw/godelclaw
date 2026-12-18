@@ -284,7 +284,8 @@
                           (and (and (ctx:all-requests? $world within-maintenance-bound)
                                     (not (ctx:mentions (ctx:last-message $world 1) "HANDOFF_ONE")))
                                (and (ctx:call-states-completed? $world) (ctx:parent-unchanged? $world)))))))
-          ; A new, unrelated input and a fresh evaluator keep the earlier handoff.
+          ; A new, unrelated input and a fresh evaluator keep the earlier handoff,
+          ; and the next summary is written from it and from what was asked since.
           ($_ (ctx:guest $world (str:join "" ("!(tcf:accept \"other\" \"OTHER_TASK_CONSTRAINT: do not abandon the guide task\")\n"
                                                "!(tcf:begin \"other\" \"channel-event\" \"guide\" \"\" none)\n")) ()))
           ($_ (ctx:populate $world 40 "other"))
@@ -293,7 +294,7 @@
           ($second (ctx:render $world "second" 20000 "other" ()))
           ($_ (nt:require a-restart-carries-the-earlier-handoff
                 (and (and (and (not (ctx:mentions $second "WITHHELD:")) (ctx:mentions $second "HANDOFF_TWO"))
-                          (and (ctx:mentions (ctx:last-message $world (+ $before 1)) "HANDOFF_ONE") (ctx:mentions $second "OTHER_TASK_CONSTRAINT")))
+                          (and (ctx:mentions (ctx:last-message $world (+ $before 1)) "HANDOFF_ONE") (ctx:mentions (ctx:last-message $world (+ $before 1)) "OTHER_TASK_CONSTRAINT")))
                      (and (and (> (ctx:checkpoint-number $world "start") $first-start) (== (ctx:history $world "guide") 60))
                           (and (ctx:mentions (ctx:read-result $world (index-atom $ids 1)) "FINDING_0") (ctx:parent-unchanged? $world))))))
           ($_ (nq:close $world)))

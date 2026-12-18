@@ -99,7 +99,7 @@
         ($_ (nt:require interrupted-boot-reports-unknown-and-drops-the-timer
               (let* (($persisted (ws:json $persisted-out)) ($cache (ws:json $cache-out)) ($last (ws:get $cache "lastresults")))
                 (and (not (ws:has? $persisted "rest_timer"))
-                     (and (nt:contains $last "outcome unknown; not replayed") (nt:contains $last "hello"))))))
+                     (and (nt:contains $last "its outcome is unknown and it was not run again: ") (nt:contains $last "hello"))))))
 
         ($d (ws:case-dir "restart"))
         ($first (ws:run $d "first" (ws:standard)
@@ -133,7 +133,7 @@
         ($restored (ws:json $boot-out))
         ($_ (nt:require a-restart-restores-the-budget-and-the-continuation
               (and (== (ws:get $restored "banked_loops") 17)
-              (and (nt:contains (ws:get $restored "lastresults") "WOKE_FROM_REST: restart rest")
+              (and (nt:contains (ws:get $restored "lastresults") "You had been resting, to: restart rest")
               (and (<= (ws:get $restored "sleepInterval") 120)
               (and (== (ws:json $pending-out) (JsonArray ("(shell \"printf scheduled\")" (JsonArray ("shell" "printf scheduled")))))
                    (== (fs:read-text $due-out) "0")))))))
@@ -146,8 +146,8 @@
               ()))
         ($final (ws:json $final-boot))
         ($_ (nt:require a-crash-after-the-claim-never-replays-the-command
-              (and (nt:contains (ws:get $final "lastresults") "SCHEDULED_COMMAND_INTERRUPTED: outcome unknown; not replayed")
-              (and (not (nt:contains (ws:get $final "lastresults") "WOKE_FROM_REST"))
+              (and (nt:contains (ws:get $final "lastresults") "its outcome is unknown and it was not run again: ")
+              (and (not (nt:contains (ws:get $final "lastresults") "You had been resting"))
               (and (== (fs:read-text $final-pending) "\"no-continuation\"")
                    (not (ws:has? (ws:json (ws:working $d)) "rest_timer"))))))))
    (println! UNIT_WORKING_STATE_OK))

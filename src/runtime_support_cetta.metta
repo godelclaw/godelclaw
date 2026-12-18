@@ -129,7 +129,7 @@
    (let* (($delay (max 0 $seconds)) ($deadline (+ (system:monotonic-ns) (* $delay 1000000000))))
      (runtime-support:retry-until $delay $deadline 0)))
 (= (runtime-support:retry-until $delay $deadline $next-progress)
-   (if (!= (lifecycle-native:enabled) 1) "operator stopped during provider retry"
+   (if (!= (lifecycle-native:enabled) 1) "stopped while waiting for the provider"
      (if (== (runtime-support:recycle-requested) 1) "recycle requested"
        (let* (($now (system:monotonic-ns)) ($remaining (max 0 (/ (- $deadline $now) 1000000000)))
               ($blocked (rejection:blocked?)))

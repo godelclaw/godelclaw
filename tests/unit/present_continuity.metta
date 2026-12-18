@@ -38,7 +38,7 @@
    (nt:require the-working-self-comes-back-after-a-restart-marked-as-resumed
      (and (and (== $saved "(OUT 1)") (and (== $loops "(OUT 37)") (== $sleep "(OUT 5)")))
           (and (== $heartbeat "(OUT 123.5)")
-               (and (nt:contains $results "CONTINUITY: resumed") (nt:contains $results "verified L14"))))))
+               (and (nt:contains $results "You were restarted at ") (nt:contains $results "verified L14"))))))
 
 !(let* (($repo (nt:required-env "TEST_REPOSITORY")) ($home (nt:required-env "HOME"))
         ($dir (pc:case $home "corrupt"))
