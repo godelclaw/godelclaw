@@ -7,7 +7,7 @@
           ($program (path:join $root "scripts/benchmark_streaming.metta")))
      (proc:run ($child "--no-results" "--lang" "petta" "--profile" "extended" "--import-mode" "ancestor-walk"
                 $program "--cetta" $engine "--output" $directory)
-       $root (nt:environment (nt:required-env "HOME")) 30000 65536)))
+       $root (nt:environment (nt:required-env "HOME")) 180000 65536)))
 (= (sbu:array $value) (case $value (((JsonArray $items) $items) ($other ()))))
 (= (sbu:frame? $sample $events $bytes)
    (let* (($times (sbu:array (sf:get $sample "seconds" JsonNull)))

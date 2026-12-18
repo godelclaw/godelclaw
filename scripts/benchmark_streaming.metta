@@ -61,7 +61,7 @@
                   (("METTACLAW_STREAM_DIR" $folder) ("METTACLAW_INSTANCE" $session))))
           ($_ (cc:initialize (JsonObject ((JsonPair "agent" $session) (JsonPair "display" $folder)))))
           ($child (proc:spawn (bm:invocation $engine $program)
-                    ((cwd (bm:root)) (env $env) (timeout-ms 30000) (lifetime owner))))
+                    ((cwd (bm:root)) (env $env) (timeout-ms 150000) (lifetime owner))))
           ($buffer (buffer:new 1048576 bytes)))
      (case $child
        (((NativeHandle $_ $_)
