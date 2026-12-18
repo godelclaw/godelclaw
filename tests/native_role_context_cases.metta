@@ -12,12 +12,12 @@
 (= (rcx:base $protocol)
    (str:join "" ("(request:with-notes (iter-process-render-request (iter-process-prepare-request " (preq:repr $protocol) " "
                  (preq:repr (rcx:current)) " \"tools\" 0)) " (preq:repr (rcx:note)) ")")))
-; The last message: the latest words, and then the notes of the moment.
+; The last message closes with the latest words and the notes of the moment.
 (= (rcx:last-says-it? $messages)
    (and (> (size-atom $messages) 0)
      (let $last (index-atom $messages (- (size-atom $messages) 1))
        (and (== (rcx:role $last) "user")
-            (and (str:starts-with (ctx:message-text $last) (rcx:current)) (ctx:mentions (ctx:message-text $last) (rcx:note)))))))
+            (let $said (str:join "\n\n" ((rcx:current) (rcx:note))) (ctx:mentions (ctx:message-text $last) $said))))))
 (= (rcx:role $message) (case (preq:get $message "role" JsonNull) (((JsonString $role) $role) ($no-role ""))))
 (= (rcx:text $messages $roles)
    (str:join "\n" (map-atom (filter-atom $messages $message (preq:member? (rcx:role $message) $roles)) $kept (ctx:message-text $kept))))
