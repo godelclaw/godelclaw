@@ -43,5 +43,11 @@
                                (JsonArray (filter-atom $flags $flag (!= $flag "ENABLE_SIWC=1"))))))))
         ($_ (nt:require native-manifest-refuses-contradictory-make-flags
               (bpt:refused? (cbp:native (sf:put $native "features" (JsonArray (cons-atom "ENABLE_HTTP=0" $flags)))))))
-        ($_ (nt:all-ran 13)))
+        ; What build_cetta.sh builds to run the builder is what the builder would
+        ; build, so a first installation compiles the engine once.
+        ($script (fs:read-text (path:join (nt:required-env "TEST_REPOSITORY") "scripts/build_cetta.sh")))
+        ($first (car-atom (str:split "\"" (index-atom (str:split "    flags=\"" $script) 1))))
+        ((CettaBuildFlags $needed) (cbp:flags "native" "0" False JsonNull JsonNull JsonNull))
+        ($_ (nt:require the-first-pass-builds-the-native-profile (== $first (str:join " " $needed))))
+        ($_ (nt:all-ran 14)))
    (println! UNIT_CETTA_BUILD_PROFILE_OK))
