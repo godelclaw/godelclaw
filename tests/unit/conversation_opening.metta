@@ -5,7 +5,8 @@
 !(import! &self (library json))
 
 !(match &self (= (opening:file) $body) (remove-atom &self (= (opening:file) $body)))
-(= (opening:file) (path:join (nt:required-env "HOME") "conversation-opening.json"))
+!(bind! &co-file (new-state (path:join (nt:required-env "HOME") "conversation-opening.json")))
+(= (opening:file) (get-state &co-file))
 
 (= (co:history $first) ((request:message "user" $first) (request:message "assistant" "((nop))") (request:message "user" "[result]\nidle")))
 ; What goes out when the standing text reads TEXT: (BEGINNING END), and what is kept of it.
@@ -24,10 +25,18 @@
 !(nt:require the-beginning-stays-and-what-changed-is-told-at-the-end
    (let ($beginning $end) (co:sends "[earlier]\nWe began.\n\n[now]\nThursday." "You are Ada.\nBe kind and patient.")
      (and (== $beginning (co:opening "You are Ada.\nBe kind."))
-          (== $end (str:concat (co:plain-end) "\n\nChanged in your instructions since this conversation began:\nThese lines are new:\nBe kind and patient.\nThese no longer hold:\nBe kind.")))))
+          (== $end (str:concat (co:plain-end) "\n\nChanged in your instructions since this conversation began:\nThese parts now read, whole:\n(before the first heading)\nYou are Ada.\nBe kind and patient.")))))
+; What a line says depends on where it stands, and how often.
+!(nt:require a-part-that-changed-is-told-whole-under-its-heading
+   (and (== (opening:changed "# Kitchen\nServe tea\n# Workshop\nRead notes\n# Garden\nWater it" "# Kitchen\nRead notes\n# Workshop\nServe tea\n# Garden\nWater it")
+            "These parts now read, whole:\n# Kitchen\nRead notes\n# Workshop\nServe tea")
+   (and (== (opening:changed "one\ntwo" "one\ntwo\none") "These parts now read, whole:\n(before the first heading)\none\ntwo\none")
+   (and (== (opening:changed "# A\nx\n# B\ny" "# A\nx") "These parts are gone: # B")
+   (and (== (opening:changed "# A\nx\n# A\ny" "# A\nx\n# A\nz") "These parts now read, whole:\n# A\nx\n# A\nz")
+        (== (opening:changed "# A\nx" "# A\nx") ""))))))
 !(nt:require so-it-does-for-the-process-after-this-one
    (let* (($_ (change-state! &opening none)) (($beginning $end) (co:sends "[earlier]\nWe began." "You are Ada.\nBe quick.")))
-     (and (== $beginning (co:opening "You are Ada.\nBe kind.")) (nt:contains $end "These lines are new:\nBe quick."))))
+     (and (== $beginning (co:opening "You are Ada.\nBe kind.")) (nt:contains $end "These parts now read, whole:\n(before the first heading)\nYou are Ada.\nBe quick."))))
 !(nt:require a-folded-conversation-begins-anew
    (== (co:sends "[earlier]\nWe went on." "You are Ada.\nBe patient.") ((co:opening "You are Ada.\nBe patient.") (co:plain-end))))
 !(nt:require so-does-one-with-a-model-spoken-to-in-another-form
@@ -39,4 +48,19 @@
           ($_ (change-state! &opening none)) ($_ (co:sends "[earlier]\nWe went on." "You are Ada.")) ($next (opening:tools))
           ($_ (co:sends "[earlier]\nAnother day." "You are Ada.")) ($today (opening:tools)))
      (and (nt:contains $then "\"shell\"") (and (== $still $then) (and (== $next $then) (== $today "[]"))))))
-!(let* (($_ (tools:begin "syn:large:text")) ($_ (nt:all-ran 6))) (println! UNIT_CONVERSATION_OPENING_OK))
+; The tools stay as they were, so what today's are like is told.
+(= (co:tool $name $about) (json-stringify (tools:function $name $about () ())))
+!(nt:require what-changed-in-the-tools-is-told
+   (let* (($_ (change-state! &tool-list-text (str:join "" ("[" (co:tool "look" "Look far.") "," (co:tool "walk" "Go.") "]"))))
+          ($then (str:join "" ("[" (co:tool "look" "Look.") "," (co:tool "walk" "Go.") "," (co:tool "swim" "Swim.") "]")))
+          ($told (opening:tools-changed $then)) ($same (opening:tools-changed (tools:list-text)))
+          ($said (json-stringify (json-object-get (json-parse (co:tool "look" "Look far.")) "function"))))
+     (and (== $told (str:join "" ("These are now as follows:\n" $said "\nThese are gone: swim"))) (== $same ""))))
+; A beginning that could not be written is written with a later request.
+!(nt:require a-beginning-that-could-not-be-written-is-written-later
+   (let* (($home (nt:required-env "HOME")) ($good (get-state &co-file)) ($_ (fs:write (path:join $home "blocked") "a file"))
+          ($_ (change-state! &co-file (path:join $home "blocked/opening.json"))) (($first $e1) (co:sends "[earlier]\nA full disk." "You are Ada.\nBe calm."))
+          ($unwritten (get-state &opening-written)) ($_ (change-state! &co-file $good)) (($second $e2) (co:sends "[earlier]\nA full disk." "You are Ada.\nBe quick."))
+          ($_ (change-state! &opening none)) (($next $e3) (co:sends "[earlier]\nA full disk." "You are Ada.\nBe quick.")))
+     (and (== $unwritten False) (and (== $first (co:opening "You are Ada.\nBe calm.")) (and (== $second $first) (== $next $first))))))
+!(let* (($_ (tools:begin "syn:large:text")) ($_ (nt:all-ran 9))) (println! UNIT_CONVERSATION_OPENING_OK))

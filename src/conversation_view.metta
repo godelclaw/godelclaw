@@ -165,7 +165,8 @@
           (if (!= (size-atom $latest) 1) $request
             (let* (($text (request:opening $standing $advertised $instructions)) ((OpeningV1 $key $opening $tools) (opening:in-use $history $text))
                    ($since (stands:matter "Changed in your instructions since this conversation began" (opening:changed $opening $text)))
-                   ($now (request:with-facts $latest (request:paragraphs ($observations $facts $since))))
+                   ($new-tools (stands:matter "Changed in your tools since this conversation began" (opening:tools-changed $tools)))
+                   ($now (request:with-facts $latest (request:paragraphs ($observations $facts $since $new-tools))))
                    ((TellingsV1 $told $holds) (get-state &turns-tellings))
                    ($new (stands:new (str:join "\n\n" (request:contents $now)) $told $holds))
                    ($kept (turn:put "now" $new)))
