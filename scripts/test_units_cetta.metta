@@ -59,6 +59,7 @@
     ("tests/unit/console_history.metta" "UNIT_CONSOLE_HISTORY_OK" (("CONSOLE_HISTORY_HOME" "{home}")))
     ("tests/unit/console_editor_depth.metta" "UNIT_CONSOLE_EDITOR_DEPTH_OK")
     ("tests/unit/console_painter.metta" "UNIT_CONSOLE_PAINTER_OK" (("TMUX" "/tmp/unit-tmux,1,0")))
+    ("tests/unit/own_calls.metta" "UNIT_OWN_CALLS_OK")
     ("tests/unit/conversation_view.metta" "UNIT_CONVERSATION_VIEW_OK" (("METTACLAW_OWNER" "Ada")))
     ("tests/unit/identity_files.metta" "UNIT_IDENTITY_METADATA_OK"
      (("METTACLAW_PROMPT_PATH" "{home}/soul.md") ("METTACLAW_AGENTS_PATH" "{home}/agents.md") ("METTACLAW_METADATA_PATH" "{home}/metadata.md") ("METTACLAW_COGNITIVE_HEALTH_PATH" "{home}/state/health.json")))

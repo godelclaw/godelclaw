@@ -187,6 +187,10 @@
     "UNCERTAIN_ACTION_RETAINED_OK"
   ],
   [
+    "tests/own_calls_probe.metta",
+    "OWN_CALLS_OK"
+  ],
+  [
     "tests/task_context_probe.metta",
     "TASK_CONTEXT_OK"
   ],

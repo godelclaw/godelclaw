@@ -18,7 +18,7 @@
              (str:byte-slice $text (+ $at (str:byte-length $old)) (str:byte-length $text)))))))
 
 (= (commentary:legacy-output-clause)
-   "Write nothing before or after it.")
+   "Write nothing before or after it; there is no other way to call a command.")
 (= (commentary:legacy-batch-clause) "Each of your answers is one expression with the commands to run, in order:")
 (= (commentary:batch-clause)
    "Use the metta tool exactly once; its program field is one expression with the commands to run, in order. Text beside it is a short public word on what you are doing, never private reasoning, credentials or personal details:")
