@@ -209,15 +209,15 @@
       ; File iteration splits only universal newlines, NOT splitlines().
       ($text (map-atom (gv:compost-recent (str:split "\n" $text) ()) $line
                (gv:compost-line $line))))))
-(= (gv:or-none $lines) (if (== $lines ()) ("  (none)") $lines))
+(= (gv:titled $title $lines) (if (== $lines ()) () (cons-atom $title $lines)))
 (= (gv:work-body $path $goals $flags $max-chars $note-chars)
    (let* (($ranked (path:reverse-atom-expr (sort-atom (gv:rank $goals 0))))
-          ($active (gv:or-none (gv:section $ranked $flags $note-chars False)))
-          ($blocked (gv:or-none (gv:section $ranked $flags $note-chars True)))
-          ($done (gv:or-none (gv:compost $path)))
+          ($active (gv:titled "Active (by last self-reported check, newest first):"
+                     (gv:section $ranked $flags $note-chars False)))
+          ($blocked (gv:titled "Blocked:" (gv:section $ranked $flags $note-chars True)))
+          ($done (gv:titled "Completed:" (gv:compost $path)))
           ($text (str:join "\n" (append (gv:focus-line $path $goals) (append (gv:roots-line $path $goals)
-                   (append ("Active (by last self-reported check, newest first):")
-                   (append $active (append ("Blocked:") (append $blocked (cons-atom "Completed:" $done))))))))))
+                   (append $active (append $blocked $done)))))))
      (if (> (str:char-length $text) $max-chars)
        (str:concat (str:char-slice $text 0 (gv:slice-end (str:char-length $text) (- $max-chars 1))) "…") $text)))
 ; The goal being worked on, as the kernel state names it, while it is a goal:
@@ -273,14 +273,15 @@
    (if (== (get-type $value) String) $value (str:symbol->string $value)))
 (= (gv:work $path $max-chars $note-chars)
    (case (gv:read $path)
-     ((GvMissing (gv:empty))
+     ((GvMissing "")
       ($text (let $lines (gv:lines $text)
-        (if (== $lines ()) (gv:empty)
+        (if (== $lines ()) ""
           (case (gv:parse $lines)
             (((GvMalformed $number) (str:concat "work state unavailable: malformed goal record at line " (repr $number)))
              ((GvParsed $goals $flags)
                (let $body (gv:work-body $path $goals $flags $max-chars $note-chars)
-                 (str:join "\n" ((mark:context "work-state" $body) $body))))))))))))
+                 (if (== $body "") ""
+                   (str:join "\n" ((mark:context "work-state" $body) $body)))))))))))))
 (= (gv:kernel $path)
    (case (gv:read (gv:neighbor $path "goals_kernel.json"))
      ((GvMissing (JsonObject ()))
@@ -330,7 +331,7 @@
      (if (sv:truth $mood)
        (str:concat "gamma:0.69 " (str:join " " (map-atom ("Cn" "C" "Ct" "I" "J" "A" "S" "Co" "Sp") $dim
          (str:join ":" ($dim (gv:r (sv:field $mood $dim 0.0)))))))
-       "gamma:0.69 (no affect observations yet)")))
+       "")))
 (= (gv:goals $path $fair)
    (case (gv:read $path)
      ((GvMissing (gv:empty))

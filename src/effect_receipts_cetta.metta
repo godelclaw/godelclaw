@@ -258,9 +258,11 @@
 ; boundary. Preserve that transformation here, not in the lossless view API.
 (= (er:context-text $text)
    (erv:from-points (map-atom (erv:points $text) $cp (if (erv:surrogate? $cp) 63 $cp))))
+; With a strategy the transcript already shows every receipt.
 (= (er:context-load)
-   (let $answers (collapse (catch
-       (if (strategy:enabled?) "Task receipts are in TASK_CONTEXT." (er:view 18))))
+   (if (strategy:enabled?) ("missing") (er:context-view)))
+(= (er:context-view)
+   (let $answers (collapse (catch (er:view 18)))
      (case $answers
        ((($text) (if (== (get-type $text) String) ("value" (er:context-text $text)) ("unavailable")))
         ($other ("unavailable"))))))

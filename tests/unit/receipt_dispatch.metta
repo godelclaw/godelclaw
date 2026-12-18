@@ -182,7 +182,7 @@
 !(nt:require public-notes-carry-neither-path-nor-text (and (rd:notes-private (rd:zero)) (rd:notes-private (rd:one))))
 !(nt:require the-context-names-receipts-as-its-strategy-asks
    (and (and (nt:contains (rd:out (rd:zero)) "AUTHORITATIVE BROKER RECEIPTS:") (nt:contains (rd:out (rd:zero)) "command="))
-        (nt:contains (rd:out (rd:one)) "Task receipts are in TASK_CONTEXT.")))
+        (not (nt:contains (rd:out (rd:one)) "AUTHORITATIVE BROKER RECEIPTS:"))))
 !(nt:require importing-the-context-sources-keeps-the-publication-owner
    (and (nt:contains (rd:out (rd:zero)) "(ImportOwner 2 ((123 7)))") (nt:contains (rd:out (rd:one)) "(ImportOwner 2 ((123 7)))")))
 !(nt:require without-a-running-lifecycle-commands-are-withheld (rd:withheld (rd:stopped)))

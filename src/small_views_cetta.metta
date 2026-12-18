@@ -67,9 +67,8 @@
 
 (= (sv:queries)
    (let $path (sv:env "METTACLAW_ACTIVE_QUERIES_PATH")
-     (json:stringify (JsonArray (sv:query-add
-       (if (== $path "") (JsonArray ()) (sv:json $path))
-       ("operator-stimulus" "active-goals" "task-phase" "effect-outcomes" "source-currentness"))))))
+     (if (== $path "") ""
+       (json:stringify (JsonArray (sv:query-add (sv:json $path) ()))))))
 (= (sv:query-add $value $seen)
    (case $value
      (((JsonArray $items) (sv:query-items $items $seen))
@@ -277,8 +276,9 @@
                (JsonPair "revision" (str:sha256 (sv:revision-input $active)))
                (JsonPair "schema" 1) (JsonPair "state" "observed"))))))))))))
 (= (sv:development)
-   (json:stringify (JsonObject ((JsonPair "iter_transformations"
-     (sv:iter-result (collapse (catch (sv:iter))))) (JsonPair "schema" 2)))))
+   (let $iter (sv:iter-result (collapse (catch (sv:iter))))
+     (if (and (== (sv:field $iter "active" JsonNull) (JsonArray ())) (== (sv:field $iter "disabled" JsonNull) (JsonArray ()))) ""
+       (json:stringify (JsonObject ((JsonPair "iter_transformations" $iter)))))))
 (= (sv:iter-result $answers)
    (case $answers
      ((((JsonObject $pairs)) (JsonObject $pairs))
@@ -332,11 +332,9 @@
    (let* (($raw (sv:run (append $command ("--list-languages")) 3000))
           ($rows (sv:inventory (sv:splitlines $raw))))
      (if (or (== $version "") (== $rows ())) (Error sv:capabilities no-inventory)
-       (let* (($text (str:join "\n" (cons-atom
-                (str:join "" ("artifact=cetta revision=" $version " inventory-sha256="
-                  (str:char-slice (str:sha256 (str:join "\n" ($version $raw))) 0 16)))
-                (map-atom $rows $row (let ($name $status $description) $row
-                  (str:join "" ($status " " $name " — " $description)))))))
+       (let* (($text (str:join "\n" (cons-atom (str:concat $version ", dialects:")
+                (map-atom (filter-atom $rows $row (let ($name $status $description) $row (== $status "implemented")))
+                  $row (let ($name $status $description) $row (str:join "" ($name " — " $description)))))))
               ($result (sv:cache-text &sv-cap-cache $key $text))) $result))))
 
 !(bind! &sv-evidence-cache (new-state ()))

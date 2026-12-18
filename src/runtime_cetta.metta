@@ -437,10 +437,18 @@
      (let* (((JsonPair $key $value) $pair) ((JsonPair $other $rest-value) (car-atom $sorted)))
        (if (< (str:compare $key $other) 0) (cons-atom $pair $sorted)
          (let $rest (rt:insert-pair $pair (cdr-atom $sorted)) (cons-atom (car-atom $sorted) $rest))))))
+; The agent reads the facts that were observed; a fact left out is unknown.
+(= (rt:observed $facts)
+   (case $facts
+     (((JsonObject $pairs)
+       (JsonObject (filter-atom $pairs $pair
+         (let (JsonPair $key $value) $pair
+           (not (or (== $value JsonNull) (or (== $key "schema") (== $key "unavailable"))))))))
+      ($other $other))))
 (= (runtime:render $facts)
-   (let* (($body (json-stringify (rt:sorted $facts)))
-          ($text (str:join "" ("SOURCE[runtime-state] revision=sha256:" (str:sha256 $body) "\nRUNTIME_STATE " $body
-                               "\nSampled facts; unavailable means unknown. Details: vitals, command-receipts, model-jobs."))))
+   (let* (($body (json-stringify (rt:sorted (rt:observed $facts))))
+          ($text (str:join "" ("RUNTIME_STATE " $body
+                               "\nSampled facts; one left out is unknown. Details: vitals, command-receipts, model-jobs."))))
      ; Do not clip structured facts or turn partial information into health.
      (if (> (str:char-length $text) (rt:max-chars))
        (runtime:render (JsonObject ((JsonPair "schema" (JsonNumber "1"))

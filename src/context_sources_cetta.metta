@@ -90,17 +90,15 @@
    (case $answers
      ((($text) (if (== (get-type $text) String) ("value" $text) ("unavailable")))
       ($other ("unavailable")))))
-(= (ctx:evidence-role $id)
-   (case $id (("pins" "assistant-memory") ("work-state" "assistant-memory")
-     ("recent-proposals" "assistant-memory") ("conversation" "conversation-record")
-     ($other "operational-observation"))))
+; What the agent reads: the source's name and its text. A source with nothing
+; to say takes no space; one that could not be read says so.
 (= (ctx:render-one $observation)
    (let (CtxObservation $id $status $text $revision $epoch) $observation
-     (str:join "" ("SOURCE[" $id "] status=" $status " revision="
-       (if (== $revision "") "unavailable" $revision)
-       " context-epoch=" (if (== $epoch "") "unbound" $epoch)
-       " evidence=" (ctx:evidence-role $id)
-       (if (== $text "") "" (str:concat "\n" $text))))))
+     (case $status
+       (("absent" "")
+        ("unavailable" (str:join "" ("SOURCE[" $id "] could not be read")))
+        ("stale-known" (str:join "" ("SOURCE[" $id "] could not be read now; last known:\n" $text)))
+        ($known (str:join "" ("SOURCE[" $id "]\n" $text)))))))
 (= (ctx:group $observations $group)
    (if (== $observations ()) ()
      (let* ((($item $rest) (decons-atom $observations))
@@ -112,16 +110,17 @@
                             (or (== $id "project-evidence")
                               (or (== $id "coding-sessions") (== $id "conversation"))))))
                         (== $id $group))))
-       (if $belongs (cons-atom (ctx:render-one $item) $others) $others))))
+       (if $belongs
+         (let $shown (ctx:render-one $item) (if (== $shown "") $others (cons-atom $shown $others)))
+         $others))))
 (= (ctx:layout $observations)
    (let $stable (union-atom (ctx:group $observations "project-capabilities")
                  (union-atom (ctx:group $observations "development-state")
                    (union-atom (ctx:group $observations "project-evidence")
                                (ctx:group $observations "coding-sessions"))))
-     (str:join "\n\n_cache_boundary_\n\n"
-       ((str:join "\n\n" $stable)
-        (str:join "\n\n" (ctx:group $observations "conversation"))
-        (str:join "\n\n" (ctx:group $observations "turn"))))))
+     (str:join "\n\n"
+       (union-atom $stable
+         (union-atom (ctx:group $observations "conversation") (ctx:group $observations "turn"))))))
 (= (ctx:build $prepared)
    (let* ((($loaders $specs $epoch) $prepared)
           ($_ (ctx:begin-epoch $epoch))) (ctx:layout (ctx:project $loaders $specs $epoch))))
@@ -129,7 +128,7 @@
 ; of these can silently choose context_sources.bundle on the native route.
 (= (ctx:safe $answers)
    (case $answers
-     ((($text) (if (== (get-type $text) String) $text "SOURCE[context-bundle] status=unavailable"))
-      ($other "SOURCE[context-bundle] status=unavailable"))))
+     ((($text) (if (== (get-type $text) String) $text "SOURCE[context-bundle] could not be read"))
+      ($other "SOURCE[context-bundle] could not be read"))))
 (= (context-bundle:with-views $views $conversation)
    (ctx:safe (collapse (catch (ctx:build (ctx:native-prepare $views $conversation))))))

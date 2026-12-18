@@ -39,8 +39,22 @@
    (case $request
      (((RoleContext $messages $advertised $observations $history $index $data $instructions)
        (RoleContext $messages $advertised $observations $history $index
-         (str:join "\n\n" ($data $text)) $instructions))
+         (request:joined-data $data $text) $instructions))
       ($plain (str:join "\n\n" ($plain $text))))))
+(= (request:joined-data $data $text)
+   (case $data
+     (((AfterRecent $recent $rest) (AfterRecent $recent (request:joined $rest $text)))
+      ($plain (request:joined $plain $text)))))
+(= (request:joined $left $right)
+   (if (== $left "") $right (if (== $right "") $left (str:join "\n\n" ($left $right)))))
+; The newest steps of the transcript are a message of their own, before the
+; facts that change on every call: a route that reuses the longest unchanged
+; prefix then reuses them too.
+(= (request:recent $request $text)
+   (case $request
+     (((RoleContext $messages $advertised $observations $history $index $data $instructions)
+       (RoleContext $messages $advertised $observations $history $index (AfterRecent $text $data) $instructions))
+      ($plain (request:append $plain $text)))))
 (= (request:instruct $request $text)
    (case $request
      (((RoleContext $messages $advertised $observations $history $index $data $instructions)
@@ -114,7 +128,8 @@
               ($requests (request:data-messages (request:index-list $index)))
               (($obs $notes) (case $observations
                  (((WithNotes $ordinary $text) ($ordinary $text)) ($plain ($plain "")))))
-              ($current (request:data-messages ($obs $data)))
+              ($current (request:data-messages (case $data
+                 (((AfterRecent $newest $facts) ($newest $obs $facts)) ($only-facts ($obs $only-facts))))))
               ($evidence (append $past (append $requests $current)))
               ($prior (cons-atom $policy (append $trusted $evidence)))
               ; The envelope marks a position, never a magic substring in

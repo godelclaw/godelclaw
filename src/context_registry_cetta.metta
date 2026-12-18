@@ -41,31 +41,33 @@
    (ctx:source-text (collapse (catch (ctx:retained $source)))))
 (= (ctx:pins $views)
    (case (ctx:supplied $views "pins-body")
-     (((CtxSuppliedV1 $text) (mark:pins $text))
+     (((CtxSuppliedV1 $text) (ctx:pins-text $text))
       ($none (ctx:pins-read (pinsctx:read))))))
 ; A read diagnostic remains visible without becoming a new pins observation.
 ; Use the producer's typed outcome, rather than classifying diagnostic text.
 (= (ctx:pins-read $read)
    (case $read
      (((PinsctxUnavailable $_) (pinsctx:render-read $read))
-      ((PinsctxText $_) (mark:pins (pinsctx:render-read $read)))
+      ((PinsctxText $_) (ctx:pins-text (pinsctx:render-read $read)))
       ((Error $where $why) (Error ctx:pins $why))
       ($bad (Error ctx:pins unsupported-read-outcome)))))
+(= (ctx:pins-text $text) (if (== $text "(no pins)") "" (mark:pins $text)))
+(= (ctx:files-text $text) (if (== $text "(none)") "" $text))
 (= (ctx:retained (CtxSourceV1 $views $conversation $id))
    (case $id
      (("pins" (ctx:pins $views))
       ("conversation" $conversation)
       ("recent-proposals"
-        (if (strategy:enabled?) "Task proposals and their dispositions are in TASK_CONTEXT."
+        (if (strategy:enabled?) ""  ; the transcript shows them
           (case (ctx:supplied $views $id)
             (((CtxSuppliedV1 $text) $text)
              ($none (action-window:recent (action-window:history-path)
                       (str:string->number (system:getenv-or-default "METTACLAW_RECENT_ACTION_TURNS" "12"))))))))
       ("relevant-files"
         (case (ctx:supplied $views $id)
-          (((CtxSuppliedV1 $text) $text)
-           ($none (action-window:files (action-window:history-path)
-                    (str:string->number (system:getenv-or-default "METTACLAW_RECENT_ACTION_TURNS" "12")))))))
+          (((CtxSuppliedV1 $text) (ctx:files-text $text))
+           ($none (ctx:files-text (action-window:files (action-window:history-path)
+                    (str:string->number (system:getenv-or-default "METTACLAW_RECENT_ACTION_TURNS" "12"))))))))
       ($unknown (Error ctx:source unknown-source)))))
 (= (ctx:project-root)
    (let* (($cwd (system:getcwd))

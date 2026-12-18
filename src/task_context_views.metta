@@ -984,10 +984,18 @@
      (if (> $start $offset) (ContextPreparationFailed "context-compaction-required")
        (let $_ (turn:context-presented (json-stringify (JsonArray $final-carried-ids)))
          (request:append
-           (request:append
+           (request:recent
              (request:append $placed (if $no-slot $handoff ""))
              (str:concat "TASK_RECENT newest steps, oldest first:" $final-recent-text))
-           (str:concat "TASK_CONTEXT " (state:encoded $context)))))))
+           (str:concat "TASK_CONTEXT " (state:encoded (task:without-empty $context))))))))
+; What the agent reads of the task's state: a field with nothing in it is left out.
+(= (task:without-empty $object)
+   (case $object
+     (((JsonObject $pairs)
+       (JsonObject (filter-atom $pairs $pair
+         (let (JsonPair $key $value) $pair
+           (not (or (== $value JsonNull) (== $value (JsonArray ()))))))))
+      ($other $other))))
 
 (= (task:full-context-view $base $view $capacity $ratio)
    (let* (($window (if (== $capacity "") (task:fallback-window) (str:string->number $capacity)))
@@ -1029,10 +1037,10 @@
      (if (> $start $offset) (ContextPreparationFailed "context-compaction-required")
        (let $_ (turn:context-presented (json-stringify (JsonArray $final-carried)))
          (request:append
-           (request:append
+           (request:recent
              (request:append $placed (if $no-slot $handoff ""))
              (str:concat "TASK_RECENT newest steps, oldest first:" $recent-text))
-           (str:concat "TASK_CONTEXT " (state:encoded $context)))))))
+           (str:concat "TASK_CONTEXT " (state:encoded (task:without-empty $context))))))))
 
 ; Inputs have their own chronological entries. Metadata keeps request state
 ; and exact retrieval addresses, without repeating every input each turn.

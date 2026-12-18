@@ -150,7 +150,8 @@
                             ($_ (input-scope:prepare ($identity)))
                             ($auto (mail:auto-submitted? $body))
                             ($_ (collapse (catch (mail:inquiry-input $identity $sender $body $auto))))
-                            ($label (if $auto "[automatic mail from " "[mail from ")))
+                            ($label (if $auto "[automatic mail from "
+                                      (if (mail:local-console? $sender) "[your operator, from " "[mail from "))))
                        (str:join "" ($label (mail:who $sender) "; id=" $id "] " $body))))
               ($fault "MAIL_ERROR: input settlement observation unavailable")))))
         ($error (let $text (repr $error) (str:join "" ("MAIL_ERROR " $text))))))

@@ -82,12 +82,10 @@
          (cons-atom (car-atom $items) (cons-atom "\n" (loop:lines $rest)))))))
 
 ; In the whole-window task view the last results are already the newest steps
-; of TASK_RECENT, so repeating them here would only double their cost.
+; of TASK_RECENT, so only the budgeted view shows them here.
 (= (loop:last-results-view $results)
-   (if (== (context:mode) full)
-     (if (<= (str:char-length $results) 300) $results
-       (str:join "" ((str:char-slice $results 0 300) " … [in full as the newest steps of TASK_RECENT]")))
-     (last_chars $results (maxFeedback))))
+   (if (== (context:mode) full) ""
+     (str:concat " LAST_SKILL_USE_RESULTS: " (last_chars $results (maxFeedback)))))
 
 (= (getContextInstructions $periphery)
      (utils:py-str
@@ -104,29 +102,27 @@
 (= (getContextObservations $periphery)
    (getContextObservations $periphery (model:current syn:large:text)))
 (= (getContextObservations $periphery $model)
-   (string-safe (utils:py-str
-       (" CONTEXT_SOURCES: " (addition-context-sources)
-        " " (fuel:context-view (loop-budget $periphery))
+   (utils:py-str
+       ("CONTEXT_SOURCES:\n" (addition-context-sources)
+        "\n\n" (fuel:context-view (loop-budget $periphery))
         " SLEEP_INTERVAL_SECONDS: " (loop-sleep $periphery)
         " ACTIVE_MODE: " (loop-active-policy $periphery)
-        " SETTINGS_API: " (repr (settings:context))
-        " MEMORY_ATTENTION: " (repr (am:context))
-        " MEMORY_WORKSPACE: " (repr (ws:context))
+        (loop:workspace-view (ws:setting "active"))
         " ACTIVE_MODEL: " $model
-
-        " LAST_SKILL_USE_RESULTS: "
         (loop:last-results-view (loop-last-results $periphery))
         " WAKE: " (runtime-support:wake-view (loop-iteration $periphery))
-        " TIME: " (get_time_as_string)))))
+        " TIME: " (get_time_as_string))))
+; The selected memory workspace, while it is not the whole memory.
+(= (loop:workspace-view $name)
+   (if (== $name "all") "" (str:concat " MEMORY_WORKSPACE: " (format-args "{}" ($name)))))
 
 (= (getContextSuffix $periphery)
    (str:join " _cache_boundary_ " ((getContextInstructions $periphery) (getContextObservations $periphery))))
 
 (= (getContext $periphery)
-   (string-safe
-     (utils:py-str
-       ((getContextPrefix) " SKILLS: " (getSkills)
-        (getContextSuffix $periphery)))))
+   (utils:py-str
+     ((getContextPrefix) " SKILLS: " (getSkills)
+      (getContextSuffix $periphery))))
 
 (= (HandleError $msg $cmd $sexpr)
    (case $sexpr
@@ -291,11 +287,10 @@
           ($instructions (str:concat (getContextPrefix $model) (getContextInstructions $periphery)))
           ($evidence (getContextObservations $periphery $model))
           ($lines (utils:py-str (loop:lines (getSkills))))
-          ($advertised (string-safe $lines))
           ($request (addition-prepare-request $policy ""
                        (InstructionContext $instructions $evidence)
-                       (string-safe (utils:py-str $lastmessage)) $advertised)))
-     (coding-with-catalogue $request $advertised $lines)))
+                       (utils:py-str $lastmessage) $lines)))
+     (coding-with-catalogue $request $lines $lines)))
 
 
 ;; One model-and-tools episode.  It returns a candidate periphery; rest and nop
@@ -413,12 +408,11 @@
                     0))
               ($turnFeedback
                 (if (== $requestObservations "")
-                    (string-safe (repr (quote $results)))
-                    (string-safe
-                      (utils:py-str ($requestObservations " " (repr (quote $results)))))))
+                    (repr (quote $results))
+                    (utils:py-str ($requestObservations " " (repr (quote $results))))))
               ($feedback
                 (if (== $undelivered "") $turnFeedback
-                    (string-safe (utils:py-str ($undelivered " " $turnFeedback)))))
+                    (utils:py-str ($undelivered " " $turnFeedback))))
               ($withResults
                 (coordinate-set last-results $feedback $paced))
               ($directed (loop-directives-apply $withResults))
@@ -587,7 +581,7 @@
        (if (turn:failed? $finished) $finished (Error working:rest-finish $finished))
        (coordinate-set pending-continuation no-continuation
          (coordinate-set loops 2
-           (coordinate-set last-results (string-safe (repr (quote $results))) $periphery))))))
+           (coordinate-set last-results (repr (quote $results)) $periphery))))))
 
 (= (applyTimedContinuation $periphery $timedOut)
    (let $pending (loop-pending-continuation $periphery)
