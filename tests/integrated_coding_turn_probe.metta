@@ -9,9 +9,10 @@
 ;; The provider is the test world's loopback peer, on the native transport: its
 ;; scripted replies and the requests it received are files in the world.
 (= (probe:world $name) (str:concat (system:getenv-or-default "NATIVE_TEST_WORLD" "") $name))
-(= (probe:reply $content)
-   (str:join "" ("{\"id\":\"fixture\",\"type\":\"message\",\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"" $content
-                 "\"}],\"stop_reason\":\"end_turn\",\"usage\":{\"input_tokens\":10,\"output_tokens\":2}}")))
+;; A Claude model calls its tools; this one the tool that takes any command.
+(= (probe:reply $command)
+   (str:join "" ("{\"id\":\"fixture\",\"type\":\"message\",\"role\":\"assistant\",\"content\":[{\"type\":\"tool_use\",\"id\":\"toolu_1\",\"name\":\"command\",\"input\":{\"text\":\"" $command
+                 "\"}}],\"stop_reason\":\"tool_use\",\"usage\":{\"input_tokens\":10,\"output_tokens\":2}}")))
 (= (probe:has $text $needle)
    (case (str:find $text $needle) (((TextNotFound $missing) False) ($found True))))
 (= (probe:coding-ok)
@@ -24,8 +25,8 @@
                     (or (probe:has $second "usage: (send") (probe:has $second "api:help")))))))
 ;; Without the test world there is no provider to script: stop before any write.
 !(assert (not (== (system:getenv-or-default "NATIVE_TEST_WORLD" "") "")))
-!(fs:write (probe:world "response-1.body") (probe:reply "((help \\\"send\\\"))"))
-!(fs:write (probe:world "response-2.body") (probe:reply "((nop))"))
+!(fs:write (probe:world "response-1.body") (probe:reply "(help \\\"send\\\")"))
+!(fs:write (probe:world "response-2.body") (probe:reply "(nop)"))
 !(initMemory)
 !(configure commchannel telegram)
 
