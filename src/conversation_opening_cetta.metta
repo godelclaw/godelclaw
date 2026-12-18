@@ -27,7 +27,9 @@
          (if (== $file "") none
            (let $record (sf:object $file)
              (case ((sf:get $record "key" "") (sf:get $record "text" "") (sf:get $record "tools" ""))
-               ((((JsonString $key) (JsonString $text) (JsonString $tools)) (OpeningV1 $key $text $tools)) ($none none)))))))))
+               ; In use from here on, its tools too (opening:tools).
+               ((((JsonString $key) (JsonString $text) (JsonString $tools)) (let $_ (change-state! &opening (OpeningV1 $key $text $tools)) (OpeningV1 $key $text $tools)))
+                ($none none)))))))))
 (= (opening:keep $key $text $tools)
    (let* (($file (opening:file))
           ($saved (if (== $file "") True

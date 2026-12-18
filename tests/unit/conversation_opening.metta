@@ -35,6 +35,8 @@
      (and (== $beginning (co:opening "You are Ada.\nCall your tools.")) (== $end (co:plain-end)))))
 !(nt:require the-tools-offered-stay-as-well
    (let* (($then (opening:tools)) ($_ (change-state! &tool-list-text "[]")) ($_ (co:sends "[earlier]\nWe went on." "You are Ada.")) ($still (opening:tools))
+          ; The process after this one, which has the file alone.
+          ($_ (change-state! &opening none)) ($_ (co:sends "[earlier]\nWe went on." "You are Ada.")) ($next (opening:tools))
           ($_ (co:sends "[earlier]\nAnother day." "You are Ada.")) ($today (opening:tools)))
-     (and (nt:contains $then "\"shell\"") (and (== $still $then) (== $today "[]")))))
+     (and (nt:contains $then "\"shell\"") (and (== $still $then) (and (== $next $then) (== $today "[]"))))))
 !(let* (($_ (tools:begin "syn:large:text")) ($_ (nt:all-ran 6))) (println! UNIT_CONVERSATION_OPENING_OK))
