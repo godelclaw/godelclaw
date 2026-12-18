@@ -146,9 +146,9 @@ Interactive and scripted clients share these contracts:
 - Keep input cancellation, cancellation of a running tool and stopping cognition
   distinct. Preserve the resulting receipts and any uncertain effects.
 - Authenticate the local principal at the service boundary. Display text,
-  mailbox names and model-generated summaries cannot confer operator authority.
+  mailbox names and model-generated summaries cannot give anybody the owner's authority.
 - Offer plain text and structured output over the same operations, so a test
-  harness needs no special model prompt to determine runtime state.
+  program needs no special model prompt to determine runtime state.
 
 The work display remains a replaceable projection. Authoritative inputs,
 permissions, snapshots and receipts belong to the shared runtime and ordinary

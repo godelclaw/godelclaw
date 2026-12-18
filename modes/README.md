@@ -88,7 +88,7 @@ export NATIVE_TEST_MODE_SOCKET_ROOT=/short/socket/directory
 
 ## Select and operate a mode
 
-| Operator command | Purpose |
+| Command | Purpose |
 |---|---|
 | `/modes` | List cognitive loops and the active selection. |
 | `/mode iter` | Request the Iter loop. |
@@ -98,7 +98,7 @@ export NATIVE_TEST_MODE_SOCKET_ROOT=/short/socket/directory
 | `/engines`, `/engine` | Inspect or change the MeTTa evaluator. |
 
 Mode changes persist and take effect through a supervised cognition restart.
-The operator UI distinguishes a requested mode from a running one. Older saved
+The menus distinguish a requested mode from a running one. Older saved
 names `agent`, `default`, `generic` and `claw23` map to `godelclaw`;
 `iter-coding` maps to `coding`. The current `iter` selection runs the qualified
 behavior-preserving MeTTa port of the pinned upstream core.
@@ -114,18 +114,18 @@ Iter renews its work after an idle boundary and can make provider calls without
 new input. Omega keeps its own wake/counter behavior. Framework fuel settings remain separate from these loops. Optional managed
 admission limits and quota cooldowns are shared across modes; repository
 Iter/Omega defaults follow upstream without those added limits. See the
-[provider and policy guide](../README.md#operator-admission-and-upstream-profiles).
+[provider and policy guide](../README.md#provider-calls-and-tools).
 
 ## Channel and control boundary
 
-Operator controls are independent of the cognitive loop. Every production mode
+The owner's controls are independent of the cognitive loop. Every production mode
 uses an independently supervised durable Telegram service and command responder;
 the launcher never starts a bot poller inside cognition. Instance templates are
 provided alongside the existing single-agent units. Each instance has its own
-credential, allowed chats, operator IDs, inbox, outbox and model/mode selections.
+credential, allowed chats, owners' IDs, inbox, outbox and model/mode selections.
 
 The adapters preserve Telegram origin, sender, bot, chat, thread, reply and
-forwarding metadata. `telegram` addresses the configured private operator.
+forwarding metadata. `telegram` addresses the owner's private chat.
 Group/thread destinations are explicit named channels learned from service-accepted
 input. Iter uses upstream `send(channel, content)`; Omega advertises `send` and
 `send-channel` as ordinary structured tools. The host
@@ -195,8 +195,8 @@ adapters. The [project README](../README.md#services-and-execution)
 describes the native and Python paths, their compatibility projections and limits.
 
 Each configured agent uses a separate durable CWP Telegram service, with its own
-client/operator sockets and independent command responder. Bot identity, model
-selection and the operator lifecycle latch are instance-specific. Neither
+client and `operator.sock` sockets and independent command responder. Bot identity, model
+selection and the stop switch are instance-specific. Neither
 transport nor controller is a child of the cognitive process.
 
 Inputs are acknowledged after history checkpoints. Mode switches before a
@@ -255,7 +255,7 @@ checkpoint field and passed back unchanged until its upstream context cleanup
 prunes them.
 
 Instance-specific deployment receipts and original-file backups are kept in
-operator-controlled storage outside the published source tree.
+storage of the person who runs it, outside the published source tree.
 
 ## Pins and review locations
 

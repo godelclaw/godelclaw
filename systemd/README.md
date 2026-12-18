@@ -1,8 +1,8 @@
 # Run an independent agent instance
 
 The templates in this directory separate the cognitive loop, Telegram transport,
-operator controls and optional execution gateway. Each has its own lifetime;
-restarting cognition need not disconnect the operator channel.
+the owner's controls and optional execution gateway. Each has its own lifetime;
+restarting cognition need not disconnect the owner's channel.
 
 These instructions describe the runtime on `main`. Begin with
 the [project setup](../README.md#get-started). The durable Telegram service also
@@ -48,11 +48,11 @@ The channel environment must supply these values:
 |---|---|
 | `CETTA_TELEGRAM_SERVICE_BIN` | Absolute path to the built durable Telegram service executable. |
 | `CETTA_TELEGRAM_SERVICE_ROOT` | Application root containing the configured `channel` program for that service. |
-| `METTACLAW_TELEGRAM_OPERATOR_IDS` | Comma-separated operator user IDs. |
+| `METTACLAW_TELEGRAM_OPERATOR_IDS` | Comma-separated user IDs of the owners. |
 | `METTACLAW_TELEGRAM_PRIMARY_CHAT_ID` | Default private destination for this instance. |
 | `METTACLAW_TELEGRAM_ALLOWED_CHAT_IDS` | Additional permitted chats, when needed. |
 | `METTACLAW_TELEGRAM_ALLOW_PRIVATE` | Optional. Admits every private chat; otherwise the instance's own `telegram.allow_private` holds. |
-| `METTACLAW_TELEGRAM_BARE_GROUP_COMMANDS` | Optional. `0` leaves an operator's bare `/command` in a group to no agent; otherwise the instance's own `telegram.bare_group_commands` holds (on by default). |
+| `METTACLAW_TELEGRAM_BARE_GROUP_COMMANDS` | Optional. `0` leaves an owner's bare `/command` in a group to no agent; otherwise the instance's own `telegram.bare_group_commands` holds (on by default). |
 | `METTACLAW_ACCESS_POLICY_PATH` | Optional. The access policy's facts file; the service also admits the chats it names. |
 
 Store the bot token as the sole content of the credential file. systemd supplies
@@ -65,7 +65,7 @@ In `config/local.toml`, set `[telegram]` to `transport = "durable"` and
 `service_socket` to this instance's **client** socket.
 This socket is also used by the command responder. Configure identical routing
 and authorization values in the channel environment and `config/secrets.env`.
-The separate operator socket is reserved for the service's administrative
+The separate `operator.sock` is reserved for the service's administrative
 interface.
 
 The runtime environment can supply instance-specific engine, mode, model,
@@ -147,7 +147,7 @@ journalctl --user -b -u cetta-telegram@research.service \
 Follow three boundaries when checking recovery:
 
 1. Transport: the private socket exists, polling succeeds, and the independent
-   command responder can answer an operator control while cognition is stopped.
+   command responder can answer the owner's command while cognition is stopped.
 2. Cognition: inspect the configured `METTACLAW_COGNITIVE_HEALTH_PATH`. Compare
    fresh started/completed/failed counters and timestamps; distinguish a
    configured rest or quota cooldown from repeated failed admission. A fresh

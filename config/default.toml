@@ -34,7 +34,7 @@ attachments_dir = "$ROOT/memory/attachments"
 repos_dir = "$ROOT/repos"
 # Optional deliberately public note stream. Empty keeps publication disabled.
 public_work_dir = ""
-# Local operator summaries, commentary and execution output. Empty disables it.
+# Local summaries, commentary and execution output. Empty disables it.
 # This does not publish to Telegram or the deliberately public notes feed.
 stream_dir = ""
 # Optional agent-wide coding guidance; empty disables the global layer.
@@ -71,7 +71,7 @@ llm_hard_seconds = 1800
 llm_connect_seconds = 30
 llm_first_byte_seconds = 900
 llm_idle_seconds = 180
-# Compatible Chat Completions SSE. A configured operator stream also enables
+# Compatible Chat Completions SSE. A configured display stream also enables
 # Responses and Anthropic observation through the same terminal validation.
 llm_stream = true
 # Delay for an independent receipt notice while managed input stays queued;
@@ -102,7 +102,7 @@ kind = "telegram"
 # Every private chat reaches the agent, not only those of listed senders.
 # A stranger's message is then recorded with an untrusted label.
 allow_private = false
-# An operator's bare /command in a group is a command for this agent, as for
+# An owner's bare /command in a group is a command for this agent, as for
 # every other agent there. Off: in a group only /command@bot is one.
 bare_group_commands = true
 # Identity-bearing Telegram settings belong in config/secrets.env; see its

@@ -140,7 +140,7 @@
           (RESTING budget-banked)))
 
 (= (rest $seconds)
-   ;; Rest duration remains the agent's decision. An authenticated operator
+   ;; Rest duration remains the agent's decision. An authenticated owner
    ;; message or /wake may deliberately end it; other activity queues.
    (let $n (rest:duration $seconds)
      (if (turn:failed? $n) $n
@@ -235,7 +235,7 @@
    (turn:goal-review-save $digest (utils:decode-safe $entries)))
 
 ;; Claude Code bridge + tmux interface. Headless claude-code remains gated by
-;; the operator toggle. Every window on this Unix user's tmux server is shared
+;; the owner's switch. Every window on this Unix user's tmux server is shared
 ;; agent workspace, so tmux-send needs no separate authorization layer.
 (= (claude-code $prompt)
    (claude:ask (utils:decode-safe $prompt)))

@@ -5,7 +5,7 @@
 GödelClaw is an extensible agent framework written in MeTTa. It combines
 cognitive loops, tool use, communication channels and persistent memory. You
 can run your own instance, choose its identity and model, and extend its tools
-without tying the framework to a particular bot or operator.
+without tying the framework to a particular bot or person.
 
 This fork builds on [patham9/mettaclaw](https://github.com/patham9/mettaclaw),
 whose compact agent core was inspired by Nanobot. It adds CeTTa execution,
@@ -100,7 +100,7 @@ survives pickup consuming the pending record. Changed content remains a conflict
 
 The [claw-mail skill](.claude/skills/claw-mail/SKILL.md) teaches Claude Code to
 start `claw-mail wait --forever` using its Bash tool's `run_in_background: true`.
-The harness can notify the session when it finishes; a detached shell alone
+Claude Code can notify the session when it finishes; a detached shell alone
 cannot wake a model. Waiting does not request a language model, while handling
 arrivals uses normal turns. A shell cron check also costs no model turn unless
 it invokes the model. Background waiting avoids repeated empty checks.
@@ -110,7 +110,7 @@ runs `claw-mail inbox --notice`: silent when empty, one line when mail is waitin
 Set a default agent name before enabling it, and merge the example's `hooks`
 entry into your own Claude settings without replacing unrelated entries. The
 installer does not enable hooks. See the official [skill installation](https://code.claude.com/docs/en/skills)
-and [hook settings](https://code.claude.com/docs/en/hooks) for harness behavior.
+and [hook settings](https://code.claude.com/docs/en/hooks) for how Claude Code treats them.
 
 The same client works directly or in a container. A container can mount the
 socket's directory at a chosen location and configure that visible socket path;
@@ -204,7 +204,7 @@ selects the MeTTa evaluator. These are independent choices.
 | `omega` | The pinned [Omega](https://github.com/BGI-Foundry/Omega) core, with command-text dispatch and explicit adapters for its evaluator and services. |
 
 Use `/modes` and `/mode iter`, `/mode omega` or `/mode godelclaw` through the
-configured operator channel. `/models` and `/model` manage the LLM separately;
+channel you configured for yourself. `/models` and `/model` manage the LLM separately;
 `/engines` and `/engine` manage the evaluator. Selection persists across restarts,
 and changing a mode requests a supervised restart of cognition. The menu shows
 a pending selection separately from the running loop.
@@ -394,7 +394,7 @@ their own exclusions. Overlap selects a memory once, before top-k ranking.
 `task:*` includes future task memberships. Arbitrary context kinds are allowed.
 An empty inclusion list selects nothing. An empty home follows the current turn;
 a concrete home adds that membership to new memories. Turn capture automatically
-records the active task and, for native Telegram operator input, the reply channel.
+records the active task and, for a message of yours from Telegram, the reply channel.
 People and groups can be assigned as homes or added explicitly:
 
 ```metta
@@ -533,7 +533,7 @@ remaining burst energy. A bare `(rest)` ends on the next activity that can wake
 the agent or at the next life heartbeat, whichever comes first: every 30 minutes
 unless `METTACLAW_HEARTBEAT_INTERVAL_SECONDS` sets another interval, and never
 when it is 0. A timed rest keeps its deadline across earlier heartbeats. Timers
-survive restart. A due command withheld by an operator stop stays pending and
+survive restart. A due command withheld by your `/stop` stays pending and
 runs once after start; an action interrupted while running is reported as
 unknown and is not replayed.
 
@@ -635,7 +635,7 @@ checks on both sides. Status 1 records a difference or failed check and status
 | File | What to configure |
 |---|---|
 | `config/local.toml` | Evaluator paths, Python environment, provider endpoint/model, channel and storage locations. Seeded from [the defaults](config/default.toml). |
-| `config/secrets.env` | Provider credentials, bot token, operator IDs and allowed chats. See [the field examples](config/secrets.env.example). |
+| `config/secrets.env` | Provider credentials, bot token, the owners' IDs and allowed chats. See [the field examples](config/secrets.env.example). |
 | `memory/soul.md` | Identity and values. Initialization seeds the [default soul](identity/default-soul.md). |
 | `memory/agents.md` | Working conventions. The [starter file](identity/default-agents.md) invites the agent to learn each person's preferred level of detail. |
 | `memory/memory.md` | Optional observations worth carrying between conversations. |
@@ -682,9 +682,9 @@ ignores case and separates words at punctuation. `(inquiry-match)` checks
 the index. `(inquiry-match "East arch")` previews IDs and group numbers.
 Invalid rows and duplicate IDs disable matching until corrected.
 
-Only the default local console and direct messages from one Telegram
-operator can trigger cues. To choose the sender independently of outgoing
-replies, put that operator's numeric ID on one line in `telegram-sender`
+Only the default local console and direct messages from one person on
+Telegram can trigger cues. To choose the sender independently of outgoing
+replies, put that person's numeric ID on one line in `telegram-sender`
 beside `cues.json`. This grants no new access. An absent file uses the
 primary chat if configured. An empty or invalid file disables Telegram cues.
 Groups, Telegram forwards, mixed batches, peer mail and timers are
@@ -745,10 +745,10 @@ endpoint via `agent.synthetic_base_url`, `agent.synthetic_model` and
 `SYNTHETIC_API_KEY`. The Anthropic adapter uses `ANTHROPIC_API_KEY`; its selectable
 model list can be supplied through `ANTHROPIC_MODELS`.
 
-Telegram requires your own bot token and explicit operator/chat authorization.
+Telegram requires your own bot token and explicitly allowed people and chats.
 For its default private destination, configure
 `METTACLAW_TELEGRAM_PRIMARY_CHAT_ID`. Who else may reach the agent, and how
-each message may wake it, is the access policy's: the operators, allowed
+each message may wake it, is the access policy's: the owners, allowed
 chats, wake peers and `telegram.allow_private` give its defaults, and an
 optional facts file, `METTACLAW_ACCESS_POLICY_PATH`, states the rest
 (see `config/access.metta.example`). The framework also has IRC and Mattermost
@@ -810,7 +810,7 @@ them from the reusable templates.
 ```mermaid
 flowchart LR
   chat[Telegram] <--> transport[Durable channel service]
-  transport <--> control[Operator command responder]
+  transport <--> control[Command responder]
   transport <--> loop[Cognitive loop]
   loop <--> provider[Provider adapter]
   loop --> tools[Mode tools]
@@ -819,7 +819,7 @@ flowchart LR
 ```
 
 The durable channel owns Telegram polling, delivery and recovery. The independent
-command responder handles operator settings without an LLM call, so changing a
+command responder handles your settings without an LLM call, so changing a
 mode or inspecting health does not wait for a cognitive turn. Message adapters
 retain sender, chat, thread, reply and forwarding metadata. Group destinations
 are explicit; reading a group message does not change the default send target.
@@ -827,7 +827,7 @@ are explicit; reading a group message does not change the default send target.
 For direct bot conversations, enable BotFather's bot-to-bot mode on both bots
 and declare the other bot's numeric ID with the native service's `--peer ID`.
 That one declaration permits the private chat and wakes the client when the
-peer writes, without granting operator commands. The startup adapter maps
+peer writes, without giving the peer your commands. The startup adapter maps
 `METTACLAW_TELEGRAM_WAKE_IDS` to these declarations. Native clients use the
 service's routing and delivery receipts rather than a second destination
 allowlist.
@@ -986,7 +986,7 @@ command. The pinned-engine builder exposes this as
 Choose a returned slug with the existing model setting as `chatgpt:slug`.
 For example, `/model chatgpt:gpt-6.3-astra` selects Astra when available.
 Successful `(chatgpt-models)` discovery also updates the local menu and
-`(llm-models)` for that registration. Until discovery, the operator menu
+`(llm-models)` for that registration. Until discovery, the menu
 offers an offline list. Switching registrations ignores the earlier catalog.
 Opening the menu never waits for a ChatGPT request or switches the model.
 The command and settings catalogues discover this component when native LLM
@@ -1179,10 +1179,10 @@ Its scan observes worker scopes and retries report mail; it makes no model calls
 and never reruns coding tools.
 
 Deterministic request errors such as HTTP 400 retain the input and a structured
-reason in the cognitive receipt. They wait for changed operator input, model,
+reason in the cognitive receipt. They wait for a new message, another model,
 configuration or release identity. Clock ticks do not resend that rejected
 request. `/activity` shows the blockage and the independent control plane queues
-one operator notice. Authentication and transient provider failures retain their
+one notice to you. Authentication and transient provider failures retain their
 own recovery and backoff.
 For a recognized context-size rejection, the native full-window path first
 tries a checkpoint compaction. Only a changed checkpoint permits another turn
@@ -1191,7 +1191,7 @@ advances. A failed compaction or a view with no older history leaves the actual
 blockage visible, without resending the unchanged request.
 
 Credential redaction, configured chat permissions, occurrence identities for
-message delivery, memory supervision, and the operator stop remain in place.
+message delivery, memory supervision, and `/stop` remain in place.
 An uncertain Telegram delivery never causes an automatic resend and does not
 block new messages to that chat.
 
@@ -1635,7 +1635,7 @@ records; they are not automatically applied after removing the old machinery.
 
 The managed strategy adds one bounded `RUNTIME_STATE` packet after replaceable
 request transformations. It reports recorded provider/retry state, pending
-turn settlement, local channel readiness, operator inputs awaiting processing,
+turn settlement, local channel readiness, messages awaiting processing,
 recent command receipt counts and reasons, persisted memory-index sequence
 gap.
 The packet is limited to 2,400 characters; full details remain available through
@@ -1684,7 +1684,7 @@ can publish its first complete `commentary` string before provider completion
 for streaming Chat Completions (`METTACLAW_LLM_STREAM=1`) and Responses calls.
 The observer reads bounded, non-consuming text snapshots from the existing
 owned HTTP request; it never submits a second request or releases commands.
-This compatibility observer is separate from the operator stream below.
+This compatibility observer is separate from the live display below.
 
 Early commentary is provisional and can remain visible if the provider later
 fails or truncates the response. Final command validation is independent:
@@ -1693,7 +1693,7 @@ release no commands. Legacy parenthesized command batches remain accepted
 only after normal completion. Neither a displayed note nor a returned command
 batch is evidence that any tool or task succeeded.
 
-### Live operator display
+### Live display
 
 For a local cache diagnosis, create `request-capture/control.json` beside the
 cognitive health file, containing `{"remaining": 2, "purpose": "turn"}`. The
@@ -1704,10 +1704,10 @@ is sensitive, so remove the captures after comparing them. Capturing does not
 send additional requests or change their contents.
 
 Set `paths.stream_dir` in private `config/local.toml` to enable the local
-operator stream. Run `scripts/worklog_view_cetta.metta --dir DIRECTORY` with CeTTa; select
+display stream. Run `scripts/worklog_view_cetta.metta --dir DIRECTORY` with CeTTa; select
 an agent and its coding children with `--session NAME`. `--once --full` reads
-retained text and `--json` exposes the typed observation records. No operator
-stream content is automatically sent to Telegram or the public notes feed.
+retained text and `--json` exposes the typed observation records. Nothing of
+the stream is automatically sent to Telegram or the public notes feed.
 
 Responses requests include `reasoning.summary=auto`. Anthropic uses readable
 summarized thinking while preserving signatures in provider replay. Compatible

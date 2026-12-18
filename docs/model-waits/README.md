@@ -86,7 +86,7 @@ CETTA_BIN=/path/to/http-python-cetta python -m unittest discover -s tests -p 'te
 
 The repair contracts had a kernel conformance gate over the SQLite ledgers. It
 was retired with them; checking the native ledger's transitions against these
-contracts needs a harness around a native ledger server.
+contracts needs a test program around a native ledger server.
 
 `RepairArchitecture.lean` strengthens the coarse delivery and wait models with
 the actual host's processing, promotion, goal/checker guards, correlated notice
