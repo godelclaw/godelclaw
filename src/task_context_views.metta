@@ -293,8 +293,9 @@
      (task:checkpoint-handoff-with $root $checkpoint (hevidence:render $claims))))
 ; For the last message: what the summary rests on and has changed since.
 (= (task:summary-changes)
-   (case (catch (state:json-field (state:meta (task:window-key (task:conversation-root))) "claims"))
-     (((JsonArray $claims) (hevidence:changed $claims)) ($none ""))))
+   (let $changed (case (catch (state:json-field (state:meta (task:window-key (task:conversation-root))) "claims"))
+                   (((JsonArray $claims) (hevidence:changed $claims)) ($none "")))
+     (stands:matter "Changed since your summary was written" $changed)))
 (= (task:checkpoint-handoff-with $root $checkpoint $evidence)
    (let* (($summary (task:checkpoint-summary $checkpoint))
           ($plain (if (== (str:trim $summary) "") "" (task:render-handoff $summary)))
@@ -366,7 +367,7 @@
             ($record (task:record-with $pair $shown)))
        (task:records-from (cdr-atom $pairs) $known (cons-atom $record $out)))))
 (= (task:pair-tokens $pair $ratio)
-   (math:ceil (/ (+ (+ 96 (str:byte-length (task:record-text $pair))) (if (tools:on?) (str:byte-length (turns:thought $pair)) 0)) $ratio)))
+   (math:ceil (/ (+ (+ 96 (str:byte-length (task:record-text $pair))) (+ (str:byte-length (turns:now $pair)) (if (tools:on?) (str:byte-length (json-stringify (turns:kept $pair))) 0))) $ratio)))
 (= (task:sum-tokens $pairs $ratio $total)
    (if (== $pairs ()) $total
      (task:sum-tokens (cdr-atom $pairs) $ratio (+ $total (task:pair-tokens (car-atom $pairs) $ratio)))))

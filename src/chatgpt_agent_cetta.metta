@@ -234,7 +234,7 @@
           ($tool (json-parse (commentary:tool-schema-text)))
           ($system-messages (chatgpt:system-messages $stable))
           ($messages (case $frame
-             (((RoleMessages $explicit $_) $explicit)
+             (((RoleMessages $explicit) $explicit)
               ($legacy (llm:v1:append $system-messages
                 ((JsonObject ((JsonPair "role" (JsonString "user"))
                               (JsonPair "content" (JsonString $user))))))))))

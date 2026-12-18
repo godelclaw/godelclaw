@@ -297,9 +297,9 @@
    (account:failed $plan $correlation $kind $status))
 
 ; A turn in a model's own form gives its program in tool calls.
-(= (llm:decided $plan $chat)
+(= (llm:decided $plan $chat $result)
    (if (and (tools:on?) (and (call:command? $plan) (not (call:compaction? $plan))))
-     (let $program (tools:answered $chat) (CommentaryAcceptedV1 $program CommentaryNoPublicationV1))
+     (let $program (tools:answered $chat $result) (CommentaryAcceptedV1 $program CommentaryNoPublicationV1))
      (commentary:prepare $plan $chat)))
 (: llm:finish-rendered (-> Atom Atom Atom Atom Atom %Undefined%))
 (= (llm:finish-rendered $plan $epoch $correlation $encoded $canonical)
@@ -307,7 +307,7 @@
      (((llm:v1:ok $legacy-text)
        (case $canonical
          (((llm:v1:ok $canonical-text)
-           (let $decision (llm:decided $plan $legacy-text)
+           (let $decision (llm:decided $plan $legacy-text $canonical-text)
              (account:complete-classified $plan $epoch $correlation $legacy-text $canonical-text $decision)))
           ((llm:v1:error $code) (llm:failed-plan $plan $correlation $code 0)))))
       ((llm:v1:error $other-code) (llm:failed-plan $plan $correlation $other-code 0)))))

@@ -30,7 +30,7 @@
                   (and (nt:contains $rendered "Continue from the actual evidence.")
                        (nt:contains $rendered (str:join "" ("- source inspected [" $path "]")))))))
           ($change-check (nt:require what-changed-since-is-said-apart
-             (and (nt:equal $quiet "") (nt:contains (task:summary-changes) $path))))
+             (and (nt:equal $quiet (stands:matter "Changed since your summary was written" "")) (nt:contains (task:summary-changes) $path))))
           ($observed-view (task:conversation-projection "input:evidence" "continuation-tick" 0 8))
           ($pair (JsonObject ((JsonPair "id" (JsonString "fixture:1:0"))
              (JsonPair "command" (JsonArray ((JsonString "nop")))) (JsonPair "result" (JsonString "ok"))

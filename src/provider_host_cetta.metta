@@ -139,17 +139,21 @@
              (let* (($facts (host-native:base-facts $selected $tokens $kind $purpose $provider $protocol $wire $stream $cap
                              (get-state &provider-session-epoch) (system:uuid4-hex) $waits))
                     ($alias (host-native:credential-alias $provider))
-                    ($extra (if (== $provider "anthropic")
-                       ((JsonArray ("http:header" "anthropic-version" "2023-06-01"))) ()))
+                    ($turns (and (and (== $kind "command") (== $purpose "turn")) (tools:on?)))
+                    ; Thinking passed back is valid only after the very words it
+                    ; came from; what is no longer is dropped, not refused.
+                    ($extra (if (!= $provider "anthropic") ()
+                       (append ((JsonArray ("http:header" "anthropic-version" "2023-06-01")))
+                         (if $turns ((JsonArray ("http:header" "anthropic-beta" "thinking-binding-controls-2026-08-01"))) ()))))
                     ($base-headers ((JsonArray ("http:header" "Content-Type" "application/json"))
                                     (JsonArray ("http:credential" $alias))))
                     ($header-list (list:append $base-headers $extra))
                     ($headers (JsonArray $header-list)) ($header-text (turn:json $headers))
                     ($with-base (sf:put $facts "base" $base))
                     ($with-headers (sf:put $with-base "headers" $header-text))
-                    ($tool (if (not (and (== $kind "command") (== $purpose "turn"))) JsonNull
-                             (if (tools:on?) (json:parse (tools:list-text))
-                               (if (commentary:enabled?) (json:parse (commentary:tool-schema-text)) JsonNull))))
+                    ($tool (if $turns (json:parse (tools:list-text))
+                             (if (and (and (== $kind "command") (== $purpose "turn")) (commentary:enabled?))
+                               (json:parse (commentary:tool-schema-text)) JsonNull)))
                     ($with-tool (sf:put $with-headers "tool" $tool))
                     ($ttl (system:getenv-or-default "METTACLAW_ANTHROPIC_CACHE_TTL" "5m"))
                     ($ready (sf:put $with-tool "ttl" $ttl))

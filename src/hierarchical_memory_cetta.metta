@@ -76,12 +76,12 @@
             ((HInactive $id $reason) "")
             ((HContext $cid $r $kind $title $overview $children)
              (hierarchy:context-text $cid $r $kind $title $overview $children))
-            ($error "The memory you chose to keep in view could not be read."))))) 
+            ($error "(could not be read)")))))
      ""))
 (= (hierarchy:context-text $id $r $kind $title $overview $children)
    (let* (($brief (case $overview
                     (((HOverview $status $summary-text $sources) (HOverview $status $summary-text)) ($error $error))))
-          ($text (str:concat "The memory you chose to keep in view:\n" (repr ($id $kind $title $brief $children))))
+          ($text (repr ($id $kind $title $brief $children)))
           ($characters (hm:setting (hierarchy:socket) (hierarchy:space) characters 8000)))
      (if (or (== $characters 0) (<= (str:char-length $text) $characters)) $text
        (str:join "" ((str:char-slice $text 0 $characters)

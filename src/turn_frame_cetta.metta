@@ -282,6 +282,7 @@
        (let* (($_ (turn:put "inputs" $ids)) ($_ (turn:put "turn" (turn:text $turn)))
               ($_ (turn:put "sample" none)) ($_ (turn:put "ticket" ""))
               ($_ (turn:put "prepared" none)) ($_ (turn:put "presented" ()))
+              ($_ (turn:put "now" "")) ($_ (turn:put "answer" JsonNull))
               ($_ (turn:put "answered-presented" ()))
               ($_ (turn:put "message-focus" "")) ($_ (turn:put "trigger" $source))
               ($_ (turn:put "phase" "begin")))
@@ -378,7 +379,7 @@
        (if (== $ticket "") 1
          (let* (($command-text (turn:command-json $command))
                 ($result-text (erv:str (erv:cross $result)))
-                ($outcome (turn:json (JsonObject (append (turn:outcome-pairs $disposition $result-text $shown) (turn:thought-pairs $position)))))
+                ($outcome (turn:json (JsonObject (append (turn:outcome-pairs $disposition $result-text $shown) (turn:step-pairs $position)))))
                 ($recorded (turn:write "attempt-result" ($ticket $position $command-text $outcome))))
            (if (turn:failed? $recorded) $recorded
              (let $_ (turn:close-answered $command $result-text) 1)))))
@@ -387,12 +388,13 @@
    (let $pairs ((JsonPair "disposition" (JsonString (turn:text $disposition))) (JsonPair "result" (JsonString $result))
                 (JsonPair "at" (JsonString (system:format-time "%Y-%m-%d %H:%M" (system:wall-time) "local"))))
      (if (== (get-type $shown) String) (cons-atom (JsonPair "call" (JsonString $shown)) $pairs) $pairs)))
-; What the model thought before this answer, kept with its first command, for
-; the models that are given it back (src/tool_turns_cetta.metta).
-(= (turn:thought-pairs $position)
+; What the model was told of the moment, and its answer as it gave it, are kept
+; with the first command of the answer: the conversation goes on from there
+; unchanged (src/conversation_view.metta).
+(= (turn:step-pairs $position)
    (if (!= $position 0) ()
-     (let* (($thought (turn:get "thought" "")) ($taken (turn:put "thought" "")))
-       (if (== $thought "") () ((JsonPair "thought" (JsonString $thought)))))))
+     (let* (($now (turn:get "now" "")) ($answer (turn:get "answer" JsonNull)) ($_ (turn:put "now" "")) ($_ (turn:put "answer" JsonNull)))
+       (append (if (== $now "") () ((JsonPair "now" (JsonString $now)))) (if (== $answer JsonNull) () ((JsonPair "answer" $answer)))))))
 (: turn:close-answered (-> Atom String %Undefined%))
 (= (turn:close-answered $command $result)
    (if (or (!= (turn:get "context-incomplete" 1) 0) (== $command ())) 0

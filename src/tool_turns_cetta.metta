@@ -1,31 +1,35 @@
 ; The conversation in a model's own form: its commands are tool calls, what came
-; of them are tool results, and beside each call stands what it had thought.
+; of them are tool results, and each answer goes back to the model that gave it
+; word for word, with what it had thought.
 ;
 ; A model that reasons between its steps is given its earlier reasoning back
 ; only in this form. Without it every step starts from nothing: one model needed
-; four times the words and the time for the same tasks. So:
+; four times the words and the time for the same tasks. And an answer told in
+; other words is read anew from the first changed one on, and can make the
+; thoughts after it invalid. So:
 ;   - the commands whose arguments are declared (src/command_arity.metta) are
 ;     tools of their own; every other one goes through the tool named command,
 ;     written as it stands in the list;
 ;   - an answer's calls are read as the commands they name, and go the way of
 ;     every other command from there;
-;   - what it thought is kept with the step (src/turn_frame_cetta.metta).
+;   - the answer itself is kept with the step it led to (src/turn_frame_cetta.metta).
 !(import! &self (library json))
 !(import! &self (library str))
 !(import! &self (library list))
+!(import! &self (library llm))
 !(import! &self ./src/command_arity.metta)
 !(import! &self ./src/own_calls_cetta.metta)
 !(import! &self ./src/request_context.metta)
 !(import! &self ./src/skills_help.metta)
 !(import! &self ./src/turn_frame_cetta.metta)
 
-; Models whose provider takes their reasoning back beside their tool calls.
-(= (tools:for? $model) (str:starts-with (request:text $model) "deepseek:"))
-; Whether the turn being prepared speaks in this form; the loop says so once.
-; A coding session, a summary or another program of ours never does.
-!(bind! &tool-form (new-state False))
-(= (tools:begin $model) (change-state! &tool-form (tools:for? $model)))
-(= (tools:on?) (get-state &tool-form))
+; The models that are spoken to in this form.
+(= (tools:for? $model) (let $name (request:text $model) (str:starts-with $name "deepseek:")))
+; The model of the turn being prepared, when it is one of them; the loop says it
+; once. A coding session, a summary or another program of ours never is.
+!(bind! &tools-model (new-state ""))
+(= (tools:begin $model) (change-state! &tools-model (if (tools:for? $model) (request:text $model) "")))
+(= (tools:on?) (!= (get-state &tools-model) ""))
 
 ; ------------------------------------------------------------- the tools offered
 (= (tools:key $name) (str:join "_" (str:split " " $name)))
@@ -128,15 +132,29 @@
                 (tools:written $name $arguments)))
        (str:join "" ($said "\n(" (str:join " " $written) ")")))))
 
-; The answer of a call made in this form, from its chat record: what it said and
-; what it called, as one text of ours. What it thought goes with the step that
-; is recorded next.
-(= (tools:answered $chat)
+; The answer to a call made in this form: what it said and what it called, as one
+; text of ours. The answer itself, as RESULT has it, goes with the step that is
+; recorded next.
+(= (tools:answered $chat $result)
    (let* (($message (case (json-object-get (json-parse $chat) "choices") (((JsonArray ($first)) (json-object-get $first "message")) ($none (JsonObject ())))))
-          ($kept (turn:put "thought" (tools:said $message "reasoning_content")))
-          ($calls (case (json-object-get $message "tool_calls") (((JsonArray $items) $items) ($no-call ())))))
-     (tools:answer (tools:said $message "content") $calls)))
-(= (tools:said $message $field) (case (json-object-get $message $field) (((JsonString $words) $words) ($nothing ""))))
+          ($calls (case (json-object-get $message "tool_calls") (((JsonArray $items) $items) ($no-call ()))))
+          ($kept (tools:keep $result (map-atom $calls $call (json-object-get $call "id")))))
+     (tools:answer (case (json-object-get $message "content") (((JsonString $words) $words) ($silent ""))) $calls)))
+; An answer that was cut off cannot go back as it is.
+(= (tools:keep $result $ids)
+   (case (llm:v1:replay $result 0)
+     (((llm:v1:ok $message)
+        (let $whole (tools:with-thought $message)
+          (turn:put "answer" (JsonObject ((tools:text "model" (get-state &tools-model)) (JsonPair "calls" (JsonArray $ids)) (JsonPair "message" $whole))))))
+      ($unfinished JsonNull))))
+; Where thoughts are plain text, every answer says what was thought, if only
+; that it was nothing.
+(= (tools:with-thought $message)
+   (case $message
+     (((JsonObject $pairs)
+        (if (or (== (json-object-get $message "tool_calls") JsonNull) (!= (json-object-get $message "reasoning_content") JsonNull)) $message
+          (JsonObject (append $pairs ((tools:text "reasoning_content" ""))))))
+      ($other $other))))
 
 ; ------------------------------------------------------- the conversation so far
 (= (tools:call-id $answer $at) (str:join "" ("call-" (str:join "-" (str:split ":" $answer)) "-" (repr $at))))
@@ -167,8 +185,16 @@
    (let* (((ToolCallV1 $name $arguments) (tools:recorded $command $words)) ($written (json-stringify $arguments)))
      (JsonObject ((tools:text "id" $id) (tools:text "type" "function")
        (JsonPair "function" (JsonObject ((tools:text "name" $name) (tools:text "arguments" $written))))))))
-(= (tools:result $id $content)
-   (JsonObject ((tools:text "role" "tool") (tools:text "tool_call_id" $id) (tools:text "content" $content))))
+(= (tools:result $id $content) (tools:result-of (JsonString $id) $content))
+(= (tools:result-of $id $content)
+   (JsonObject ((tools:text "role" "tool") (JsonPair "tool_call_id" $id) (tools:text "content" $content))))
+; An answer written from its commands.
 (= (tools:message $thought $calls)
-   (JsonObject ((tools:text "role" "assistant") (tools:text "content" "") (tools:text "reasoning_content" $thought)
-     (JsonPair "tool_calls" (JsonArray $calls)))))
+   (JsonObject ((tools:text "role" "assistant") (tools:text "content" "") (tools:text "reasoning_content" $thought) (JsonPair "tool_calls" (JsonArray $calls)))))
+; The answer KEPT with a step, if it is this model's own: (OwnAnswerV1 MESSAGE IDS).
+(= (tools:own $kept)
+   (case $kept
+     (((JsonObject $pairs)
+        (if (!= (json-object-get $kept "model") (JsonString (get-state &tools-model))) NotOwnV1
+          (let (JsonArray $ids) (json-object-get $kept "calls") (let $message (json-object-get $kept "message") (OwnAnswerV1 $message $ids)))))
+      ($none NotOwnV1))))

@@ -76,24 +76,19 @@
            (let $said (car-atom (request:contents (cons-atom $last ())))
              (append $before ((request:message "user" (request:paragraphs ($said $facts))))))
            (append $latest ((request:message "user" $facts))))))))
-; How things stand closes the last message. After the result of a tool it
-; stands in that result: a message of its own would be somebody speaking.
+; How things stand closes the last message, and stays there (turns:told): a
+; message of its own would be somebody speaking.
 (= (request:joined $history $now)
    (if (or (== $history ()) (!= (size-atom $now) 1)) (union-atom $history $now)
-     (let $last (last $history)
-       (if (!= (json-object-get $last "role") (JsonString "tool")) (union-atom $history $now)
-         (let* (((JsonString $id) (json-object-get $last "tool_call_id")) (($came $stands) (request:contents ($last (car-atom $now)))))
-           (append (list:take (- (size-atom $history) 1) $history)
-             ((JsonObject ((JsonPair "role" (JsonString "tool")) (JsonPair "tool_call_id" (JsonString $id))
-                           (JsonPair "content" (JsonString (request:paragraphs ($came $stands)))))))))))))
-; Cache points index the rendered messages (the system message is 0). Only the
-; Anthropic route reads them: it reuses a cached prefix only at a marked block,
-; looking back at most 20 blocks for an earlier entry. The history only grows
-; at its end while its start stays, so one mark goes on its last message and
-; one on the system message. What follows changes on every call: a mark there
-; would be written at the cache-write price and never read back.
-(= (request:cache-points $past) (if (> $past 0) ($past 0) (0)))
-(= (request:numbers $values) (map-atom $values $value (JsonNumber (repr $value))))
+     (let* (($last (last $history)) (($stands) (request:contents $now)))
+       (if (== (json-object-get $last "role") (JsonString "assistant")) (union-atom $history $now)
+         (let $closed (request:closed $last $stands) (append (list:take (- (size-atom $history) 1) $history) ($closed)))))))
+(= (request:closed $message $text)
+   (case $message
+     (((JsonObject $pairs)
+        (JsonObject (map-atom $pairs $pair
+          (case $pair (((JsonPair "content" (JsonString $said)) (JsonPair "content" (JsonString (request:paragraphs ($said $text))))) ($other $other))))))
+      ($none $none))))
 (= (request:render $request)
    (case $request
      (((RoleContext $messages $advertised $observations $history $facts $instructions)
@@ -104,8 +99,7 @@
               ($all (cons-atom $system (request:joined $history $now))))
          (json-stringify (JsonObject
            ((JsonPair "kind" (JsonString "role-context-v1"))
-            (JsonPair "messages" (JsonArray $all))
-            (JsonPair "cache_points" (JsonArray (request:numbers (request:cache-points (size-atom $history))))))))))
+            (JsonPair "messages" (JsonArray $all)))))))
       ($plain $plain))))
 (= (request:bytes $request) (str:byte-length (request:render $request)))
 
@@ -116,5 +110,5 @@
      (let $json (json-parse $text)
        (if (== (json-object-get $json "kind") (JsonString "role-context-v1"))
          (let (JsonArray $messages) (json-object-get $json "messages")
-           (RoleMessages $messages (json-object-get $json "cache_points"))) LegacyPrompt))
+           (RoleMessages $messages)) LegacyPrompt))
      LegacyPrompt))

@@ -181,7 +181,7 @@
 !(nt:require occurrences-without-a-strategy-are-fresh-version-4-ids (rd:fresh-ids (rd:zero)))
 !(nt:require public-notes-carry-neither-path-nor-text (and (rd:notes-private (rd:zero)) (rd:notes-private (rd:one))))
 !(nt:require the-context-names-receipts-as-its-strategy-asks
-   (and (and (nt:contains (rd:out (rd:zero)) "Your recent commands:") (nt:contains (rd:out (rd:zero)) "- (")) (not (nt:contains (rd:out (rd:one)) "Your recent commands:"))))
+   (and (and (nt:contains (rd:out (rd:zero)) "Your recent commands:") (nt:contains (rd:out (rd:zero)) "- (")) (not (nt:contains (rd:out (rd:one)) "- ("))))
 !(nt:require importing-the-context-sources-keeps-the-publication-owner
    (and (nt:contains (rd:out (rd:zero)) "(ImportOwner 2 ((123 7)))") (nt:contains (rd:out (rd:one)) "(ImportOwner 2 ((123 7)))")))
 !(nt:require without-a-running-lifecycle-commands-are-withheld (rd:withheld (rd:stopped)))

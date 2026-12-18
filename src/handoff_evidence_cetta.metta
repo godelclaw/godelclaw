@@ -153,7 +153,7 @@
    (if (or (== $claims ()) (not (hevidence:readable? $claims))) ""
      (let $places (unique-atom (hevidence:changed-places (hevidence:project $claims)))
        (if (== $places ()) ""
-         (str:join "" ("Changed since your summary was written: " (str:join ", " $places) "."))))))
+         (str:join ", " $places)))))
 (= (hevidence:changed-places $rows)
    (if (== $rows ()) ()
      (let* (($row (car-atom $rows)) ($rest (hevidence:changed-places (cdr-atom $rows)))

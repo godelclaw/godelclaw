@@ -64,6 +64,9 @@
 ; An outbound message carrying an affect trace, as the channel log has it.
 (= (gs:outbound $text)
    (str:concat (json-stringify (JsonObject ((JsonPair "kind" (JsonString "outbound")) (JsonPair "text" (JsonString $text))))) "\n"))
+; Whether the work view shows TEXT, as a call.
+(= (gs:shows $path $text)
+   (str:join "" ("(case (str:find (gv:work " (gs:lit $path) ") " (gs:lit $text) ") (((TextNotFound $m) False) ($i True)))")))
 (= (gs:goal-line $text $name)
    (car-atom (filter-atom (str:split "\n" $text) $line (str:starts-with $line (str:concat "(goal " (str:concat $name " "))))))
 (= (gs:sti $line) (str:string->number (car-atom (str:split " " (car-atom (cdr-atom (str:split "sti:" $line)))))))
@@ -108,7 +111,9 @@
 !(let* (($repo (nt:required-env "TEST_REPOSITORY")) ($home (nt:required-env "HOME"))
         ($path (gs:stack $home "retire" ((gs:free))))
         (($empty $reason) (gs:run $repo $path ((gs:drop "attune" "" $path)
-                                               (gs:drop "attune" "superseded by native mailboxes" $path)))))
+                                               (gs:drop "attune" "superseded by native mailboxes" $path))))
+        (($shown) (gs:run $repo $path ((gs:shows $path "attune (superseded by native mailboxes)"))))
+        ($_ (nt:require a-finished-goal-is-shown-by-name-with-its-whole-reason (nt:contains $shown "true"))))
    (nt:require a-goal-retires-with-any-reason-but-not-without-one
      (gs:and4 (nt:contains $empty "(OUT \"rejected: give a reason")
           (nt:contains $reason "composted (superseded by native mailboxes)")
@@ -303,8 +308,6 @@
 (= (gs:records $items) (str:join "" ("(" (str:join " " $items) ")")))
 (= (gs:work $path) (gs:note (gs:records ((gs:ran "(shell \"ls\")") (gs:ran "(rest)"))) $path))
 (= (gs:is-work $text) (str:join "" ("(gk:work-text? " (gs:lit $text) ")")))
-(= (gs:shows $path $text)
-   (str:join "" ("(case (str:find (gv:work " (gs:lit $path) ") " (gs:lit $text) ") (((TextNotFound $m) False) ($i True)))")))
 (= (gs:worked) "(goal worked Work sti:0.3 lti:0.0 vibes:() blocked-by:none last-verified:never note:the-task)")
 (= (gs:idle) "(goal idle Work sti:0.6 lti:0.5 vibes:() blocked-by:none last-verified:never note:another)")
 (= (gs:full $name) (str:join "" ("(goal " $name " Work sti:1.0 lti:0.5 vibes:() blocked-by:none last-verified:never note:full)")))

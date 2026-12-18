@@ -132,10 +132,15 @@
             ($output (car-atom $outputs))
             ($_ (if (== $output none) ok
                   (tcf:call "attempt-result" ($ticket $position $command
-                    (tcf:encoded (JsonObject ((JsonPair "disposition" (JsonString "returned")) (JsonPair "result" (JsonString $output)))))
+                    (tcf:encoded (JsonObject (append ((JsonPair "disposition" (JsonString "returned")) (JsonPair "result" (JsonString $output)))
+                                                     (if (== $position 0) (get-state &tcf-told) ()))))
                     (tcf:rid))))))
        (tcf:attempts $ticket (cdr-atom $commands) (cdr-atom $outputs) (+ $position 1)))))
 (= (tcf:call-turn $commands $outputs) (tcf:turn $commands $outputs "guide" True))
+; A turn that was TOLD how things stood, recorded with it.
+!(bind! &tcf-told (new-state ()))
+(= (tcf:told-turn $told $commands $outputs)
+   (let* (($_ (change-state! &tcf-told ((JsonPair "now" (JsonString $told))))) ($ticket (tcf:call-turn $commands $outputs)) ($_ (change-state! &tcf-told ()))) $ticket))
 
 ; Reading a view: its encoded text, a field's text, a list's items.
 (= (tcf:text $view) (state:encoded $view))

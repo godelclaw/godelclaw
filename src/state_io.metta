@@ -40,4 +40,4 @@
            (((ContextPreparationFailed $_) $capacity)
             ($available (state:single-prepared
               (collapse (catch (context:prepare $base $focus $trigger $available $model $tokens $effort))))))))
-       (request:render $prompt)))
+       (request:render (turns:settled $prompt))))

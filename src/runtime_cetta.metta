@@ -15,6 +15,7 @@
 !(import! &self ./src/memory_health_cetta.metta)
 !(import! &self ./src/model_selection_cetta.metta)
 !(import! &self ./src/runtime_support_cetta.metta)
+!(import! &self ./src/standing_facts_cetta.metta)
 
 (= (rt:receipt-window) 16)
 (= (rt:number-limit) 1000000000000)
@@ -450,4 +451,4 @@
       (if (== (rt:get $facts "localChannelReady") (JsonBool False)) "Your chat channel is not connected right now." "")
       (rt:command-words (rt:get $facts "commands")))
      $words (!= $words ""))))
-(= (runtime:projection) (runtime:words (runtime:read (system:wall-time))))
+(= (runtime:projection) (let $words (runtime:words (runtime:read (system:wall-time))) (stands:matter "Out of the ordinary" $words)))

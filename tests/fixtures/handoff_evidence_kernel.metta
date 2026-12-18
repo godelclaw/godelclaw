@@ -89,7 +89,7 @@
           ($said-check (nt:require what-was-established-is-said-with-its-source
              (nt:equal $said (str:join "" ("What you had established, and from where:\n- observed fixture [" $path "]")))))
           ($told-check (nt:require a-changed-source-is-told-once
-             (nt:equal (hevidence:changed $duplicates) (str:join "" ("Changed since your summary was written: " $path ".")))))
+             (nt:equal (hevidence:changed $duplicates) $path)))
           ($current-claims (cons-atom (handoff-test:claim $source (str:concat "sha256:" (str:sha256 "version two"))) ()))
           ($unchanged-check (nt:require an-unchanged-source-is-not-mentioned (nt:equal (hevidence:changed $current-claims) "")))
           ($lost-check (nt:require a-lost-source-is-said-to-be-so

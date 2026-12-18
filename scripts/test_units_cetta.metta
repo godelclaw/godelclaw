@@ -61,6 +61,7 @@
     ("tests/unit/console_painter.metta" "UNIT_CONSOLE_PAINTER_OK" (("TMUX" "/tmp/unit-tmux,1,0")))
     ("tests/unit/own_calls.metta" "UNIT_OWN_CALLS_OK")
     ("tests/unit/tool_turns.metta" "UNIT_TOOL_TURNS_OK")
+    ("tests/unit/standing_facts.metta" "UNIT_STANDING_FACTS_OK")
     ("tests/unit/without_systemd.metta" "UNIT_WITHOUT_SYSTEMD_OK")
     ("tests/unit/conversation_view.metta" "UNIT_CONVERSATION_VIEW_OK" (("METTACLAW_OWNER" "Ada")))
     ("tests/unit/identity_files.metta" "UNIT_IDENTITY_METADATA_OK"

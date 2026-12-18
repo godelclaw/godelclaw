@@ -171,7 +171,7 @@
                         ((JsonString "ticket-fixture:6") (JsonString "ticket-fixture:7")))))
         ((TaskItemV1 $rests $rest-ids $_) (task:item &task-temp-seen False () $grouped-three-row))
         ($_ (nt:require a-run-of-rests-is-said-once-and-carries-every-member
-              (and (nt:equal $rests (Did "ticket-fixture" "(rest)" "rest" "" "resting; 3 such rests in a row" (JsonArray ((JsonString "rest"))) ""))
+              (and (nt:equal $rests (Did "ticket-fixture" "(rest)" "rest" "" "resting; 3 such rests in a row" (JsonArray ((JsonString "rest"))) JsonNull ""))
                    (nt:equal $rest-ids ((JsonString "ticket-fixture:1") (JsonString "ticket-fixture:10") (JsonString "ticket-fixture:11"))))))
         ((MeasuredTailV1 $_ $_ $_ $measured-car)
          (task:shown-and-measure ($preview-only-row $archive-only-row $truncated-row (ro:row "ticket-fixture:8" "returned" "ok")) 2.5 0 True () ()))

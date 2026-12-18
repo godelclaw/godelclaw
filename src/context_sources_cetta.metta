@@ -4,6 +4,7 @@
 !(import! &self (library json))
 !(import! &self ./src/undelivered_prose_unicode)
 !(import! &self ./src/context_registry_cetta.metta)
+!(import! &self ./src/standing_facts_cetta.metta)
 !(import! &self ./src/small_views_cetta.metta)
 !(import! &self ./src/coding_estate_cetta.metta)
 !(import! &self ./src/goal_views_cetta.metta)
@@ -91,7 +92,8 @@
      ((($text) (if (== (get-type $text) String) ("value" $text) ("unavailable")))
       ($other ("unavailable")))))
 ; What the agent reads: what it is, and its text. A source with nothing to say
-; takes no space; one that could not be read says so.
+; says that too, and so does one that could not be read; what of it is told is
+; the business of src/standing_facts_cetta.metta.
 (= (ctx:heading $id)
    (case $id
      (("work-state" "Your goals") ("commitment-state" "Your commitment") ("task-phase" "Where the task stands")
@@ -103,10 +105,10 @@
 (= (ctx:render-one $observation)
    (let (CtxObservation $id $status $text $revision $epoch) $observation
      (case $status
-       (("absent" "")
-        ("unavailable" (str:join "" ((ctx:heading $id) ": could not be read.")))
-        ("stale-known" (str:join "" ((ctx:heading $id) " (could not be read now; this was last known):\n" (ctx:words $id $text))))
-        ($known (str:join "" ((ctx:heading $id) ":\n" (ctx:words $id $text))))))))
+       (("absent" (stands:matter (ctx:heading $id) ""))
+        ("unavailable" (stands:matter (ctx:heading $id) "(could not be read)"))
+        ("stale-known" (stands:matter (ctx:heading $id) (str:concat "(could not be read now; this was last known)\n" (ctx:words $id $text))))
+        ($known (stands:matter (ctx:heading $id) (ctx:words $id $text)))))))
 ; The sources that keep their state as data are said in words.
 (= (ctx:words $id $text)
    (case $id
@@ -143,7 +145,7 @@
                         (not (is-alpha-member $id ("development-state" "project-evidence" "coding-sessions" "conversation")))
                         (== $id $group))))
        (if $belongs
-         (let $shown (ctx:render-one $item) (if (== $shown "") $others (cons-atom $shown $others)))
+         (let $shown (ctx:render-one $item) (cons-atom $shown $others))
          $others))))
 (= (ctx:layout $observations)
    (let $stable (union-atom (ctx:group $observations "development-state")
@@ -161,6 +163,7 @@
    (case $answers
      ((($text) (if (== (get-type $text) String) $text (ctx:unread)))
       ($other (ctx:unread)))))
-(= (ctx:unread) "Your goals, pins and projects could not be read.")
+(= (ctx:unread)
+   (str:join "\n\n" (map-atom (ctx:specs) $spec (let ($id $limit $tail) $spec (ctx:render-one (CtxObservation $id "unavailable" "" "" ""))))))
 (= (context-bundle:with-views $views $conversation)
    (ctx:safe (collapse (catch (ctx:build (ctx:native-prepare $views $conversation))))))

@@ -92,10 +92,9 @@
         ($_ (tcf:call-turn (("read-file" "source")) ("inspected evidence λ")))
         ($messages (tcp:conversation 32768 "guide")) ($count (size-atom $messages)))
    (nt:require a-step-is-read-as-a-turn-of-the-conversation
-     (and (and (== (car-atom (car-atom $messages)) "system") (== (tcp:last $messages) ("user" "[now]")))
-          (and (== (index-atom $messages (- $count 3)) ("assistant" "((read-file \"source\"))"))
-               (and (== (car-atom (index-atom $messages (- $count 2))) "user")
-                    (tcp:mentions (index-atom (index-atom $messages (- $count 2)) 1) "inspected evidence λ"))))))
+     (let ($role $came) (tcp:last $messages)
+       (and (and (== (car-atom (car-atom $messages)) "system") (== (index-atom $messages (- $count 2)) ("assistant" "((read-file \"source\"))")))
+            (and (== $role "user") (and (tcp:mentions $came "inspected evidence λ") (str:ends-with $came "\n\n[now]")))))))
 
 ; Unicode topic names and notes are kept.
 !(let* (($_ (tcf:fresh "topics"))
@@ -180,10 +179,11 @@
         ($_ (tcf:turn (("help" "work")) ("B_RESULT") "group-post" True))
         ($after (tcp:conversation 400000 "group-post")) ($kept (- (size-atom $before) 1)))
    (nt:require another-message-joins-the-same-conversation
-     (and (== (list:take $kept $before) (list:take $kept $after))
-          (and (== (index-atom $after $kept) ("user" "[from claw, by mail]\nB_UNRELATED_INPUT"))
-               (and (== (index-atom $after (+ $kept 1)) ("assistant" "((help \"work\"))"))
-                    (tcp:mentions (index-atom (index-atom $after (+ $kept 2)) 1) "B_RESULT"))))))
+     (let* ((($role $came) (index-atom $after $kept)) ($closed ($role (str:concat $came "\n\n[now]"))))
+       (and (== (list:take $kept $before) (list:take $kept $after)) (and (== $closed (tcp:last $before))
+            (and (== (index-atom $after (+ $kept 1)) ("user" "[from claw, by mail]\nB_UNRELATED_INPUT"))
+                 (and (== (index-atom $after (+ $kept 2)) ("assistant" "((help \"work\"))"))
+                      (tcp:mentions (index-atom (index-atom $after (+ $kept 3)) 1) "B_RESULT"))))))))
 
 ; Working metadata does not grow with closed requests. Each is accepted,
 ; settled and addressed; their number does not matter to this property, and

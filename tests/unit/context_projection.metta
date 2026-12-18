@@ -84,14 +84,18 @@
    (nt:require every-caller-turn-projects-and-lays-out-as-python-did
      (and (== $case-wrong ()) (== (size-atom $cases) 18))))
 
-; What the agent reads: a name and its text; nothing for a source with nothing
-; to say; and a plain word for one that could not be read.
+; What the agent reads: a name and its text, and a plain word for a source with
+; nothing to say and for one that could not be read.
 !(nt:require a-source-reads-as-its-name-and-text
    (and (== (ctx:render-one (CtxObservation "pins" "known" "a pin" "sha256:x" "e")) "Your pins:\na pin")
-        (and (== (ctx:render-one (CtxObservation "pins" "absent" "" "sha256:x" "e")) "")
-             (and (== (ctx:render-one (CtxObservation "pins" "unavailable" "" "" "e")) "Your pins: could not be read.")
+        (and (== (ctx:render-one (CtxObservation "pins" "absent" "" "sha256:x" "e")) "Your pins:\n(none now)")
+             (and (== (ctx:render-one (CtxObservation "pins" "unavailable" "" "" "e")) "Your pins:\n(could not be read)")
                   (== (ctx:render-one (CtxObservation "pins" "stale-known" "a pin" "sha256:x" "e"))
-                      "Your pins (could not be read now; this was last known):\na pin")))))
+                      "Your pins:\n(could not be read now; this was last known)\na pin")))))
+; When all of it fails, no source is said to have nothing.
+!(nt:require what-failed-as-a-whole-is-unread-not-empty
+   (let $unread (stands:paragraphs (ctx:unread))
+     (and (== (size-atom $unread) (size-atom (ctx:specs))) (== () (filter-atom $unread $one (not (str:ends-with $one ":\n(could not be read)")))))))
 
 ; A source kept as data is said in words.
 !(nt:require what-is-kept-as-data-is-said-in-words

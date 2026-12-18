@@ -3,9 +3,9 @@
 !(import! &self ../../src/provider_request_cetta.metta)
 !(import! &self (library json))
 ; Anthropic reuses a cached prefix only at marked blocks, looking back at most
-; 20 blocks, so one mark ends the conversation so far and one the system text.
-; A mark on what changes every call is written at the cache-write price and
-; never read back.
+; 20 blocks. The conversation only grows at its end, so a mark ends the system
+; text, this request and the one before it: what one request wrote the next one
+; reads, however much the step between them brought.
 (= (acp:turns $count)
    (if (== $count 0) ()
      (append (acp:turns (- $count 1))
@@ -14,10 +14,6 @@
    (RoleContext (coding-message-list (coding-message system "S")
                   (coding-message-list (coding-message user "now") coding-messages-empty))
                 "COMMANDS" "" (if (== $count 0) () (cons-atom (request:message "user" "U") (acp:turns $count))) $facts ""))
-(= (acp:points $count)
-   (json-object-get (json-parse (request:render (acp:context $count "FACTS"))) "cache_points"))
-(= (acp:numbers $values)
-   (JsonArray (map-atom $values $v (JsonNumber (repr $v)))))
 (= (acp:body $prompt)
    (case (preq:prepare-command "anthropic" "fixture" 42 "low" $prompt JsonNull "1h")
      (((PreparedProviderCommandV1 $request $encoding $cache $profile)
@@ -42,9 +38,9 @@
           ($messages (acp:marked-messages (preq:items $body "messages"))))
      (append $system $messages)))
 (= (acp:system) (JsonString "S\n\n# Your commands\n\nCOMMANDS"))
-!(let* (($_ (nt:require the-conversation-and-the-system-text-are-marked (== (acp:points 2) (acp:numbers (5 0)))))
-        ($_ (nt:require without-a-conversation-only-the-system-text (== (acp:points 0) (acp:numbers (0)))))
-        ($_ (nt:require the-wire-marks-the-end-of-the-conversation (== (acp:wire-marks 2 "FACTS") ((acp:system) (JsonString "R2")))))
-        ($_ (nt:require what-changes-every-call-is-never-marked (== (acp:wire-marks 2 "OTHER FACTS") ((acp:system) (JsonString "R2")))))
-        ($_ (nt:require the-mark-moves-with-the-conversation (== (acp:wire-marks 3 "FACTS") ((acp:system) (JsonString "R3"))))))
+(= (acp:said $text) (JsonString (str:concat $text "\n\nnow\n\nFACTS")))
+!(let* (($_ (nt:require the-first-request-is-kept-whole (== (acp:wire-marks 0 "FACTS") ((acp:system) (JsonString "now\n\nFACTS")))))
+        ($_ (nt:require so-is-the-conversation-where-it-ends-and-where-it-ended-before
+              (== (acp:wire-marks 2 "FACTS") ((acp:system) (JsonString "R1") (acp:said "R2")))))
+        ($_ (nt:require the-marks-move-with-the-conversation (== (acp:wire-marks 3 "FACTS") ((acp:system) (JsonString "R2") (acp:said "R3"))))))
    (println! UNIT_ANTHROPIC_CACHE_POINTS_OK))

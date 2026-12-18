@@ -119,7 +119,9 @@
        (let* (($provider (pcall:fact $facts "provider")) ($protocol (pcall:fact $facts "protocol"))
               ($stream (preq:truthy (preq:field $facts "stream")))
               ($visible (preq:truthy (preq:field $facts "visible")))
-              ($result (preq:wire $body $provider $protocol "command" $stream $visible $cache)))
+              ; In a model's own form the whole list of tools goes with the call.
+              ($kind (case (preq:field $facts "tool") (((JsonArray $tools) "tools") ($other "command"))))
+              ($result (preq:wire $body $provider $protocol $kind $stream $visible $cache)))
          (pcall:bound $plan $facts $path (CommandMetadataV1 $request $encoding $profile $prompt) $result)))
       ($invalid (pcall:refused $plan $facts $invalid)))))
 (= (pcall:prepared $plan $facts $prompt $prepared)

@@ -27,8 +27,9 @@
 
 (= (cc:status $bundle $id)
    (let $heading (ctx:heading $id)
-     (if (nt:contains $bundle (str:concat $heading ":\n")) "known"
-       (if (nt:contains $bundle (str:concat $heading " (could not be read now; this was last known):\n")) "stale-known" missing))))
+     (if (nt:contains $bundle (str:concat $heading ":\n(could not be read now; this was last known)\n")) "stale-known"
+       (if (nt:contains $bundle (str:concat $heading ":\n(none now)")) "absent"
+         (if (nt:contains $bundle (str:concat $heading ":\n")) "known" missing)))))
 (= (cc:statuses $bundle)
    (map-atom ("work-state" "pins" "relevant-files" "development-state" "conversation") $id ($id (cc:status $bundle $id))))
 (= (cc:statuses-but $bundle $id $status)

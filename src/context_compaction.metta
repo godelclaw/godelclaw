@@ -370,7 +370,7 @@
    (case $rendered
      (((ContextPreparationFailed $_) $rendered)
       ($body
-        (let $text (request:render $body)
+        (let* (($settled (turns:settled $body)) ($text (request:render $settled)))
           (if (<= (math:ceil (/ (str:byte-length $text) $ratio)) $window)
             (context:prepared-text $text $incomplete)
             (ContextPreparationFailed (if $unknown-window (context:window-unknown-reason $model)

@@ -19,7 +19,7 @@
 ; sends it to MODEL.
 (= (tcw:send $tag $model $now)
    (str:join "" ("!(let* (($base (RoleContext (request:initial-messages \"STANDING\" \"" $now "\") \"COMMANDS\" \"\" () \"\" \"\"))\n"
-                 "        ($prompt (request:render (task:full-context $base \"guide\" \"continuation-tick\" \"400000\" 4))))\n"
+                 "        ($prompt (request:render (turns:settled (task:full-context $base \"guide\" \"continuation-tick\" \"400000\" 4)))))\n"
                  "   (println! (" $tag " (llm:command \"" $model "\" 100 \"high\" $prompt))))\n")))
 (= (tcw:items $value) (case $value (((JsonArray $items) $items) ($not-items ()))))
 (= (tcw:canonical-items $items) (map-atom $items $item (preq:canonical $item)))
@@ -31,10 +31,9 @@
       ((JsonArray $parts) (str:join "" (map-atom $parts $part (case (preq:get $part "text" JsonNull) (((JsonString $piece) $piece) ($no-piece ""))))))
       ($no-content ""))))
 
-; Two requests that differ only in how things stand now: to the Anthropic
-; route both carry the same standing text and the same conversation, marked at
-; the end of each, so the second reads both from the cache; only the last
-; message differs, and it has no mark.
+; A request begins with all of the one before it, how things stood then
+; included; to the Anthropic route both are marked at the end of the standing
+; text and at their own end, so the second reads the whole first from the cache.
 (= (tcw:marked? $block) (nt:contains (preq:canonical $block) "\"cache_control\""))
 ; Two messages of one side in a row travel as one message of two blocks.
 (= (tcw:blocks $body) (tcw:blocks-of (tcw:items (preq:get $body "messages" JsonNull))))
@@ -43,24 +42,24 @@
      (let* (($blocks (tcw:items (preq:get (car-atom $messages) "content" JsonNull))) ($others (tcw:blocks-of (cdr-atom $messages))))
        (union-atom $blocks $others))))
 (= (tcw:block-text $block) (case (preq:get $block "text" JsonNull) (((JsonString $text) $text) ($no-text ""))))
-(= (tcw:only-now-differs $root $sdk $core $artifacts $fixture)
+(= (tcw:each-begins-with-the-last $root $sdk $core $artifacts $fixture)
    (let* (($world (nq:world $root $sdk $core $artifacts $fixture "task-revision"))
           ($_ (fs:write (nq:path $world "response.body")
                 "{\"id\":\"fixture\",\"stop_reason\":\"end_turn\",\"content\":[{\"type\":\"text\",\"text\":\"(nop)\"}],\"usage\":{\"input_tokens\":3,\"output_tokens\":2}}"))
           ($out (nq:output (nq:guest $world "claude-fixture" "petta"
                   (str:join "" ((tcw:prelude $world)
                     "!(map-atom (list:range 0 20) $i (tcf:call-turn ((\"read-file\" (repr $i))) ((str:concat \"inspected source \" (repr $i)))))\n"
-                    (tcw:send "FIRST" "claude-fixture" "[now] at nine") (tcw:send "SECOND" "claude-fixture" "[now] at ten"))) ())))
+                    (tcw:send "FIRST" "claude-fixture" "[now] at nine")
+                    "!(let $told (turn:get \"now\" \"\") (tcf:told-turn $told ((\"nop\")) (\"idle\")))\n"
+                    (tcw:send "SECOND" "claude-fixture" "[now] at ten"))) ())))
           ($system1 (preq:get (nb:body $world 1) "system" JsonNull)) ($system2 (preq:get (nb:body $world 2) "system" JsonNull))
-          ($one (tcw:blocks (nb:body $world 1))) ($two (tcw:blocks (nb:body $world 2)))
-          ($before (tcw:first-of $one))
-          ($_ (nt:require only-how-things-stand-now-differs-and-all-before-it-is-cached
+          ($one (tcw:blocks (nb:body $world 1))) ($two (tcw:blocks (nb:body $world 2))) ($texts (map-atom $two $block (tcw:block-text $block)))
+          ($_ (nt:require a-request-begins-with-the-whole-one-before-it
                 (and (and (and (nt:contains $out "(FIRST \"(nop)\")") (nt:contains $out "(SECOND \"(nop)\")"))
                           (and (== (preq:canonical $system1) (preq:canonical $system2)) (tcw:marked? $system1)))
-                     (and (and (== (size-atom $one) 42) (== (tcw:canonical-items $before) (tcw:canonical-items (tcw:first-of $two))))
-                          (and (== (map-atom $one $block (tcw:marked? $block))
-                                   (list:append (list:repeat 40 False) (True False)))
-                               (and (== (tcw:block-text (tcw:last-of $one)) "[now] at nine") (== (tcw:block-text (tcw:last-of $two)) "[now] at ten")))))))
+                     (and (and (== (size-atom $one) 41) (== (map-atom $one $block (tcw:block-text $block)) (list:take 41 $texts)))
+                          (and (and (tcw:marked? (tcw:last-of $one)) (== (map-atom (list:drop 40 $two) $block (tcw:marked? $block)) (True False True)))
+                               (and (str:ends-with (tcw:block-text (tcw:last-of $one)) "\n\n[now] at nine") (str:ends-with (tcw:block-text (tcw:last-of $two)) "idle\n\n[now] at ten")))))))
           ($_ (nq:close $world)))
      True))
 
@@ -82,13 +81,14 @@
                 (and (and (nt:contains $out "(BEFORE \"(nop)\")") (nt:contains $out "(GROWN \"(nop)\")"))
                      (and (and (== (size-atom $two) (+ (size-atom $one) 1))
                                (== (tcw:canonical-items (list:take $kept $one)) (tcw:canonical-items (list:take $kept $two))))
-                          (and (== (index-atom $texts $kept) "[from @ada, in a private Telegram chat (id 7)]\nA new request")
-                               (and (== (index-atom $texts (- $kept 1)) "[from @ada, in a private Telegram chat (id 7)]\nλ _cache_boundary_ _cache_chunk_ [now] 9")
-                                    (== (tcw:text (tcw:last-of $two)) "[now]")))))))
+                          (let $ninth "[from @ada, in a private Telegram chat (id 7)]\nλ _cache_boundary_ _cache_chunk_ [now] 9"
+                            (and (== (tcw:text (tcw:last-of $one)) (str:concat $ninth "\n\n[now]"))
+                                 (and (== (index-atom $texts $kept) $ninth)
+                                      (== (tcw:text (tcw:last-of $two)) "[from @ada, in a private Telegram chat (id 7)]\nA new request\n\n[now]"))))))))
           ($_ (nq:close $world)))
      True))
 
 (= (tcw:run $root $sdk $core $artifacts $fixture)
-   (let* (($_ (tcw:only-now-differs $root $sdk $core $artifacts $fixture))
+   (let* (($_ (tcw:each-begins-with-the-last $root $sdk $core $artifacts $fixture))
           ($_ (tcw:only-grows $root $sdk $core $artifacts $fixture)))
      NativeTaskContextWireCasesPassedV1))

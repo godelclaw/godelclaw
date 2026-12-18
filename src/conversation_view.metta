@@ -10,13 +10,15 @@
 !(import! &self ./src/state_ledger.metta)
 !(import! &self ./src/request_context.metta)
 !(import! &self ./src/tool_turns_cetta.metta)
+!(import! &self ./src/standing_facts_cetta.metta)
 
 ; One recorded step as it is read:
 ;   (Heard TEXT)                        what somebody said
-;   (Did TURN CALL NAME NOTE RESULT COMMAND THOUGHT)
+;   (Did TURN CALL NAME NOTE RESULT COMMAND KEPT TOLD)
 ;                                       a command of the agent's, and what came of
-;                                       it; what it had thought stands with the
-;                                       first command of an answer
+;                                       it; the answer it stood in, and what the
+;                                       agent was told of the moment before that,
+;                                       stand with the first command of an answer
 
 ; The call in the words the agent wrote. A row recorded before those words were
 ; kept has only the command's JSON; it is written out the same way, with every
@@ -67,8 +69,10 @@
      (if (== (str:trim $text) "") "(nothing)" (heard:plain-lines $text))))
 (= (turns:did $pair $id $text $count)
    (Did (turns:answer-of $id) (turns:call $pair) (turns:name $pair) (turns:note $pair) (turns:result $pair $text $count)
-        (state:json-field $pair "command") (turns:thought $pair)))
-(= (turns:thought $pair) (case (state:json-field $pair "thought") (((JsonString $text) $text) ($none ""))))
+        (state:json-field $pair "command") (turns:kept $pair) (turns:now $pair)))
+(= (turns:now $pair) (case (state:json-field $pair "now") (((JsonString $text) $text) ($none ""))))
+; Steps of 2026-12-18 have only the thought of their answer.
+(= (turns:kept $pair) (let $answer (state:json-field $pair "answer") (if (== $answer JsonNull) (state:json-field $pair "thought") $answer)))
 
 ; The commands of one answer stand in one message, as they were written; what
 ; came of them stands in the next.
@@ -76,32 +80,49 @@
    (if (== $items ()) (TurnGroup (list:reverse $taken) ())
      (let $item (car-atom $items)
        (case $item
-         (((Did $of $call $name $note $result $command $thought)
+         (((Did $of $call $name $note $result $command $kept $told)
             (if (== $of $answer) (turns:same-answer $answer (cdr-atom $items) (cons-atom $item $taken))
               (TurnGroup (list:reverse $taken) $items)))
           ($heard (TurnGroup (list:reverse $taken) $items)))))))
 (= (turns:written $group)
-   (str:join "" ("(" (str:join " " (map-atom $group $did (let (Did $of $call $name $note $result $command $thought) $did $call))) ")")))
+   (str:join "" ("(" (str:join " " (map-atom $group $did (let (Did $of $call $name $note $result $command $kept $told) $did $call))) ")")))
 (= (turns:numbered $group $at $count $out)
    (if (== $group ()) (str:join "\n\n" (list:reverse $out))
-     (let* (((Did $of $call $name $note $result $command $thought) (car-atom $group))
+     (let* (((Did $of $call $name $note $result $command $kept $told) (car-atom $group))
             ($shown (str:join "" ("[result " (repr $at) " of " (repr $count) ": " $name $note "]\n" $result))))
        (turns:numbered (cdr-atom $group) (+ $at 1) $count (cons-atom $shown $out)))))
 (= (turns:came-of $group)
    (if (== (size-atom $group) 1)
      (turns:came (car-atom $group))
      (turns:numbered $group 1 (size-atom $group) ())))
-(= (turns:came (Did $of $call $name $note $result $command $thought)) (str:join "" ("[result" $note "]\n" $result)))
-; The same two messages, or a call and a result for each command in a model's
-; own form (src/tool_turns_cetta.metta). Newest first, as they are gathered.
+(= (turns:came (Did $of $call $name $note $result $command $kept $told)) (str:join "" ("[result" $note "]\n" $result)))
+; The same two messages, or in a model's own form (src/tool_turns_cetta.metta)
+; its very answer and a result for each of its calls. Newest first, as they are
+; gathered.
 (= (turns:exchange $group $out)
-   (if (tools:on?)
-     (let* ((($calls $results) (turns:calls $group 0 () ())) ($thoughts (map-atom $group $did (let (Did $of $call $name $note $result $command $thought) $did $thought))))
-       (append $results (cons-atom (tools:message (str:join "" $thoughts) $calls) $out)))
-     (cons-atom (request:message "user" (turns:came-of $group)) (cons-atom (request:message "assistant" (turns:written $group)) $out))))
+   (let* (((Did $of $call $name $note $result $command $kept $told) (car-atom $group)) ($before (turns:told $out $told)))
+     (if (not (tools:on?))
+       (cons-atom (request:message "user" (turns:came-of $group)) (cons-atom (request:message "assistant" (turns:written $group)) $before))
+       (case (tools:own $kept)
+         (((OwnAnswerV1 $message $ids) (turns:results $ids $group (cons-atom $message $before)))
+          ($other
+            (let* ((($calls $results) (turns:calls $group 0 () ())) ($thought (case $kept (((JsonString $text) $text) ($none "")))) ($written (tools:message $thought $calls)))
+              (append $results (cons-atom $written $before)))))))))
+; What came of each call, in their order. What the last one shows is all that is
+; left: a call can hold several commands.
+(= (turns:results $ids $group $out)
+   (let* ((($id $others) (decons-atom $ids))
+          ($shown (if (== $group ()) "[result]\nNothing came of this call: it did not run." (turns:came-of (if (== $others ()) $group ((car-atom $group))))))
+          ($all (cons-atom (tools:result-of $id $shown) $out)))
+     (if (== $others ()) $all (turns:results $others (if (== $group ()) () (cdr-atom $group)) $all))))
+; What it was told of the moment closes the message before its answer, as it did
+; then (request:joined).
+(= (turns:told $out $told)
+   (if (== $told "") $out
+     (if (== $out ()) ((request:message "user" $told)) (cons-atom (request:closed (car-atom $out) $told) (cdr-atom $out)))))
 (= (turns:calls $group $at $calls $results)
    (if (== $group ()) ((list:reverse $calls) $results)
-     (let* (($did (car-atom $group)) ((Did $of $call $name $note $result $command $thought) $did) ($id (tools:call-id $of $at))
+     (let* (($did (car-atom $group)) ((Did $of $call $name $note $result $command $kept $told) $did) ($id (tools:call-id $of $at))
             ($one (tools:call $id $command $call)) ($came (turns:came $did)) ($answer (tools:result $id $came)))
        (turns:calls (cdr-atom $group) (+ $at 1) (cons-atom $one $calls) (cons-atom $answer $results)))))
 (= (turns:walk $items $out)
@@ -109,15 +130,37 @@
      (let $item (car-atom $items)
        (case $item
          (((Heard $said) (turns:walk (cdr-atom $items) (cons-atom (request:message "user" $said) $out)))
-          ((Did $answer $call $name $note $result $command $thought)
+          ((Did $answer $call $name $note $result $command $kept $told)
             (let (TurnGroup $group $others) (turns:same-answer $answer $items ())
               (turns:walk $others (turns:exchange $group $out)))))))))
+; What the steps in view were told, oldest first, for the next telling to say
+; only what is new (src/standing_facts_cetta.metta).
+!(bind! &turns-tellings (new-state ()))
+(= (turns:tellings $items)
+   (if (== $items ()) ()
+     (let $rest (turns:tellings (cdr-atom $items))
+       (case (car-atom $items)
+         (((Did $of $call $name $note $result $command $kept $told) (if (== $told "") $rest (cons-atom $told $rest))) ($heard $rest))))))
+; The request as it goes out: of how things stand only what is new, which is
+; kept to go with the step it leads to.
+(= (turns:settled $request)
+   (case $request
+     (((RoleContext $messages $advertised $observations $history $facts $instructions)
+        (let (RequestParts $standing $latest) (request:partition $messages () ())
+          (if (!= (size-atom $latest) 1) $request
+            (let* (($now (request:with-facts $latest (request:paragraphs ($observations $facts))))
+                   ($new (stands:new (str:join "\n\n" (request:contents $now)) (get-state &turns-tellings)))
+                   ($kept (turn:put "now" $new)))
+              (RoleContext (request:initial-messages (request:paragraphs $standing) $new) $advertised "" $history "" $instructions)))))
+      ($plain $plain))))
 ; A conversation is opened by what came before it, when there is something;
 ; every provider wants it to begin with a user message.
 (= (turns:conversation $earlier $items)
-   (let $turns (turns:walk $items ())
-     (if (!= $earlier "") (cons-atom (request:message "user" $earlier) $turns)
-       (if (== $turns ()) ()
-         (if (== (state:json-field (car-atom $turns) "role") (JsonString "assistant"))
-           (cons-atom (request:message "user" "[earlier]\nThis is where your record begins.") $turns)
-           $turns)))))
+   (let $told (change-state! &turns-tellings (turns:tellings $items))
+     (turns:walk $items (turns:opening $earlier $items))))
+(= (turns:opening $earlier $items)
+   (if (!= $earlier "") ((request:message "user" $earlier))
+     (if (== $items ()) ()
+       (case (car-atom $items)
+         (((Did $of $call $name $note $result $command $kept "") ((request:message "user" "[earlier]\nThis is where your record begins.")))
+          ($opens ()))))))

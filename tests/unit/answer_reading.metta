@@ -45,6 +45,10 @@
           (and (str:starts-with (ar:notice $answer) "None of this ran") (nt:contains (ar:notice $answer) "((send \"ok\") (pin \"never closed)")))))
 !(nt:require the-notice-names-words-that-went-nowhere
    (and (== (ar:notice "Hello there.\n(nop)") "Words outside a command reach nobody; these did not arrive: Hello there.") (== (ar:notice "(nop)") "")))
+; In a model's own form the words beside its calls stand in the conversation.
+!(nt:require words-beside-calls-are-not-said-twice
+   (and (== (answer:notice (AnswerV1 "(nop)" "Hello there.") ((nop)) True) "What you said beside your calls reached nobody.")
+        (== (answer:notice (AnswerV1 "()" "Hello there.") () True) "Words outside a command reach nobody; these did not arrive: Hello there.")))
 !(nt:require a-mood-is-not-a-message (ar:reads "(send \"hi\")\n⋄⟨Cn:.5 J:.6⟩" "((send \"hi\"))" ""))
 !(nt:require a-models-own-tool-call-is-a-command
    (ar:reads "<analysis>At (2,1).\n\n<|X| calls>\n<|X| invoke name=\"shell\">\n<|X| parameter name=\"command\" string=\"true\">ls (a)</|X| parameter>\n</|X| invoke>\n</|X| calls>"
@@ -60,4 +64,4 @@
 !(nt:require long-answers-are-read-whole
    (let* (($prose (ar:many 2000 "at (1,0) \"then\" (2,0)\n")) ($read (answer:read (str:join "" ($prose "((send \"done\"))")))))
      (let (AnswerV1 $commands $words) $read (and (== $commands "((send \"done\"))") (== (str:byte-length $words) (- (str:byte-length $prose) 1))))))
-!(let $_ (nt:all-ran 16) (println! UNIT_ANSWER_READING_OK))
+!(let $_ (nt:all-ran 17) (println! UNIT_ANSWER_READING_OK))

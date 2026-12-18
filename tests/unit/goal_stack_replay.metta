@@ -12,7 +12,9 @@
 ; applied; its result and every file it leaves must match. A call that starts
 ; from the files the previous call left runs on in that directory. Compost
 ; lines begin with the local time, compared as STAMP. A work view was recorded
-; below a line saying how long it had stood, which is no longer said. The
+; below a line saying how long it had stood, which is no longer said. Two
+; views with an irregular compost line are recorded as they read now: the
+; whole reason and the name, where that writer gave a question mark. The
 ; native fault cases are in goal_stack.metta (calls under injected faults are
 ; not in the record).
 ; Last, numbers round as Python's writer rounded them, at generated binary
