@@ -314,6 +314,11 @@
                    (not (cargs:accepts? (OrLiteralV1 "full" number) "Full"))))))
    (println! UNIT_COMMAND_ARGUMENTS_KINDS_OK))
 
+; A call that could not be read says why, before its arguments are counted.
+!(nt:require a-call-that-could-not-be-read-says-why
+   (and (== (ca:gate "(edit-file (refused \"edit-file takes path\"))") "COMMAND_ERROR: edit-file takes path. Nothing was run.")
+        (== (ca:gate "(command (refused \"it could not be read\"))") "COMMAND_ERROR: it could not be read. Nothing was run.")))
+
 ; The declarations name known commands, fit their arity, use known kinds and
 ; are declared once.
 (= (ca:kinds) (any text list number quoted-number count spelled-number python-int parsed-number))
@@ -341,5 +346,5 @@
         ($_ (nt:require each-command-is-declared-once (== (size-atom (unique-atom $names)) (size-atom $names))))
         ($_ (nt:require declarations-name-known-commands-and-fit-their-arity
               (== (filter-atom $rows $row (not (ca:declaration-ok? $row))) ())))
-        ($_ (nt:all-ran 78)))
+        ($_ (nt:all-ran 79)))
    (println! UNIT_COMMAND_ARGUMENTS_TABLE_OK))

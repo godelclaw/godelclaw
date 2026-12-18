@@ -111,7 +111,7 @@
      (((ContextPreparationFailed $reason) (println! (CONTEXT_PREPARATION_FAILED: $reason)))
       ($ready (println! (CHARS_SENT: (string_length $ready) sha256 (str:sha256 $ready)))))))
 
-(= (addition-read-answer $raw) (answer:read $raw))
+(= (addition-read-answer $raw) (tools:read $raw))
 (= (addition-read-response $response)
    (model-response-read $response))
 (= (addition-command-sequence $parsed)

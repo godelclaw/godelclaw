@@ -282,7 +282,7 @@
        (let* (($_ (turn:put "inputs" $ids)) ($_ (turn:put "turn" (turn:text $turn)))
               ($_ (turn:put "sample" none)) ($_ (turn:put "ticket" ""))
               ($_ (turn:put "prepared" none)) ($_ (turn:put "presented" ()))
-              ($_ (turn:put "now" "")) ($_ (turn:put "answer" JsonNull))
+              ($_ (turn:put "now" "")) ($_ (turn:put "answer" JsonNull)) ($_ (turn:put "beside" ""))
               ($_ (turn:put "answered-presented" ()))
               ($_ (turn:put "message-focus" "")) ($_ (turn:put "trigger" $source))
               ($_ (turn:put "phase" "begin")))

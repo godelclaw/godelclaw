@@ -17,13 +17,16 @@
    (once (working-state:rest-defer $claim $command)))
 (= (dispatch:shadow $command)
    (shadow-effect:dispatch $command))
-;; Arity first, then argument kinds (src/command_arguments.metta): either
-;; refusal is the command's result, and the command does not run.
+;; A call that could not be read, then arity, then argument kinds
+;; (src/command_arguments.metta): each refusal is the command's result, and the
+;; command does not run.
 (= (dispatch:argument-error $command)
-   (let $arity (case (api:argument-error $command)
-                 (((APINotRegistered $name) (help:command-error $command))
-                  ($result $result)))
-     (if (== $arity "") (cargs:error $command) $arity)))
+   (let $refused (cargs:refused $command)
+     (if (!= $refused "") $refused
+       (let $arity (case (api:argument-error $command)
+                     (((APINotRegistered $name) (help:command-error $command))
+                      ($result $result)))
+         (if (== $arity "") (cargs:error $command) $arity)))))
 (: dispatch:normalize (-> Atom %Undefined%))
 (= (dispatch:normalize $value)
    (case $value

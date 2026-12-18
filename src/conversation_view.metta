@@ -105,8 +105,8 @@
      (if (not (tools:on?))
        (cons-atom (request:message "user" (turns:came-of $group)) (cons-atom (request:message "assistant" (turns:written $group)) $before))
        (case (tools:own $kept)
-         (((OwnAnswerV1 $message $ids $aside)
-            (let* (($said (turns:aside $aside $out)) ($then (turns:told $said $told))) (turns:results $ids $group (cons-atom $message $then))))
+         (((OwnAnswerV1 $message $calls $aside)
+            (let* (($said (turns:aside $aside $out)) ($then (turns:told $said $told))) (turns:results $calls $group (cons-atom $message $then))))
           ($other
             (let* ((($calls $results) (turns:calls $group 0 () ())) ($thought (case $kept (((JsonString $text) $text) ($none "")))) ($written (tools:message $thought $calls)))
               (append $results (cons-atom $written $before)))))))))
@@ -116,13 +116,12 @@
      (let* (($one (car-atom $answers)) ($before (turns:told $out (turns:aside-now $one))) ($message (json-object-get $one "message")) ($nobody (request:message "user" (tools:unheard))))
        (turns:aside (cdr-atom $answers) (cons-atom $nobody (cons-atom $message $before))))))
 (= (turns:aside-now $one) (let (JsonString $now) (json-object-get $one "now") $now))
-; What came of each call, in their order. What the last one shows is all that is
-; left: a call can hold several commands.
-(= (turns:results $ids $group $out)
-   (let* ((($id $others) (decons-atom $ids))
-          ($shown (if (== $group ()) "[result]\nNothing came of this call: it did not run." (turns:came-of (if (== $others ()) $group ((car-atom $group))))))
-          ($all (cons-atom (tools:result-of $id $shown) $out)))
-     (if (== $others ()) $all (turns:results $others (if (== $group ()) () (cdr-atom $group)) $all))))
+; What came of each call, in their order: of every command it held.
+(= (turns:results $calls $group $out)
+   (if (== $calls ()) $out
+     (let* (((HoldsV1 $id $count) (car-atom $calls)) ($its (list:take $count $group))
+            ($shown (if (== $count 0) "[result]\nThis call held no command, so nothing was done." (if (== $its ()) "[result]\nNothing came of this call: it did not run." (turns:came-of $its)))))
+       (turns:results (cdr-atom $calls) (list:drop $count $group) (cons-atom (tools:result-of $id $shown) $out)))))
 ; What it was told of the moment closes the message before its answer, as it did
 ; then (request:joined).
 (= (turns:told $out $told)
@@ -153,7 +152,7 @@
      (let $rest (turns:tellings (cdr-atom $items))
        (case (car-atom $items)
          (((Did $of $call $name $note $result $command $kept $told)
-            (let $aside (case (tools:own $kept) (((OwnAnswerV1 $message $ids $waited) $waited) ($other ()))) (append (turns:aside-told $aside) (if (== $told "") $rest (cons-atom $told $rest)))))
+            (let $aside (case (tools:own $kept) (((OwnAnswerV1 $message $calls $waited) $waited) ($other ()))) (append (turns:aside-told $aside) (if (== $told "") $rest (cons-atom $told $rest)))))
           ($heard $rest))))))
 (= (turns:aside-told $answers) (filter-atom (map-atom $answers $one (turns:aside-now $one)) $now (!= $now "")))
 ; The request as it goes out: it begins as the conversation began, and of how

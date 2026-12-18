@@ -11,13 +11,16 @@
 ;     tools of their own; every other one goes through the tool named command,
 ;     written as it stands in the list;
 ;   - an answer's calls are read as the commands they name, and go the way of
-;     every other command from there;
-;   - the answer itself is kept with the step it led to (src/turn_frame_cetta.metta).
+;     every other command from there; what it says beside them is never one,
+;     whatever it looks like;
+;   - the answer itself is kept with the step it led to, and with it how many
+;     commands each call held (src/turn_frame_cetta.metta).
 !(import! &self (library json))
 !(import! &self (library str))
 !(import! &self (library list))
 !(import! &self (library llm))
 !(import! &self ./src/command_arity.metta)
+!(import! &self ./src/answer_reading_cetta.metta)
 !(import! &self ./src/own_calls_cetta.metta)
 !(import! &self ./src/request_context.metta)
 !(import! &self ./src/skills_help.metta)
@@ -98,70 +101,106 @@
       ((JsonBool $truth) (if $truth "true" "false"))
       ((JsonString $text)
         (if (== $kind text) (repr $text)
-          (if (str:starts-with (str:trim $text) "(") (str:trim $text)
+          (if (tools:expression? $text) (str:trim $text)
             (if (and (!= (tools:type $kind) "string") (== (get-type (catch (str:string->number $text))) Number)) $text (repr $text)))))
       ((JsonArray $items) (str:join "" ("(" (str:join " " (map-atom $items $item (tools:value any $item))) ")")))
       ($object (let $written (json-stringify $object) (repr $written))))))
+; One whole expression, as a list or a command given as an argument is.
+(= (tools:expression? $text)
+   (and (str:starts-with (str:trim $text) "(")
+     (case (catch (sread (str:join "" ("(" $text ")")))) (((Error $call $why) False) ($read (== (size-atom $read) 1))))))
 (= (tools:given $pairs $key)
    (if (== $pairs ()) JsonNull
      (let (JsonPair $name $value) (car-atom $pairs) (if (== $name $key) $value (tools:given (cdr-atom $pairs) $key)))))
-; The arguments in the order the command takes them. A name that is not the
-; declared one stands for the next argument without a value; a gap before a
-; given one takes the value the shorter command would, or is written as missing,
-; for the argument check to name.
-(= (tools:ordered $command $specs $pairs $strays)
-   (if (== $specs ()) (map-atom $strays $stray (tools:value any $stray))
-     (let* (((TArgV1 $name $kind $about) (tools:spec (car-atom $specs))) ($key (tools:key $name)) ($found (tools:given $pairs $key))
-            (($value $left) (if (and (== $found JsonNull) (!= $strays ())) ((car-atom $strays) (cdr-atom $strays)) ($found $strays)))
-            ($rest (tools:ordered $command (cdr-atom $specs) $pairs $left)))
+; The arguments in the order the command takes them. A gap before a given one
+; takes the value the shorter command would, or is written as missing, for the
+; argument check to name.
+(= (tools:ordered $command $specs $pairs)
+   (if (== $specs ()) ()
+     (let* (((TArgV1 $name $kind $about) (tools:spec (car-atom $specs))) ($key (tools:key $name)) ($value (tools:given $pairs $key))
+            ($rest (tools:ordered $command (cdr-atom $specs) $pairs)))
        (if (== $value JsonNull) (if (== $rest ()) () (let $usual (tools:left-out $command $name) (cons-atom $usual $rest)))
          (let $written (tools:value $kind $value) (cons-atom $written $rest))))))
+; A name the command does not have is understood where it can mean one argument
+; only: the one needed that is missing, or else the one left. Anywhere else the
+; call is refused and told what the command takes. So the order in which a model
+; writes the names never decides anything.
+(= (tools:placed $command $pairs)
+   (let* (($specs (tools:specs $command)) ($keys (map-atom $specs $spec (let $declared (tools:spec-name $spec) (tools:key $declared))))
+          ($given (filter-atom $pairs $pair (let (JsonPair $name $value) $pair (!= $value JsonNull)))) ($strange (tools:strange $given $keys)))
+     (if (== $strange ()) (tools:ordered $command $specs $given)
+       (let* (((JsonPair $named $meant) (car-atom $strange))
+              ($place (if (or (> (size-atom $strange) 1) (is-alpha-member $named $keys)) "" (tools:only-place $command $keys $given))))
+         (if (!= $place "") (tools:ordered $command $specs (cons-atom (JsonPair $place $meant) $given))
+           (if (and (== $specs ()) (== (size-atom $given) 1)) (let $alone (tools:value any $meant) ($alone))
+             (tools:refused (tools:takes $command $keys $given))))))))
+; The given ones with a name the command does not have, or has only once.
+(= (tools:strange $given $keys)
+   (if (== $given ()) ()
+     (let* (($pair (car-atom $given)) ((JsonPair $name $value) $pair) ($rest (tools:strange (cdr-atom $given) (filter-atom $keys $key (!= $key $name)))))
+       (if (is-alpha-member $name $keys) $rest (cons-atom $pair $rest)))))
+(= (tools:only-place $command $keys $given)
+   (let* (($free (filter-atom $keys $key (== (tools:given $given $key) JsonNull))) ((ArityBoundsV1 $least $most) (arity:bounds $command))
+          ($needed (filter-atom (list:take $least $keys) $key (is-alpha-member $key $free))))
+     (if (== (size-atom $needed) 1) (car-atom $needed)
+       (if (and (== $needed ()) (== (size-atom $free) 1)) (car-atom $free) ""))))
+(= (tools:takes $command $keys $given)
+   (let $names (str:join ", " (map-atom $given $pair (let (JsonPair $name $value) $pair $name)))
+     (if (== $keys ()) (str:join "" ($command " has no names for its arguments (" $names "): write it as it stands in your list, with the tool named command"))
+       (str:join "" ($command " takes " (str:join ", " $keys) ", each by its own name and once; this call had " $names)))))
+; What stands in place of the arguments of a call that cannot be read: why. The
+; argument check gives that as its result (cargs:refused, src/command_arguments.metta).
+(= (tools:refused $why) (let $reason (str:join "" ("(refused " (repr $why) ")")) ($reason)))
 (= (tools:left-out $command $name)
    (case (collapse (once (match &self (ArgumentLeftOutV1 $command $name $value) $value))) ((($value) $value) ($none "missing"))))
-(= (tools:strays $specs $pairs)
-   (let $keys (map-atom $specs $spec (let $declared (tools:spec-name $spec) (tools:key $declared)))
-     (filter-atom (map-atom $pairs $pair (let (JsonPair $name $value) $pair (if (is-alpha-member $name $keys) JsonNull $value)))
-       $one (not (== $one JsonNull)))))
+(= (tools:command $name $given) (str:join "" ("(" (str:join " " (cons-atom $name $given)) ")")))
+; What a call asks for: (TEXT COUNT), the commands it holds as they are written,
+; and how many. A tool of its own is one command; the tool named command has
+; those that stand in its text.
 (= (tools:written $called $arguments)
    (let $name (own-calls:name $called)
-     (case (catch (json-parse $arguments))
+     (case (if (== (str:trim $arguments) "") (JsonObject ()) (catch (json-parse $arguments)))
        (((JsonObject $pairs)
-          (if (== $name "command") (tools:through $pairs $arguments)
-            (let* (($specs (tools:specs $name)) ($strays (tools:strays $specs $pairs)) ($given (tools:ordered $name $specs $pairs $strays)))
-              (str:join "" ("(" (str:join " " (cons-atom $name $given)) ")")))))
-        ($unread (if (== (str:trim $arguments) "") (str:join "" ("(" $name ")"))
-                   (str:join "" ("(" $name " " (repr $arguments) ")"))))))))
-(= (tools:through $pairs $arguments)
-   (case (tools:given $pairs "text")
-     (((JsonString $text) $text) ($other $arguments))))
-; An answer as text: what it said, and the commands it called, in order.
-(= (tools:answer $said $calls)
-   (if (== $calls ()) $said
-     (let $written (map-atom $calls $call
-              (let* (($function (json-object-get $call "function")) ((JsonString $name) (json-object-get $function "name"))
-                     ((JsonString $arguments) (json-object-get $function "arguments")))
-                (tools:written $name $arguments)))
-       (str:join "" ($said "\n(" (str:join " " $written) ")")))))
+          (if (!= $name "command") (let $given (tools:placed $name $pairs) ((tools:command $name $given) 1))
+            (case (tools:given $pairs "text")
+              (((JsonString $text) (tools:held $text))
+               ($none ((tools:command $name (tools:refused "command takes text, the command as it stands in your list")) 1))))))
+        ($unread ((tools:command $name (tools:refused (str:join "" ("the arguments of " $name " are no JSON object, so nothing of them could be read")))) 1))))))
+(= (tools:held $text)
+   (let* (($bare (str:trim $text)) ($list (if (str:starts-with $bare "(") $bare (str:join "" ("(" $bare ")")))) ((AnswerV1 $commands $words) (answer:read $list)))
+     (case (catch (sread $commands))
+       (((Error $call $why) ((tools:command "command" (tools:refused (str:concat "this could not be read (a quote inside a text needs a backslash before it): " $text))) 1))
+        ($read ((str:byte-slice $commands 1 (- (str:byte-length $commands) 1)) (size-atom $read)))))))
 
-; The answer to a call made in this form: what it said and what it called, as one
-; text of ours. The answer itself, as RESULT has it, goes with the step that is
-; recorded next.
+; The answer to a call made in this form: the commands of its calls, in order, as
+; one list. What it said beside them stands apart (tools:beside), and the answer
+; itself, as RESULT has it, goes with the step that is recorded next.
 (= (tools:answered $chat $result)
    (let* (($message (case (json-object-get (json-parse $chat) "choices") (((JsonArray ($first)) (json-object-get $first "message")) ($none (JsonObject ())))))
           ($calls (case (json-object-get $message "tool_calls") (((JsonArray $items) $items) ($no-call ()))))
-          ($kept (tools:keep $result (map-atom $calls $call (json-object-get $call "id")))))
-     (tools:answer (case (json-object-get $message "content") (((JsonString $words) $words) ($silent ""))) $calls)))
+          ($asks (map-atom $calls $call
+             (let* (($function (json-object-get $call "function")) ((JsonString $name) (json-object-get $function "name"))
+                    ((JsonString $arguments) (json-object-get $function "arguments"))) (tools:written $name $arguments))))
+          ($kept (tools:keep $result (map-atom $calls $call (json-object-get $call "id")) (map-atom $asks $ask (let ($text $count) $ask (JsonNumber (repr $count))))))
+          ($_ (turn:put "beside" (case (json-object-get $message "content") (((JsonString $words) $words) ($silent ""))))))
+     (str:join "" ("(" (str:join " " (map-atom $asks $ask (let ($text $count) $ask $text))) ")"))))
+; What the last answer said beside its calls, as far as that is words; and the
+; reading of an answer (src/answer_reading_cetta.metta), where its words are
+; known to be only that.
+(= (tools:beside) (answer:words (turn:get "beside" "")))
+(= (tools:read $raw)
+   (let (AnswerV1 $commands $words) (answer:read $raw) (if (tools:on?) (let $beside (tools:beside) (AnswerV1 $commands $beside)) (AnswerV1 $commands $words))))
 ; An answer that was cut off cannot go back as it is. One that calls nothing
 ; leads to no step: it waits, with what had been told before it, for the next
-; step and is kept with that.
-(= (tools:keep $result $ids)
+; step and is kept with that. COMMANDS says how many each call holds.
+(= (tools:keep $result $ids $commands)
    (case (llm:v1:replay $result 0)
      (((llm:v1:ok $message)
         (let* (($whole (tools:with-thought $message)) ($aside (tools:set-aside)) ($model (get-state &tools-model)))
           (if (== $ids ())
             (let $now (turn:get "now" "")
               (turn:put "aside" (append $aside ((JsonObject ((tools:text "model" $model) (tools:text "now" $now) (JsonPair "message" $whole)))))))
-            (turn:put "answer" (JsonObject ((tools:text "model" $model) (JsonPair "calls" (JsonArray $ids)) (JsonPair "message" $whole)
+            (turn:put "answer" (JsonObject ((tools:text "model" $model) (JsonPair "calls" (JsonArray $ids)) (JsonPair "commands" (JsonArray $commands)) (JsonPair "message" $whole)
                                             (JsonPair "aside" (JsonArray $aside))))))))
       ($unfinished JsonNull))))
 ; The answers of this model that wait for a step.
@@ -214,12 +253,21 @@
 (= (tools:message $thought $calls)
    (JsonObject ((tools:text "role" "assistant") (tools:text "content" "") (tools:text "reasoning_content" $thought) (JsonPair "tool_calls" (JsonArray $calls)))))
 ; The answer KEPT with a step, if it is this model's own, with those that waited
-; for it: (OwnAnswerV1 MESSAGE IDS ASIDE).
+; for it: (OwnAnswerV1 MESSAGE CALLS ASIDE), each call as (HoldsV1 ID COUNT).
 (= (tools:own $kept)
    (case $kept
      (((JsonObject $pairs)
         (if (!= (json-object-get $kept "model") (JsonString (get-state &tools-model))) NotOwnV1
           (let* (((JsonArray $ids) (json-object-get $kept "calls")) ($message (json-object-get $kept "message"))
                  ($aside (case (json-object-get $kept "aside") (((JsonArray $waited) $waited) ($none ())))))
-            (OwnAnswerV1 $message $ids $aside))))
+            (OwnAnswerV1 $message (tools:holds $ids (json-object-get $kept "commands")) $aside))))
       ($none NotOwnV1))))
+; Answers kept before 2026-12-19 do not say how many commands a call held: each
+; counts as one, and the last as all that are left.
+(= (tools:holds $ids $counts)
+   (if (== $ids ()) ()
+     (let* ((($id $others) (decons-atom $ids))
+            (($count $left) (case $counts (((JsonArray $numbers) (let* ((((JsonNumber $digits) $rest) (decons-atom $numbers)) ($number (str:string->number $digits))) ($number (JsonArray $rest))))
+                                           ($unknown ((if (== $others ()) 1000000 1) $unknown)))))
+            ($tail (tools:holds $others $left)))
+       (cons-atom (HoldsV1 $id $count) $tail))))

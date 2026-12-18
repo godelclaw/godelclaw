@@ -145,6 +145,14 @@
                    (if (== $text "") CargsAcceptedV1 (CargsProblemV1 $name $text))))
                 ($undeclared CargsAcceptedV1)))))))))
 
+; A call that could not be read carries why, as (name (refused "...")), in place
+; of its arguments (src/tool_turns_cetta.metta).
+(: cargs:refused (-> Atom %Undefined%))
+(= (cargs:refused $command)
+   (case $command
+     ((($name (refused $why)) (if (== (get-type $why) String) (str:join "" ("COMMAND_ERROR: " $why ". Nothing was run.")) ""))
+      ($other ""))))
+
 ; The dispatcher's refusal, or "" when every argument is accepted.
 (: cargs:error (-> Atom %Undefined%))
 (= (cargs:error $command)

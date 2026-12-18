@@ -29,16 +29,54 @@
           (and (is-alpha-member (JsonString "rest") $names) (not (is-alpha-member (JsonString "goals") $names)))))))
 
 ; ------------------------------------------------- what the model called, in our words
-(= (tt:writes $name $arguments $command) (let $got (tools:written $name $arguments) (if (== $got $command) True (let $_ (println! (WROTE $got)) False))))
+(= (tt:writes $name $arguments $command) (let ($got $count) (tools:written $name $arguments) (if (== $got $command) True (let $_ (println! (WROTE $got)) False))))
 !(nt:require a-call-is-written-as-its-command
    (and (tt:writes "shell" "{\"command\": \"echo \\\"a\\\" (b) \\\\ c\", \"timeout\": 60}" "(shell \"echo \\\"a\\\" (b) \\\\ c\" 60)")
    (and (tt:writes "nop" "{}" "(nop)")
    (and (tt:writes "nop" "" "(nop)")
    (and (tt:writes "command" "{\"text\": \"(topic-select \\\"garden\\\")\"}" "(topic-select \"garden\")")
         (tt:writes "memory-node" "{\"id\": \"a\", \"kind\": \"b\", \"title\": \"t\", \"text\": \"x\", \"children\": [\"c\", \"d\"]}" "(memory-node \"a\" \"b\" \"t\" \"x\" (\"c\" \"d\"))"))))))
+; A made-up name is understood where it can mean one argument only.
 !(nt:require names-a-model-makes-up-are-met-halfway
    (and (tt:writes "read_file" "{\"path\": \"/a b\"}" "(read-file \"/a b\")")
-        (tt:writes "shell" "{\"command\": \"ls\", \"seconds\": \"60\"}" "(shell \"ls\" 60)")))
+   (and (tt:writes "shell" "{\"cmd\": \"ls\"}" "(shell \"ls\")")
+   (and (tt:writes "shell" "{\"timeout\": 5, \"cmd\": \"ls\"}" "(shell \"ls\" 5)")
+        (tt:writes "shell" "{\"command\": \"ls\", \"seconds\": \"60\"}" "(shell \"ls\" 60)")))))
+!(nt:require every-argument-a-command-takes-has-a-name
+   (== () (filter-atom (tools:named) $name (let (ArityBoundsV1 $least $most) (arity:bounds $name) (!= $most (size-atom (tools:specs $name)))))))
+; The same names in any order are the same call.
+(= (tt:any-order $name $one $other $command) (and (tt:writes $name $one $command) (tt:writes $name $other $command)))
+(= (tt:refuses $name $why) (str:join "" ("(" $name " (refused " (repr $why) "))")))
+!(nt:require the-order-of-the-names-decides-nothing
+   (and (tt:any-order "work" "{\"task\":\"doc\",\"workdir\":\"folder\",\"model\":\"a\",\"effort\":\"b\"}" "{\"effort\":\"b\",\"task\":\"doc\",\"model\":\"a\",\"workdir\":\"folder\"}" "(work \"doc\" \"folder\" \"a\" \"b\")")
+   (and (tt:any-order "work" "{\"task\":\"doc\",\"effort\":\"max\"}" "{\"effort\":\"max\",\"task\":\"doc\"}" "(work \"doc\" \"\" \"\" \"max\")")
+   (and (tt:writes "read-lines" "{\"path\":\"chapter\",\"first_line\":2,\"size\":8}" (tt:refuses "read-lines" "read-lines takes path, start, count, each by its own name and once; this call had path, first_line, size"))
+   (and (tt:writes "read-lines" "{\"path\":\"chapter\",\"size\":8,\"first_line\":2}" (tt:refuses "read-lines" "read-lines takes path, start, count, each by its own name and once; this call had path, size, first_line"))
+        (tt:writes "read-lines" "{\"path\":\"chapter\",\"size\":8}" (tt:refuses "read-lines" "read-lines takes path, start, count, each by its own name and once; this call had path, size")))))))
+!(nt:require what-cannot-be-placed-is-refused-and-nothing-is-left-out
+   (and (tt:writes "write-file" "{\"path\":\"a\",\"content\":\"x\",\"append\":true}" (tt:refuses "write-file" "write-file takes path, content, each by its own name and once; this call had path, content, append"))
+   (and (tt:writes "read-file" "{\"path\":\"a\",\"path\":\"b\"}" (tt:refuses "read-file" "read-file takes path, max-bytes, each by its own name and once; this call had path, path"))
+   (and (tt:writes "send" "{\"message\": \"Hel" (tt:refuses "send" "the arguments of send are no JSON object, so nothing of them could be read"))
+   (and (tt:writes "memory-link" "{\"from\":\"a\",\"to\":\"b\"}" (tt:refuses "memory-link" "memory-link has no names for its arguments (from, to): write it as it stands in your list, with the tool named command"))
+   (and (tt:writes "topic-select" "{\"name\":\"garden\"}" "(topic-select \"garden\")")
+        (tt:writes "read-lines" "{\"path\":\"a\",\"start\":null,\"count\":null}" "(read-lines \"a\")")))))))
+; Text that only looks like the beginning of a list stays text.
+!(nt:require a-text-in-parentheses-does-no-harm
+   (and (tt:writes "pin" "{\"note\": \"(draft\"}" "(pin \"(draft\")")
+   (and (tt:writes "memory-node" "{\"id\":\"a\",\"kind\":\"b\",\"title\":\"(draft\",\"text\":\"(x) y\"}" "(memory-node \"a\" \"b\" \"(draft\" \"(x) y\")")
+        (tt:writes "mail-send" "{\"message\":\"hi\",\"name\":\"(a b)\"}" "(mail-send (a b) \"hi\")"))))
+; The tool named command: how many commands its text holds is known, and none of
+; them runs by being counted.
+(= (tt:asks $text) (tools:written "command" (json-stringify (JsonObject ((JsonPair "text" (JsonString $text)))))))
+(= (tt:touched) (path:join (nt:required-env "HOME") "touched"))
+!(nt:require a-call-says-how-many-commands-it-holds
+   (and (== (tt:asks "((goals) (nop))") ("(goals) (nop)" 2))
+   (and (== (tt:asks "(goals)") ("(goals)" 1))
+   (and (== (tt:asks "goals") ("(goals)" 1))
+   (and (== (tt:asks "topic-select \"garden\"") ("(topic-select \"garden\")" 1))
+   (and (== (tt:asks "") ("" 0))
+   (and (== (tt:asks "(pin \"a \"b\" c") ((tt:refuses "command" "this could not be read (a quote inside a text needs a backslash before it): (pin \"a \"b\" c") 1))
+        (let $asked (tt:asks (str:join "" ("((write-file \"" (tt:touched) "\" \"x\") (nop))"))) (and (== (index-atom $asked 1) 2) (not (fs:exists (tt:touched))))))))))))
 !(nt:require a-command-may-wait-for-the-end-of-a-rest
    (and (tt:writes "rest" "{\"duration\": 60, \"intention\": \"(shell \\\"date\\\")\"}" "(rest 60 (shell \"date\"))")
         (tt:writes "rest" "{\"duration\": 60, \"intention\": \"until the build ends\"}" "(rest 60 \"until the build ends\")")))
@@ -57,14 +95,25 @@
      ($text (turn:get "answer" JsonNull))))
 (= (tt:deepseek) "{\"id\":\"r1\",\"object\":\"chat.completion\",\"model\":\"deepseek-flash\",\"choices\":[{\"index\":0,\"finish_reason\":\"tool_calls\",\"message\":{\"role\":\"assistant\",\"content\":\"Looking at (2,1).\",\"reasoning_content\":\"I am at (2,1).\",\"tool_calls\":[{\"id\":\"call_00_aB\",\"type\":\"function\",\"function\":{\"name\":\"shell\",\"arguments\":\"{\\\"timeout\\\": 60, \\\"command\\\": \\\"ls\\\"}\"}},{\"id\":\"call_01_cD\",\"type\":\"function\",\"function\":{\"name\":\"nop\",\"arguments\":\"{}\"}}]}}],\"usage\":{\"prompt_tokens\":1,\"completion_tokens\":1}}")
 (= (tt:claude) "{\"id\":\"msg_1\",\"type\":\"message\",\"role\":\"assistant\",\"model\":\"claude-opus-5-5\",\"stop_reason\":\"tool_use\",\"content\":[{\"type\":\"thinking\",\"thinking\":\"\",\"signature\":\"SIG/one==\"},{\"type\":\"text\",\"text\":\" Looking. \"},{\"type\":\"thinking\",\"thinking\":\"\",\"signature\":\"SIG/two==\"},{\"type\":\"tool_use\",\"id\":\"toolu_9\",\"name\":\"shell\",\"input\":{\"timeout\":60,\"command\":\"ls\"}}],\"usage\":{\"input_tokens\":1,\"output_tokens\":1}}")
-!(nt:require what-was-said-and-called-is-one-answer
+!(nt:require what-was-called-and-what-was-said-stand-apart
    (let* (($_ (tools:begin "deepseek:deepseek-flash")) (($text $kept) (tt:gave "chat-completions" (tt:deepseek))))
-     (and (== $text "Looking at (2,1).\n((shell \"ls\" 60) (nop))")
+     (and (== $text "((shell \"ls\" 60) (nop))")
+     (and (== (tools:beside) "Looking at (2,1).")
      (and (== (json-object-get $kept "calls") (JsonArray ((JsonString "call_00_aB") (JsonString "call_01_cD"))))
-          (== (tt:at $kept ("message" "reasoning_content")) (JsonString "I am at (2,1)."))))))
+     (and (== (json-object-get $kept "commands") (JsonArray ((JsonNumber "1") (JsonNumber "1"))))
+          (== (tt:at $kept ("message" "reasoning_content")) (JsonString "I am at (2,1)."))))))))
+; The loop's own reading of an answer that SAID something beside its calls.
+(= (tt:read-with $said)
+   (let* ((($text $kept) (tt:gave "chat-completions" (str:join $said (str:split "Looking at (2,1)." (tt:deepseek))))) ($answer (tools:read $text)))
+     ((answer:commands $answer) (answer:notice $answer ((nop)) True))))
+!(nt:require what-is-said-beside-a-call-is-never-a-command
+   (let $runs (str:string->symbol "((shell \"ls\" 60) (nop))")
+     (and (== (tt:read-with "Example only:\\n(goals)") ($runs "What you said beside your calls reached nobody."))
+     (and (== (tt:read-with "(goals)") ($runs "What you said beside your calls reached nobody."))
+          (== (tt:read-with "") ($runs ""))))))
 !(nt:require an-answer-cut-short-is-not-kept
    (let ($text $kept) (tt:gave "chat-completions" (str:join "\"finish_reason\":\"length\"" (str:split "\"finish_reason\":\"tool_calls\"" (tt:deepseek))))
-     (and (== $text "Looking at (2,1).\n((shell \"ls\" 60) (nop))") (== $kept JsonNull))))
+     (and (== $text "((shell \"ls\" 60) (nop))") (== $kept JsonNull))))
 !(nt:require the-answer-is-kept-with-its-first-command-only
    (let* (($_ (tt:gave "chat-completions" (tt:deepseek))) ($kept (turn:get "answer" JsonNull)) ($_ (turn:put "now" "[now]\nFriday.")))
      (== ((turn:step-pairs 1) (turn:step-pairs 0) (turn:step-pairs 0))
@@ -135,7 +184,7 @@
    (let* (($_ (tt:speak "claude-opus-5-5")) (($text $kept) (tt:gave "anthropic" (tt:claude)))
           ($body (tt:body "anthropic" "claude-opus-5-5" ((tt:kept-row $kept "e:7:0" "[\"shell\",\"ls\",60]" "(shell \"ls\" 60)" "a")))) ($messages (tt:messages $body))
           ((JsonArray ($result)) (json-object-get (index-atom $messages 2) "content")) ($note (last $messages)))
-     (and (== $text " Looking. \n((shell \"ls\" 60))")
+     (and (and (== $text "((shell \"ls\" 60))") (== (tools:beside) "Looking."))
      (and (== (json-stringify (json-object-get (index-atom $messages 1) "content")) (json-stringify (json-object-get (tt:object (tt:claude)) "content")))
      (and (== (json-object-get $result "tool_use_id") (JsonString "toolu_9"))
      ; What a tool gave and what the program says of the moment stand apart, and
@@ -163,23 +212,39 @@
           ((JsonObject $row) (tt:row "e:8:0" "[\"shell\",\"ls\",60]" "(shell \"ls\" 60)" "c" ""))
           ($after (tt:messages (tt:body $protocol $wire-model (append $steps ((JsonObject (append $row $pairs)) (tt:row "e:8:1" "[\"nop\"]" "(nop)" "idle" "")))))))
      ($said $none $waiting $after)))
+; What only looks like a command is not run: the model is told that it called
+; nothing, and that is so.
+!(nt:require what-is-said-without-a-call-is-no-command-either
+   (let ($text $kept) (tt:gave "chat-completions" (str:join "((goals) (nop))" (str:split "I wait for you." (tt:words)))) (and (== $text "()") (== $kept JsonNull))))
 !(nt:require words-without-a-call-are-heard-back-and-kept
    (let* ((($said $none $waiting $after) (tt:speaks "deepseek:deepseek-flash" "chat-completions" "deepseek-flash" (tt:deepseek) (tt:words))) ($end (last $waiting)) ($own (index-atom $waiting (- (size-atom $waiting) 2))))
-     (and (and (== $said "I wait for you.") (== $none JsonNull))
+     (and (and (== $said "()") (== $none JsonNull))
      (and (and (== (json-object-get $own "content") (JsonString "I wait for you.")) (== (json-object-get $own "reasoning_content") (JsonString "Nothing to do.")))
      (and (== (tt:text-of $end) (str:concat (tools:unheard) "\n\n[now]\nFriday."))
      (and (str:ends-with (tt:text-of (index-atom $waiting (- (size-atom $waiting) 3))) "idle\n\n[now]\nThursday.")
      (and (== (list:take (size-atom $waiting) $after) $waiting) (== (turn:get "aside" ()) ()))))))))
 !(nt:require so-they-are-with-signed-thoughts
    (let* ((($said $none $waiting $after) (tt:speaks "claude-opus-5-5" "anthropic" "claude-opus-5-5" (tt:claude) (tt:claude-words))))
-     (and (== $said "Done. ") (== (tt:unmarked (list:take (size-atom $waiting) $after)) (tt:unmarked $waiting)))))
-; A call can hold several commands, or none that ran.
-(= (tt:shown $ids $group) (map-atom (list:reverse (turns:results $ids $group ())) $message (let (JsonString $said) (json-object-get $message "content") $said)))
-!(nt:require calls-and-commands-need-not-be-as-many
-   (let* (($did (tt:items (tt:step JsonNull))) ($one (tt:shown ((JsonString "a")) $did)) ($three (tt:shown ((JsonString "a") (JsonString "b") (JsonString "c")) $did)))
+     (and (== $said "()") (== (tt:unmarked (list:take (size-atom $waiting) $after)) (tt:unmarked $waiting)))))
+; A call can hold several commands, one, or none, and each is shown what came of
+; its own: COUNTS say how many each of them held, or nothing for an old answer.
+(= (tt:shown $counts $names $group)
+   (let $calls (tools:holds (map-atom $names $name (JsonString $name)) $counts)
+     (map-atom (list:reverse (turns:results $calls $group ())) $message (let (JsonString $said) (json-object-get $message "content") $said))))
+(= (tt:three) (tt:items ((tt:row "e:7:0" "[\"goals\"]" "(goals)" "one" "") (tt:row "e:7:1" "[\"nop\"]" "(nop)" "two" "") (tt:row "e:7:2" "[\"pins\"]" "(pins)" "three" ""))))
+(= (tt:both $first $second) (str:join "" ("[result 1 of 2: " $first "\n\n[result 2 of 2: " $second)))
+!(nt:require every-result-stands-under-the-call-that-asked-for-it
+   (and (== (tt:shown (JsonArray ((JsonNumber "2") (JsonNumber "1"))) ("a" "b") (tt:three))
+            ((tt:both "goals, 2026-12-18 14:00]\none" "nop, 2026-12-18 14:00]\ntwo") "[result, 2026-12-18 14:00]\nthree"))
+   (and (== (tt:shown (JsonArray ((JsonNumber "1") (JsonNumber "2"))) ("a" "b") (tt:three))
+            ("[result, 2026-12-18 14:00]\none" (tt:both "nop, 2026-12-18 14:00]\ntwo" "pins, 2026-12-18 14:00]\nthree")))
+        (== (tt:shown (JsonArray ((JsonNumber "0") (JsonNumber "3") (JsonNumber "1"))) ("a" "b" "c") (list:take 2 (tt:three)))
+            ("[result]\nThis call held no command, so nothing was done." (tt:both "goals, 2026-12-18 14:00]\none" "nop, 2026-12-18 14:00]\ntwo") "[result]\nNothing came of this call: it did not run.")))))
+!(nt:require an-answer-of-before-shows-them-as-it-did
+   (let* (($did (tt:items (tt:step JsonNull))) ($one (tt:shown JsonNull ("a") $did)) ($three (tt:shown JsonNull ("a" "b" "c") $did)))
      (and (== $one ("[result 1 of 2: shell, 2026-12-18 14:00]\na\nb\n\n[result 2 of 2: nop, 2026-12-18 14:00]\nidle"))
           (== $three ("[result, 2026-12-18 14:00]\na\nb" "[result, 2026-12-18 14:00]\nidle" "[result]\nNothing came of this call: it did not run.")))))
 !(nt:require a-call-without-its-parts-is-refused
    (== (map-atom ("{\"role\":\"assistant\",\"content\":\"\",\"reasoning_content\":\"\",\"tool_calls\":[]}" "{\"role\":\"tool\",\"content\":\"x\"}" "{\"role\":\"assistant\",\"reasoning_content\":\"x\"}" "{\"role\":\"user\",\"tool_calls\":[{}]}")
           $message (preq:role-items? ((preq:parse $message)))) (False False False False)))
-!(let* (($_ (tools:begin "syn:large:text")) ($_ (nt:all-ran 23))) (println! UNIT_TOOL_TURNS_OK))
+!(let* (($_ (tools:begin "syn:large:text")) ($_ (nt:all-ran 31))) (println! UNIT_TOOL_TURNS_OK))
