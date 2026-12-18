@@ -72,9 +72,9 @@
 ; --------------------------------------------------------- refused by a provider
 !(nt:require a-refused-picture-goes-out-and-those-answered-for-stay
    (let* (($good (pictures:keep (pt:png))) ($bad (pictures:keep (pt:other))) ($_ (pt:sent ($good))) ($_ (pictures:answered))
-          ($_ (pt:sent ($good $bad))) ($taken (pictures:refused)) ($then (pt:sent ($good $bad))) ($again (pictures:refused)) ($still (pt:sent ($good $bad))))
+          ($_ (pt:sent ($good $bad))) ($taken (pictures:refused "It is corrupted.")) ($then (pt:sent ($good $bad))) ($again (pictures:refused "Once more.")) ($still (pt:sent ($good $bad))))
      (and (== ($taken $again) (True False)) (and (== $then $still)
-          (== (map-atom $then $message (pt:says $message)) (picture "(The provider of your model refused this picture. A copy in another form may pass, such as a smaller PNG.)"))))))
+          (== (map-atom $then $message (pt:says $message)) (picture "(Not shown: the provider refused the request with this picture in it. It is corrupted.)"))))))
 ; What a failed call leads to: the seconds to wait, whether a correction is
 ; waited for, and whether the picture is still shown.
 !(match &self (= (health:path) $body) (remove-atom &self (= (health:path) $body)))
@@ -93,10 +93,10 @@
      (== (map-atom ((500 "") (429 "") (401 "") (0 "") (400 "prompt is too long")) $failure (index-atom (pt:after (index-atom $failure 0) (index-atom $failure 1) ($name)) 2))
          (picture picture picture picture picture))))
 !(nt:require another-model-decides-anew
-   (let* (($good (pictures:keep (pt:png))) ($_ (pt:sent ($good))) ($_ (pictures:answered)) ($_ (tools:speak "kimi:k3.1-pro")) ($_ (pt:sent ($good))) ($taken (pictures:refused))
+   (let* (($good (pictures:keep (pt:png))) ($_ (pt:sent ($good))) ($_ (pictures:answered)) ($_ (tools:speak "kimi:k3.1-pro")) ($_ (pt:sent ($good))) ($taken (pictures:refused ""))
           ($_ (tools:speak "deepseek:deepseek-flash")))
      $taken))
 !(nt:require a-picture-read-again-is-shown-again
-   (let* (($bad (pictures:keep (pt:other))) ($_ (pt:sent ($bad))) ($_ (pictures:refused)) ($_ (pictures:keep (pt:other)))) (== (map-atom (pt:sent ($bad)) $message (pt:says $message)) (picture))))
-!(nt:require without-a-picture-a-refusal-is-the-requests-own (let $_ (pt:sent ()) (not (pictures:refused))))
+   (let* (($bad (pictures:keep (pt:other))) ($_ (pt:sent ($bad))) ($_ (pictures:refused "")) ($_ (pictures:keep (pt:other)))) (== (map-atom (pt:sent ($bad)) $message (pt:says $message)) (picture))))
+!(nt:require without-a-picture-a-refusal-is-the-requests-own (let $_ (pt:sent ()) (not (pictures:refused ""))))
 !(let* (($_ (tools:speak "")) ($_ (nt:all-ran 16))) (println! UNIT_PICTURES_OK))

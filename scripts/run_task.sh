@@ -25,7 +25,8 @@ cd "$root"
 export USER=${USER:-$(id -un)}
 export METTACLAW_INSTANCE=${METTACLAW_INSTANCE:-$(basename "$root")}
 state=${XDG_STATE_HOME:-$HOME/.local/state}/$METTACLAW_INSTANCE
-cetta=${CETTA_BIN:-${CETTA_ROOT:-$HOME/repos/CeTTa-runtime}/cetta}
+cetta=${CETTA_BIN:-${CETTA_ROOT:-$root/.runtime/cetta}/cetta}
+[ -x "$cetta" ] || { echo "no engine at $cetta; build it with ./scripts/build_cetta.sh, or name one in CETTA_BIN" >&2; exit 1; }
 engine=$(dirname -- "$(realpath -- "$cetta")")
 logs=$state/logs
 mkdir -p "$state/mail" "$state/ledger" "$logs"

@@ -4,6 +4,15 @@ set -eu
 root=$(cd -P "$(dirname "$0")/.." && pwd)
 # A compiler with new warnings can still build an installation.
 export CETTA_WERROR=
+# As many compilers at once as there are processors, and as free memory holds
+# at two gigabytes each, unless BUILD_JOBS says otherwise.
+if [ -z "${BUILD_JOBS:-}" ]; then
+    BUILD_JOBS=$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 1)
+    room=$(awk '/^MemAvailable:/ { print int($2 / 2097152) }' /proc/meminfo 2>/dev/null || :)
+    if [ -n "$room" ] && [ "$room" -lt "$BUILD_JOBS" ]; then BUILD_JOBS=$room; fi
+    if [ "$BUILD_JOBS" -lt 1 ]; then BUILD_JOBS=1; fi
+fi
+export BUILD_JOBS
 engine=${CETTA_BOOTSTRAP_BIN:-${CETTA_BIN:-}}
 if [ -z "$engine" ]; then
     if [ -x "$root/.runtime/cetta/cetta" ]; then
@@ -32,7 +41,7 @@ if [ -z "$engine" ]; then
         printf '%s\n' 'The bootstrap source must be clean at CETTA_REF.' >&2
         exit 2
     fi
-    make -C "$source" -j "${BUILD_JOBS:-1}" BUILD=core ENABLE_LIB_PROLOG=0 ENABLE_JSON_GSLT=1 CETTA_TEST_ISOLATED=1 all
+    make -C "$source" -j "$BUILD_JOBS" BUILD=core ENABLE_LIB_PROLOG=0 ENABLE_JSON_GSLT=1 CETTA_TEST_ISOLATED=1 all
     paths=$(make -C "$source" --no-print-directory -s BUILD=core ENABLE_LIB_PROLOG=0 ENABLE_JSON_GSLT=1 CETTA_TEST_ISOLATED=1 \
         --eval 'show-bootstrap-path:;@printf "%s\n" "$(BIN)"' show-bootstrap-path)
     case "$paths" in /*) engine=$paths ;; *) engine=$source/$paths ;; esac

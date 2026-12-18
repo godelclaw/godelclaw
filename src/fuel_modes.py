@@ -53,7 +53,7 @@ FUELS = {
                        "grant; same ceiling as carry, approached gradually",
     },
     "unlimited": {
-        "description": "turns do not spend the burst; nop, rest or operator stop ends it",
+        "description": "turns do not spend the burst; nop, rest or /stop ends it",
     },
 }
 

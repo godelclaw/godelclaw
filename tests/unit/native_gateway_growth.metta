@@ -4,7 +4,7 @@
    (if (<= $count 0) True
      (let $reply (gn:call "tools" ())
        (if (ng-fixture:object? (sf:get $reply "value" JsonNull)) (growth:read (- $count 1))
-         (nt:require repeated-native-gateway-read False)))))
+         (let $_ (println! (GATEWAY_REPLY $reply "with" $count "to go")) (nt:require repeated-native-gateway-read False))))))
 (= (growth:counter $text $name)
    (let* (($pattern (re:compile (str:concat $name "=([0-9]+)")))
           ($match (re:captures $pattern $text)) ($digits (re:group-text $match $text 1))

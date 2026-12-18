@@ -25,6 +25,8 @@
    (let $health (system:getenv-or-default "METTACLAW_COGNITIVE_HEALTH_PATH" "")
      (if (== $health "") "memory/pictures" (path:join (path:dirname $health) "pictures"))))
 (= (pictures:file $name) (path:join (pictures:folder) (str:concat $name ".base64")))
+; What the provider said when it refused the picture; the picture is then gone.
+(= (pictures:refusal $name) (path:join (pictures:folder) (str:concat $name ".refused")))
 ; The strictest provider's limit for one picture, in characters as it is sent.
 (= (pictures:largest) 10000000)
 (= (pictures:group-count) 7)
@@ -60,8 +62,9 @@
 (= (pictures:seen?) (and (tools:on?) (not (str:starts-with (get-state &tools-model) "deepseek:deepseek-v4"))))
 (= (pictures:keep $data)
    (let* (($name (str:byte-slice (str:sha256 $data) 0 16)) ($_ (fs:make-directories (pictures:folder) 448))
-          ($_ (fs:write (pictures:file $name) $data)) ($_ (pictures:tidy)))
+          ($_ (fs:write (pictures:file $name) $data)) ($_ (pictures:remove (pictures:refusal $name))) ($_ (pictures:tidy)))
      $name))
+(= (pictures:remove $file) (if (fs:exists $file) (fs:remove $file) True))
 ; Only the newest files stay.
 (= (pictures:tidy)
    (let* (($files (map-atom (fs:entries (pictures:folder)) $name (path:join (pictures:folder) $name)))
@@ -129,11 +132,13 @@
          (let* (($field (pictures:field $item $protocol)) ((JsonString $text) (preq:field $item $field))
                 ($data (if (< $count $left) (PictureGoneV1) (pictures:data $name))))
            (PicturesV1 (preq:put $item $field (pictures:content $text $data $protocol)) (+ $count 1)))))))
-(= (pictures:data $name) (if (fs:exists (pictures:file $name)) (fs:read-text (pictures:file $name)) (PictureGoneV1)))
+(= (pictures:data $name)
+   (if (fs:exists (pictures:file $name)) (fs:read-text (pictures:file $name))
+     (if (fs:exists (pictures:refusal $name)) (PictureRefusedV1 (fs:read-text (pictures:refusal $name))) (PictureGoneV1))))
 (= (pictures:content $text $data $protocol)
    (case $data
      (((PictureGoneV1) (preq:string (str:concat $text "\n(This picture is no longer shown; read the file again if you need it.)")))
-      ("" (preq:string (str:concat $text "\n(The provider of your model refused this picture. A copy in another form may pass, such as a smaller PNG.)")))
+      ((PictureRefusedV1 $said) (preq:string (str:join "" ($text "\n(Not shown: the provider refused the request with this picture in it. " $said ")"))))
       ($picture (pictures:both $text (str:concat "image/" (pictures:kind $data)) $data $protocol)))))
 (= (pictures:both $text $type $data $protocol)
    (let $url (str:join "" ("data:" $type ";base64," $data))
@@ -151,10 +156,12 @@
 
 ; ---------------------------------------------------------- answered or refused
 (= (pictures:answered) (change-state! &pictures-answered (AnsweredV1 (get-state &tools-model) (get-state &pictures-sent))))
-; The last request was refused: whether pictures were in it that this model has
-; never answered for. They are taken out, and the next request goes without.
-(= (pictures:refused)
+; The last request was refused, with the words SAID: whether pictures were in it
+; that this model has never answered for. They are taken out, and the next
+; request goes without.
+(= (pictures:refused $said)
    (let* (((AnsweredV1 $model $known) (get-state &pictures-answered)) ($before (if (== $model (get-state &tools-model)) $known ()))
           ($new (filter-atom (get-state &pictures-sent) $name (not (is-alpha-member $name $before)))))
      (if (== $new ()) False
-       (let $_ (map-atom $new $name (fs:write (pictures:file $name) "")) True))))
+       (let $_ (map-atom $new $name (pictures:take-out $name $said)) True))))
+(= (pictures:take-out $name $said) (let $_ (fs:write (pictures:refusal $name) $said) (pictures:remove (pictures:file $name))))

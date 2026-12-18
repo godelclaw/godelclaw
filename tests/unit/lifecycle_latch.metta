@@ -18,12 +18,12 @@
         ($_ (nt:require malformed-or-unknown-latch-cannot-admit (== $bad (True True True))))
         ($start (lifecycle:start))
         ($_ (nt:require grant-does-not-require-watcher
-              (and (nt:contains $start "cognition enabled") (llt:allowed? 1))))
+              (and (== $start "started") (llt:allowed? 1))))
         ($_ (fs:write $watch "{\"candidate\":\"other\",\"last_observation\":{\"observed_at\":1,\"head\":\"old\",\"active\":false,\"problems\":[\"unreachable\"]}}"))
         ($_ (nt:require stale-observation-cannot-revoke-the-latch (llt:allowed? 1)))
         ($stop (lifecycle:stop))
         ($_ (nt:require stop-revokes-cognition
-              (and (nt:contains $stop "cognition revoked") (llt:allowed? 0))))
+              (and (== $stop "stopped until /start") (llt:allowed? 0))))
         ($_ (fs:write $watch (json:stringify (JsonObject
                ((JsonPair "candidate" "right")
                 (JsonPair "last_observation" (JsonObject

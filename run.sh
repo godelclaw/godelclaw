@@ -14,7 +14,7 @@ fi
 if [ "${1:-}" = "--mode" ]; then
     exec bash "$ROOT/modes/launch_native.sh" --profile standalone "$@"
 fi
-CETTA_ROOT="${CETTA_ROOT:-${HOME:-}/repos/CeTTa-runtime}"
+CETTA_ROOT="${CETTA_ROOT:-$ROOT/.runtime/cetta}"
 STATE_HOME="${XDG_STATE_HOME:-${HOME:-}/.local/state}"
 INSTANCE="${METTACLAW_INSTANCE:-$(basename "$ROOT")}"
 export METTACLAW_INSTANCE="$INSTANCE"

@@ -174,7 +174,7 @@
        (host-native:structured-failed $status $type))
      (let* (($rejected (and (== $kind "command") (gate:invalid-request? $status)))
             ((CallStated $stated-code $stated-message) $stated)
-            ($pictures (if $rejected (if (== (rejection:reason $status $stated-code $stated-message) "invalid-request") (pictures:refused) False) False))
+            ($pictures (if $rejected (if (== (rejection:reason $status $stated-code $stated-message) "invalid-request") (pictures:refused $stated-message) False) False))
             ($retained (if (and $rejected (not $pictures)) (host-native:rejected $status $stated-code $stated-message $correction) False))
             ($paced (if $pictures (health:paced ("failed" $code 0 False 0 False False))
                       (health:paced ("failed" $code $status $transient $retry (failure:blocked) False)))))
