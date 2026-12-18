@@ -342,16 +342,28 @@
    (case (state:json-field $pair "result")
      (((JsonString $text) $text)
       ($other (state:encoded $other)))))
-; One step as a record with its identity: what a summary is written from, and
-; what a step is measured by.
+; One step as a record with its identity: what a step is measured by, and what
+; a summary is written from. There a long result that an earlier step gave
+; already is named by that step.
 (= (task:input? $pair) (== (state:json-field $pair "disposition") (JsonString "input")))
-(= (task:record-text $pair)
+(= (task:record-text $pair) (task:record-with $pair (task:result-text $pair)))
+(= (task:record-with $pair $result)
    (if (task:input? $pair)
-     (str:join "" ("\n## " (task:string $pair "id") "\n" (heard:view (task:result-text $pair))))
+     (str:join "" ("\n## " (task:string $pair "id") "\n" (heard:view $result)))
      (if (== (state:json-field $pair "command") JsonNull)
        (str:join "" ("\n## " (state:encoded $pair)))
-       (str:join "" ("\n## " (task:string $pair "id") " · " (turns:call $pair) (turns:note $pair) "\n" (task:result-text $pair))))))
-(= (task:records-text $pairs) (str:join "" (map-atom $pairs $pair (task:record-text $pair))))
+       (str:join "" ("\n## " (task:string $pair "id") " · " (turns:call $pair) (turns:note $pair) "\n" $result)))))
+(= (task:records-text $pairs) (task:records-from $pairs () ()))
+(= (task:records-from $pairs $seen $out)
+   (if (== $pairs ()) (str:join "" (list:reverse $out))
+     (let* (($pair (car-atom $pairs)) ($result (task:result-text $pair))
+            ($digest (if (or (task:input? $pair) (<= (str:byte-length $result) 512)) short (str:sha256 $result)))
+            ($giver (if (== $digest short) "" (task:gave-it-here $seen $digest)))
+            ($known (if (or (== $digest short) (not (== $giver ""))) $seen
+                      (cons-atom (TaskSeen $digest (task:string $pair "id")) $seen)))
+            ($shown (if (== $giver "") $result (str:join "" ("(the same as " $giver " gave)"))))
+            ($record (task:record-with $pair $shown)))
+       (task:records-from (cdr-atom $pairs) $known (cons-atom $record $out)))))
 (= (task:pair-tokens $pair $ratio)
    (math:ceil (/ (+ 96 (str:byte-length (task:record-text $pair))) $ratio)))
 (= (task:sum-tokens $pairs $ratio $total)

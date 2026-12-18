@@ -192,17 +192,13 @@
            (((LedgerError $ignored12) (host-native:accounting-observation-error (call:host $plan) "rejection"))
             ($recorded 1)))))
       ($other 1))))
-; The operator's line for a rejected command output: its code and whether the
-; prompt showed the rejection feedback and the required-output footer.
+; The log line for an answer that could not be read as commands.
 (: account:rejection-line (-> %Undefined% %Undefined% %Undefined%))
 (= (account:rejection-line $plan $code)
    (let* (($known (or (== $code "incomplete-output") (or (== $code "invalid-native-tool")
                                                          (== $code "refused-or-structured-output"))))
-          ($name (if $known $code "invalid-envelope"))
-          ($feedback (if (== (call:fact $plan "feedback_visible" false) true) "true" "false"))
-          ($footer (if (== (call:fact $plan "footer_visible" false) true) "true" "false")))
-     (str:join "" ("[command_contract] rejected; code=" $name "; feedback_visible=" $feedback
-                   "; footer_visible=" $footer "\n"))))
+          ($name (if $known $code "invalid-envelope")))
+     (str:join "" ("[command_contract] rejected; code=" $name "\n"))))
 ; The completion's effects, recorded once: its observation, the calibration
 ; of the model the call captured, and an Anthropic call's usage tally. A
 ; compaction is maintenance: it is tallied only. No effect can fail delivery.

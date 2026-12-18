@@ -98,7 +98,7 @@
    (nt:require zero-ratio-configuration-is-not-admitted
       (== (context:positive-ratio "0") ContextRatioUnknownV1))
    (nt:require fallback-calibration-does-not-invalidate-zero-capacity
-      (case (catch (context:checked-text "nonempty content" "" 0 (context:ratio "ratio-fixture") 1))
+      (case (catch (context:checked-text "nonempty content" 0 (context:ratio "ratio-fixture") 1))
         (((ContextPreparationFailed $_) True) ($bad False))))
    (bc:test-absolute-archive)
    (println! UNIT_CONTEXT_CAPACITY_OK))

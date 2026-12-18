@@ -51,11 +51,9 @@
 ; (which uses &task-temp-seen and ConvCertNone, never reading or mutating any warm cache).
 (= (ci:uncached-prepare $base $focus $trigger $capacity $model $tokens $effort)
    (let* (($assembled (request:append $base (topics:context)))
-          ($footer (commentary:output-tail))
           ($ratio (context:ratio $model))
           ($window (str:string->number $capacity))
-          ($render-window (max 0 (- $window (math:ceil (/ (str:byte-length $footer) $ratio)))))
-          ($render-capacity (repr $render-window))
+          ($render-capacity (repr $window))
           ($owner (state:text (state:meta "owner")))
           ($root (str:concat "conversation:" $owner))
           ($start (task:saved-start $root))
@@ -71,7 +69,7 @@
                               (JsonPair "transcript" (JsonArray (task:row-pairs $rows $owner)))
                               (JsonPair "archive" JsonNull))))
           ($rendered (task:full-context-view $assembled $view $render-capacity $ratio)))
-     (request:render (request:instruct $rendered $footer))))
+     (request:render $rendered)))
 
 (= (ci:bump-accepts $n)
    (if (<= $n 0) True

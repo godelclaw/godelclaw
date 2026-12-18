@@ -85,21 +85,17 @@
           ($too-many (handoff-test:repeat $claim 33))
           ($oversized-envelope (preq:put $envelope "claims" (JsonArray $too-many)))
           ($count-check (nt:require excessive-claim-count-refused (nt:equal (hevidence:decode (json:stringify-python-with $oversized-envelope ((sort-keys True)))) HandoffEvidenceRefusedV1)))
-          ($marker-text "S_cache_boundary_T_cache_chunk_U")
-          ($marker-claim (preq:put $claim "claim" (JsonString $marker-text)))
-          ($marker-claims (cons-atom $marker-claim ()))
-          ($marker-render (hevidence:render $marker-claims))
-          ($marker-check (nt:require evidence-does-not-split-provider-cache
-             (and (not (nt:contains $marker-render "_cache_boundary_")) (not (nt:contains $marker-render "_cache_chunk_")))))
-          ($json-text (str:byte-slice $marker-render (str:byte-length "HANDOFF_EVIDENCE ") (str:byte-length $marker-render)))
-          ((JsonArray $marker-rows) (json-parse $json-text))
-          ($marker-row (preq:head $marker-rows))
-          ($marker-value-check (nt:require escaping-preserves-the-claim-value
-             (nt:equal (state:json-field $marker-row "claim") (JsonString $marker-text))))
+          ($said (hevidence:render $claims))
+          ($said-check (nt:require evidence-is-said-in-words-with-what-changed
+             (nt:equal $said (str:join "" ("What you had established, and whether its source has changed:\n- observed fixture [" $path ", changed since]")))))
+          ($current-claims (cons-atom (handoff-test:claim $source (str:concat "sha256:" (str:sha256 "version two"))) ()))
+          ($unchanged-check (nt:require an-unchanged-source-is-said-to-be-so
+             (nt:contains (hevidence:render $current-claims) (str:concat $path ", unchanged since]"))))
+          ($lost-check (nt:require a-lost-source-is-said-to-be-so
+             (nt:contains (hevidence:render (cons-atom (handoff-test:claim $lost $first) ())) "cannot be read now]")))
           ($bounded-rows (hevidence:bound-rows $duplicates))
           ($bound-check (nt:require unavailable-render-within-serialized-bound
-             (<= (str:byte-length (json:stringify-python-with (JsonArray $shared) ((sort-keys True))))
-                 (str:byte-length (json:stringify-python-with (JsonArray $bounded-rows) ((sort-keys True)))))))) NativeHandoffEvidencePassedV1))
+             (<= (str:byte-length (hevidence:said $shared)) (str:byte-length (hevidence:said $bounded-rows)))))) NativeHandoffEvidencePassedV1))
 !(if (== (system:getenv-or-default "HANDOFF_EXPECT_UNAVAILABLE" "0") "1")
    (nt:require disconnected-ledger-is-unavailable
      (case (hevidence:request-version "handoff-fixture-ledger" "input:evidence")

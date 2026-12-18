@@ -24,11 +24,7 @@
 (: hevidence:reason (-> %Undefined% %Undefined%))
 (: hevidence:render-bound (-> %Undefined% %Undefined%))
 (: hevidence:bound-rows (-> %Undefined% %Undefined%))
-(: hevidence:encode (-> %Undefined% %Undefined%))
-(= (hevidence:encode $value)
-   (let* (($json (json:stringify-python-with $value ((sort-keys True))))
-          ($boundary (str:join "\\u005fcache_boundary_" (str:split "_cache_boundary_" $json))))
-     (str:join "\\u005fcache_chunk_" (str:split "_cache_chunk_" $boundary))))
+(: hevidence:said (-> %Undefined% %Undefined%))
 (= (hevidence:fields $record) (case $record (((JsonObject $pairs) (size-atom $pairs)) ($bad -1))))
 (= (hevidence:field $record $key) (state:json-field $record $key))
 (= (hevidence:text $value) (case $value (((JsonString $text) $text) ($bad ""))))
@@ -104,12 +100,12 @@
    (hevidence:row $claim (hevidence:version (hevidence:field $claim "source"))))
 (= (hevidence:reason $failure)
    (case $failure
-     (((HandoffVersionUnavailableV1 materialization-limit) "materialization-limit")
-      ((HandoffVersionUnavailableV1 changed-during-read) "changed-during-read")
-      ((HandoffVersionUnavailableV1 wrong-ledger) "wrong-ledger")
-      ((HandoffVersionUnavailableV1 missing-request) "missing-request")
-      ((HandoffVersionUnavailableV1 invalid-source) "invalid-source")
-      ($other "observation-unavailable"))))
+     (((HandoffVersionUnavailableV1 materialization-limit) "too large to check")
+      ((HandoffVersionUnavailableV1 changed-during-read) "changing right now")
+      ((HandoffVersionUnavailableV1 wrong-ledger) "kept in another agent's ledger")
+      ((HandoffVersionUnavailableV1 missing-request) "no longer there")
+      ((HandoffVersionUnavailableV1 invalid-source) "not a known kind of source")
+      ($other "cannot be read now"))))
 (= (hevidence:row $claim $version)
    (let* (($source (hevidence:field $claim "source"))
           ($current (case $version
@@ -138,20 +134,28 @@
             ($tail (hevidence:project-with (cdr-atom $claims) $next $observe))) (cons-atom $head $tail))))
 (= (hevidence:project-using $claims $observe) (hevidence:project-with $claims () $observe))
 (= (hevidence:project $claims) (hevidence:project-using $claims hevidence:version))
+; What each claim rests on, and whether that has changed since, in words.
+(= (hevidence:place $source)
+   (if (== (hevidence:text (hevidence:field $source "kind")) "file")
+     (hevidence:text (hevidence:field $source "path"))
+     (str:concat "request " (hevidence:text (hevidence:field $source "id")))))
+(= (hevidence:since $row)
+   (let $current (hevidence:field $row "current_version")
+     (case $current
+       (((JsonString $version) (if (== $current (hevidence:field $row "recorded_version")) "unchanged since" "changed since"))
+        ($unread (hevidence:text (hevidence:field $current "unavailable")))))))
+(= (hevidence:said $rows)
+   (str:join "\n" (cons-atom "What you had established, and whether its source has changed:"
+     (map-atom $rows $row (str:join "" ("- " (hevidence:text (hevidence:field $row "claim")) " ["
+       (hevidence:place (hevidence:field $row "source")) ", " (hevidence:since $row) "]"))))))
 (= (hevidence:render $claims)
    (if (== $claims ()) ""
      (if (not (and (<= (size-atom $claims) 32) (hevidence:claims? $claims)))
-       "HANDOFF_EVIDENCE_UNAVAILABLE invalid-claims"
-       (let* (($rows (hevidence:project $claims)) ($value (JsonArray $rows)))
-         (str:concat "HANDOFF_EVIDENCE " (hevidence:encode $value))))))
-; The longest producer version is a request-head prefix plus 64 hex digits.
-; This also exceeds every bounded unavailable object, without source I/O.
+       "What you had established then was not kept in a readable form."
+       (hevidence:said (hevidence:project $claims)))))
+; At least as long as any rendering of the same claims, without source I/O:
+; every source stands with the longest thing that can be said of it.
 (= (hevidence:bound-rows $claims)
-   (if (== $claims ()) ()
-     (let* (($version "request-head-sha256:0000000000000000000000000000000000000000000000000000000000000000")
-            ($head (hevidence:row (car-atom $claims) (HandoffVersionObservedV1 $version)))
-            ($tail (hevidence:bound-rows (cdr-atom $claims)))) (cons-atom $head $tail))))
+   (map-atom $claims $claim (hevidence:row $claim (HandoffVersionUnavailableV1 wrong-ledger))))
 (= (hevidence:render-bound $claims)
-   (if (== $claims ()) ""
-     (let* (($rows (hevidence:bound-rows $claims)) ($value (JsonArray $rows)))
-       (str:concat "HANDOFF_EVIDENCE " (hevidence:encode $value)))))
+   (if (== $claims ()) "" (hevidence:said (hevidence:bound-rows $claims))))

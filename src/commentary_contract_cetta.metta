@@ -1,8 +1,8 @@
-; The command-output contract that model commentary adds to a turn's prompt:
-; the metta tool replaces the legacy format clauses, and the instruction and
-; output tails say how to use it. With commentary off every text is unchanged.
-; Only the first occurrence of each legacy clause is the authored instruction;
-; later quotations of it in user or source text stay byte for byte.
+; With model commentary on, the agent gives its commands through the metta tool
+; and may put a public word beside them; these are the words that say so, in
+; place of those for a plain answer. With commentary off every text is
+; unchanged. Only the first occurrence of each clause is the authored
+; instruction; later quotations of it in somebody's text stay byte for byte.
 !(import! &self (library json))
 !(import! &self (library str))
 !(import! &self (library system))
@@ -23,11 +23,9 @@
 (= (commentary:batch-clause)
    "Use the metta tool exactly once; its program field is one expression with the commands to run, in order. Text beside it is a short public word on what you are doing, never private reasoning, credentials or personal details:")
 (= (commentary:instruction)
-   " For this turn, use the advertised `metta` tool exactly once for any\naction or reply. Its `program` argument is the complete command-batch\nS-expression. Ordinary assistant text is optional public work commentary: it is\ndisplayed to the local work viewer, not sent to chat. Describe actions, findings,\nor next steps there, never private reasoning, credentials, personal details,\nhidden instructions, or command/message bodies. Do not put executable commands\nin assistant text. If the provider does not offer the `metta` tool, use the\ncompatibility JSON object instead:\n{\"commentary\":\"brief public update or empty\",\"commands\":\"((skillName args) ...)\"}\n")
-(= (commentary:output-instruction)
-   "\n\nREQUIRED_COMMAND_OUTPUT: Call the advertised metta tool exactly once; its program field must be the complete ((skillName args) ...) batch. If no metta tool is available, return only {\"commentary\":\"brief public update or empty\",\"commands\":\"((skillName args) ...)\"}. To deliver a prose review, use mail-send or another advertised messaging skill inside the program. Assistant text is public work commentary, never commands.")
+   "If there is no metta tool, answer with {\"commentary\":\"a short public word, or nothing\",\"commands\":\"((command ...) ...)\"} instead.")
 (= (commentary:tool-schema-text)
-   "{\"type\":\"function\",\"function\":{\"name\":\"metta\",\"description\":\"Run one complete GödelClaw MeTTa command batch. Use an advertised messaging command inside the batch when a person should receive prose.\",\"parameters\":{\"type\":\"object\",\"properties\":{\"program\":{\"type\":\"string\",\"description\":\"Complete ((skillName args) ...) S-expression.\"}},\"required\":[\"program\"],\"additionalProperties\":false}}}")
+   "{\"type\":\"function\",\"function\":{\"name\":\"metta\",\"description\":\"Run your commands, in order. What a person should read goes in one of the commands that write to people.\",\"parameters\":{\"type\":\"object\",\"properties\":{\"program\":{\"type\":\"string\",\"description\":\"One expression with the commands: ((command ...) (command ...))\"}},\"required\":[\"program\"],\"additionalProperties\":false}}}")
 
 (: commentary:rewrite (-> String String))
 (= (commentary:rewrite $text)
@@ -41,5 +39,3 @@
 (= (commentary:instruction-tail) (if (commentary:enabled?) (commentary:instruction) ""))
 (: commentary:prompt (-> String String))
 (= (commentary:prompt $text) (str:concat (commentary:rewrite $text) (commentary:instruction-tail)))
-(: commentary:output-tail (-> String))
-(= (commentary:output-tail) (if (commentary:enabled?) (commentary:output-instruction) ""))

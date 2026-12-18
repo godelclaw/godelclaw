@@ -34,11 +34,6 @@
      (((RoleContext $messages $advertised $observations $history $facts $instructions)
        (RoleContext $messages $advertised $observations $history (request:paragraphs ($facts $text)) $instructions))
       ($plain (request:paragraphs ($plain $text))))))
-(= (request:instruct $request $text)
-   (case $request
-     (((RoleContext $messages $advertised $observations $history $facts $instructions)
-       (RoleContext $messages $advertised $observations $history $facts (request:paragraphs ($instructions $text))))
-      ($plain (str:concat $plain $text)))))
 (= (request:rewrite-messages coding-messages-empty) coding-messages-empty)
 (= (request:rewrite-messages (coding-message-list (coding-message $role $text) $tail))
    (coding-message-list

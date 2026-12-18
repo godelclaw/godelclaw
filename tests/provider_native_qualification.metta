@@ -919,20 +919,19 @@
           ($_ (nq:close $plan)))
      True))
 
-; Role provenance on the actual wire, for an Iter request whose evidence
-; holds cache markers: the API-key Responses request keeps every role; the
-; Anthropic request carries the evidence as an assistant message, never as
-; system text, marks the frame's cache point (the end of the trusted
-; instructions, at the configured TTL) and not the per-call observation, and
-; ends with the operator's correction.
+; Who says what on the actual wire, for an Iter request whose notes hold cache
+; markers: the API-key Responses request keeps every role; the Anthropic
+; request carries the notes in the last user message, never as system text, and
+; marks the end of the standing text (at the configured TTL) and not what
+; changes on every call.
 (= (nq:role-run $root $sdk $core $artifacts $fixture $name $model $reply $extra)
    (let* (($world (nq:world $root $sdk $core $artifacts $fixture $name))
           ($_ (fs:write (nq:path $world "response.body") $reply))
           ($frame-file (nq:path $world "frame.json"))
           ($forms (str:join "" ("!(import! &self " (preq:repr (nt:join $root "src/iter_process_policy.metta")) ")\n"
                     "!(import! &self " (preq:repr (nt:join $root "src/utils.metta")) ")\n"
-                    "!(let* (($frame (request:render (iter-process-render-request (iter-process-prepare-request (InstructionContext \"Authored protocol\" "
-                    (preq:repr (rt:text "note")) ") " (preq:repr (rt:text "current")) " \"tools\" 0))))"
+                    "!(let* (($frame (request:render (request:with-notes (iter-process-render-request (iter-process-prepare-request \"Authored protocol\" "
+                    (preq:repr (rt:text "current")) " \"tools\" 0)) " (preq:repr (rt:text "note")) ")))"
                     " ($kept (fs:write " (preq:repr $frame-file) " $frame))) (println! (RESULT (llm:command " (preq:repr $model) " 100 \"high\" $frame))))\n"
                     "!(println! NATIVE_ROLE_WIRE_OK)")))
           ($output (nq:output (nq:guest $world $model "petta" $forms $extra)))
@@ -953,21 +952,19 @@
            (nq:role-run $root $sdk $core $artifacts $fixture "roles-anthropic" "claude-fixture"
              "{\"stop_reason\":\"end_turn\",\"content\":[{\"type\":\"text\",\"text\":\"((nop))\"}]}" (("METTACLAW_ANTHROPIC_CACHE_TTL" "1h"))))
           ($messages (case (preq:get $a-sent "messages" JsonNull) (((JsonArray $items) $items) ($other ()))))
-          ($first (if (== $messages ()) JsonNull (car-atom (case (preq:get (car-atom $messages) "content" JsonNull) (((JsonArray $c) $c) ($o (JsonNull)))))))
           ($last (if (== $messages ()) JsonNull (car-atom (case (preq:get (index-atom $messages (- (size-atom $messages) 1)) "content" JsonNull) (((JsonArray $tail-blocks) $tail-blocks) ($no-tail (JsonNull)))))))
           ($system (case (preq:get $a-sent "system" JsonNull) (((JsonArray $blocks) $blocks) ($no-system ()))))
           ($marked (filter-atom $system $block (preq:has $block "cache_control")))
-          ($_ (nt:require anthropic-carries-evidence-as-an-assistant-message-never-system
+          ($_ (nt:require anthropic-carries-the-notes-in-the-last-message-never-as-system
                 (and (and (nt:contains $a-out "NATIVE_ROLE_WIRE_OK") (nt:equal $a-posts 1))
                      (and (not (nt:contains (preq:render (preq:get $a-sent "system" JsonNull)) (rt:text "note")))
-                          (and (nt:equal (preq:get (car-atom $messages) "role" JsonNull) (preq:string "assistant"))
-                               (and (nt:equal (preq:get $first "text" JsonNull) (preq:string (rt:text "note")))
-                                    (nt:equal (preq:get $last "text" JsonNull) (preq:string (rt:text "current")))))))))
-          ($_ (nt:require anthropic-marks-the-trusted-end-and-not-the-observation
+                          (and (nt:equal (map-atom $messages $message (preq:get $message "role" JsonNull)) ((preq:string "user")))
+                               (nt:equal (preq:get $last "text" JsonNull) (preq:string (str:join "\n\n" ((rt:text "current") (rt:text "note"))))))))))
+          ($_ (nt:require anthropic-marks-the-standing-text-and-not-what-changes
                 (and (and (nt:equal (size-atom $marked) 1)
-                          (nt:equal (preq:get (car-atom $marked) "text" JsonNull) (preq:string "Authored protocol")))
+                          (str:starts-with (case (preq:get (car-atom $marked) "text" JsonNull) (((JsonString $standing) $standing) ($no-text ""))) "Authored protocol\n\n# Your commands\n\n"))
                      (and (nt:equal (preq:canonical (preq:get (car-atom $marked) "cache_control" JsonNull)) "{\"ttl\":\"1h\",\"type\":\"ephemeral\"}")
-                          (not (preq:has $first "cache_control")))))))
+                          (not (preq:has $last "cache_control")))))))
      True))
 
 ; A request capture holds the very bytes the provider received, on the

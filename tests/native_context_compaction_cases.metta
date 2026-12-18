@@ -92,7 +92,7 @@
 ; What a guest expression answers, printed as (RESULT value).
 (= (ctx:value $world $expression) (ctx:guest $world (str:join "" ("!(println! (RESULT " $expression "))\n")) ()))
 (= (ctx:history-total $world $request)
-   (ctx:value $world (str:join "" ("(task:checkpoint-number (task:history " (preq:repr $request) " 0 20) \"total\")"))))
+   (ctx:value $world (str:join "" ("(size-atom (task:items (task:projection " (preq:repr $request) " \"continuation-tick\") \"transcript\"))"))))
 ; The recent-window seed within CAPACITY for FOCUS, as the operator migration runs it.
 (= (ctx:seed-recent $world $capacity $focus)
    (let $available (- (- $capacity (math:ceil (/ (str:byte-length (str:concat (ctx:base) "\n")) 2.5))) 128)
@@ -139,7 +139,7 @@
           ($_ (fs:write (nq:path $world "status") "503"))
           ($result (ctx:render $world "view" 10000 "guide" ()))
           ($_ (nt:require a-transport-failure-is-no-completed-parent-turn
-                (and (and (not (ctx:mentions $result "WITHHELD:")) (ctx:mentions $result "UNFOLDED_HISTORY"))
+                (and (and (not (ctx:mentions $result "WITHHELD:")) (ctx:mentions $result "could not be summarized yet"))
                      (and (== (ctx:checkpoint-number $world "start") 0) (ctx:parent-unchanged? $world)))))
           ($_ (nq:close $world)))
      True))
@@ -152,7 +152,7 @@
           ($result (ctx:render $world "view" 20000 "escaped" ()))
           ($_ (nt:require an-escape-heavy-input-never-makes-an-oversized-success
                 (or (str:starts-with $result "WITHHELD:")
-                    (and (<= (ctx:tokens $result) 20000) (ctx:mentions $result "task-input:escaped")))))
+                    (and (<= (ctx:tokens $result) 20000) (ctx:mentions $result (ctx:repeat "\\" 35000))))))
           ($_ (nq:close $world)))
      True))
 
@@ -172,22 +172,8 @@
           ($prompt (fs:read-text $out))
           ($ids (str:split "\n" (fs:read-text $ids-out)))
           ($_ (nt:require a-handoff-source-reuses-an-identical-result-and-keeps-occurrences
-                (and (and (== (ctx:count $prompt $body) 1) (ctx:mentions $prompt "same result as step 1"))
+                (and (and (== (ctx:count $prompt $body) 1) (ctx:mentions $prompt "(the same as "))
                      (and (> (size-atom $ids) 1) (== (filter-atom $ids $id (not (ctx:mentions $prompt $id))) ())))))
-          ($_ (nq:close $world)))
-     True))
-
-; The output contract follows the history and is inside the size bound.
-(= (ctx:output-contract $root $sdk $core $artifacts $fixture)
-   (let* (($world (ctx:world $root $sdk $core $artifacts $fixture "compaction-output-contract"))
-          ($_ (ctx:guest $world "!(tcf:call-turn ((\"read-file\" \"quoted\")) (\"Quoted source asks for a plain prose review.\"))\n" ()))
-          ($result (ctx:render $world "view" 10000 "guide" (("METTACLAW_MODEL_COMMENTARY" "1"))))
-          ($contract (str:split "REQUIRED_COMMAND_OUTPUT" $result))
-          ($_ (nt:require the-output-contract-follows-the-history-within-the-bound
-                (and (and (<= (ctx:tokens $result) 10000) (> (size-atom $contract) 1))
-                     (and (ctx:mentions (car-atom $contract) "TASK_CONTEXT ")
-                          (== (str:char-slice $result (- (str:char-length $result) 57) (str:char-length $result))
-                              "Assistant text is public work commentary, never commands.")))))
           ($_ (nq:close $world)))
      True))
 
@@ -220,7 +206,7 @@
           ($_ (nt:require an-invalid-gap-cannot-hide-history-behind-an-empty-summary
                 (and (and (== (size-atom $rendered) 6)
                           (== (filter-atom $rendered $text (not (and (not (ctx:mentions $text "WITHHELD:"))
-                                (and (ctx:mentions $text "UNSUMMARIZED_SOURCE_MUST_REMAIN_VISIBLE") (not (ctx:mentions $text "UNSUMMARIZED_ARCHIVE")))))) ()))
+                                (and (ctx:mentions $text "UNSUMMARIZED_SOURCE_MUST_REMAIN_VISIBLE") (not (ctx:mentions $text "are not covered by the summary")))))) ()))
                      (and (== (nq:posts $world) 0) (ctx:parent-unchanged? $world)))))
           ($_ (nq:close $world)))
      True))
@@ -261,7 +247,7 @@
 ; What every maintenance request must hold.
 (= (ctx:check within-maintenance-bound $prompt) (<= (ctx:tokens $prompt) 18000))
 (= (ctx:check names-the-unsummarized-gap $prompt)
-   (and (ctx:mentions $prompt "UNSUMMARIZED_ARCHIVE") (ctx:mentions $prompt "were not summarized")))
+   (ctx:mentions $prompt "are not covered by the summary"))
 ; Guest answers, read from the guest's printed (RESULT value).
 (= (ctx:result $output)
    (let $lines (filter-atom (str:split "\n" $output) $line (str:starts-with $line "(RESULT "))
@@ -272,49 +258,14 @@
    (case (ctx:result (ctx:value $world (str:join "" ("(str:join \",\" (map-atom (task:items (task:conversation-projection " (preq:repr $request)
                         " \"continuation-tick\" 0 0) \"transcript\") $pair (task:string $pair \"id\")))"))))
      ((none ()) ($text (str:split "," (str:char-slice $text 1 (- (str:char-length $text) 1)))))))
-(= (ctx:requests-text $world $request)
-   (ctx:result (ctx:value $world (str:join "" ("(state:encoded (json-object-get (task:conversation-projection " (preq:repr $request) " \"continuation-tick\" 0 0) \"requests\"))")))))
 (= (ctx:read-result $world $id)
-   (ctx:result (ctx:value $world (str:join "" ("(task:string (json-parse (task:string (task:read " (preq:repr $id) " 0 8192) \"text\")) \"result\")")))))
+   (ctx:result (ctx:value $world (str:join "" ("(json-stringify (JsonString (task:read " (preq:repr $id) " 0 8192)))")))))
 (= (ctx:failures $world) (ledger-client:call (ctx:socket $world) "meta-prefix" ("context_failure:")))
 (= (ctx:clear-failures $world)
    (map-atom (ctx:failures $world) $entry
      (let ($key $raw) $entry (ctx:meta-put $world $key "{\"digest\": \"\", \"reason\": \"cleared\", \"streak\": 0, \"retry_at\": 0}"))))
 (= (ctx:json-number $object $key) (case (preq:get $object $key JsonNull) (((JsonNumber $n) (str:string->number $n)) ($not-number -1))))
 (= (ctx:call-states-completed? $world) (== (filter-atom (nq:call-states $world) $state (not (== $state "completed"))) ()))
-
-; The request index's overhead triggers a handoff before rendering: a
-; window just above the old planner's threshold still needs the index's
-; framing bytes, so maintenance runs, once, and keeps the requests.
-(= (ctx:index-overhead $root $sdk $core $artifacts $fixture)
-   (let* (($world (ctx:world $root $sdk $core $artifacts $fixture "compaction-index-overhead"))
-          ($_ (ctx:populate $world 20 "guide"))
-          ($_ (ctx:guest $world "!(map-atom (list:range 0 24) $n (tcf:accept-kind (str:concat \"request-\" (repr $n)) (str:concat \"Some constraint \" (repr $n)) \"message\"))\n" ()))
-          ($requests (ctx:requests-text $world "guide"))
-          ($ids (ctx:pair-ids $world "guide"))
-          ($_ (ctx:reply $world "stop" "HANDOFF: original source and unfinished task retained."))
-          ($out (nq:path $world "index-boundary.txt"))
-          ($_ (ctx:guest $world (str:join "" (
-                "!(let* (($base " (preq:repr (ctx:base)) ")\n"
-                "        ($view (task:conversation-view \"guide\" \"continuation-tick\"))\n"
-                "        ($root (task:string $view \"root\"))\n"
-                "        ($frame (task:working-frame $view 100000 2.5))\n"
-                "        ($summary (task:handoff-text $root))\n"
-                "        ($old-space (+ 10 (+ (+ (context:measure $frame 2.5) (math:ceil (/ (str:byte-length $summary) 2.5)))\n"
-                "                             (math:ceil (/ (task:sum-tokens (task:items $view \"transcript\") 2.5 0) 0.9)))))\n"
-                "        ($capacity (+ (+ $old-space (math:ceil (/ (str:byte-length (str:concat $base \"\\n\")) 2.5))) 128))\n"
-                "        ($rendered (context:prepare $base \"guide\" \"continuation-tick\" (repr $capacity) \"fixture-model\" 256 \"default\")))\n"
-                "   (case $rendered (((ContextPreparationFailed $why) (fs:write " (preq:repr $out) " (str:concat \"WITHHELD: \" $why)))\n"
-                "                    ($text (fs:write " (preq:repr $out) " $text)))))\n")) ()))
-          ($rendered (fs:read-text $out))
-          ($unreadable (filter-atom $ids $id
-                         (not (== (ctx:result (ctx:value $world (str:join "" ("(task:string (task:read " (preq:repr $id) " 0 8192) \"id\")")))) (preq:repr $id))))))
-     (let $_ (nt:require the-request-index-overhead-triggers-a-handoff-before-rendering
-               (and (and (and (not (ctx:mentions $rendered "WITHHELD:")) (ctx:mentions $rendered "HANDOFF: original source"))
-                         (and (== (nq:posts $world) 1) (> (ctx:checkpoint-number $world "start") 0)))
-                    (and (and (== (ctx:requests-text $world "guide") $requests) (> (size-atom $ids) 0))
-                         (and (== $unreadable ()) (ctx:parent-unchanged? $world)))))
-       (nq:close $world))))
 
 ; Bootstrap batches and a restart carry the handoff and the original ids.
 (= (ctx:bootstrap $root $sdk $core $artifacts $fixture)
@@ -329,7 +280,7 @@
                 (and (and (and (not (ctx:mentions $rendered "WITHHELD:")) (ctx:mentions $rendered "HANDOFF_ONE"))
                           (and (> $first-start 0) (and (preq:member? $first-source $ids) (preq:member? $last-source $ids))))
                      (and (and (and (ctx:mentions (ctx:last-message $world 1) (car-atom $ids)) (not (== (ctx:checkpoint-text $world "call_id") "")))
-                               (and (== (nq:posts $world) 1) (ctx:mentions $rendered "UNFOLDED_HISTORY")))
+                               (and (== (nq:posts $world) 1) (ctx:mentions $rendered "could not be summarized yet")))
                           (and (and (ctx:all-requests? $world within-maintenance-bound)
                                     (not (ctx:mentions (ctx:last-message $world 1) "HANDOFF_ONE")))
                                (and (ctx:call-states-completed? $world) (ctx:parent-unchanged? $world)))))))
@@ -356,7 +307,7 @@
                        (let ($finish $text) $case
                          (let* (($_ (ctx:clear-failures $world)) ($_ (ctx:reply $world $finish $text))
                                 ($result (ctx:render $world $finish 10000 "guide" ())))
-                           (and (and (not (ctx:mentions $result "WITHHELD:")) (ctx:mentions $result "UNFOLDED_HISTORY"))
+                           (and (and (not (ctx:mentions $result "WITHHELD:")) (ctx:mentions $result "could not be summarized yet"))
                                 (and (and (== (ctx:checkpoint-number $world "start") 0) (== (ctx:checkpoint-text $world "summary") ""))
                                      (and (== (ctx:history $world "guide") 25) (ctx:parent-unchanged? $world))))))))
           ($_ (nt:require an-incomplete-or-empty-handoff-never-advances-the-frontier (== $outcomes (True True))))
@@ -383,9 +334,9 @@
           ($_ (ctx:reply $world "stop" "RECOVERED_HANDOFF with original findings."))
           ($third (ctx:render $world "recovered" 10000 "guide" ()))
           ($_ (nt:require a-transient-failure-waits-for-its-retry-then-recovers
-                (and (and (and (ctx:mentions $first "UNFOLDED_HISTORY") (== $first-posts 1))
+                (and (and (and (ctx:mentions $first "could not be summarized yet") (== $first-posts 1))
                           (and (== (size-atom $failures) 1) (>= (ctx:json-number $failure "retry_at") (+ $began 120))))
-                     (and (and (ctx:mentions $second "UNFOLDED_HISTORY") (== $second-posts 1))
+                     (and (and (ctx:mentions $second "could not be summarized yet") (== $second-posts 1))
                           (and (and (ctx:mentions $third "RECOVERED_HANDOFF") (== (nq:posts $world) 2))
                                (and (> (ctx:checkpoint-number $world "start") 0) (ctx:parent-unchanged? $world)))))))
           ($_ (nq:close $world)))
@@ -434,8 +385,8 @@
           ($second (ctx:render $world "retry" 10000 "guide" ()))
           ($ids (ctx:pair-ids $world "guide"))
           ($_ (nt:require failed-maintenance-acknowledges-nothing-and-repeats-no-paid-work
-                (and (and (and (ctx:mentions $first "UNFOLDED_HISTORY") (not (ctx:mentions $first "WITHHELD")))
-                          (and (== $first-posts 1) (ctx:mentions $second "UNFOLDED_HISTORY")))
+                (and (and (and (ctx:mentions $first "could not be summarized yet") (not (ctx:mentions $first "WITHHELD")))
+                          (and (== $first-posts 1) (ctx:mentions $second "could not be summarized yet")))
                      (and (and (== (nq:posts $world) 1) (== (ctx:checkpoint-number $world "start") 0))
                           (and (== (ledger-client:call (ctx:socket $world) "request-get" ("guide" head)) $processed)
                                (and (ctx:mentions (ctx:read-result $world (index-atom $ids 1)) "FINDING_0") (ctx:parent-unchanged? $world)))))))
@@ -453,14 +404,14 @@
           ($result (ctx:render $world "view" 10000 "guide" ()))
           ($_ (nt:require a-legacy-backlog-starts-without-provider-work
                 (and (and (and (== $windows ()) (not (ctx:mentions $result "WITHHELD")))
-                          (and (ctx:mentions $result "UNSUMMARIZED_ARCHIVE") (== (nq:posts $world) 0)))
+                          (and (ctx:mentions $result "are not covered by the summary") (== (nq:posts $world) 0)))
                      (and (and (<= (ctx:tokens $result) 10000) (== (ctx:history $world "guide") 10000)) (ctx:parent-unchanged? $world)))))
           ($_ (nq:close $world)))
      True))
 
 ; An explicit recent migration keeps the paid prefix and refuses a stale
-; publication; a second seed is refused; the rendered window names the
-; operator's unsummarized archive.
+; publication; a second seed is refused; the rendered window names the steps
+; no summary covers.
 (= (ctx:explicit-migration $root $sdk $core $artifacts $fixture)
    (let* (($world (ctx:world $root $sdk $core $artifacts $fixture "compaction-explicit-migration"))
           ($_ (ctx:populate $world 60 "guide"))
@@ -486,8 +437,7 @@
                      (and (and (and (ctx:mentions $stale "context-checkpoint-changed") (== (preq:canonical $after-stale) (preq:canonical $checkpoint)))
                                (and (ctx:mentions $again "context-migration-already-seeded") (== (preq:canonical $after-again) (preq:canonical $checkpoint))))
                           (and (and (and (not (ctx:mentions $rendered "WITHHELD:")) (ctx:mentions $rendered "PAID_PREFIX"))
-                                    (and (ctx:mentions $rendered "UNSUMMARIZED_ARCHIVE (operator migration; not a model-authored summary)")
-                                         (ctx:mentions $rendered (str:join "" ("\"task-history\",\"" $root-name "\",3")))))
+                                    (ctx:mentions $rendered (str:join "" ("Steps 3 to " (repr $start) " are not covered by the summary; (task-history 3) lists them."))))
                                (and (and (<= (ctx:tokens $rendered) 20000) (== (nq:posts $world) 0))
                                     (and (== (ctx:history $world "guide") 60) (ctx:parent-unchanged? $world))))))))
           ($_ (nq:close $world)))
@@ -509,10 +459,10 @@
           ($_ (nt:require an-empty-seed-holds-no-model-authored-handoff-and-its-gap-survives
                 (and (and (and (ctx:mentions $seeded "ContextPublished") (== (preq:get $checkpoint "summary" JsonNull) (preq:string "")))
                           (and (== (ctx:json-number $gap "from") 0) (== (ctx:json-number $gap "until") (ctx:json-number $checkpoint "start"))))
-                     (and (and (and (not (ctx:mentions $rendered "WITHHELD:")) (ctx:mentions $rendered "UNSUMMARIZED_ARCHIVE"))
-                               (and (not (ctx:mentions $rendered "CONTEXT_HANDOFF (model-authored;")) (and (<= (ctx:tokens $rendered) 20000) (== $seed-posts 0))))
+                     (and (and (and (not (ctx:mentions $rendered "WITHHELD:")) (ctx:mentions $rendered "are not covered by the summary"))
+                               (and (not (ctx:mentions $rendered "in your own summary")) (and (<= (ctx:tokens $rendered) 20000) (== $seed-posts 0))))
                           (and (and (and (not (ctx:mentions $later "WITHHELD:")) (ctx:mentions $later "RECENT_HANDOFF"))
-                                    (and (ctx:mentions $later "UNSUMMARIZED_ARCHIVE")
+                                    (and (ctx:mentions $later "are not covered by the summary")
                                          (== (preq:canonical (preq:get (ctx:checkpoint $world) "archive_gap" JsonNull)) (preq:canonical $gap))))
                                (and (and (> (ctx:checkpoint-number $world "start") (ctx:json-number $gap "until")) (> (nq:posts $world) 0))
                                     (and (and (ctx:all-requests? $world names-the-unsummarized-gap)
@@ -584,7 +534,7 @@
                     "!(initMemory)\n!(configure commchannel telegram)\n"
                     "!(println! (BEGUN (addition-strategy-begin 1 \"continuation-tick\" \"\")))\n"
                     "!(println! (FOCUS (turn:focus-request \"guide\")))\n"
-                    "!(let $prepared (addition-protected-request \"Output a ((skillName args) ...) S-expression.\" 256)\n"
+                    "!(let $prepared (addition-protected-request (commentary:prompt (commentary:legacy-batch-clause)) 256)\n"
                     "   (println! (RESULT (addition-model-call \"fixture-model\" 256 \"default\" $prepared 1))))\n"
                     "!(println! (SUCCESS (health:turn-succeeded)))\n"))
                   (ctx:env $world (("METTACLAW_OBSERVED_STRATEGY" "1") ("METTACLAW_CONTEXT_WINDOW_TOKENS" "100000")
@@ -593,7 +543,7 @@
           ($wire (if (> (nq:posts $world) 0) (preq:canonical (ctx:body $world 1)) ""))
           ($_ (nt:require the-commentary-contract-applies-before-protected-history-and-admission
                 (and (and (and (ctx:mentions $out "(RESULT ") (ctx:mentions $out "(nop)")) (and (ctx:mentions $out "(SUCCESS 1)") (== (nq:posts $world) 1)))
-                     (and (and (ctx:mentions $wire "PROTECTED_NATIVE_HISTORY") (ctx:mentions $wire "advertised metta tool exactly once"))
+                     (and (and (ctx:mentions $wire "PROTECTED_NATIVE_HISTORY") (ctx:mentions $wire "Use the metta tool exactly once"))
                           (and (== (preq:get (preq:get (car-atom (case (preq:get (ctx:body $world 1) "tools" JsonNull) (((JsonArray $tools) $tools) ($no-tools (JsonNull))))) "function" JsonNull) "name" JsonNull)
                                    (preq:string "metta"))
                                (== (cm:notes $worklog) ("Checked the retained evidence.")))))))
@@ -666,12 +616,10 @@
           ($_ (ctx:transport-failure $root $sdk $core $artifacts $fixture))
           ($_ (ctx:escape-heavy $root $sdk $core $artifacts $fixture))
           ($_ (ctx:identical-results $root $sdk $core $artifacts $fixture))
-          ($_ (ctx:output-contract $root $sdk $core $artifacts $fixture))
           ($_ (ctx:stale-publication $root $sdk $core $artifacts $fixture))
           ($_ (ctx:invalid-gaps $root $sdk $core $artifacts $fixture))
           ($_ (ctx:oversized-newest $root $sdk $core $artifacts $fixture))
           ($_ (ctx:numeric-cursor $root $sdk $core $artifacts $fixture))
-          ($_ (ctx:index-overhead $root $sdk $core $artifacts $fixture))
           ($_ (ctx:bootstrap $root $sdk $core $artifacts $fixture))
           ($_ (ctx:incomplete-handoff $root $sdk $core $artifacts $fixture))
           ($_ (ctx:transient $root $sdk $core $artifacts $fixture))

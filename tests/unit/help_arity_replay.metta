@@ -63,9 +63,11 @@
          (and (nt:contains $dispatcher "!(import! &self ./src/skills_help.metta)")
               (nt:contains $dispatcher "(help:command-error $command)"))))))
 
-; Every page opens with how to write the command.
+; Every page opens with how to write the command; two commands are written
+; like another and share its page, and one is no longer needed.
 (= (har:pages-open-with-usage)
-   (== (filter-atom (help:page-rows) $row (let (HelpPageV1 $name $text) $row (not (or (== $text "") (str:starts-with $text "usage: ("))))) ()))
+   (== (filter-atom (help:page-rows) $row (let (HelpPageV1 $name $text) $row
+       (not (or (== $text "") (or (str:starts-with $text "usage: (") (== $name "task-resolve")))))) ()))
 
 !(let* ((($h $v $a $b) (match &self (HarCounts $h0 $v0 $a0 $b0) ($h0 $v0 $a0 $b0)))
         ($_ (nt:require all-help-pages-and-aliases-match (har:cases help $h)))
