@@ -325,21 +325,10 @@
 
 ;; ------------------------------------------------------------ quota
 
-(= (model:usage-path) (system:getenv-or-default "METTACLAW_ANTHROPIC_USAGE_PATH" "memory/anthropic_usage.json"))
 (= (model:tokens $value)
    (let $n (math:floor (model:number $value 0))
      (if (>= $n 1000000) (str:concat (str:format-fixed (/ $n 1000000.0) 1) "M")
        (if (>= $n 1000) (str:concat (repr (math:floor (/ $n 1000))) "k") (repr $n)))))
-; Today's Anthropic tokens, as the usage tally (src/completion_effects_cetta.metta)
-; counts them; nothing when there are none.
-(= (model:anthropic-today)
-   (case (fs:read-text-result (model:usage-path) 0 "raw")
-     ((("ok" $text)
-       (let* (($usage (model:object (json:parse-python $text))) ($in (json:get $usage "in")) ($out (json:get $usage "out")))
-         (if (and (== (json:get $usage "today") (system:format-time "%Y-%m-%d" (system:wall-time) "local"))
-                  (or (model:truthy? $in) (model:truthy? $out)))
-           ((str:join "" ("today=" (model:tokens $in) " in / " (model:tokens $out) " out"))) ())))
-      ($unreadable ()))))
 ; float(value) rounded to one decimal, or "?".
 (= (model:percent $value)
    (if (== (get-type $value) Number) (str:format-fixed $value 1)
@@ -400,23 +389,25 @@
    (let* (($name (model:current syn:large:text)) ($first (model:quota-kind $name))
           ($other (filter-atom ("deepseek-balance" "kimi-quota" "quota" "anthropic" "openai" "chatgpt")
                     $k (and (!= $k $first) (model:configured? $k))))
-          ($records (model:observations))
           ($now (system:wall-time))
+          ($started (model:refresh-each (filter-atom (cons-atom $first $other) $k (and (model:remote-quota? $k) (model:configured? $k))) $now))
+          ($records (model:landed $started $now 20))
           ($primary (str:join "" ("model=" $name " (" (model:quota-label $first) ") | " (model:budget $first $records $now))))
           ($more (map-atom $other $k (str:join "" ((model:quota-label $k) " | " (model:budget $k $records $now))))))
      (str:join "\n" (cons-atom $primary $more))))
+; The observations once the refreshes STARTED at NOW have written theirs, each
+; at a time of its own, or after TRIES tenths of a second as they are then.
+(= (model:landed $started $now $tries)
+   (let $records (model:observations)
+     (if (or (== $tries 0) (== () (filter-atom $started $kind (== (model:stamp (model:record $records $kind) "attempted_at") $now)))) $records
+       (let $_ (io:sleep 100) (model:landed $started $now (- $tries 1))))))
 (= (model:budget $kind $records $now)
    (if (not (model:configured? $kind)) "not configured"
      (if (model:remote-quota? $kind)
-       (let* (($record (model:record $records $kind)) ($refresh (model:refresh (cons-atom $kind ()))))
-         (model:cached-budget $kind $record $now $refresh))
-       (if (== $kind "anthropic")
-         (let $today (model:anthropic-today)
-           (str:concat (if (== $today ()) "no local usage recorded today" (str:join "" $today))
-                       " (local) | balance in Claude Console"))
-         (str:concat (model:last-call $kind)
-           (if (== $kind "chatgpt") " | plan limits not reported" " | balance in OpenAI billing"))))))
-(= (model:cached-budget $kind $record $now $refresh)
+       (model:cached-budget $kind (model:record $records $kind) $now)
+       (str:concat (model:own-count $kind)
+         (case $kind (("anthropic" " | balance in the Claude Console") ("openai" " | balance in OpenAI billing") ($chatgpt " | plan limits not reported")))))))
+(= (model:cached-budget $kind $record $now)
    (let* (($value (model:object (json:get $record "value")))
           ($at (model:stamp $record "observed_at"))
           ($age (max 0 (math:floor (- $now $at))))
@@ -425,38 +416,42 @@
           ($shown (if (== $kind "quota") (str:join " | " (model:limits $value))
                     (let $line (json:get $value "summary") (if (== (get-type $line) String) $line ""))))
           ($state (if (!= $failure "") (str:concat "refresh failed: " $failure)
-                    (if (or (!= $refresh ()) (> (model:stamp $record "attempted_at") $at))
-                      "refreshing" "refresh unavailable"))))
+                    (if (> (model:stamp $record "attempted_at") $at) "refreshing" "refresh unavailable"))))
      (if (== $shown "") $state
        (if (and (> $at 0) (< $age (model:ttl $kind))) $shown
-         (str:join "" ($shown " (last known" (if (> $at 0) (str:join "" (", " (repr $age) "s ago")) "") ", " $state ")"))))))
+         (str:join "" ($shown " (last known" (if (> $at 0) (str:join "" (", " (claw-text:duration $age) " ago")) "") ", " $state ")"))))))
 (= (model:safe-failure $why)
    (if (is-alpha-member $why ("transport error" "bad response" "unexpected response" "submit-error"
                               "invalid quota response" "refresh did not start")) $why
      (if (re:is-match (re:compile "\\AHTTP [0-9]{3}\\z") $why) $why "provider error")))
 
-; Subscription and OpenAI API keys cannot read an organization's bill.
-; Report the latest matching local observation, never another provider's.
-(= (model:last-call $provider)
+; These cannot be asked with the key the agent has. What today's calls took is
+; counted from the agent's own record (llm-usage.jsonl), the newest line first.
+; What came from the provider's cache costs a fraction, so it stands apart.
+(= (model:own-count $provider)
    (let* (($health (system:getenv-or-default "METTACLAW_COGNITIVE_HEALTH_PATH" ""))
           ($path (system:getenv-or-default "METTACLAW_LLM_COMPLETION_PATH" $health)))
-     (if (== $path "") "no recent local usage"
+     (if (== $path "") "no calls recorded"
        (case (catch (fs:tail-text (path:join (path:dirname $path) "llm-usage.jsonl") 262144))
          (((fs:tail $_ $_ $text)
-           (let $lines (filter-atom (str:split "\n" $text) $line
-                        (and (str:starts-with $line "{") (claw-text:contains? $line $provider)))
-             (model:latest-row $provider (reverse $lines))))
-          ($other "no recent local usage"))))))
-(= (model:latest-row $provider $lines)
-   (if (== $lines ()) "no recent local usage"
-     (let* (($record (model:object (json:parse-python (car-atom $lines))))
-            ($in (json:get $record "input_tokens")) ($out (json:get $record "output_tokens"))
-            ($at (model:stamp $record "observed_at")))
-       (if (and (== (json:get $record "provider") $provider)
-                (and (> $at 0) (and (== (get-type $in) Number) (== (get-type $out) Number))))
-         (str:join "" ("last local call " (system:format-time "%Y-%m-%d %H:%M" $at "local")
-                       " | " (model:tokens $in) " in / " (model:tokens $out) " out"))
-         (model:latest-row $provider (cdr-atom $lines))))))
+           (model:counted $provider (system:format-time "%Y-%m-%d" (system:wall-time) "local")
+             (reverse (filter-atom (str:split "\n" $text) $line (and (str:starts-with $line "{") (claw-text:contains? $line $provider))))
+             (ModelCountV1 0 0 0 0)))
+          ($other "no calls recorded"))))))
+(= (model:counted $provider $today $lines $count)
+   (if (== $lines ()) (model:count-text $count "no calls recorded")
+     (let* (($record (model:object (json:parse-python (car-atom $lines)))) ($at (model:stamp $record "observed_at"))
+            ($rest (cdr-atom $lines)) ((ModelCountV1 $calls $new $read $out) $count))
+       (if (or (<= $at 0) (!= (json:get $record "provider") $provider)) (model:counted $provider $today $rest $count)
+         (if (!= (system:format-time "%Y-%m-%d" $at "local") $today)
+           (model:count-text $count (str:concat "no calls today, the last one " (system:format-time "%Y-%m-%d %H:%M" $at "local")))
+           (let* (($in (model:number (json:get $record "input_tokens") 0)) ($cached (model:number (json:get $record "cached_tokens") 0)))
+             (model:counted $provider $today $rest
+               (ModelCountV1 (+ $calls 1) (+ $new (max 0 (- $in $cached))) (+ $read $cached) (+ $out (model:number (json:get $record "output_tokens") 0))))))))))
+(= (model:count-text (ModelCountV1 $calls $new $read $out) $none)
+   (if (== $calls 0) $none
+     (str:join "" ("today " (repr $calls) (if (== $calls 1) " call: " " calls: ") (model:tokens $new) " new in, "
+                   (model:tokens $read) " from cache, " (model:tokens $out) " out (own count)"))))
 
 ;; ------------------------------------------------------------ refresh
 

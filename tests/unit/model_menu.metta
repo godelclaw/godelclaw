@@ -11,6 +11,10 @@
 (= (mm:stamped $kind $age $value)
    (let $at (json:stringify-python (- (mm:now) $age))
      (str:join "" ("\"" $kind "\": {\"observed_at\": " $at ", \"attempted_at\": " $at ", \"value\": " $value "}"))))
+; A line of the agent's own usage record, AGE seconds old.
+(= (mm:call $age $provider $in $cached $out)
+   (str:join "" ("{\"observed_at\": " (json:stringify-python (- (mm:now) $age)) ", \"provider\": \"" $provider "\", \"input_tokens\": " (repr $in)
+                 ", \"cached_tokens\": " (repr $cached) ", \"output_tokens\": " (repr $out) "}")))
 ; A record attempted just now and never observed: no refresh is due.
 (= (mm:attempted $kind)
    (str:join "" ("\"" $kind "\": {\"attempted_at\": " (json:stringify-python (mm:now)) "}")))
@@ -144,11 +148,12 @@
                 (nt:equal (model:set "claude-other") "unknown anthropic model 'claude-other'; available: claude-unit-a, claude-unit-b")))
           ($_ (nt:require invalid-unchanged (nt:equal (model:set "bad name") "invalid model id 'bad name'; model unchanged")))
           ($_ (nt:require refused-not-persisted (nt:equal (model:current syn:large:text) "claude-unit-b")))
-          ; Today's local Anthropic usage is separate from all other providers.
-          ($_ (mm:write (model:usage-path) (str:join "" ("{\"today\": \"" (system:format-time "%Y-%m-%d" (system:wall-time) "local") "\", \"in\": 1250000, \"out\": 3400}"))))
+          ; What cannot be asked is counted from the agent's own calls of today.
+          ($_ (mm:write (path:join (path:dirname (nt:required-env "METTACLAW_COGNITIVE_HEALTH_PATH")) "llm-usage.jsonl")
+                (str:join "\n" ((mm:call 90000 "anthropic" 900 0 9) (mm:call 2 "anthropic" 1250000 1200000 3400) (mm:call 1 "kimi" 7000000 0 70000) (mm:call 0 "anthropic" 713000 712000 0) ""))))
           ($_ (nt:require quota-anthropic-today
                 (let $reply (model:quota)
-                  (and (== (car-atom (model:lines $reply)) "model=claude-unit-b (Anthropic API) | today=1.2M in / 3k out (local) | balance in Claude Console")
+                  (and (== (car-atom (model:lines $reply)) "model=claude-unit-b (Anthropic API) | today 2 calls: 51k new in, 1.9M from cache, 3k out (own count) | balance in the Claude Console")
                        (nt:contains $reply "\nSynthetic | synthetic_weekly=37.5% remaining | 5h=12/40 LIMITED")))))
           ($_ (nt:require session-problems
                 (nt:equal (map-atom ("claude-unit-a" "claude-x" "ok:model" "no good") $n (model:session-problem $n))

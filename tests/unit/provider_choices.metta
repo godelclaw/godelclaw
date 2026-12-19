@@ -121,11 +121,11 @@
         ($_ (model:record-result "deepseek-balance" 900 $ds))
         ($_ (model:record-result "deepseek-balance" 990 (ModelObservationFailed "HTTP 429")))
         ($first (model:observations))
-        ($balance (model:cached-budget "deepseek-balance" (model:record $first "deepseek-balance") 991 ()))
+        ($balance (model:cached-budget "deepseek-balance" (model:record $first "deepseek-balance") 991))
         ($_ (nt:require stale-balance-survives-a-rate-limit
-              (== $balance "USD 0.00 prepaid (insufficient credit) | CNY 1.23 prepaid (insufficient credit) (last known, 91s ago, refresh failed: HTTP 429)")))
+              (== $balance "USD 0.00 prepaid (insufficient credit) | CNY 1.23 prepaid (insufficient credit) (last known, 1m31s ago, refresh failed: HTTP 429)")))
         ($_ (nt:require independent-kimi-windows-and-resets
-              (== (model:cached-budget "kimi-quota" (model:record $first "kimi-quota") 901 ())
+              (== (model:cached-budget "kimi-quota" (model:record $first "kimi-quota") 901)
                   "5h 0.0% used (resets 2027-01-02 03:04 UTC) | monthly 87.5% used | monthly code 100.0% used")))
         ($_ (model:record-result "kimi-quota" 990 (JsonObject ())))
         ($_ (model:record-result "deepseek-balance" 993 (ModelObservationFailed "sentinel")))
@@ -138,14 +138,20 @@
               (json:parse-python "{\"is_available\":true,\"balance_infos\":[{\"currency\":\"USD\",\"total_balance\":\"12.57\"}]}")))
         ($good (model:record (model:observations) "deepseek-balance")))
    (nt:require successful-read-clears-errors
-     (and (== (model:cached-budget "deepseek-balance" $good 998 ()) "USD 12.57 prepaid")
+     (and (== (model:cached-budget "deepseek-balance" $good 998) "USD 12.57 prepaid")
           (== (json:get $good "last_error") JsonNull))))
 !(nt:require search-is-distinct-from-a-model-subscription
    (== (model:limits (model:value "quota" (json:parse-python "{\"subscription\":{\"limit\":135,\"requests\":9},\"search\":{\"hourly\":{\"limit\":250,\"requests\":0}}}")))
        ("subscription 9/135 used" "search/hour 0/250 used")))
 !(nt:require local-totals-ignore-other-providers
-   (let $last (model:latest-row "openai"
-                 ("{\"provider\":\"chatgpt\",\"model\":\"openai\",\"observed_at\":300,\"input_tokens\":99,\"output_tokens\":33}"
+   (let* (($rows ("{\"provider\":\"chatgpt\",\"model\":\"openai\",\"observed_at\":300,\"input_tokens\":99,\"output_tokens\":33}"
                   "{\"provider\":\"openai\",\"observed_at\":200,\"input_tokens\":12,\"output_tokens\":5}"))
-     (and (nt:contains $last "12 in / 5 out") (not (nt:contains $last "99 in")))))
-!(let $_ (nt:all-ran 17) (println! UNIT_PROVIDER_CHOICES_OK))
+          ($day (system:format-time "%Y-%m-%d" 200 "local")) ($none (ModelCountV1 0 0 0 0)))
+     (and (== (model:counted "openai" $day $rows $none) "today 1 call: 12 new in, 0 from cache, 5 out (own count)")
+          (and (nt:contains (model:counted "openai" "another day" $rows $none) (str:concat "no calls today, the last one " $day))
+               (== (model:counted "anthropic" $day $rows $none) "no calls recorded")))))
+; The answer waits for a refresh that has not written yet, and only so long.
+!(nt:require an-answer-waits-only-for-what-has-not-come
+   (let* (($come (model:landed ("kimi-quota") 5 1000000)) ($from (system:wall-time)) ($late (model:landed ("kimi-quota") 990 2)))
+     (and (== (model:record $come "kimi-quota") (model:record $late "kimi-quota")) (>= (- (system:wall-time) $from) 0.2))))
+!(let $_ (nt:all-ran 18) (println! UNIT_PROVIDER_CHOICES_OK))

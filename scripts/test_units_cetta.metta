@@ -111,7 +111,7 @@
      (("METTACLAW_PROVIDER_OBSERVATION_PATH" "{home}/state/provider-observations.json")
       ("ANTHROPIC_API_KEY" "unit-anthropic") ("ANTHROPIC_MODELS" " claude-unit-a , ,claude-unit-b") ("KIMI_API_KEY" "unit-kimi")
       ("METTACLAW_CHATGPT_POLICY_PATH" "{home}/chatgpt.json")
-      ("METTACLAW_ANTHROPIC_USAGE_PATH" "{home}/usage.json") ("SYNTHETIC_BASE_URL" "http://127.0.0.1:9/openai/v1")
+      ("METTACLAW_COGNITIVE_HEALTH_PATH" "{home}/state/health.json") ("SYNTHETIC_BASE_URL" "http://127.0.0.1:9/openai/v1")
       ("SYNTHETIC_API_KEY" "synthetic-fixture") ("KIMI_BASE_URL" "http://127.0.0.1:9/v1")
       ("ANTHROPIC_BASE_URL" "http://127.0.0.1:9/v1")))
     ("tests/unit/model_menu.metta" "UNIT_MODEL_MENU_UNKEYED_OK"
