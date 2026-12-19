@@ -20,7 +20,8 @@
 !(bind! &warm (new-state unread))
 ; What a rest begins with is also written beside the health record: the process
 ; that is started meanwhile goes on from there. Of the key only its name stands
-; in it.
+; in it. WARM-WRITTEN is what the file holds, so far as that has succeeded: what
+; could not be written, or taken back, is tried again with the next rest.
 !(bind! &warm-written (new-state none))
 (= (warm:file)
    (let $health (system:getenv-or-default "METTACLAW_COGNITIVE_HEALTH_PATH" "")
@@ -39,12 +40,14 @@
 (= (warm:write)
    (let* (($entry (get-state &warm)) ($file (warm:file)))
      (if (or (== $file "") (== $entry (get-state &warm-written))) ()
-       (case $entry
-         (((WarmV1 $model $url $headers $body $at $times)
-            (let* (($_ (change-state! &warm-written $entry)) ($list (repr $headers)) ($read (repr $at)) ($count (repr $times)))
-              (catch (sf:replace $file (sf:python-json (JsonObject ((JsonPair "model" (JsonString $model)) (JsonPair "url" (JsonString $url)) (JsonPair "headers" (JsonString $list))
-                                         (JsonPair "body" (JsonString $body)) (JsonPair "read_at" (JsonNumber $read)) (JsonPair "times" (JsonNumber $count))))) 384 False))))
-          ($none ()))))))
+       (let $_ (catch (warm:put $file $entry)) (if (== (warm:kept $file) $entry) (change-state! &warm-written $entry) ())))))
+(= (warm:put $file $entry)
+   (case $entry
+     (((WarmV1 $model $url $headers $body $at $times)
+        (let* (($list (repr $headers)) ($read (repr $at)) ($count (repr $times)))
+          (sf:replace $file (sf:python-json (JsonObject ((JsonPair "model" (JsonString $model)) (JsonPair "url" (JsonString $url)) (JsonPair "headers" (JsonString $list))
+                              (JsonPair "body" (JsonString $body)) (JsonPair "read_at" (JsonNumber $read)) (JsonPair "times" (JsonNumber $count))))) 384 False)))
+      ($none (fs:remove $file)))))
 (= (warm:again-after) 3300)
 (= (warm:gone-after) 3600)
 (= (warm:times) 40)
@@ -57,10 +60,11 @@
 ; SECONDS of waiting, cut short where the next reading is due. A wait of a
 ; minute or more is a rest.
 (= (warm:cap $seconds)
-   (case (warm:now)
-     (((WarmV1 $model $url $headers $body $at $times)
-        (let* (($_ (if (< $seconds 60) () (warm:write))) ($due (max 1 (- (+ $at (warm:again-after)) (system:wall-time))))) (if (< $due $seconds) $due $seconds)))
-      ($none $seconds))))
+   (let* (($entry (warm:now)) ($_ (if (< $seconds 60) () (warm:write))))
+     (case $entry
+       (((WarmV1 $model $url $headers $body $at $times)
+          (let $due (max 1 (- (+ $at (warm:again-after)) (system:wall-time))) (if (< $due $seconds) $due $seconds)))
+        ($none $seconds)))))
 ; Read it once more if that is due and SELECTED is still the model in use; one
 ; that failed, is too late or no longer pays is let go.
 (= (warm:keep $selected)

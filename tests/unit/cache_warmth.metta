@@ -13,7 +13,8 @@
 !(bind! &cw-headers (new-state ()))
 (= (warm:read $url $headers $body) (let* (($_ (change-state! &cw-read (append (get-state &cw-read) (($url $body))))) ($_ (change-state! &cw-headers $headers))) (get-state &cw-answer)))
 !(match &self (= (warm:file) $body) (remove-atom &self (= (warm:file) $body)))
-(= (warm:file) (path:join (nt:required-env "HOME") "conversation-warmth.json"))
+!(bind! &cw-file (new-state (path:join (nt:required-env "HOME") "conversation-warmth.json")))
+(= (warm:file) (get-state &cw-file))
 ; The process after this one, which has the file alone.
 (= (cw:anew) (let* (($_ (change-state! &warm-written none)) ($_ (change-state! &warm unread))) anew))
 !(match &self (= (effects:usage-path) $body) (remove-atom &self (= (effects:usage-path) $body)))
@@ -75,4 +76,15 @@
    (let* (($_ (change-state! &cw-now 6000)) ($_ (cw:turn)) ($_ (warm:cap 10)) ($_ (cw:anew)) ((WarmV1 $model $url $headers $body $at $times) (warm:now))) (== $at 4310)))
 !(nt:require without-a-file-there-is-nothing-to-keep
    (let* (($_ (fs:remove (warm:file))) ($_ (cw:anew))) (and (== (warm:now) none) (== (warm:cap 9000) 9000))))
-!(let $_ (nt:all-ran 15) (println! UNIT_CACHE_WARMTH_OK))
+; A reminder that could not be written is written with the next rest.
+!(nt:require what-could-not-be-written-is-written-with-the-next-rest
+   (let* (($good (get-state &cw-file)) ($_ (fs:write (path:join (nt:required-env "HOME") "in-the-way") "a file")) ($_ (change-state! &cw-file (path:join (nt:required-env "HOME") "in-the-way/warmth.json")))
+          ($_ (change-state! &cw-now 7000)) ($_ (cw:turn)) ($_ (warm:cap 9000)) ($_ (change-state! &cw-file $good)) ($before (fs:exists $good))
+          ($_ (warm:cap 9000)) ($_ (cw:anew)) ($entry (warm:now)))
+     (and (== $before False) (case $entry (((WarmV1 $model $url $headers $body $at $times) (== $at 7000)) ($none False))))))
+; One that was let go is taken out of the file too, so that no later process
+; goes on with it.
+!(nt:require what-was-let-go-does-not-come-back
+   (let* (($_ (warm:sent "deepseek:deepseek-flash" "chat-completions" "turn" "5m" "v" "h" "{}")) ($_ (warm:answered)) ($_ (warm:cap 9000)) ($_ (cw:anew)))
+     (and (== (warm:now) none) (not (fs:exists (warm:file))))))
+!(let $_ (nt:all-ran 17) (println! UNIT_CACHE_WARMTH_OK))
