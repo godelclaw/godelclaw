@@ -366,7 +366,7 @@
 
 !(let* (($rows (collapse (match &self (CommandArgumentsV1 $n $s) (DeclV1 $n $s))))
         ($names (map-atom $rows $row (let (DeclV1 $name $specs) $row $name)))
-        ($_ (nt:require every-declaration-was-loaded (== (size-atom $rows) 45)))
+        ($_ (nt:require every-declaration-was-loaded (== (size-atom $rows) 46)))
         ($_ (nt:require each-command-is-declared-once (== (size-atom (unique-atom $names)) (size-atom $names))))
         ($_ (nt:require declarations-name-known-commands-and-fit-their-arity
               (== (filter-atom $rows $row (not (ca:declaration-ok? $row))) ())))

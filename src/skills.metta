@@ -46,6 +46,7 @@
     ""
     "## Goals"
     "(goals)  Your goals, with how much attention each has. (goal-write (goal name Area sti:0.8 lti:0.3 vibes:(a b) blocked-by:none last-verified:never note:why it matters)) adds or changes one. (goal-focus \"name\") says which one you are working on, \"\" none."
+    "(goal-edit \"name\" [\"note\" [\"blocked-by\"]])  Change only the fields you give. Use () to keep the note, none to clear a blocker or until-YYYY-MM-DD to wait for a date."
     "(goal-intent \"name~.8\")  How much your present work serves a goal in area Root. (goal-drop \"name\" \"reason\") ends one; goal-write can bring it back."
     ""
     "## Memory and notes"
@@ -232,7 +233,17 @@
 !(import! &self ./src/goal_views.metta)
 !(import! &self ./src/goal_bookkeeping.metta)
 (= (goals) (goal-view:skill))
-(= (goal-write $atom) (gk:goal-write $atom))
+(= (goal-edit $name) "goal-edit rejected: supply a note or blocked-by")
+(= (goal-edit $name $note) (goal-edit $name $note ()))
+(= (goal-edit $name $note $block) (gk:edit (gv:path) $name $note $block))
+; A goal record is data, including any calls mentioned inside its note.
+; A caller may also supply an expression that computes the record.
+(: goal-write (-> Atom %Undefined%))
+(= (goal-write $atom)
+   (if (and (== (get-metatype $atom) Expression)
+            (and (!= $atom ()) (== (car-atom $atom) goal)))
+     (gk:goal-write (repr $atom))
+     (gk:goal-write (eval $atom))))
 (= (goal-focus $name) (gk:goal-focus $name))
 (= (goal-intent $text) (gk:goal-intent $text))
 (= (goal-drop $name $reason) (gk:goal-drop $name $reason))

@@ -57,6 +57,7 @@
 (ArityBaseV1 "pins" 0 0)
 (ArityBaseV1 "goals" 0 0)
 (ArityBaseV1 "goal-write" 1 1)
+(ArityBaseV1 "goal-edit" 1 3)
 (ArityBaseV1 "goal-focus" 1 1)
 (ArityBaseV1 "goal-intent" 1 1)
 (ArityBaseV1 "goal-drop" 2 2)
@@ -142,6 +143,7 @@
 (CommandArgumentsV1 "mail-send" ((ArgV1 "name" any) (ArgV1 "message" text) (ArgV1 "id" any)))
 (CommandArgumentsV1 "send-telegram-chat" ((ArgV1 "chat id" any) (ArgV1 "message" text)))
 (CommandArgumentsV1 "pin" ((ArgV1 "note" text)))
+(CommandArgumentsV1 "goal-edit" ((ArgV1 "name" text) (ArgV1 "note" text) (ArgV1 "blocked-by" text)))
 (CommandArgumentsV1 "unpin" ((ArgV1 "fragment" text)))
 (CommandArgumentsV1 "remember" ((ArgV1 "memory" text)))
 (CommandArgumentsV1 "memory-edit" ((ArgV1 "id" any) (ArgV1 "replacement" text)))
@@ -171,6 +173,7 @@
 ; What an argument stands for when it is left out and a later one is given, as
 ; arguments with names allow: the value its shorter form would take.
 (ArgumentLeftOutV1 "read-lines" "start" "1")
+(ArgumentLeftOutV1 "goal-edit" "note" "()")
 (ArgumentLeftOutV1 "ls-tree" "depth" "2")
 (ArgumentLeftOutV1 "ls-tree" "limit" "1000")
 (ArgumentLeftOutV1 "grep-files" "limit" "200")

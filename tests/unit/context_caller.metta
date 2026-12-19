@@ -68,4 +68,20 @@
    (nt:require with-the-ledger-the-chat-is-read-as-the-conversation-not-again-as-a-window
      (and (nt:contains $task "\nROUTE VIEW") (and (nt:contains $operator "\nROUTE VIEW") (not (nt:contains $operator "CHAT WINDOW"))))))
 
+; A goal can change only in the middle of a long note. It must still be
+; news through the actual context source and standing-facts path.
+!(let* (($home (nt:required-env "HOME"))
+        ($goals (path:join $home "goals.metta"))
+        ($long (str:join "" (map-atom ("a" "b" "c" "d" "e" "f" "g" "h" "i" "j") $x
+                  (str:join "" ("The draft is in the archive under " $x ". ")))))
+        ($head "(goal fixture Work sti:0.5 lti:0.5 vibes:() blocked-by:none last-verified:never note:")
+        ($_ (fs:write $goals (str:join "" ($head $long "pending. " $long ")"))))
+        ($before (addition-context-sources))
+        ($_ (fs:write $goals (str:join "" ($head $long "withdrawn. " $long ")"))))
+        ($after (addition-context-sources))
+        ($change (stands:new $after ($before))))
+   (nt:require a-middle-only-note-change-reaches-the-turn
+     (and (> (str:char-length $long) 180)
+          (and (nt:contains $change "withdrawn.") (not (nt:contains $change "Goal attention:"))))))
+!(nt:all-ran 5)
 !(println! UNIT_CONTEXT_CALLER_OK)

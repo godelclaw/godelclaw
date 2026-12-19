@@ -130,9 +130,13 @@
                (gk:parse-lines (cdr-atom $lines) (+ $number 1) $goals $flags $budget
                  (append $other ($line))))))))))
 
+(= (gk:note-field $note)
+   (if (or (claw-text:contains? $note "\"") (re:is-match (get-state &sv-lines) $note))
+     (str:concat "json:" (json:stringify-python-with (JsonString $note) ((ensure-ascii True))))
+     (str:join "" ("\"" $note "\""))))
 (= (gk:fmt (GkGoal $name $area $_ $_ $vibes $blocked $verified $note $_) $sti $lti)
    (str:join "" ("(goal " $name " " $area " sti:" $sti " lti:" $lti " vibes:(" $vibes
-     ") blocked-by:" $blocked " last-verified:" $verified " note:\"" $note "\")")))
+     ") blocked-by:" $blocked " last-verified:" $verified " note:" (gk:note-field $note) ")")))
 (= (gk:goal-line $goal)
    (let (GkGoal $_ $_ $sti $lti $_ $_ $_ $_ $_) $goal
      (gk:fmt $goal (gk:r $sti) (gk:r $lti))))
@@ -265,7 +269,8 @@
             (($decayed-sti $next-lti) (gka:decay ($sti $lti)))
             ($next-sti (gka:feed $decayed-sti (gk:stimulus-for $fed $name)))
             ($prev (sv:field $streaks $name (JsonObject ())))
-            ($streak (if (and (!= $blocked "none") (== $blocked (sv:field $prev "blocked" JsonNull)))
+            ($streak (if (and (not (gv:dated? $blocked))
+                            (and (!= $blocked "none") (== $blocked (sv:field $prev "blocked" JsonNull))))
                        (+ (sv:field $prev "streak" 0) 1) 0))
             ($next-streaks (gk:set $streaks $name (JsonObject
               ((JsonPair "blocked" $blocked) (JsonPair "streak" $streak)))))
@@ -701,22 +706,59 @@
          (if (== $limit GkNoBudget) (gk:write-valid $path $text $goal $limit)
            (if (and (>= $limit 0.5) (<= $limit 10)) (gk:write-valid $path $text $goal $limit)
              "goal-budget must be in [0.5, 10]"))))))
+; Patch only the named fields of an existing goal. The empty tuple means
+; omitted, so even the empty string is available as a replacement note.
+!(bind! &gk-blocker (new-state (gv:regex "\\A[^\\s()\"]+\\z")))
+(= (gk:edit $path $name $note $block)
+   (if (or (and (== $note ()) (== $block ()))
+           (not (and (or (== $note ()) (== (get-type $note) String))
+                     (if (== $block ()) True
+                       (if (== (get-type $block) String)
+                         (re:is-match (get-state &gk-blocker) $block) False)))))
+     "goal-edit rejected: supply a text note or a single-word blocker"
+     (case (gk:inventory $path ())
+       (((GkParsed $goals $flags $budget $other)
+         (case (filter-atom $goals $g (== (gk:name $g) $name))
+           ((() (str:concat "goal-edit rejected: no goal named " $name))
+            (((GkGoal $_ $area $s $l $v $old $verified $was $_))
+              (let* (($next (if (== $note ()) $was $note))
+                     ($hold (if (== $block ()) $old (gv:effective $block)))
+                     ($goal (GkGoal $name $area $s $l $v $hold $verified $next True)))
+                (gk:replace $path $goals $flags $budget $other $goal GkNoBudget))))))
+        ($error (Error goal-edit $error))))))
 (= (gk:write-valid $path $text $match $limit)
    (case (gk:inventory $path ())
      (((GkErr $why) (str:concat "goal-write rejected: " $why))
       ((GkReadErr $why) (Error UnicodeDecodeError $why))
       ((GkParsed $goals $flags $budget $other)
-        (let* (($goal (if (== $limit GkNoBudget) (gk:record $match $text True) GkNoGoal))
-               ($next (if (== $limit GkNoBudget) (gk:put $goal $goals) $goals))
-               ($verdict (if (!= $limit GkNoBudget) (str:concat "budget set to " (gk:r $limit))
-                 (str:join "" ("goal " (gk:name $goal)
-                   (if (is-alpha-member (gk:name $goal) (map-atom $goals $g (gk:name $g))) " updated" " added")))))
-               ($state (gk:state $path)))
-          (case $state
-            (((JsonObject $_)
-              (gk:write-emitted $path $next $flags (if (== $limit GkNoBudget) (gk:budget $budget) $limit)
-                $other (sv:field $state "mood" (JsonObject ())) $verdict))
-             ((GkErr $why) (Error gk:goal-write $why)))))))))
+        (let $goal (if (== $limit GkNoBudget) (gk:record $match $text True) GkNoGoal)
+          (gk:replace $path $goals $flags $budget $other $goal $limit))))))
+(= (gk:replace $path $goals $flags $budget $other $goal $limit)
+   (let* (($next (if (== $limit GkNoBudget) (gk:put $goal $goals) $goals))
+          ($verdict (if (!= $limit GkNoBudget) (str:concat "budget set to " (gk:r $limit))
+            (str:join "" ("goal " (gk:name $goal)
+              (if (is-alpha-member (gk:name $goal) (map-atom $goals $g (gk:name $g))) " updated" " added")))))
+          ($state (gk:state $path)))
+     (case $state
+       (((JsonObject $_)
+         (gk:save-edit $path $goals $goal $next $flags (if (== $limit GkNoBudget) (gk:budget $budget) $limit)
+           $other $state $verdict))
+        ((GkErr $why) (Error gk:goal-write $why))))))
+; A new blocker ends inherited focus and its held relevance. A later
+; explicit choice to work on removing the obstacle remains possible.
+(= (gk:new-hold? $goals $goal $focus)
+   (case $goal
+     (((GkGoal $name $_ $_ $_ $_ $block $_ $_ $_)
+       (and (and (== $name $focus) (!= $block "none"))
+         (== (filter-atom $goals $g
+               (let (GkGoal $n $_ $_ $_ $_ $old $_ $_ $_) $g
+                 (and (== $name $n) (== $block $old)))) ())))
+      ($other False))))
+(= (gk:save-edit $path $old $goal $goals $flags $budget $other $state $verdict)
+   (if (gk:new-hold? $old $goal (gk:focus-of $state))
+     (case (gk:persist $path (GkReady $goals $flags $budget $other (gk:without-focus $state) $verdict))
+       (((GkStatus True $message) $message) ($failure (Error goal-write $failure))))
+     (gk:write-emitted $path $goals $flags $budget $other (sv:field $state "mood" (JsonObject ())) $verdict)))
 (= (gk:write-emitted $path $goals $flags $budget $other $mood $verdict)
    (case (gk:emit-result $goals $flags $budget $other $mood)
      (((GkOk $text) (case (gk:atomic $path $text)

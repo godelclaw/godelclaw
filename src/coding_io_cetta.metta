@@ -858,29 +858,13 @@
 ; A hold or archive label is the agent's own note about a session; a resume
 ; sets it aside (cio:prepare-resume). Written whole under .lifecycle.lock.
 
-(= (cio:leap? $year) (or (and (== (% $year 4) 0) (!= (% $year 100) 0)) (== (% $year 400) 0)))
-(= (cio:month-days $year $month)
-   (if (== $month 2) (if (cio:leap? $year) 29 28)
-     (if (is-alpha-member $month (4 6 9 11)) 30 31)))
-; A calendar date written YYYY-MM-DD.
-(= (cio:review-date? $text)
-   (let $parts (str:split "-" $text)
-     (if (!= (size-atom $parts) 3) False
-       (let ($y $m $d) $parts
-         (if (not (and (and (== (str:byte-length $y) 4) (== (str:byte-length $m) 2))
-                       (and (== (str:byte-length $d) 2)
-                            (and (str:is-all-in digit $y) (and (str:is-all-in digit $m) (str:is-all-in digit $d))))))
-           False
-           (let* (($year (str:string->number $y)) ($month (str:string->number $m)) ($day (str:string->number $d)))
-             (and (and (>= $month 1) (<= $month 12))
-                  (and (>= $day 1) (<= $day (cio:month-days $year $month))))))))))
 (= (cio:label $dir $label)
    (let $written (cio:lifecycle-locked $dir (cio:publish-json (path:join $dir "lifecycle.json") $label))
      (if (== $written True) True (CioLabelFailed $written))))
 (= (cio:hold-session $dir $why $review)
    (let $id (cio:basename $dir)
      (if (not (fs:is-file (path:join $dir "task.json"))) (str:concat "work-hold: no session " $id)
-       (if (and (!= $review "") (not (cio:review-date? $review)))
+       (if (and (!= $review "") (not (claw-text:review-date? $review)))
          (str:join "" ("work-hold: invalid review date \"" $review "\"; use YYYY-MM-DD"))
          (let $written (cio:label $dir (JsonObject ((JsonPair "hold" (JsonObject (
                          (JsonPair "why" (JsonString $why))

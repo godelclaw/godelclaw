@@ -30,6 +30,10 @@
 
 ; ------------------------------------------------- what the model called, in our words
 (= (tt:writes $name $arguments $command) (let ($got $count) (tools:written $name $arguments) (if (== $got $command) True (let $_ (println! (WROTE $got)) False))))
+!(nt:require change-a-blocker-without-rewriting-the-note
+   (and (tt:writes "goal-edit" "{\"name\":\"review\",\"blocked-by\":\"draft\"}" "(goal-edit \"review\" () \"draft\")")
+        (tt:writes "goal-edit" "{\"note\":\"(pins for this)\",\"name\":\"review\"}" "(goal-edit \"review\" \"(pins for this)\")")))
+
 !(nt:require a-call-is-written-as-its-command
    (and (tt:writes "shell" "{\"command\": \"echo \\\"a\\\" (b) \\\\ c\", \"timeout\": 60}" "(shell \"echo \\\"a\\\" (b) \\\\ c\" 60)")
    (and (tt:writes "nop" "{}" "(nop)")
@@ -247,4 +251,4 @@
 !(nt:require a-call-without-its-parts-is-refused
    (== (map-atom ("{\"role\":\"assistant\",\"content\":\"\",\"reasoning_content\":\"\",\"tool_calls\":[]}" "{\"role\":\"tool\",\"content\":\"x\"}" "{\"role\":\"assistant\",\"reasoning_content\":\"x\"}" "{\"role\":\"user\",\"tool_calls\":[{}]}")
           $message (preq:role-items? ((preq:parse $message)))) (False False False False)))
-!(let* (($_ (tools:begin "syn:large:text")) ($_ (nt:all-ran 31))) (println! UNIT_TOOL_TURNS_OK))
+!(let* (($_ (tools:begin "syn:large:text")) ($_ (nt:all-ran 32))) (println! UNIT_TOOL_TURNS_OK))

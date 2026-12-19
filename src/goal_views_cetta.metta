@@ -8,6 +8,7 @@
 !(import! &self (library math))
 !(import! &self ./src/small_views_cetta.metta)
 !(import! &self ./src/pins_context_cetta.metta)
+!(import! &self ./src/text_cetta.metta)
 
 (= (gv:empty) "(no goals yet — add one with (goal-write ...))")
 (= (gv:path) (system:getenv-or-default "METTACLAW_GOALS_PATH"
@@ -111,7 +112,7 @@
           ($negative (str:concat "[^" (str:char-slice $space 1 (- (str:char-length $space) 1))))
           ($classes (str:join $negative (str:split "[^\\s" $text))))
      (re:compile (str:join $space (str:split "\\s" $classes)))))
-!(bind! &gv-goal (new-state (gv:regex "\\A\\(goal\\s+([^\\s()\"]+)\\s+([^\\s()\"]+)\\s+sti:\\s*(-?(?:\\d+(?:\\.\\d*)?|\\.\\d+))\\s+lti:\\s*(-?(?:\\d+(?:\\.\\d*)?|\\.\\d+))\\s+vibes:\\s*\\(([^()]*)\\)\\s+blocked-by:\\s*(none|\"[^\"]*\"|[^\\s()\"]+)\\s+last-verified:\\s*([^\\s()\"]+)\\s+note:\\s*(?:\"([^\"]*)\"|([^()\"]*))\\)\\s*\\z")))
+!(bind! &gv-goal (new-state (gv:regex "\\A\\(goal\\s+([^\\s()\"]+)\\s+([^\\s()\"]+)\\s+sti:\\s*(-?(?:\\d+(?:\\.\\d*)?|\\.\\d+))\\s+lti:\\s*(-?(?:\\d+(?:\\.\\d*)?|\\.\\d+))\\s+vibes:\\s*\\(([^()]*)\\)\\s+blocked-by:\\s*(none|\"[^\"]*\"|[^\\s()\"]+)\\s+last-verified:\\s*([^\\s()\"]+)\\s+note:\\s*(?:\"([^\"]*)\"|([^()\"]*)|json:(\"[^\r\n]*\"))\\)\\s*\\z")))
 !(bind! &gv-legacy (new-state (gv:regex "\\A\\(goal\\s+([^\\s()\"]+)\\s+([^\\s()\"]+)\\s+sti:\\s*(-?(?:\\d+(?:\\.\\d*)?|\\.\\d+))\\s+lti:\\s*(-?(?:\\d+(?:\\.\\d*)?|\\.\\d+))\\s+vibes:\\s*\\(([^()]*)\\)\\s+blocked-by:\\s*(none|\"[^\"]*\"|[^\\s()\"]+)\\)\\s*\\z")))
 !(bind! &gv-flag (new-state (gv:regex "\\A\\(goal-flag\\s+([^\\s]+)\\s+(stuck|saturated|cull-review)\\)\\s*\\z")))
 !(bind! &gv-budget (new-state (gv:regex "\\A\\(goal-budget\\s+(-?(?:\\d+(?:\\.\\d*)?|\\.\\d+))\\)\\s*\\z")))
@@ -119,15 +120,31 @@
 !(bind! &gv-words (new-state (re:compile (str:concat (prose:pattern space) "+"))))
 !(bind! &gv-compost-name (new-state (gv:regex "\\A\\(goal\\s+([^\\s]+)")))
 (= (gv:group $match $text $n) (re:group-text $match $text $n))
+; Dated holds expire at the start of the named local day. Other blockers
+; stay opaque. Reading an expired hold and the next saved pass agree.
+(= (gv:dated? $block)
+   (if (str:starts-with $block "until-")
+     (claw-text:review-date? (str:byte-slice $block 6 (str:byte-length $block))) False))
+(= (gv:today) (system:format-time "%Y-%m-%d" (system:wall-time) "local"))
+(= (gv:effective $block)
+   (if (gv:dated? $block)
+     (if (<= (str:compare $block (str:concat "until-" (gv:today))) 0) "none" $block)
+     $block))
+; Quoted legacy notes are literal, including their backslashes. Only a
+; note needing escaping uses the explicit JSON string representation.
+(= (gv:note $match $line)
+   (case (gv:group $match $line 10)
+     (((re:unmatched $_)
+       (case (gv:group $match $line 8)
+         (((re:unmatched $_) (sv:strip (gv:group $match $line 9))) ($quoted $quoted))))
+      ($json (json:parse $json)))))
 (= (gv:record $match $line $canonical)
    (let* (($name (gv:group $match $line 1)) ($area (gv:group $match $line 2))
           ($sti (math:clamp 0.0 1.0 (gv:goal-number (gv:group $match $line 3))))
           ($lti (math:clamp 0.0 1.0 (gv:goal-number (gv:group $match $line 4))))
-          ($blocked (gv:group $match $line 6))
+          ($blocked (gv:effective (gv:group $match $line 6)))
           ($verified (if $canonical (gv:group $match $line 7) "never"))
-          ($note (if $canonical
-                   (case (gv:group $match $line 8)
-                     (((re:unmatched $_) (sv:strip (gv:group $match $line 9))) ($quoted $quoted))) "")))
+          ($note (if $canonical (gv:note $match $line) "")))
      (GvGoal $name $area $sti $lti $blocked $verified $note $canonical)))
 ; Same-format last wins; canonical beats legacy, retaining first position.
 (= (gv:put $goal $goals)
@@ -173,8 +190,10 @@
 (= (gv:line $goal $flags $note-chars $blocked)
    (let* (((GvGoal $name $area $sti $_ $blocker $verified $note $_) $goal)
           ($collapsed (re:replace-literal (get-state &gv-words) (sv:strip $note) " "))
-          ($short (str:char-slice $collapsed 0 (gv:slice-end (str:char-length $collapsed) $note-chars))))
-     (str:join "" ("  - " $name " [" $area " sti:" (gv:r $sti)
+          ($short (if (== $note-chars Whole) $collapsed
+                    (str:char-slice $collapsed 0 (gv:slice-end (str:char-length $collapsed) $note-chars)))))
+     (str:join "" ("  - " $name " [" $area
+       (if (== $note-chars Whole) "" (str:concat " sti:" (gv:r $sti)))
        (if $blocked (str:concat " blocked-by:" $blocker) "")
        (if (== $verified "never") "" (str:concat " verified:" $verified)) "]"
        (str:join "" (map-atom (sort-atom (gv:marks $name $flags)) $mark (str:concat " !" $mark))) " " $short))))
@@ -218,10 +237,21 @@
                      (gv:section $ranked $flags $note-chars False)))
           ($blocked (gv:titled "Blocked:" (gv:section $ranked $flags $note-chars True)))
           ($done (gv:titled "Completed:" (gv:compost $path)))
-          ($text (str:join "\n" (append (gv:focus-line $path $goals) (append (gv:roots-line $path $goals)
-                   (append $active (append $blocked $done)))))))
-     (if (> (str:char-length $text) $max-chars)
-       (str:concat (str:char-slice $text 0 (gv:slice-end (str:char-length $text) (- $max-chars 1))) "…") $text)))
+          ($lines (append $active (append $blocked $done)))
+          ($focus (gv:focus-line $path $goals)) ($roots (gv:roots-line $path $goals)))
+     (if (== $max-chars Whole)
+       (GoalParts (str:join "\n" $lines)
+                  (str:join "\n" (append $focus (append $roots (gv:levels $goals)))))
+       (let $text (str:join "\n" (append $focus (append $roots $lines)))
+         (if (> (str:char-length $text) $max-chars)
+           (str:concat (str:char-slice $text 0 (gv:slice-end (str:char-length $text) (- $max-chars 1))) "…") $text)))))
+; One line of changing weights, in inventory order. A decay pass alone
+; leaves the paragraph containing the goals and their notes unchanged.
+(= (gv:levels $goals)
+   (if (== $goals ()) ()
+     (let $levels (map-atom $goals $goal
+           (let (GvGoal $name $_ $sti $_ $_ $_ $_ $_) $goal (str:join " " ($name (gv:r $sti)))))
+       (cons-atom (str:concat "STI: " (str:join ", " $levels)) ()))))
 ; The goal being worked on, as the kernel state names it, while it is a goal:
 ; one line, or none when nothing is focused.
 (= (gv:focus-line $path $goals)
@@ -268,7 +298,9 @@
                          ($no-report (str:concat "; intent: " $said))))
            (cons-atom (str:join "" ("Roots (tank): " (str:join ", " $levels) $label)) ()))))))
 (= (gv:slice-end $length $end) (if (< $end 0) (math:max 0 (+ $length $end)) $end))
-(= (gv:work $path) (gv:work $path 6000 180))
+(= (gv:work $path)
+   (case (gv:work $path Whole Whole)
+     (((GoalParts $notes $levels) (str:trim (str:join "\n" ($levels $notes)))) ($other $other))))
 ; Python text crosses py-call as a String on CeTTa (a symbol on older
 ; bridges); anything else still fails as str:symbol->string fails.
 (= (gv:text $value)
@@ -339,6 +371,13 @@
         (if (== $lines ()) (gv:empty)
           (let $body (str:join "\n" $lines)
             $body)))))))
+; Read one snapshot. Both sections become unavailable together on a read fault.
+(= (gv:observations $path)
+   (case (collapse (catch (gv:work $path Whole Whole)))
+     ((((GoalParts $notes $levels)) (GoalViews ("value" $notes) ("value" $levels)))
+      (($text) (if (== (get-type $text) String) (GoalViews ("value" $text) ("missing"))
+                 (GoalViews ("unavailable") ("unavailable"))))
+      ($other (GoalViews ("unavailable") ("unavailable"))))))
 (= (gv:load $id)
    (sv:outcome (collapse (catch
      (case $id

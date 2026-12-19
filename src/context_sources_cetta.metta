@@ -49,7 +49,7 @@
       (("missing") (ctx:absent $id $epoch))
       (("value" $raw)
        (if (ctx:blank? $raw) (ctx:absent $id $epoch)
-         (let* (($text (ctx:clip $raw $limit $tail))
+         (let* (($text (if (== $limit Whole) $raw (ctx:clip $raw $limit $tail)))
                 ($revision (ctx:revision $raw))
                 ($_ (change-state! &ctx-known
                       (cons-atom (($id $epoch) $text $revision) (ctx:without ($id $epoch) (get-state &ctx-known))))))
@@ -63,7 +63,7 @@
      (("active-query-declaration" (sv:load $id)) ("commitment-state" (sv:load $id))
       ("task-phase" (sv:load $id)) ("development-state" (sv:load $id))
       ("project-evidence" (sv:load $id))
-      ("work-state" (gv:load $id)) ("affect-gestalt" (gv:load $id))
+      ("work-state" (gv:observations (gv:path))) ("affect-gestalt" (gv:load $id))
       ("effect-receipts" (er:context-load)) ("coding-sessions" (estate:load))
       ($retained (ctx:source (CtxSourceV1 $views $conversation $id))))))
 ; Python text is String on the native bridge and Symbol on older bridges.
@@ -76,9 +76,13 @@
             ; Keep loader/str(value) conversion outside the decode catch: a
             ; conversion exception still fails the bundle, exactly as Python.
             ($outcome (ctx:load $loaders $id))
-            ($observation (ctx:observe-at $id $limit $tail $outcome $epoch))
+            ($items (case $outcome
+              (((GoalViews $notes $levels)
+                 ((ctx:observe-at $id Whole False $notes $epoch)
+                  (ctx:observe-at "goal-attention" Whole False $levels $epoch)))
+               ($one (cons-atom (ctx:observe-at $id $limit $tail $one $epoch) ())))))
             ($others (ctx:project $loaders $rest $epoch)))
-       (cons-atom $observation $others))))
+       (append $items $others))))
 (= (ctx:decode $wire)
    (case $wire
      (((0) ("unavailable")) ((1) ("missing"))
@@ -96,7 +100,8 @@
 ; the business of src/standing_facts_cetta.metta.
 (= (ctx:heading $id)
    (case $id
-     (("work-state" "Your goals") ("commitment-state" "Your commitment") ("task-phase" "Where the task stands")
+     (("work-state" "Your goals") ("goal-attention" "Goal attention")
+      ("commitment-state" "Your commitment") ("task-phase" "Where the task stands")
       ("active-query-declaration" "Questions in play") ("affect-gestalt" "How you have felt lately")
       ("pins" "Your pins") ("effect-receipts" "Your recent commands") ("development-state" "Your transformations")
       ("recent-proposals" "Your recent answers") ("relevant-files" "Files you named lately")
