@@ -83,6 +83,7 @@
                  (mm:stamped "models" 100 "[{\"id\": \"syn-a\", \"context\": 128000}, {\"id\": \"syn-b\", \"context\": 0}, {\"id\": \"syn-a\"}, 3]") ", "
                  (mm:stamped "kimi-models" 7 "[{\"id\": \"kimi:k1\", \"context\": 256000}]") ", "
                  (mm:stamped "model-window" 1 "{\"id\": \"claude-unit-b\", \"context\": 200000, \"source\": \"provider-model-metadata\"}") ", "
+                 (mm:stamped "kimi-quota" 1 "{\"summary\":\"5h 10.0% used\"}") ", "
                  (mm:stamped "quota" 1 "{\"planWeeklyLimit\": {\"percentRemaining\": 37.46}, \"weeklyTokenLimit\": {\"remainingCredits\": 5}, \"rollingFiveHourLimit\": {\"remaining\": 12, \"max\": 40, \"limited\": true}}")
                  "}"))))
           ((ModelMenuV1 $ids $current $unavailable $status) (model:menu-state))
@@ -102,7 +103,7 @@
                 (nt:equal (model:models) "((syn-a ctx 128000 provider synthetic) (syn-b ctx ? provider synthetic) (syn-a ctx ? provider synthetic) (kimi:k1 ctx 256000 provider kimi) (claude-unit-a provider anthropic) (claude-unit-b provider anthropic))")))
           ; The plan's figure, not the weekly one, and the five-hour window.
           ($_ (nt:require quota-line
-                (nt:equal (model:quota) "model=unit-configured-model (Synthetic) | synthetic_weekly=37.5% remaining | 5h=12/40 LIMITED")))
+                (nt:equal (car-atom (model:lines (model:quota))) "model=unit-configured-model (Synthetic) | synthetic_weekly=37.5% remaining | 5h=12/40 LIMITED")))
           ; A switch keeps the file's other lines and its one choice line.
           ($state (model:state-path))
           ($_ (fs:write $state "(pin a)\n(active-model old)\n(note b)\n"))
@@ -143,10 +144,12 @@
                 (nt:equal (model:set "claude-other") "unknown anthropic model 'claude-other'; available: claude-unit-a, claude-unit-b")))
           ($_ (nt:require invalid-unchanged (nt:equal (model:set "bad name") "invalid model id 'bad name'; model unchanged")))
           ($_ (nt:require refused-not-persisted (nt:equal (model:current syn:large:text) "claude-unit-b")))
-          ; On an Anthropic model, today's tokens; no quota observation says nothing more.
-          ($_ (mm:write (model:usage-path) "{\"today\": \"x\", \"in\": 1250000, \"out\": 3400}"))
+          ; Today's local Anthropic usage is separate from all other providers.
+          ($_ (mm:write (model:usage-path) (str:join "" ("{\"today\": \"" (system:format-time "%Y-%m-%d" (system:wall-time) "local") "\", \"in\": 1250000, \"out\": 3400}"))))
           ($_ (nt:require quota-anthropic-today
-                (nt:equal (model:quota) "model=claude-unit-b (Anthropic API) | today=1.2M in / 3k out | synthetic_weekly=37.5% remaining | 5h=12/40 LIMITED")))
+                (let $reply (model:quota)
+                  (and (== (car-atom (model:lines $reply)) "model=claude-unit-b (Anthropic API) | today=1.2M in / 3k out (local) | balance in Claude Console")
+                       (nt:contains $reply "\nSynthetic | synthetic_weekly=37.5% remaining | 5h=12/40 LIMITED")))))
           ($_ (nt:require session-problems
                 (nt:equal (map-atom ("claude-unit-a" "claude-x" "ok:model" "no good") $n (model:session-problem $n))
                           ("" "unknown anthropic model 'claude-x'; available: claude-unit-a, claude-unit-b" "" "invalid model id 'no good'"))))
@@ -175,7 +178,7 @@
           ($_ (nt:require unkeyed-ids (nt:equal $ids ("syn-a" "unit-configured-model"))))
           ($_ (nt:require unkeyed-status (is-alpha-member $status ("Synthetic catalog observed 0s ago" "Synthetic catalog observed 1s ago"))))
           ($_ (nt:require quota-without-observation
-                (nt:equal (model:quota) "model=unit-configured-model (Synthetic) | quota refreshing; no cached observation")))
+                (nt:equal (model:quota) "model=unit-configured-model (Synthetic) | not configured")))
           ($_ (nt:require no-anthropic-key
                 (nt:equal (model:set "claude-unit-a") "anthropic provider not configured (ANTHROPIC_API_KEY missing); model unchanged")))
           ($_ (nt:require session-no-anthropic-key

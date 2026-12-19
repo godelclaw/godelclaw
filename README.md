@@ -222,6 +222,15 @@ and full runtime dependencies; the terminal container does not start it.
 A **mode** selects the agent's loop; a **model** selects its LLM; an **engine**
 selects the MeTTa evaluator. These are independent choices.
 
+`/quota` and `(llm-quota)` show the selected provider first, followed by
+other configured providers. DeepSeek reports prepaid balances, Kimi Code
+reports usage windows and resets, and Synthetic reports its available plan
+and search limits. These refresh in the background. On a first lookup,
+repeat the command after a few seconds. A failed refresh preserves the
+last known figure with its age. Anthropic shows today's local token tally.
+OpenAI API and ChatGPT show recent local usage when available. Local counts
+cannot establish the remaining account balance or plan allowance.
+
 | Mode | Behavior |
 |---|---|
 | `godelclaw` | The framework loop: event-armed activity, persistent lifecycle state and renewal through Iter-inspired transformations. |

@@ -3,8 +3,7 @@
 ; interval, an unavailable route keeps its reason in its failure code, Kimi
 ; Code and OpenAI keep their own credentials, the Kimi Code catalog request
 ; uses its own endpoint and agent, the current Claude models are known
-; without a configured list, and a ChatGPT selection shows the Synthetic
-; plan's quota. No provider is contacted.
+; without a configured list, and every observation belongs to its provider.
 !(import! &self ../native_test_support.metta)
 !(import! &self ../../src/provider_host_cetta.metta)
 !(import! &self ../../src/model_menu_cetta.metta)
@@ -95,15 +94,58 @@
                (and (is-alpha-member "claude-opus-5-5" $ids) (is-alpha-member "claude-fable-5-2" $ids)))
           (and (== $current "claude-haiku-5-5") (nt:contains $unknown "unknown anthropic model")))))
 
-; The quota the menu shows beside a ChatGPT subscription is the Synthetic
-; plan's (54.25 rounds half to even), never a field it does not know.
+; A cached Synthetic observation must never pass for a subscription limit.
 !(let* (($_ (pch:select "chatgpt:fixture-model"))
         ($now (json:stringify-python (system:wall-time)))
         ($_ (pch:observations (str:join "" (", \"quota\": {\"observed_at\": " $now ", \"attempted_at\": " $now
-                                           ", \"value\": {\"planWeeklyLimit\": {\"percentRemaining\": 54.25, \"nextRegenAt\": \"2026-10-24T14:00:00Z\", \"nextRegenPercent\": 2}, \"private\": \"private quota sentinel\"}}"))))
+                                           ", \"value\": {\"planWeeklyLimit\": {\"percentRemaining\": 54.25, \"nextRegenAt\": \"2026-10-24T14:00:00Z\", \"nextRegenPercent\": 2}, \"private\": \"unrelated plan data\"}}, \"kimi-quota\": {\"attempted_at\": " $now "}"))))
         ($shown (model:quota)))
-   (nt:require a-chatgpt-selection-shows-the-synthetic-plan-quota
-     (and (and (nt:contains $shown "ChatGPT subscription") (nt:contains $shown "synthetic_weekly=54.2% remaining"))
-          (not (nt:contains $shown "private quota sentinel")))))
+   (nt:require chatgpt-does-not-inherit-an-unconfigured-synthetic-quota
+     (and (nt:contains $shown "ChatGPT subscription")
+          (and (not (nt:contains $shown "synthetic_weekly")) (not (nt:contains $shown "unrelated plan data"))))))
 
-!(let $_ (nt:all-ran 8) (println! UNIT_PROVIDER_CHOICES_OK))
+!(nt:require balances-use-the-providers-own-scopes
+   (and (== (model:request "deepseek-balance")
+            ("https://api.deepseek.com/user/balance"
+             ((http:credential "OBSERVE_DEEPSEEK") (http:header "User-Agent" "godelclaw/1.0") (http:header "Accept" "application/json"))
+             "DEEPSEEK_API_KEY"))
+        (and (== (car-atom (model:request "kimi-quota")) "https://kimi.example.invalid/v1/usages")
+             (and (== (model:credential-env "kimi-quota") (model:credential-env "kimi-models"))
+                  (== (model:credential-env "deepseek-balance") (model:credential-env "deepseek-models"))))))
+!(nt:require the-selected-provider-comes-first
+   (== (map-atom ("syn:demo" "kimi:x" "deepseek:x" "claude-x" "openai:x" "chatgpt:x") $m (model:quota-kind $m))
+       ("quota" "kimi-quota" "deepseek-balance" "anthropic" "openai" "chatgpt")))
+!(let* (($ds (json:parse-python "{\"is_available\":false,\"balance_infos\":[{\"currency\":\"USD\",\"total_balance\":\"0.00\"},{\"currency\":\"CNY\",\"total_balance\":\"1.23\"}],\"owner\":\"sentinel\"}"))
+        ($kimi (json:parse-python "{\"usages\":{\"limit_5h\":{\"used_ratio\":0,\"reset_time\":\"2027-01-02T03:04:05Z\"},\"limit_month_total\":{\"used_ratio\":0.875},\"limit_month_code\":{\"used_ratio\":1}},\"booster_wallet\":{\"id\":\"sentinel\"}}"))
+        ($_ (model:record-result "kimi-quota" 900 $kimi))
+        ($_ (model:record-result "deepseek-balance" 900 $ds))
+        ($_ (model:record-result "deepseek-balance" 990 (ModelObservationFailed "HTTP 429")))
+        ($first (model:observations))
+        ($balance (model:cached-budget "deepseek-balance" (model:record $first "deepseek-balance") 991 ()))
+        ($_ (nt:require stale-balance-survives-a-rate-limit
+              (== $balance "USD 0.00 prepaid (insufficient credit) | CNY 1.23 prepaid (insufficient credit) (last known, 91s ago, refresh failed: HTTP 429)")))
+        ($_ (nt:require independent-kimi-windows-and-resets
+              (== (model:cached-budget "kimi-quota" (model:record $first "kimi-quota") 901 ())
+                  "5h 0.0% used (resets 2027-01-02 03:04 UTC) | monthly 87.5% used | monthly code 100.0% used")))
+        ($_ (model:record-result "kimi-quota" 990 (JsonObject ())))
+        ($_ (model:record-result "deepseek-balance" 993 (ModelObservationFailed "sentinel")))
+        ($last (model:observations))
+        ($_ (nt:require only-display-fields-persist (not (nt:contains (repr $last) "sentinel"))))
+        ($_ (nt:require bad-json-shape-keeps-a-good-window
+              (and (== (json:get (model:record $last "kimi-quota") "observed_at") 900)
+                   (== (json:get (model:record $last "kimi-quota") "last_error") "invalid quota response"))))
+        ($_ (model:record-result "deepseek-balance" 997
+              (json:parse-python "{\"is_available\":true,\"balance_infos\":[{\"currency\":\"USD\",\"total_balance\":\"12.57\"}]}")))
+        ($good (model:record (model:observations) "deepseek-balance")))
+   (nt:require successful-read-clears-errors
+     (and (== (model:cached-budget "deepseek-balance" $good 998 ()) "USD 12.57 prepaid")
+          (== (json:get $good "last_error") JsonNull))))
+!(nt:require search-is-distinct-from-a-model-subscription
+   (== (model:limits (model:value "quota" (json:parse-python "{\"subscription\":{\"limit\":135,\"requests\":9},\"search\":{\"hourly\":{\"limit\":250,\"requests\":0}}}")))
+       ("subscription 9/135 used" "search/hour 0/250 used")))
+!(nt:require local-totals-ignore-other-providers
+   (let $last (model:latest-row "openai"
+                 ("{\"provider\":\"chatgpt\",\"model\":\"openai\",\"observed_at\":300,\"input_tokens\":99,\"output_tokens\":33}"
+                  "{\"provider\":\"openai\",\"observed_at\":200,\"input_tokens\":12,\"output_tokens\":5}"))
+     (and (nt:contains $last "12 in / 5 out") (not (nt:contains $last "99 in")))))
+!(let $_ (nt:all-ran 17) (println! UNIT_PROVIDER_CHOICES_OK))
