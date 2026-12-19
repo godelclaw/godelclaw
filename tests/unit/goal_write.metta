@@ -13,6 +13,7 @@
               "(= (draft-text) \"(goal computed Work sti:0.4 lti:0.1 vibes:() blocked-by:none last-verified:never note:calculated)\")"
               "!(println! (COMPUTED (goal-write (draft-text))))"
               "!(println! (LITERAL (catch (goal-write (goal check Work sti:0.8 lti:0.3 vibes:(a b) blocked-by:none last-verified:never note:\"review (pins for this test) here\")))))"
+              "!(println! (KEPT (goal-edit \"check\" \"()\" \"reply\")))"
               "!(println! (STORED (gv:work (gv:path))))"
               ""))))
         ($run (proc:run ((path:join (nt:required-env "NATIVE_TEST_CORE") "cetta") "--lang" "petta" "--import-mode" "ancestor-walk" $source)
@@ -24,6 +25,8 @@
           (nt:contains $out "sti:0.8")))
     (nt:require computed-goal-still-runs
       (nt:contains $out "(COMPUTED \"goal computed added\")"))
+    (nt:require a-tool-that-sends-brackets-for-no-note-keeps-the-note
+      (nt:contains $out "blocked-by:reply] review (pins for this test) here"))
     (nt:require a-quoted-goal-note-is-data
       (and (nt:contains $out "(LITERAL \"goal check added\")")
            (nt:contains $out "review (pins for this test) here")))))
@@ -61,7 +64,7 @@
         ((GkParsed ((GkGoal "review" "Work" $_ $_ $_ $_ $_ $kept $_)) $_ $_ $_) (gk:inventory $path ()))
         ($_ (nt:require status-only-edit-preserves-quoted-multiline-note (== $kept $note)))
         ($_ (nt:require such-a-note-stands-in-a-line-every-version-reads
-              (nt:contains (gv:goals $path True) "note:\"json:Check \\u0022the draft\\u0022 (pins for this)\\n\\ud83c\\udf31\")")))
+              (nt:contains (gv:goals $path True) "note:\"json:Check \\u0022the draft\\u0022 (pins for this)\\n🌱\")")))
         ($_ (change-state! &gw-day "2028-02-29"))
         ($_ (nt:require a-hold-releases-on-the-local-day
               (and (nt:contains (gv:work $path) "Active (") (not (gv:dated? "until-2027-02-29")))))
@@ -100,7 +103,7 @@
         (gv:parse ((gk:fmt (GkGoal "a" "Work" 0.5 0.5 "" "none" "never" $note True) "0.5" "0.5")))
      (== $read $note)))
 !(nt:require every-note-comes-back-as-it-was-written
-   (== (unique-atom (map-atom ("plain (in brackets) \\ with a backslash" "\\\" and \\\\\"" "json: as a word" "\"" "" "one\r\ntwo\\n") $n (gw:again $n))) (True)))
+   (== (unique-atom (map-atom ("plain (in brackets) \\ with a backslash" "\\\" and \\\\\"" "json: as a word" "\"" "" "one\r\ntwo\\n" (str:from-python-codepoints (34 97 34 8232 382 133))) $n (gw:again $n))) (True)))
 
-!(nt:all-ran 14)
+!(nt:all-ran 15)
 !(println! UNIT_GOAL_WRITE_OK)

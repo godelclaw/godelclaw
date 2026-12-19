@@ -235,7 +235,8 @@
 (= (goals) (goal-view:skill))
 (= (goal-edit $name) "goal-edit rejected: supply a note or blocked-by")
 (= (goal-edit $name $note) (goal-edit $name $note ()))
-(= (goal-edit $name $note $block) (gk:edit (gv:path) $name $note $block))
+; As a tool its arguments are texts: there () for the note comes as "()".
+(= (goal-edit $name $note $block) (gk:edit (gv:path) $name (if (== $note "()") () $note) $block))
 ; A goal record is data, including any calls mentioned inside its note.
 ; A caller may also supply an expression that computes the record.
 (: goal-write (-> Atom %Undefined%))

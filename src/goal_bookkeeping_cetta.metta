@@ -134,9 +134,13 @@
 (= (gk:note-field $note)
    (str:join "" ("\""
      (if (or (str:starts-with $note "json:") (or (claw-text:contains? $note "\"") (re:is-match (get-state &sv-lines) $note)))
-       (let $json (json:stringify-python-with (JsonString $note) ((ensure-ascii True)))
+       (let $json (gk:escaped $note)
          (str:concat "json:" (re:replace-literal (get-state &gk-escaped-quote) (str:byte-slice $json 1 (- (str:byte-length $json) 1)) "\\u0022")))
        $note) "\"")))
+; Letters stay readable, unless one of them would break the line as well.
+(= (gk:escaped $note)
+   (let $json (json:stringify-python-with (JsonString $note) ((ensure-ascii False)))
+     (if (re:is-match (get-state &sv-lines) $json) (json:stringify-python-with (JsonString $note) ((ensure-ascii True))) $json)))
 (= (gk:fmt (GkGoal $name $area $_ $_ $vibes $blocked $verified $note $_) $sti $lti)
    (str:join "" ("(goal " $name " " $area " sti:" $sti " lti:" $lti " vibes:(" $vibes
      ") blocked-by:" $blocked " last-verified:" $verified " note:" (gk:note-field $note) ")")))
