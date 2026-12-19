@@ -60,6 +60,8 @@
                    (not (or (nt:contains $view "Focus:") (nt:contains $view "!stuck"))))))
         ((GkParsed ((GkGoal "review" "Work" $_ $_ $_ $_ $_ $kept $_)) $_ $_ $_) (gk:inventory $path ()))
         ($_ (nt:require status-only-edit-preserves-quoted-multiline-note (== $kept $note)))
+        ($_ (nt:require such-a-note-stands-in-a-line-every-version-reads
+              (nt:contains (gv:goals $path True) "note:\"json:Check \\u0022the draft\\u0022 (pins for this)\\n\\ud83c\\udf31\")")))
         ($_ (change-state! &gw-day "2028-02-29"))
         ($_ (nt:require a-hold-releases-on-the-local-day
               (and (nt:contains (gv:work $path) "Active (") (not (gv:dated? "until-2027-02-29")))))
@@ -92,5 +94,13 @@
         ((GkParsed ((GkGoal "review" "Work" $_ $_ $_ $block $_ $note $_)) $_ $_ $_) (gk:inventory $path ())))
    (nt:require an-empty-note-is-a-value (and (== $note "") (== $block "draft"))))
 
-!(nt:all-ran 12)
+; What the escapes are made of can itself stand in a note.
+(= (gw:again $note)
+   (let (GvParsed ((GvGoal $_ $_ $_ $_ $_ $_ $read $_)) $_)
+        (gv:parse ((gk:fmt (GkGoal "a" "Work" 0.5 0.5 "" "none" "never" $note True) "0.5" "0.5")))
+     (== $read $note)))
+!(nt:require every-note-comes-back-as-it-was-written
+   (== (unique-atom (map-atom ("plain (in brackets) \\ with a backslash" "\\\" and \\\\\"" "json: as a word" "\"" "" "one\r\ntwo\\n") $n (gw:again $n))) (True)))
+
+!(nt:all-ran 14)
 !(println! UNIT_GOAL_WRITE_OK)

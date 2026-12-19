@@ -112,7 +112,7 @@
           ($negative (str:concat "[^" (str:char-slice $space 1 (- (str:char-length $space) 1))))
           ($classes (str:join $negative (str:split "[^\\s" $text))))
      (re:compile (str:join $space (str:split "\\s" $classes)))))
-!(bind! &gv-goal (new-state (gv:regex "\\A\\(goal\\s+([^\\s()\"]+)\\s+([^\\s()\"]+)\\s+sti:\\s*(-?(?:\\d+(?:\\.\\d*)?|\\.\\d+))\\s+lti:\\s*(-?(?:\\d+(?:\\.\\d*)?|\\.\\d+))\\s+vibes:\\s*\\(([^()]*)\\)\\s+blocked-by:\\s*(none|\"[^\"]*\"|[^\\s()\"]+)\\s+last-verified:\\s*([^\\s()\"]+)\\s+note:\\s*(?:\"([^\"]*)\"|([^()\"]*)|json:(\"[^\r\n]*\"))\\)\\s*\\z")))
+!(bind! &gv-goal (new-state (gv:regex "\\A\\(goal\\s+([^\\s()\"]+)\\s+([^\\s()\"]+)\\s+sti:\\s*(-?(?:\\d+(?:\\.\\d*)?|\\.\\d+))\\s+lti:\\s*(-?(?:\\d+(?:\\.\\d*)?|\\.\\d+))\\s+vibes:\\s*\\(([^()]*)\\)\\s+blocked-by:\\s*(none|\"[^\"]*\"|[^\\s()\"]+)\\s+last-verified:\\s*([^\\s()\"]+)\\s+note:\\s*(?:\"([^\"]*)\"|([^()\"]*))\\)\\s*\\z")))
 !(bind! &gv-legacy (new-state (gv:regex "\\A\\(goal\\s+([^\\s()\"]+)\\s+([^\\s()\"]+)\\s+sti:\\s*(-?(?:\\d+(?:\\.\\d*)?|\\.\\d+))\\s+lti:\\s*(-?(?:\\d+(?:\\.\\d*)?|\\.\\d+))\\s+vibes:\\s*\\(([^()]*)\\)\\s+blocked-by:\\s*(none|\"[^\"]*\"|[^\\s()\"]+)\\)\\s*\\z")))
 !(bind! &gv-flag (new-state (gv:regex "\\A\\(goal-flag\\s+([^\\s]+)\\s+(stuck|saturated|cull-review)\\)\\s*\\z")))
 !(bind! &gv-budget (new-state (gv:regex "\\A\\(goal-budget\\s+(-?(?:\\d+(?:\\.\\d*)?|\\.\\d+))\\)\\s*\\z")))
@@ -130,14 +130,17 @@
    (if (gv:dated? $block)
      (if (<= (str:compare $block (str:concat "until-" (gv:today))) 0) "none" $block)
      $block))
-; Quoted legacy notes are literal, including their backslashes. Only a
-; note needing escaping uses the explicit JSON string representation.
+; A note stands in quotes and is literal, including its backslashes. One that
+; holds a quote or a line break itself stands there as json:TEXT, in the
+; escapes of JSON and without any quote: every version can read the line.
 (= (gv:note $match $line)
-   (case (gv:group $match $line 10)
-     (((re:unmatched $_)
-       (case (gv:group $match $line 8)
-         (((re:unmatched $_) (sv:strip (gv:group $match $line 9))) ($quoted $quoted))))
-      ($json (json:parse $json)))))
+   (case (gv:group $match $line 8)
+     (((re:unmatched $_) (sv:strip (gv:group $match $line 9)))
+      ($quoted
+        (if (str:starts-with $quoted "json:")
+          (let $text (catch (json:parse (str:join "" ("\"" (str:byte-slice $quoted 5 (str:byte-length $quoted)) "\""))))
+            (if (== (get-type $text) String) $text $quoted))
+          $quoted)))))
 (= (gv:record $match $line $canonical)
    (let* (($name (gv:group $match $line 1)) ($area (gv:group $match $line 2))
           ($sti (math:clamp 0.0 1.0 (gv:goal-number (gv:group $match $line 3))))

@@ -78,7 +78,7 @@
             ($outcome (ctx:load $loaders $id))
             ($items (case $outcome
               (((GoalViews $notes $levels)
-                 ((ctx:observe-at $id Whole False $notes $epoch)
+                 ((ctx:observe-at $id $limit $tail $notes $epoch)
                   (ctx:observe-at "goal-attention" Whole False $levels $epoch)))
                ($one (cons-atom (ctx:observe-at $id $limit $tail $one $epoch) ())))))
             ($others (ctx:project $loaders $rest $epoch)))

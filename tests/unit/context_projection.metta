@@ -71,8 +71,10 @@
                             (("PATH" (system:getenv-or-default "PATH" "/usr/bin:/bin"))) 60000 16777216)
                       (((proc:exited 0 $decoded $_) (json:parse $decoded)) ($failed (Failed $failed)))))
         ($specs (map-atom (cp:items (cp:get $reference "specs")) $spec (cp:items $spec)))
+        ; The goals are told whole since; they had a limit when this was recorded.
         ($_ (nt:require the-sources-and-their-limits-are-as-recorded
-              (== (filter-atom $specs $spec (not (== (car-atom $spec) "project-capabilities"))) (ctx:specs))))
+              (== (map-atom (filter-atom $specs $spec (not (== (car-atom $spec) "project-capabilities"))) $spec
+                    (if (== $spec ("work-state" 8000 False)) ("work-state" Whole False) $spec)) (ctx:specs))))
         ($singles (cp:items (cp:get $reference "single")))
         ($single-wrong (collapse (let $entry (superpose $singles) (let ($first) (cp:single-mismatch $entry) $first))))
         ($_ (map-atom $single-wrong $sequence (println! (SINGLE-MISMATCH $sequence))))

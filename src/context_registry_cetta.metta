@@ -16,7 +16,7 @@
        (re:is-match (get-state &ctx-blank) $raw) False)))
 
 (= (ctx:specs)
-   (("work-state" 8000 False) ("commitment-state" 2000 False)
+   (("work-state" Whole False) ("commitment-state" 2000 False)
     ("task-phase" 3000 False) ("active-query-declaration" 3000 False)
     ("affect-gestalt" 2000 False) ("pins" 6000 True)
     ("effect-receipts" 14000 True) ("development-state" 10000 True)

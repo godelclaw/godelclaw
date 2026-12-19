@@ -500,7 +500,9 @@ the unused background execution and adoption machinery has been removed.
 
 The agent chooses its goals. A task it takes on beyond the conversation is a goal,
 written with `(goal-write ...)`, and `(goal-focus "name")` chooses the one being
-worked on. At each wake the goal kernel decays every goal's short-term importance
+worked on. `(goal-edit "name" "note" "blocked-by")` changes the note, or what the goal
+waits for, and leaves the rest; `until-2027-01-15` ends by itself on that day. Notes are
+shown whole, and again only when one changed. At each wake the goal kernel decays every goal's short-term importance
 and, when a command other than rest or nop was dispatched since the last wake
 (failed attempts included: attention follows effort, not success), raises the
 focused goal inside the goal budget, so current work stays above what is idle. Such
