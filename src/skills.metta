@@ -73,7 +73,12 @@
      ("mycode, in the shell: search your own running code, its callers and recent changes: (shell \"mycode search|get|uses|calls|changed|status ...\"); (help \"mycode\") says more.")
      ()))
 
-(= (getSkills) (union-atom (union-atom (getLegacySkills) (skills:code-search)) (api:prompt-lines)))
+(= (getSkills)
+   (let $base (union-atom (union-atom (getLegacySkills) (skills:code-search)) (api:prompt-lines))
+     (if (appraisal:on?) (append $base
+       ("(appraise \"subject\" \"event\" \"ask=.8 wait=.3\" \"ask\")  Forecast and name an intention. Returns its number."
+        "(appraisal-note \"subject\" \"event\" \"basis\" \"value\" \"source\" [\"number\"])  Note a current observation, or link a later 0/1 outcome by number."))
+       $base)))
 
 ;; Background jobs return immediately, and the
 ;; runtime wakes the agent when a job ends.  Vitals are read on demand.

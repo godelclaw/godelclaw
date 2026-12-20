@@ -369,7 +369,7 @@
 ; A turn's execution records from the dispatcher, as the text the loop renders
 ; them to (never the command values, which must not be evaluated outside the
 ; broker): a dispatched command, (COMMAND_RETURN: (<command> <text>)), with a head
-; other than rest or nop is work, whether it returned, gave no result, raised or
+; other than rest, nop or appraisal metadata is work, whether it returned, gave no result, raised or
 ; had its arguments rejected: attention follows effort on the focus, not success.
 ; Withheld or refused commands (COMMAND_NOT_RUN:,
 ; COMMAND_BATCH_WITHHELD:) are not, and only the top-level head counts, so a
@@ -377,7 +377,7 @@
 ; blanked first. Such a turn counts whatever it served; the agent changes the
 ; focus when it switches work. Noting it never fails the turn.
 !(bind! &gk-strings (new-state (re:compile "\"(?:[^\"\\\\]|\\\\.)*\"")))
-!(bind! &gk-rest-heads (new-state (re:compile "\\(COMMAND_RETURN: \\(\\((?:rest|nop)(?=[\\s)])")))
+!(bind! &gk-rest-heads (new-state (re:compile "\\(COMMAND_RETURN: \\(\\((?:rest|nop|appraise|appraisal-note)(?=[\\s)])")))
 !(bind! &gk-any-head (new-state (re:compile "\\(COMMAND_RETURN: \\(\\([^\\s()\"]")))
 (= (gk:work-text? $text)
    (let* (($pattern (get-state &gk-strings)) ($bare (re:replace-literal $pattern $text "\"\""))
@@ -410,7 +410,7 @@
 ; Work that serves the stated intent: a command beyond rest, nop and the goal
 ; commands that only choose or show (goal-intent, goal-focus, goals), so a
 ; batch that only states an intent credits nothing.
-!(bind! &gk-intent-heads (new-state (re:compile "\\(COMMAND_RETURN: \\(\\((?:rest|nop|goal-intent|goal-focus|goals)(?=[\\s)])")))
+!(bind! &gk-intent-heads (new-state (re:compile "\\(COMMAND_RETURN: \\(\\((?:rest|nop|appraise|appraisal-note|goal-intent|goal-focus|goals)(?=[\\s)])")))
 (= (gk:serving-work? $text)
    (let* (($bare (re:replace-literal (get-state &gk-strings) $text "\"\""))
           ($kept (re:replace-literal (get-state &gk-intent-heads) $bare "")))

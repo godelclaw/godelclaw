@@ -367,6 +367,7 @@
     ("tests/unit/wake_vitals.metta" "UNIT_WAKE_VITALS_OK")
     ("tests/unit/control_menu_pages.metta" "UNIT_CONTROL_MENU_PAGES_OK")
     ("tests/unit/goal_write.metta" "UNIT_GOAL_WRITE_OK")
+    ("tests/unit/appraisal_state.metta" "UNIT_APPRAISAL_STATE_OK" (("METTACLAW_APPRAISAL_PATH" "{home}/appraisal.json")))
     ("tests/unit/goal_stack.metta" "UNIT_GOAL_STACK_OK")
     ("tests/unit/goal_stack_replay.metta" "UNIT_GOAL_STACK_REPLAY_OK")
     ("tests/unit/context_projection.metta" "UNIT_CONTEXT_PROJECTION_OK")

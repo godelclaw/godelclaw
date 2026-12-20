@@ -513,7 +513,7 @@ written with `(goal-write ...)`, and `(goal-focus "name")` chooses the one being
 worked on. `(goal-edit "name" "note" "blocked-by")` changes the note, or what the goal
 waits for, and leaves the rest; `until-2027-01-15` ends by itself on that day. Notes are
 shown whole, and again only when one changed. At each wake the goal kernel decays every goal's short-term importance
-and, when a command other than rest or nop was dispatched since the last wake
+and, when a command beyond rest, nop or appraisal metadata was dispatched since the last wake
 (failed attempts included: attention follows effort, not success), raises the
 focused goal inside the goal budget, so current work stays above what is idle. Such
 a command counts whatever it served, so the agent changes the focus when it
@@ -550,7 +550,7 @@ previous one. `(goal-intent "")` clears the declaration. An allocation
 persists across focus changes.
 
 A batch counts once if it dispatches a command beyond `rest`, `nop`,
-`goals`, `goal-focus` or `goal-intent`. At each wake a root's tank moves
+`goals`, `goal-focus`, `goal-intent` or appraisal metadata. At each wake a root's tank moves
 2% toward the mean of its observed scores since the previous wake.
 Allocations contribute a share for every root, including zero for an
 unnamed one. With no observations the level holds in sparse mode and
@@ -574,6 +574,38 @@ when it is 0. A timed rest keeps its deadline across earlier heartbeats. Timers
 survive restart. A due command withheld by your `/stop` stays pending and
 runs once after start; an action interrupted while running is reported as
 unknown and is not replayed.
+
+### Experimental appraisal and choice
+
+To try this in a private GödelClaw instance, set `METTACLAW_APPRAISAL_PATH`
+to a new JSON file in an existing writable directory before starting.
+Leave the variable unset to disable the experiment. Use a separate path per
+instance. The state is visible across conversations in that instance.
+
+```metta
+(appraisal-note "guest" "mood" "report" "curious" "m42")
+(appraise "guest" "replay" "free=.8 engine=.25" "free")
+(appraisal-note "guest" "replay" "report" "0" "m85" "1")
+```
+
+The first call records a report and a source label. The second forecasts
+the probability of a replay under two possible moves and records which
+one the agent intends. The actual move has its own command and receipt.
+The last call links a later outcome to forecast 1. Use the number returned
+by `appraise`. Missing feedback stays unknown. Δ is the reported outcome
+(0 or 1) minus the probability for the intended move.
+
+Use short lowercase keys. A note can be a `guess`, `report`, `self`
+assessment or `observed` result. A guess cannot replace a sourced note
+or score a forecast. A new report replaces the current note for the
+same subject and event. Use `clear` with a reason tag to remove it
+from the current view. Source labels are supplied by the caller.
+
+The view keeps the latest eight notes and eight forecasts. A result for
+an older forecast outside this window is rejected. Clearing a note leaves
+the original command history intact. A separate observation counts returns
+of the latest identical command among the last five receipts when repeated.
+These metadata calls earn no goal credit.
 
 ## Get started
 
