@@ -7,6 +7,7 @@
 !(import! &self (library system))
 !(import! &self (library list))
 !(import! &self ./src/effect_receipt_values_cetta.metta)
+!(import! &self ./src/appraisal_cetta.metta)
 !(import! &self ./src/effect_receipt_io_cetta.metta)
 !(import! &self ./src/public_worklog_cetta.metta)
 !(import! &self ./src/worklog_sink_cetta.metta)
@@ -286,12 +287,13 @@
      (if (== $recent ()) ""
        (let* (($head (car-atom $recent))
               ($cmd (erv:get $head "command" ""))
-              ($same (filter-atom $recent $row (and (== (erv:get $row "disposition" "") "returned")
+              ($status (erv:get $head "disposition" ""))
+              ($same (filter-atom $recent $row (and (== (erv:get $row "disposition" "") $status)
                                                     (== (erv:get $row "command" "") $cmd)))))
          (if (and (>= (size-atom $same) 2)
-                  (and (== (erv:get $head "disposition" "") "returned") (!= $cmd "")))
+                  (and (appraisal:tag $status) (!= $cmd "")))
            (let $name (erv:command-head $cmd)
-             (if (appraisal:tag $name) (str:join "" ($name " with the same arguments returned "
+             (if (appraisal:tag $name) (str:join "" ($name " with the same arguments " $status " "
                        (repr (size-atom $same)) " times in the last " (repr (size-atom $recent)) " receipts.")) ""))
            "")))))
 (= (er:repeats)

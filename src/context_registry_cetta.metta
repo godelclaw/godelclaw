@@ -17,8 +17,7 @@
 
 !(import! &self ./appraisal_cetta.metta)
 (= (ctx:specs)
-   (if (appraisal:on?) (append (ctx:base-specs) (("appraisal-notes" Whole False)
-                       ("appraisal-choices" Whole False) ("recent-repeats" Whole False)))
+   (if (appraisal:on?) (append (ctx:base-specs) (("appraisal" Whole False) ("recent-repeats" Whole False)))
        (ctx:base-specs)))
 (= (ctx:base-specs)
    (("work-state" Whole False) ("commitment-state" 2000 False)

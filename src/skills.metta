@@ -76,8 +76,8 @@
 (= (getSkills)
    (let $base (union-atom (union-atom (getLegacySkills) (skills:code-search)) (api:prompt-lines))
      (if (appraisal:on?) (append $base
-       ("(appraise \"subject\" \"event\" \"ask=.8 wait=.3\" \"ask\")  Forecast and name an intention. Returns its number."
-        "(appraisal-note \"subject\" \"event\" \"basis\" \"value\" \"source\" [\"number\"])  Note a current observation, or link a later 0/1 outcome by number."))
+       ("(appraise \"subject\" \"event\" \"probabilities\" \"intention\")  Forecast and name an intention. Returns its number."
+        "(appraisal-note \"subject\" \"event\" \"basis\" \"value\" \"reference\" [\"forecast\"])  Note a tag, or link an outcome by number/action taken."))
        $base)))
 
 ;; Background jobs return immediately, and the

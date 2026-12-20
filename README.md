@@ -575,37 +575,45 @@ survive restart. A due command withheld by your `/stop` stays pending and
 runs once after start; an action interrupted while running is reported as
 unknown and is not replayed.
 
-### Experimental appraisal and choice
+### Appraisal and choice
 
-To try this in a private GödelClaw instance, set `METTACLAW_APPRAISAL_PATH`
-to a new JSON file in an existing writable directory before starting.
-Leave the variable unset to disable the experiment. Use a separate path per
-instance. The state is visible across conversations in that instance.
+Set `METTACLAW_APPRAISAL_PATH` to a new file in an existing private directory
+before starting an instance. Leave it unset to disable the feature. Use one
+path per instance. The view spans conversations in that instance, so use
+non-identifying keys and references. The format is defined in
+[default-metadata.md](identity/default-metadata.md). If you maintain your
+own metadata file, include its Appraisal section when using this feature.
 
 ```metta
 (appraisal-note "guest" "mood" "report" "curious" "m42")
-(appraise "guest" "replay" "free=.8 engine=.25" "free")
-(appraisal-note "guest" "replay" "report" "0" "m85" "1")
+(appraise "guest" "play_again" "choose_own_moves=.8 delegate_to_stockfish=.25" "choose_own_moves")
+(appraisal-note "guest" "play_again" "report" "1" "m85" "1/delegate_to_stockfish")
 ```
 
-The first call records a report and a source label. The second forecasts
-the probability of a replay under two possible moves and records which
-one the agent intends. The actual move has its own command and receipt.
-The last call links a later outcome to forecast 1. Use the number returned
-by `appraise`. Missing feedback stays unknown. Δ is the reported outcome
-(0 or 1) minus the probability for the intended move.
+The agent was considering playing chess itself or letting Stockfish play
+its moves. It intended to play itself. In this example it actually delegated,
+and the guest asked for another game. The last call names the forecast
+number returned by `appraise` and the action taken. The error is 1 − .25.
+The other estimate stays untested. Recording an intention executes nothing.
 
-Use short lowercase keys. A note can be a `guess`, `report`, `self`
-assessment or `observed` result. A guess cannot replace a sourced note
-or score a forecast. A new report replaces the current note for the
-same subject and event. Use `clear` with a reason tag to remove it
-from the current view. Source labels are supplied by the caller.
+Use `self`, a stable participant key, or `joint` for a shared event. Keys
+use lowercase letters, digits, dots, underscores or hyphens, starting with a
+letter or digit, up to 32 characters. Use `guess`, `self`, `report` or
+`observed` for the basis. References are caller attributions. A guess
+cannot replace a sourced note or resolve a forecast. A report can replace
+a current note. Use `clear` with a reason tag to remove a note from view.
 
-The view keeps the latest eight notes and eight forecasts. A result for
-an older forecast outside this window is rejected. Clearing a note leaves
-the original command history intact. A separate observation counts returns
-of the latest identical command among the last five receipts when repeated.
-These metadata calls earn no goal credit.
+To correct a result, prefix the link with `correct/`. To withdraw it,
+use `clear`, value `unknown`, and the correction link. Missing outcomes
+stay unknown. A correction leaves the original forecast intact.
+
+The working view retains eight notes and eight forecasts. Only changes
+relative to the retained conversation are sent. A fresh conversation
+receives the current view. An evicted forecast can no longer be scored
+here. The original command history is separate. The agent also sees
+identical commands with matching dispositions repeated among the last
+five receipts. Neither metadata calls nor repetition counts earn goal
+credit by themselves.
 
 ## Get started
 

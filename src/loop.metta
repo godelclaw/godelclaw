@@ -70,10 +70,7 @@
    (request:paragraphs
      ((identity:prompt (getPrompt) $model)
       (loop:how-to-act)
-      (str:trim (identity:metadata-text (gk:has-roots?)))
-      (if (appraisal:on?)
-        "Ψ records probabilities for one subject and event. Use stable lowercase keys. Basis is self, report, observed, guess or clear. Keep a guess separate from their account. ? means unknown. Δ is outcome minus the prediction for the intention."
-        ""))))
+      (str:trim (identity:metadata-text (gk:has-roots?))))))
 (= (loop:how-to-act)
    (str:concat (if (tools:on?) (loop:acting-by-tools) (loop:acting-in-text)) (loop:the-conversation)))
 (= (loop:acting-in-text)

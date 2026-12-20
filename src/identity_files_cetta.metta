@@ -15,6 +15,7 @@
 !(import! &self (library json))
 !(import! &self (library system))
 !(import! &self ./text_cetta.metta)
+!(import! &self ./appraisal_cetta.metta)
 
 (= (identity:note-roles)
    (filter-atom ("memory" "people") $role (!= (identity:path $role) "")))
@@ -103,7 +104,7 @@
 
 ; metadata.md: each "## " heading opens a section whose non-blank lines join
 ; into one paragraph; text before the first heading is for people. A section
-; is shown in file order, and "Goal intent" only while the agent has roots.
+; is shown in file order. Goal intent needs roots. Appraisal needs its store.
 (= (identity:sections $text)
    (identity:section-lines (str:split "\n" (claw-text:prompt $text)) None () ()))
 (= (identity:section-lines $lines $name $body $out)
@@ -124,7 +125,8 @@
      (let* (((IdentitySection $name $body) (car-atom $sections))
             ($rest (identity:render (cdr-atom $sections) $roots)))
        (if (== $body "") $rest
-         (if (and (== $name "Goal intent") (not $roots)) $rest
+         (if (or (and (== $name "Goal intent") (not $roots))
+                 (and (== $name "Appraisal") (not (appraisal:on?)))) $rest
            (str:concat (str:concat " " $body) $rest))))))
 (= (identity:metadata-text $roots)
    (identity:render (identity:sections (identity:text (identity:path "metadata"))) $roots))

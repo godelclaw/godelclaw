@@ -13,14 +13,21 @@
 
 !(import! &self ./src/appraisal_cetta.metta)
 !(if (appraisal:on?)
-   (progn (add-atom &self (ArityBaseV1 "appraise" 4 4))
-          (add-atom &self (ArityBaseV1 "appraisal-note" 5 6))) True)
-(CommandArgumentsV1 "appraise" ((ArgV1 "subject" text "self or the stable key of one other participant") (ArgV1 "event" text "Stable key such as replay, lowercase with no spaces.")
-  (ArgV1 "probabilities" text "Named alternatives with probabilities of the event, e.g. ask=.8 wait=.3")
-  (ArgV1 "intention" text "One of the named alternatives. Recorded only.")))
-(CommandArgumentsV1 "appraisal-note" ((ArgV1 "subject" text "self or the stable key of one other participant") (ArgV1 "event" text "Stable key such as replay, lowercase with no spaces.")
-  (ArgV1 "basis" text "self, report, observed, guess or clear") (ArgV1 "value" text "A short tag, or 0 or 1 for an outcome")
-  (ArgV1 "reference" text "Source label") (ArgV1 "forecast" text "Only for an outcome, the matching forecast number")))
+   (progn
+     (add-atom &self (ArityBaseV1 "appraise" 4 4))
+     (add-atom &self (ArityBaseV1 "appraisal-note" 5 6))
+     (add-atom &self (CommandArgumentsV1 "appraise"
+       ((ArgV1 "subject" text "self, joint or a stable participant key")
+        (ArgV1 "event" text "A lowercase event key such as play_again")
+        (ArgV1 "probabilities" text "Keyed conditional probabilities, e.g. ask=.8 wait=.3")
+        (ArgV1 "intention" text "One named alternative. Recording it does not execute it."))))
+     (add-atom &self (CommandArgumentsV1 "appraisal-note"
+       ((ArgV1 "subject" text) (ArgV1 "event" text)
+        (ArgV1 "basis" text "self, report, observed, guess or clear")
+        (ArgV1 "value" text "Short tag, or binary event outcome 0 or 1")
+        (ArgV1 "reference" text "Short source label")
+        (ArgV1 "forecast" text "Feedback links to number/action taken, e.g. 7/ask. To revise it use correct/7/ask.")))))
+   True)
 
 (ArityBaseV1 "work" 1 4)
 (ArityBaseV1 "work-status" 0 1)
