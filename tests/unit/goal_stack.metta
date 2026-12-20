@@ -254,6 +254,13 @@
    (nt:require kernel-state-only-python-read-is-refused-whole
      (and (== $a "(OUT \"\")") (nt:contains $b "(OUT (Error "))))
 
+!(let* (($repo (nt:required-env "TEST_REPOSITORY")) ($home (nt:required-env "HOME"))
+        ($path (gs:stack $home "invalid-mood" ((gs:free))))
+        ($_ (fs:write (gs:file $path "goals_kernel.json") "{\"mood\":{\"Cn\":0.5,\"C\":\"bad\",\"J\":0.4}}"))
+        ($answers (gs:run $repo $path ((str:join "" ("(catch " (gs:affect $path) ")"))))))
+   (nt:require invalid-mood-refuses-the-whole-view
+     (== $answers ("(OUT (Error gv:float invalid-number))"))))
+
 ; Faults, injected as a directory where the writer needs a file.
 !(let* (($repo (nt:required-env "TEST_REPOSITORY")) ($home (nt:required-env "HOME"))
         ($path (gs:stack $home "first-write" ((gs:free))))
