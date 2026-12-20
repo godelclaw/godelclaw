@@ -19,8 +19,8 @@
      (add-atom &self (CommandArgumentsV1 "appraise"
        ((ArgV1 "subject" text "self, joint or a stable participant key")
         (ArgV1 "event" text "A lowercase event key such as play_again")
-        (ArgV1 "probabilities" text "Keyed conditional probabilities, e.g. ask=.8 wait=.3")
-        (ArgV1 "intention" text "One named alternative. Recording it does not execute it."))))
+        (ArgV1 "probabilities" text "Space-separated action probabilities, e.g. ask=.8 wait=.3")
+        (ArgV1 "intention" text "Copy one action key exactly, e.g. ask. This records a plan only."))))
      (add-atom &self (CommandArgumentsV1 "appraisal-note"
        ((ArgV1 "subject" text) (ArgV1 "event" text)
         (ArgV1 "basis" text "self, report, observed, guess or clear")
