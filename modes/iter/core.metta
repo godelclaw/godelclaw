@@ -1,5 +1,7 @@
 ; Faithful control port of patham9/iter 774f805dd88f64f1b2ddbd55854319f6f1e7f78f
 ; with godelclaw/iter cd7db8c (startup cleanup bucket -1).
+; Task retention follows patham9/iter fd9501a (#24). The communication
+; tail belongs to the native host's checkpoint.
 ; Host values are boxed JSON; the provider/tools retain their upstream protocol.
 !(import! &self ./host_cetta.metta)
 !(import! &self ../../src/native_llm.metta)
@@ -7,6 +9,7 @@
 ; is a String, which `if` reads as false. Conditions read it as a Boolean.
 (= (iter:true $value) (case $value ((True True) (true True) ("true" True) ($other False))))
 !(import! &self (library proc))
+!(import! &self (library json))
 
 (= (iter:prune $history $i $limit)
    (if (< $i $limit)
@@ -17,6 +20,18 @@
        (if (iter:true (ih:equal (ih:get (ih:get $history 0) "role") "tool"))
            (iter:drop-leading-tools (ih:drop-head $history)) $history)
        $history))
+; Count Unicode characters in each JSON message, as in Iter. Walk back
+; from the newest message, retaining it even if it alone exceeds the cap.
+(= (iter:fit $history $index $left)
+   (if (< $index 0) 0
+     (let* (($text (json:stringify-python-with (ih:json (ih:get $history $index)) ((ensure-ascii False))))
+            ($next (- $left (str:char-length $text))))
+       (if (< $next 0) (min (+ $index 1) (- (ih:size $history) 1))
+         (iter:fit $history (- $index 1) $next)))))
+(= (iter:bounded $history $limit)
+   (let $start (iter:fit $history (- (ih:size $history) 1) $limit)
+     (iter:drop-leading-tools
+       (if (== $start 0) $history (ih:tail $history (- (ih:size $history) $start))))))
 (= (iter:clean $history $bucket)
    (let* (($max-exp (ih:cfg-max-experience-size))
           ($retain (ih:cfg-retain-experience-size))
@@ -29,7 +44,7 @@
                        (ih:tail $history $retain) $history))
           ($next (if (>= (ih:size $history) $max-exp)
                      (math:floor (/ $retain $interval)) (max $current $bucket))))
-     (iter:cleaned (iter:drop-leading-tools $pruned) $next)))
+     (iter:cleaned (iter:bounded $pruned (ih:cfg-max-experience-chars)) $next)))
 
 (= (iter:slow $seconds)
    (if (<= $seconds 0) ""

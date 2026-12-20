@@ -43,6 +43,7 @@
      (("METTACLAW_MODE_RUNTIME" "{home}/modes/omega") ("METTACLAW_MODE_PROFILE" "supervised")
       ("METTACLAW_HISTORY_PATH" "{home}/history.metta")))
     ("tests/unit/iter_request.metta" "UNIT_ITER_REQUEST_OK")
+    ("tests/unit/iter_request.metta" "UNIT_ITER_RETENTION_OK")
     ("tests/unit/iter_request.metta" "UNIT_ITER_TOOL_FAILURE_OK")
     ("tests/unit/iter_request.metta" "UNIT_ITER_REFUSAL_OK")
     ("tests/unit/iter_request.metta" "UNIT_ITER_WORDS_OK")

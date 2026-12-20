@@ -123,7 +123,7 @@
      (("nop" "SUCCESS")
       ("send" (let $sent (mode-host:send (sf:get $arguments "content" "") (sf:get $arguments "channel" "telegram"))
                 (if (turn:failed? $sent) $sent "SUCCESS")))
-      ("shell" (mode-tool:shell (sf:get $arguments "cmd" "")))
+      ("shell" (mode-tool:shell (sf:get $arguments "cmd" "") (component:dynamic-timeout-ms)))
       ("python" (component:python (sf:get $arguments "code" "")))
       ; The agent's long-term memory and history, shared with every loop.
       ("remember" (semantic:remember (sf:get $arguments "content" "")))

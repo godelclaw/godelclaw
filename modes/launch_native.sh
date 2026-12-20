@@ -106,6 +106,9 @@ export METTACLAW_MODE_RUNTIME="$runtime"
 export METTACLAW_RUNTIME_ROOT="$runtime_root"
 export METTACLAW_AGENT_ROOT="$repo"
 export METTACLAW_ACTIVE_LOOP_MODE="$mode"
+if [ "$mode" = iter ]; then
+    export DYNAMIC_TIMEOUT="${DYNAMIC_TIMEOUT:-180}"
+fi
 if [ "$program" = omega/upstream_main.metta ]; then
     # Its data, and as an agent the model route the agent selected.
     export OMEGA_DIR="$runtime/repos/Omega"

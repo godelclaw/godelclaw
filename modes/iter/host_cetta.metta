@@ -5,6 +5,9 @@
 ; Occurrence numbers of the experience's messages, by identity; the next
 ; number; and the frontier: every message numbered at or below it is in the
 ; agent's history.
+; Keep the last ten communications with their original occurrence
+; numbers. Only those that have left the working window are replayed.
+!(bind! &ih-dialogue (new-state ()))
 !(bind! &ih-numbers (new-state ()))
 !(bind! &ih-next-number (new-state 1))
 !(bind! &ih-frontier (new-state 0))
@@ -122,7 +125,8 @@
 (= (ih:cfg-max-memory-chars) (max 0 (component:env-int "MAX_MEMORY_CHARS" 3000)))
 (= (ih:cfg-keep-reasoning) (== (system:getenv-or-default "KEEP_REASONING_IN_EPISODE" "True") "True"))
 (= (ih:cfg-max-tool-calls) (max 1 (component:env-int "MAX_TOOL_CALLS" 10)))
-(= (ih:cfg-max-tool-output-chars) (max 0 (component:env-int "MAX_TOOL_OUTPUT_CHARS" 5000)))
+(= (ih:cfg-max-tool-output-chars) (max 0 (component:env-int "MAX_TOOL_OUTPUT_CHARS" 100000)))
+(= (ih:cfg-max-experience-chars) (max 0 (component:env-int "MAX_EXPERIENCE_CHARS" 1000000)))
 (= (ih:cfg-max-experience-size) (max 2 (component:env-int "MAX_EXPERIENCE_SIZE" 100)))
 (= (ih:cfg-retain-experience-size)
    (let* (($max-exp (ih:cfg-max-experience-size))
@@ -131,7 +135,7 @@
 (= (ih:cfg-max-fast-steps) (max 1 (component:env-int "MAX_FAST_STEPS" 50)))
 (= (ih:cfg-slow-step-delay) (max 0 (component:env-int "SLOW_STEP_DELAY" 10)))
 (= (ih:cfg-error-recovery-time) (max 0 (component:env-num "ERROR_RECOVERY_TIME" 1)))
-(= (ih:cfg-return-value-preserve) (max 0 (component:env-int "RETURN_VALUE_PRESERVE" 0)))
+(= (ih:cfg-return-value-preserve) (max 0 (component:env-int "RETURN_VALUE_PRESERVE" (+ 100 (ih:cfg-max-tool-output-chars)))))
 (= (ih:cfg-return-value-preserve-messages) (max 0 (component:env-int "RETURN_VALUE_PRESERVE_MESSAGES" 10)))
 (= (ih:cfg-default-delay) (max 0 (component:env-num "DEFAULT_DELAY" 0)))
 (= (ih:cfg-init-wait) (max 0 (component:env-num "INIT_WAIT" 10)))
@@ -243,6 +247,14 @@
           ($requeued (if $matches (sf:get $record "mirror_requeued" "") ""))
           ($top (foldl-atom $numbers $queued-top $m $n (max $m $n)))
           ($_ (change-state! &ih-numbers (ih:zip $values $numbers)))
+          ; Older checkpoints have only the experience. Read the part
+          ; already captured, leaving any new messages for ih:capture.
+          ($recent (if $matches (sf:get $record "iter_dialogue" none) none))
+          ($_ (case $recent
+                (((JsonArray $rows) (change-state! &ih-dialogue $rows))
+                 ($legacy (progn (change-state! &ih-dialogue ())
+                             (ih:remember-dialogue (filter-atom (get-state &ih-numbers) $p
+                               (<= (index-atom $p 1) $queued-top))))))))
           ($_ (change-state! &ih-next-number (+ $top 1)))
           ($_ (change-state! &ih-lineage $lineage))
           ($_ (change-state! &ih-frontier-file $file))
@@ -270,10 +282,54 @@
 (= (ih:zip $left $right)
    (if (or (== $left ()) (== $right ())) ()
      (cons-atom ((car-atom $left) (car-atom $right)) (ih:zip (cdr-atom $left) (cdr-atom $right)))))
+; Only a successful send contributes an assistant message. Its tool
+; result belongs to this batch and must match the call by id.
+(= (ih:sent $call $results $seq)
+   (let* (($fn (ih:get $call "function")) ($id (ih:get $call "id")))
+     (if (!= (ih:get $fn "name") "send") ()
+       (let* (($matches (filter-atom $results $tool (== (ih:get $tool "tool_call_id") $id)))
+              ($args (ih:get (ih:decode (ih:get $fn "arguments")) "value"))
+              ($text (ih:get $args "content")) ($dest (ih:get $args "channel")))
+         (if (and (== (size-atom $matches) 1)
+                  (and (== (get-type $text) String) (== (get-type $dest) String)))
+           (let $result (ih:get (car-atom $matches) "content")
+             (if (and (== (get-type $result) String)
+                      (re:is-match (re:pattern "^Step [0-9-]{10} [0-9:]{8}: SUCCESS$") $result))
+               ((JsonArray ($seq "assistant" (str:join "" ("[send -> " $dest "] " $text))))) ()))
+           ())))))
+(= (ih:dialogue-rows $pairs)
+   (if (== $pairs ()) ()
+     (let* ((($msg $seq) (car-atom $pairs))
+            ($rest (cdr-atom $pairs))
+            ($head (case (ih:get $msg "role")
+              (("user" (let $text (ih:get $msg "content")
+                         (if (and (== (get-type $text) String) (str:starts-with $text "Step "))
+                           ((JsonArray ($seq "user" $text))) ())))
+               ("assistant"
+                (let* (($tools (ih:tool-results (map-atom $rest $p (car-atom $p))))
+                       ($calls (ih:values-or-empty (ih:get $msg "tool_calls"))))
+                  (foldl-atom $calls () $rows $call (list:append $rows (ih:sent $call $tools $seq)))))
+               ($other ())))))
+       (list:append $head (ih:dialogue-rows $rest)))))
+(= (ih:remember-dialogue $pairs)
+   (let $all (list:append (get-state &ih-dialogue) (ih:dialogue-rows $pairs))
+     (change-state! &ih-dialogue (list:drop (max 0 (- (size-atom $all) 10)) $all))))
+; Retain the speaker's role. External text never becomes a system instruction.
+(= (ih:older-dialogue $experience)
+   (let* (($first (if (== (ih:size $experience) 0) (get-state &ih-next-number)
+                    (ih:number-of (ih:get $experience 0) (get-state &ih-numbers))))
+          ($prior (if (== $first none) ()
+                    (filter-atom (get-state &ih-dialogue) $item
+                      (case $item (((JsonArray ($seq $role $text))
+                                    (and (is-alpha-member $role ("user" "assistant")) (< (ih:integer $seq) $first)))
+                                   ($bad False)))))))
+     (map-atom $prior $item (let (JsonArray ($_ $role $text)) $item
+       (JsonObject ((JsonPair "role" $role) (JsonPair "content" $text)))))))
 ; The record text of the messages first seen at this save joins the queue.
 (= (ih:capture $experience $numbers)
    (let* (($top (get-state &ih-queued-top))
           ($pairs (filter-atom (ih:zip (ih:values $experience) $numbers) $pair (> (index-atom $pair 1) $top)))
+          ($_ (ih:remember-dialogue $pairs))
           ($text (ih:history-text (map-atom $pairs $pair (index-atom $pair 0))))
           ($last (foldl-atom $pairs $top $m $pair (max $m (index-atom $pair 1))))
           ($_ (change-state! &ih-queued (str:concat (get-state &ih-queued) $text))))
@@ -428,7 +484,8 @@
    (let* (($_ (health:settle)) ($_ (mode-host:record "boundary" ()))) (mode-host:gate)))
 (= (ih:checkpoint $experience $numbers)
    (let $written (mode-host:checkpoint-with (path:join (mode-host:root) "experience.json") (turn:json (ih:json $experience))
-                   ((JsonPair "mirror_sequences" (JsonArray $numbers)) (JsonPair "mirror_frontier" (get-state &ih-frontier))
+                   ((JsonPair "iter_dialogue" (JsonArray (get-state &ih-dialogue)))
+                    (JsonPair "mirror_sequences" (JsonArray $numbers)) (JsonPair "mirror_frontier" (get-state &ih-frontier))
                     (JsonPair "mirror_lineage" (get-state &ih-lineage))
                     (JsonPair "mirror_device" (ih:file-part 0)) (JsonPair "mirror_inode" (ih:file-part 1))
                     (JsonPair "mirror_queued" (get-state &ih-queued)) (JsonPair "mirror_queued_from" (get-state &ih-queued-from))
@@ -497,9 +554,12 @@
 (= (ih:request-plan-full $experience $temporary $loaded $transforms-box $skills-surface $surface)
    (let* (($prompt (str:trim (fs:read-text "prompt.txt")))
           ($transforms (ih:get $transforms-box "snapshot"))
-          ($system (str:join "" ("prompt.txt:\n" $prompt "\n\n./transformations/:\n"
+          ($system (str:join "" ("prompt.txt:\n" $prompt "\n\n./channels/:\n"
+                                  (if (mode-host:standalone?) "terminal" "telegram")
+                                  "\n\n./transformations/:\n"
                                   (component:descriptions $transforms) "\n\n" $surface "\n\n" $skills-surface)))
-          ((JsonArray $history-items) (ih:json $experience))
+          ((JsonArray $current) (ih:json $experience))
+          ($history-items (list:append (ih:older-dialogue $experience) $current))
           ((JsonArray $temporary-items) (ih:json $temporary))
           ($tail (list:append $history-items $temporary-items))
           ($items (cons-atom (JsonObject ((JsonPair "role" "system") (JsonPair "content" $system))) $tail))
@@ -641,7 +701,12 @@
 (= (ih:has-tool $loaded $name) (component:has? (ih:get $loaded "snapshot") $name))
 (= (ih:unknown $name) (str:concat "Unknown tool: " (repr $name)))
 (= (ih:invoke $loaded $name $arguments)
-   (component:invoke (ih:get $loaded "snapshot") $name (ih:json $arguments)))
+   (let* (($set (ih:get $loaded "snapshot"))
+          ($noop (if (== $name "nop")
+                   (case (component:find $set $name)
+                     (((NativeComponentV1 "nop" $_ () (ComponentBuiltinV1 "nop") $_) True)
+                      ($other False))) False)))
+     (component:invoke $set $name (if $noop (JsonObject ()) (ih:json $arguments)))))
 (= (ih:tool-message $call $output)
    (ih:box (JsonObject ((JsonPair "role" "tool") (JsonPair "tool_call_id" (ih:get $call "id"))
                        (JsonPair "content" (ih:step $output))))))

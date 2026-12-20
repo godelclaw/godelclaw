@@ -278,6 +278,28 @@ here; the manifest keeps their digests, and they remain at tag
 `omega-port-2026-12-09`. MIT and Apache licenses remain beside the respective
 upstream copies.
 
+### Iter task retention
+
+The native port also includes the task-retention changes from
+[Iter #24](https://github.com/patham9/iter/pull/24). The manifest records
+the later commit for the vendored prompt. New instances receive its
+verification instruction. Existing prompts stay in place.
+
+Iter keeps up to 100,000 characters per tool output by default.
+`RETURN_VALUE_PRESERVE` defaults to that limit plus 100 characters for
+the step label. After the message-count cut, `MAX_EXPERIENCE_CHARS`
+(default 1,000,000) limits the serialized working history by dropping
+the oldest messages. The last message survives the size cut. Leading
+tool results with no corresponding call are removed.
+
+The native checkpoint also keeps the last ten incoming messages and
+successful sends combined. Only entries evicted from working history
+return to the model, with the original user or assistant role. In managed
+mode a successful send means queued. This tail and the system prompt are
+outside the history budget. The launcher defaults `DYNAMIC_TIMEOUT` to
+180 seconds for Iter components. The shared provider transport retains
+its own timeouts. The original qualification below covers the base pin.
+
 ## Differential qualification against upstream
 
 The offline qualification runs these modes beside upstream's own Python and the

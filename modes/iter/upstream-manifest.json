@@ -46,7 +46,8 @@
       "path": "prompt.txt",
       "classification": "core",
       "vendored": true,
-      "sha256": "baa4c8bc77ad3683810608a688a967873e3058771cc269f07d1b49675b18a9b8"
+      "sha256": "f0421b4b35453ebfb6cf4febf0b15a3e5eebdb0724858bb58715a96df1da4f31",
+      "commit": "fd9501acf296b4e2a1222194698b57d6cf23ac71"
     },
     {
       "path": "reprogramming.txt",
@@ -106,6 +107,18 @@
         "iter.py"
       ],
       "summary": "Clean once after a restart (cleanup_bucket starts at -1)"
+    },
+    {
+      "repository": "https://github.com/patham9/iter",
+      "commit": "fd9501acf296b4e2a1222194698b57d6cf23ac71",
+      "files": [
+        "iter.py",
+        "prompt.txt",
+        "tools/nop.py",
+        "transformations/append_last_transcript_lines.py",
+        "transformations/transcript.py"
+      ],
+      "summary": "Native task retention, channel names, component timeout, nop and verification prompt. Dialogue uses the existing checkpoint and retains message roles."
     }
   ]
 }
