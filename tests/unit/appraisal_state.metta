@@ -20,6 +20,11 @@
         ($_ (nt:require explanation-in-metadata (nt:contains (identity:metadata-text False) "Ψn")))
         ($_ (nt:require opt-in-adds-two-signatures
                (== (size-atom (collapse (match &self (CommandArgumentsV1 $n $s) (DeclV1 $n $s)))) 48)))
+        ($_ (nt:require examples-on-request
+             (and (nt:contains (help "appraise") "lowercase")
+                  (nt:contains (help "appraisal-note") "7/delegate_to_stockfish"))))
+        ($_ (nt:require example-outside-standing-tools
+             (not (nt:contains (tools:list-text) "7/delegate_to_stockfish"))))
         ($_ (nt:require no-initial-news (== (stands:new (aps:show) ()) "")))
         ($_ (appraise "guest" "replay" "play=.3 play=.7" "play"))
         ($_ (appraise "guest" "replay" "play=2" "play"))
@@ -49,14 +54,14 @@
         ($_ (nt:require no-cross-credit (== (aps:show) $then)))
         ($_ (appraisal-note "guest" "replay" "report" "0" "m8" "1/ask"))
         ($later (stands:new (aps:show) ($then)))
-        ($_ (nt:require resolved-zero (nt:contains $later "Δ1 ask guest/replay=0 report#m8 err=-0.7")))
+        ($_ (nt:require resolved-zero (nt:contains $later "Δ1 ask guest/replay=0 report#m8 p=.7 err=-0.7")))
         ($_ (nt:require only-send-the-changed-row
-             (== $later "Appraisals:\nΔ1 ask guest/replay=0 report#m8 err=-0.7")))
+             (== $later "Appraisals:\nΔ1 ask guest/replay=0 report#m8 p=.7 err=-0.7")))
         ($_ (nt:require reconstruct-state-from-deltas (== (stands:new (aps:show) ($unknown $delta $later)) "")))
         ($_ (appraisal-note "guest" "replay" "report" "1" "m9" "1/wait"))
         ($_ (nt:require no-silent-overwrite (nt:contains (aps:show) "Δ1 ask guest/replay=0 report#m8")))
         ($_ (appraisal-note "guest" "replay" "report" "1" "m9" "correct/1/wait"))
-        ($_ (nt:require correct-in-place (nt:contains (aps:show) "Δ1 wait guest/replay=1 report#m9 err=0.8")))
+        ($_ (nt:require correct-in-place (nt:contains (aps:show) "Δ1 wait guest/replay=1 report#m9 p=.2 err=+0.8")))
         ($_ (appraisal-note "guest" "replay" "clear" "unknown" "m9" "correct/1/wait"))
         ($_ (nt:require retract-reopens-forecast (not (nt:contains (aps:show) "Δ1"))))
         ($_ (appraisal-note "guest" "replay" "report" "1" "m9" "1/wait"))
