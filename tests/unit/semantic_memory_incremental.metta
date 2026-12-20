@@ -192,5 +192,16 @@
           ($_ (catch (fs:remove $sock))))
      True))
 
+; A spread round owns both local spaces. Keep occurrence order and
+; multiplicity when skipping ids whose similarity has already been scored.
+!(let* (($next (new-space)) ($sims (new-space))
+        ($_ (add-atoms $next ((AttentionMass "c" 1) (AttentionMass "b" 2)
+                              (AttentionMass "a" 0) (AttentionMass "c" 3))))
+        ($_ (add-atom $sims (AttentionSim "b" 0)))
+        ($_ (nt:require unscored-in-order (== (am:unscored-ids $sims $next) ("c" "a" "c"))))
+        ($_ (nt:require unscored-nondestructive (and (== (size-atom (am:mass-rows $next)) 4)
+                (== (collapse (match $sims (AttentionSim "b" $v) $v)) (0))))))
+   True)
+
 !(nt:require semantic-memory-incremental-suite (smi:run))
 !(println! UNIT_SEMANTIC_MEMORY_INCREMENTAL_OK)
