@@ -25,7 +25,7 @@
        ((ArgV1 "subject" text) (ArgV1 "event" text)
         (ArgV1 "basis" text "self, report, observed, guess or clear")
         (ArgV1 "value" text "Short tag, or binary event outcome 0 or 1")
-        (ArgV1 "reference" text "Short source label")
+        (ArgV1 "reference" text "Exact source ID or short label, case-sensitive")
         (ArgV1 "forecast" text "Feedback links to number/action taken, e.g. 7/ask. To revise it use correct/7/ask.")))))
    True)
 

@@ -81,7 +81,8 @@
       "(appraisal-note \"guest\" \"play_again\" \"report\" \"1\" \"m85\" \"7/delegate_to_stockfish\")"
       "The event happened under the .25 alternative. Leave unknown outcomes open. A correction uses correct/7/delegate_to_stockfish."
       "(appraisal-note \"joint\" \"pace\" \"guess\" \"relaxed\" \"t8\")"
-      "Keys are lowercase letters or digits plus . _ - after the first character, up to 32. The basis is self, report, observed, guess or clear. Use a short source reference.")))
+      "Keys use lowercase letters or digits plus . _ - after the first character, up to 32. The basis is self, report, observed, guess or clear."
+      "Source IDs allow either case and up to 64 characters, including . _ : - after the first. Copy an episode ID exactly for later use with memory-open.")))
 (= (help:lookup $raw)
    (let $name (help:normalize-name $raw)
      (if (and (is-alpha-member $name ("appraise" "appraisal-note")) (appraisal:on?))

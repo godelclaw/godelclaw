@@ -10,5 +10,5 @@ Use (goal-intent "name~.8 other~.6") for one batch. With a goal-focus, (goal-int
 
 <!-- A forecast can outlive the action. Its result has to specify which action actually happened. -->
 ## Appraisal
-@who/field is a dated note. Use self, another participant’s key, or joint. Distinguish reports, observations and guesses. # names the source.
+@who/field is a note dated in UTC. Use self, another participant’s key, or joint. Distinguish reports, observations and guesses. # names the source.
 Ψn who/event lists your probability of that event under each named action. * marks intention. Δn names the action taken, event outcome (1 yes, 0 no) and error (outcome minus forecast). Missing feedback stays unknown. A dash alone retires a row.

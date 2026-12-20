@@ -92,6 +92,23 @@
         ($_ (nt:require partial-history-repairs (nt:contains (stands:new $then ($delta)) "Ψ1 guest/replay")))
         ($_ (nt:require no-periodic-repeat (== (stands:new $then ($then "other") 1) "")))
         ($_ (nt:require removal-outside-refresh (== (stands:new (aps:show) ($before-clear "other") 1) (stands:new (aps:show) ($before-clear)))))
+        ; A generated episode ID and a mixed-case citation survive storage.
+        ($episode (str:concat (get-state &hierarchy-boot) ":42"))
+        ($_ (appraisal-note "self" "source" "self" "read" $episode))
+        ($_ (nt:require exact-episode-reference (nt:contains (aps:show) (str:concat "read self#" $episode))))
+        ($_ (appraisal-note "self" "interest" "observed" "1" "record-L12" "9/read"))
+        ($_ (nt:require source-preserves-case (nt:contains (aps:show) "Δ9 read self/interest=1 observed#record-L12")))
+        ($cited (aps:show))
+        ($_ (nt:require invalid-reference-named
+              (nt:contains (appraisal-note "self" "source" "self" "read" "m1\nfake") "Reference")))
+        ($_ (nt:require invalid-subject-named
+              (nt:contains (appraisal-note "Self" "source" "self" "read" "record-L12") "Subject")))
+        ($_ (nt:require invalid-event-named
+              (nt:contains (appraise "self" "has space" "read=.3" "read") "Event")))
+        ($_ (appraisal-note "self" "source" "self" "read" "m#2"))
+        ($_ (appraisal-note "self" "source" "self" "read" "12345678901234567890123456789012345678901234567890123456789012345"))
+        ($_ (nt:require invalid-source-no-effect (== (aps:show) $cited)))
+        ($_ (nt:require day-boundary-explicit (nt:contains (identity:metadata-text False) "UTC")))
         ($_ (fs:write $path "[2,1.5,[],[]]"))
         ($_ (nt:require no-fractional-counter (== (appraisal:load $path) ApUnavailable)))
         ($_ (fs:write $path "[2,1,[[\"self\",\"joy\",\"self\",\"a b\",\"t1\",\"2026-01-02T03:04:05Z\"]],[]]"))
