@@ -14,10 +14,10 @@
 !(import! &self omega.metta)
 
 ; The imports name functions, so their arguments are not evaluated.
-(: import_prolog_function (-> Atom Bool))
-(: import_prolog_functions_from_file (-> Atom Atom Bool))
-(= (import_prolog_function $name) True)
-(= (import_prolog_functions_from_file $file $names) True)
+(: omega.import_prolog_function (-> Atom Bool))
+(: omega.import_prolog_functions_from_file (-> Atom Atom Bool))
+(= (omega.import_prolog_function $name) True)
+(= (omega.import_prolog_functions_from_file $file $names) True)
 (= (prolog.goal $answer) $answer)
 (= (Predicate $term) $term)
 ; (library Omega ./path), a file of the Omega tree.

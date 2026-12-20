@@ -16,6 +16,15 @@
         ($_ (nt:require staged-core-is-current
               (case $compared (((proc:exited 0 $same $none) True) ($other (let $_ (println! ($staged $other)) False)))))))
    ok)
+; Loading Omega's utility declarations must leave the port's text
+; operations active. A fresh message is a run-time symbol, as in the loop.
+!(let $run (ops2:run ((system:executable) "--lang" "petta" "--profile" "extended"
+                      "--import-mode" "ancestor-walk" "--no-results"
+                      "-e" "!(import! &self ./modes/omega/port/src/prolog.metta)"
+                      "-e" "!(import! &self ./modes/omega/staged/src/utils.metta)"
+                      "-e" "!(let $msg (str:string->symbol \"user: hello\") (println! (== (omega.string-safe $msg) $msg)))"))
+   (nt:require staged-text-keeps-a-message
+     (case $run (((proc:exited 0 "true\n" $_) True) ($other False)))))
 ; The names of the calls that grep finds.
 (= (ops2:names $arguments)
    (let (proc:exited 0 $found $none) (ops2:run (union-atom ("grep" "-rhoE" "\\(call\\.[A-Za-z0-9_.]+") $arguments)) (str:split "\n" (str:trim $found))))

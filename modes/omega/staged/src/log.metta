@@ -1,4 +1,4 @@
-!(import_prolog_function swrite)
+!(omega.import_prolog_function swrite)
 
 (= (logConfigPath) (empty))
 

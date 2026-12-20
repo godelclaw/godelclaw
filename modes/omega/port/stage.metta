@@ -67,6 +67,10 @@
 ; the word raise, so a pair that starts with it is quoted.
 (= (stage.rewrites)
    (("(py-call (" "(py.returned (call.") ("(translatePredicate (" "(prolog.goal (") ("(prolog.goal (sleep " "(prolog.goal (prolog.sleep ") ("(argv " "(prolog.argv ")
+    ; The port already supplies these predicates. Keep CeTTa's importer
+    ; from replacing them with host operations of the same name.
+    ("(import_prolog_function " "(omega.import_prolog_function ")
+    ("(import_prolog_functions_from_file " "(omega.import_prolog_functions_from_file ")
     ("(repr " "(swrite ")
     ("(loadPlugin (metta $name $location))" "(loadPlugin (cons metta (cons $name (cons $location ()))))")
     ("(let $space (atom-concat & (atom-concat plugin- $name)) ())" "(let $space &self ())")
