@@ -64,11 +64,9 @@
    (if (== $left ()) $right (cons-atom (car-atom $left) (growth:append (cdr-atom $left) $right))))
 
 ; (GrowthBounds time-ratio time-slack-ns memory-ratio memory-slack-kib)
-; Linear memory a + b*n passes a 4x step when 3a + slack >= 0. Measured over
-; 100-200 repeats, a reading's median absolute deviation is about 64 KiB at
-; every size, and the linear control's intercept is about -235 KiB, so a
-; middle-of-three reading keeps the control about 1.3 MiB inside the bound,
-; and at least 0.78 MiB inside in 999 of 1000 resamples.
+; Linear memory a + b*n passes a 4x step when 3a + slack >= 0. If setup
+; leaves a size-dependent pool of reusable pages, the measured increment
+; need not have a constant intercept. The linear control includes setup.
 (= (growth:linear) (GrowthBounds 6 2000000 4 2048))
 ; A bounded path: its cost may not follow its input at all.
 (= (growth:bounded) (GrowthBounds 2 2000000 2 2048))
