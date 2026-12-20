@@ -406,7 +406,39 @@
      (if (model:remote-quota? $kind)
        (model:cached-budget $kind (model:record $records $kind) $now)
        (str:concat (model:own-count $kind)
-         (case $kind (("anthropic" " | balance in the Claude Console") ("openai" " | balance in OpenAI billing") ($chatgpt " | plan limits not reported")))))))
+         (case $kind (("anthropic" " | balance in the Claude Console") ("openai" " | balance in OpenAI billing") ($chatgpt (model:plan-note $records))))))))
+; What the plan's last answer said of its limits (src/native_llm.metta reads
+; them), with the time of that answer.
+(= (model:plan-note $records)
+   (let* (($record (model:record $records "chatgpt-plan")) ($summary (json:get $record "summary")))
+     (if (and (== (get-type $summary) String) (!= $summary ""))
+       (str:join "" (" | plan " $summary " (with the answer of " (system:format-time "%m-%d %H:%M" (model:stamp $record "observed_at") "local") ")"))
+       " | plan limits not reported")))
+; The headers of an answer of the ChatGPT plan, as Codex reads them: for each
+; of its windows the share used, the window's length and when it starts anew
+; (x-codex-primary-used-percent, -window-minutes, -reset-at; secondary alike).
+; The names of the x- headers stand beside it, for a plan that says it otherwise.
+(= (model:note-plan-head $headers $now)
+   (let* (($pairs (collapse (let (http:header $name $value) (superpose $headers) ((str:lower $name) $value))))
+          ($windows (filter-atom (map-atom ("primary" "secondary") $which (model:plan-window $pairs $which)) $shown (!= $shown "")))
+          ($names (sort-atom (unique-atom (filter-atom (map-atom $pairs $pair (car-atom $pair)) $name (str:starts-with $name "x-"))))))
+     (model:update "chatgpt-plan" (("observed_at" $now) ("summary" (str:join " | " $windows)) ("headers" (JsonArray $names))) True)))
+(= (model:plan-number $pairs $name)
+   (let $found (filter-atom $pairs $pair (== (car-atom $pair) $name))
+     (if (== $found ()) -1
+       (let $value (catch (str:string->number (str:strip-python (index-atom (car-atom $found) 1))))
+         (if (== (get-type $value) Number) $value -1)))))
+(= (model:plan-window $pairs $which)
+   (let* (($at (str:join "" ("x-codex-" $which "-")))
+          ($used (model:plan-number $pairs (str:concat $at "used-percent")))
+          ($minutes (model:plan-number $pairs (str:concat $at "window-minutes")))
+          ($reset (model:plan-number $pairs (str:concat $at "reset-at"))))
+     (if (< $used 0) ""
+       (str:join "" ((model:window-name $minutes) " " (model:percent $used) "% used"
+                     (if (> $reset 0) (str:join "" (" (resets " (system:format-time "%m-%d %H:%M" $reset "local") ")")) ""))))))
+(= (model:window-name $minutes)
+   (if (<= $minutes 0) "window" (if (== $minutes 10080) "week"
+     (if (== (% $minutes 60) 0) (str:concat (repr (math:floor (/ $minutes 60))) "h") (str:concat (repr $minutes) "min")))))
 (= (model:cached-budget $kind $record $now)
    (let* (($value (model:object (json:get $record "value")))
           ($at (model:stamp $record "observed_at"))
