@@ -184,21 +184,10 @@
               ($progressed (llm:progress $plan $status))
               ($displayed (stream:progress $plan $id))
               ($observed (llm:commentary-progress $plan $id))
-              ($limits (llm:plan-limits $plan $id))
               ($event (llm:wait-http $id $milliseconds)))
          (llm:observe-plan $plan $state $epoch $correlation $protocol $id $event))
         (llm:v1:rejected ownership-error)))
       ($terminal $terminal))))
-
-; The ChatGPT plan tells in the headers of each answer how much of it is used.
-; They are read once per call while the answer arrives: a finished answer takes
-; its headers with it (src/model_menu_cetta.metta keeps what they say).
-!(bind! &llm-plan-head (new-state 0))
-(= (llm:plan-limits $plan $id)
-   (if (or (== (get-state &llm-plan-head) $id) (!= (call:fact $plan "provider" "") "chatgpt")) 1
-     (case (catch (io:http-head $id))
-       (((http:head $status $headers) (let $_ (change-state! &llm-plan-head $id) (model:note-plan-head $headers (system:wall-time))))
-        ($not-yet 1)))))
 
 (: llm:progress (-> Atom Atom %Undefined%))
 (= (llm:progress $plan $status)

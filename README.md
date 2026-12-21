@@ -230,9 +230,7 @@ has not come by then is shown as last known, with its age. So it answers when
 a provider is down, and a failed refresh preserves the last known figure.
 Anthropic, OpenAI and ChatGPT cannot be asked with the key the agent has. For
 them it shows the agent's own count of today's calls: new input, what came
-from the provider's cache, and output. The ChatGPT plan also says in the
-headers of each answer how much of its windows is used; the last answer's
-figures are shown with its time.
+from the provider's cache, and output.
 
 | Mode | Behavior |
 |---|---|

@@ -222,23 +222,4 @@
           (and (== (cs:field $body "max_output_tokens") JsonNull)
                (cs:same-json (cs:field $body "input") "[{\"role\":\"user\",\"content\":\"hi\"}]")))))
 
-; The plan's limits come in the headers of its answer and are read while it
-; arrives, since a finished answer takes them with it: here the rest of the
-; answer waits until they are kept, eight seconds at most.
-!(let* (($world (cs:world "chatgpt-plan-limits"))
-        ($observations (nq:path $world "observations.json"))
-        ($_ (fs:write (nq:path $world "response.body") (nq:rs-text "http-complete")))
-        ($_ (fs:write (nq:path $world "prefix-bytes") "8"))
-        ($_ (fs:write (nq:path $world "response-headers")
-              "x-codex-primary-used-percent: 12.5\r\nx-codex-primary-window-minutes: 300\r\nx-codex-secondary-used-percent: 40\r\nx-codex-secondary-window-minutes: 10080\r\n"))
-        ($_ (fs:write (nq:path $world "before-1.sh")
-              (str:join "" ("( i=0; while [ $i -lt 400 ] && ! grep -q chatgpt-plan " (repr $observations) " 2>/dev/null; do sleep 0.02; i=$((i+1)); done; : > release-prefix ) >/dev/null 2>&1 &\n"))))
-        ($out (nq:output (nq:guest $world "chatgpt:fixture-model" "petta"
-                 (cs:forms $world True (str:concat (cs:command "x") "!(println! (PLAN (model:plan-note (model:observations))))\n"))
-                 (cons-atom ("METTACLAW_PROVIDER_OBSERVATION_PATH" $observations) (cs:extra $world "chatgpt.json")))))
-        ($_ (nq:close $world)))
-   (nt:require the-plans-limits-are-read-while-its-answer-arrives
-     (and (nt:contains $out "(RESULT \"(nop)\")")
-          (nt:contains $out "(PLAN \" | plan 5h 12.5% used | week 40.0% used (with the answer of "))))
-
-!(let $_ (nt:all-ran 14) (println! UNIT_CHATGPT_SUBSCRIPTION_OK))
+!(let $_ (nt:all-ran 13) (println! UNIT_CHATGPT_SUBSCRIPTION_OK))

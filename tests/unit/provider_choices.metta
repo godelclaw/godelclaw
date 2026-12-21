@@ -154,17 +154,4 @@
 !(nt:require an-answer-waits-only-for-what-has-not-come
    (let* (($come (model:landed ("kimi-quota") 5 1000000)) ($from (system:wall-time)) ($late (model:landed ("kimi-quota") 990 2)))
      (and (== (model:record $come "kimi-quota") (model:record $late "kimi-quota")) (>= (- (system:wall-time) $from) 0.2))))
-; The plan's limits come with its answers and show with /quota; an answer that
-; says nothing of them leaves the names of its x- headers to look at.
-!(let* (($_ (model:note-plan-head ((http:header "X-Codex-Primary-Used-Percent" "12.5") (http:header "x-codex-primary-window-minutes" "300")
-                                     (http:header "x-codex-primary-reset-at" "1797720000") (http:header "x-codex-secondary-used-percent" "40")
-                                     (http:header "x-codex-secondary-window-minutes" "10080") (http:header "content-type" "text/event-stream")) 1797710000))
-        ($shown (model:plan-note (model:observations)))
-        ($_ (model:note-plan-head ((http:header "x-request-id" "abc") (http:header "X-Ratelimit-Remaining-Requests" "9")) 1797710100))
-        ($quiet (model:plan-note (model:observations)))
-        ($names (json:get (model:record (model:observations) "chatgpt-plan") "headers")))
-   (nt:require the-plans-limits-come-from-its-answer
-     (and (== $shown (str:join "" (" | plan 5h 12.5% used (resets " (system:format-time "%m-%d %H:%M" 1797720000 "local")
-                                   ") | week 40.0% used (with the answer of " (system:format-time "%m-%d %H:%M" 1797710000 "local") ")")))
-          (and (== $quiet " | plan limits not reported") (== $names (JsonArray ("x-ratelimit-remaining-requests" "x-request-id")))))))
-!(let $_ (nt:all-ran 19) (println! UNIT_PROVIDER_CHOICES_OK))
+!(let $_ (nt:all-ran 18) (println! UNIT_PROVIDER_CHOICES_OK))
