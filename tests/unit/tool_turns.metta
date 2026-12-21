@@ -253,7 +253,7 @@
           $message (preq:role-items? ((preq:parse $message)))) (False False False False)))
 
 ; A move description is output metadata. Only the call after it has an effect.
-(= (tt:card) "<appraisal>⋄⟨J:.5⟩\nΔ ?\nΨ check alternatives\n(goals)\n</appraisal>")
+(= (tt:card) "Δ⟨The lookup missed the older note.⟩\nΨ⟨check both lists | Co:.7\n(goals)\nwait | A:.6⟩")
 !(nt:require descriptions-beside-tools-dont-trigger-a-prose-notice
    (let* (($_ (tools:begin "deepseek:deepseek-flash"))
           ($card (str:join "\\n" (str:split "\n" (tt:card))))
@@ -271,15 +271,33 @@
           ($kept (turn:get "answer" JsonNull)) ($items (tt:items (tt:step $kept)))
           ($text (json-object-get (index-atom (turns:conversation "" $items) 1) "content")))
      (== $text (JsonString (str:concat (tt:card) "\n((shell \"ls\" 60) (nop))")))))
-!(nt:require a-truncated-card-gives-no-instruction
-   (== (tools:read "<appraisal>\n(goals)\n") (AnswerV1 "()" "")))
+!(nt:require a-truncated-forecast-reports-the-problem-without-running-its-text
+   (let $got (tools:read "Δ⟨That check worked.⟩\nΨ⟨\n(goals)\n")
+     (and (== (answer:commands $got) (str:string->symbol "()"))
+          (== (answer:notice $got ()) "Incomplete or misplaced turn metadata. No commands ran."))))
+!(nt:require an-incomplete-observation-is-also-inert
+   (let $got (tools:read "Δ⟨\n(goals)\n")
+     (and (== (answer:commands $got) (str:string->symbol "()"))
+          (!= (answer:notice $got ()) ""))))
+!(nt:require one-forecast-needs-neither-a-second-option-nor-feedback
+   (let* (($text "Ψ⟨rest | J:.5⟩") ($got (tools:read (str:concat $text "\n((rest))"))))
+     (and (== $got (AnswerV1 "((rest))" "")) (== (tools:card (turn:get "answer" JsonNull)) $text))))
+!(nt:require a-silent-step-can-keep-its-affect-with-the-forecast
+   (let* (($text "⋄⟨Cn:.3 C:.4 Ct:.1 I:.9 J:.3 A:.6 S:.7 Co:.8 Sp:.5⟩\nΨ⟨look up the date | Co:.9⟩")
+          ($got (tools:read (str:concat $text "\n((nop))"))))
+     (and (== $got (AnswerV1 "((nop))" "")) (== (tools:card (turn:get "answer" JsonNull)) $text))))
+!(nt:require an-unfinished-aside-does-not-cancel-independent-native-calls
+   (let* (($_ (tools:begin "deepseek:deepseek-flash"))
+          (($program $notice) (tt:read-with "Ψ⟨check\\n(goals)")) ($_ (tools:begin "syn:large:text")))
+     (and (== $program (str:string->symbol "((shell \"ls\" 60) (nop))"))
+          (== $notice "Incomplete or misplaced turn metadata beside the calls."))))
 !(nt:require leave-an-ordinary-quoted-example-intact
-   (let $literal "((send \"Here is <appraisal>text</appraisal> as a literal.\"))"
+   (let $literal "((send \"Here is Ψ⟨text⟩ as a literal.\"))"
       (== (tools:read $literal) (AnswerV1 $literal ""))))
 
 !(nt:require the-next-model-gets-only-the-explicit-appraisal-with-the-calls
    (let* (($_ (tools:begin "deepseek:deepseek-flash"))
-          ($card "<appraisal>Ψ check reports</appraisal>")
+          ($card "Ψ⟨check reports | C:.7⟩")
           ($answer (str:join (str:concat $card " A separate remark.") (str:split "Looking at (2,1)." (tt:deepseek))))
           (($text $kept) (tt:gave "chat-completions" $answer))
           ($_ (tools:begin "kimi:k3.1-pro"))
@@ -305,4 +323,4 @@
           ($step (index-atom (turns:conversation "" (tt:items (tt:step $kept))) 1)))
      (== (json-object-get $step "content") (JsonString (tt:card)))))
 
-!(let* (($_ (tools:begin "syn:large:text")) ($_ (nt:all-ran 42))) (println! UNIT_TOOL_TURNS_OK))
+!(let* (($_ (tools:begin "syn:large:text")) ($_ (nt:all-ran 46))) (println! UNIT_TOOL_TURNS_OK))

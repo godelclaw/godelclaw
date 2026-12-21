@@ -27,9 +27,10 @@
 !(let* (($_ (nt:require metadata-falls-back-to-the-release (== (identity:path "metadata") "identity/default-metadata.md")))
         ($affect (it:default-section "Affect trace"))
         ($intent (it:default-section "Goal intent"))
+        ($appraisal (it:default-section "Appraisal"))
         ($_ (nt:require metadata-includes-just-the-applicable-sections
-              (and (== (identity:metadata-text True) (str:join "" (" " $affect " " $intent)))
-                   (== (identity:metadata-text False) (str:concat " " $affect)))))
+              (and (== (identity:metadata-text True) (str:join "" (" " $appraisal " " $affect " " $intent)))
+                   (== (identity:metadata-text False) (str:join "" (" " $appraisal " " $affect))))))
         ($_ (nt:require units-and-omissions-are-explicit
               (and (nt:contains $affect "[-1,1]") (nt:contains $intent "Unlisted roots remain unrated"))))
         ($_ (nt:require focus-scope-example-shown
@@ -56,9 +57,9 @@
         ($sections (identity:sections "notes\n## A\nx\n<!-- review\n## Hidden\n-->\ny\n\n## Goal intent\nz\n## Empty\n"))
         ($_ (nt:require sections-parse
               (== $sections ((IdentitySection "A" "x y") (IdentitySection "Goal intent" "z") (IdentitySection "Empty" "")))))
-        ($_ (nt:require appraisal-sample-keeps-the-line-before-the-command
-             (let $body "<appraisal>\nΨ watch\n</appraisal>\n((nop))"
-               (== (identity:render (identity:sections (str:concat "## Appraisal\n" $body)) False) (str:concat " " $body)))))
+        ($_ (nt:require appraisal-shows-feedback-and-sparse-levels-on-separate-lines
+              (and (nt:contains $appraisal "Δ⟨") (and (nt:contains $appraisal "⟩\nΨ⟨")
+                   (nt:contains $appraisal " | Co:.")))))
         ($_ (nt:require goal-intent-only-with-roots
               (and (== (identity:render $sections False) " x y") (== (identity:render $sections True) " x y z")))))
    (println! UNIT_IDENTITY_METADATA_OK))

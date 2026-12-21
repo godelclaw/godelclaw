@@ -104,7 +104,7 @@
 ; metadata.md: each "## " heading opens a section whose non-blank lines join
 ; into one paragraph; text before the first heading is for people. A section
 ; is shown in file order, and "Goal intent" only while the agent has roots.
-; An appraisal example keeps its lines so the command boundary is visible.
+; The appraisal example keeps a line for each move.
 (= (identity:sections $text)
    (identity:section-lines (str:split "\n" (claw-text:prompt $text)) None () ()))
 (= (identity:section-lines $lines $name $body $out)

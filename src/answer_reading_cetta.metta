@@ -37,9 +37,13 @@
 (= (answer:notice (AnswerV1 $commands $words) $parsed $calls)
    (case $parsed
      (((Error $call $why) (str:concat "None of this ran, because it could not be read (a quote inside a text needs a backslash before it): " $commands))
-      ($read (if (== $words "") ""
-               (if $calls (if (== $commands "()") "" "What you said beside your calls reached nobody.")
-                 (str:concat "Words outside a command reach nobody; these did not arrive: " $words)))))))
+      ($read (case $words
+               (("" "")
+                (UnreadableMetadataV1
+                  (if $calls "Incomplete or misplaced turn metadata beside the calls."
+                             "Incomplete or misplaced turn metadata. No commands ran."))
+                ($other (if $calls (if (== $commands "()") "" "What you said beside your calls reached nobody.")
+                            (str:concat "Words outside a command reach nobody; these did not arrive: " $words)))))))))
 ; History writes the commands as they are, without quotes around them: a symbol
 ; carries them, unless they hold a NUL.
 (= (answer:unquoted $text) (case (str:string->symbol $text) (((Error $call $why) $text) ($symbol $symbol))))
