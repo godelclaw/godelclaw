@@ -12,6 +12,10 @@ whose compact agent core was inspired by Nanobot. It adds CeTTa execution,
 selectable Iter and Omega loops, independent channel controls, and an optional
 execution gateway.
 
+**[How GödelClaw works](docs/design/README.md)** explores the Gödel machine
+idea, follows a turn through the runtime, and shows how an agent can change
+what it will see next.
+
 ## Start
 
 On Ubuntu 24.04 or newer:
@@ -599,9 +603,14 @@ The other estimate stays untested. Recording an intention executes nothing.
 Use `self`, a stable participant key, or `joint` for a shared event. Keys
 use lowercase letters, digits, dots, underscores or hyphens, starting with a
 letter or digit, up to 32 characters. Use `guess`, `self`, `report` or
-`observed` for the basis. References are caller attributions. A guess
-cannot replace a sourced note or resolve a forecast. A report can replace
-a current note. Use `clear` with a reason tag to remove a note from view.
+`observed` for the basis. A guess cannot replace a sourced note or resolve
+a forecast. A report can replace a current note. Use `clear` with a reason
+tag to remove a note from view.
+
+The caller supplies the source reference. It accepts up to 64 characters,
+preserves letter case and permits colons after the first character in
+addition to the characters allowed in keys. Copy an episode ID exactly
+to reopen it with `memory-open`.
 
 To correct a result, prefix the link with `correct/`. To withdraw it,
 use `clear`, value `unknown`, and the correction link. Missing outcomes
