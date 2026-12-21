@@ -7,7 +7,6 @@
 !(import! &self (library system))
 !(import! &self (library list))
 !(import! &self ./src/effect_receipt_values_cetta.metta)
-!(import! &self ./src/appraisal_cetta.metta)
 !(import! &self ./src/effect_receipt_io_cetta.metta)
 !(import! &self ./src/public_worklog_cetta.metta)
 !(import! &self ./src/worklog_sink_cetta.metta)
@@ -278,28 +277,3 @@
      (case $answers
        ((($text) (if (== (get-type $text) String) ("value" (er:context-text $text)) ("unavailable")))
         ($other ("unavailable"))))))
-
-; One observation over receipts, including across requests. Counting a
-; repetition neither changes attention nor judges progress or success.
-(= (er:repeated $entries $limit)
-   (let* (($last (erv:drop $entries (- (size-atom $entries) $limit)))
-          ($recent (list:reverse $last)))
-     (if (== $recent ()) ""
-       (let* (($head (car-atom $recent))
-              ($cmd (erv:get $head "command" ""))
-              ($status (erv:get $head "disposition" ""))
-              ($same (filter-atom $recent $row (and (== (erv:get $row "disposition" "") $status)
-                                                    (== (erv:get $row "command" "") $cmd)))))
-         (if (and (>= (size-atom $same) 2)
-                  (and (appraisal:tag $status) (!= $cmd "")))
-           (let $name (erv:command-head $cmd)
-             (if (appraisal:tag $name) (str:join "" ($name " with the same arguments " $status " "
-                       (repr (size-atom $same)) " times in the last " (repr (size-atom $recent)) " receipts.")) ""))
-           "")))))
-(= (er:repeats)
-   (let $path (er:path)
-     (if (== $path "") ("missing")
-       (case (collapse (catch (er:view-path (erio:path $path) 5 er:repeated)))
-         ((("") ("missing"))
-          (($text) (if (== (get-type $text) String) ("value" $text) ("unavailable")))
-          ($other ("unavailable")))))))

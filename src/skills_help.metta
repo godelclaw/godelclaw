@@ -72,23 +72,8 @@
      (str:join "-" ((str:number->string $lo) (str:number->string $hi)))))
 (= (help:normalize-name $raw)
    (str:strip-python (str:strip-python $raw) "\""))
-; The example is available on request. The provider schema already
-; describes the fields and need not carry an example at every step.
-(= (help:appraisal)
-   (str:join "\n"
-     ("(appraise \"guest\" \"play_again\" \"choose_own_moves=.8 delegate_to_stockfish=.25\" \"choose_own_moves\")"
-      "This records an intention and returns a forecast number. Suppose it returns 7, you actually delegate, and the guest asks to play again."
-      "(appraisal-note \"guest\" \"play_again\" \"report\" \"1\" \"m85\" \"7/delegate_to_stockfish\")"
-      "The event happened under the .25 alternative. Leave unknown outcomes open. A correction uses correct/7/delegate_to_stockfish."
-      "(appraisal-note \"joint\" \"pace\" \"guess\" \"relaxed\" \"t8\")"
-      "Keys use lowercase letters or digits plus . _ - after the first character, up to 32. The basis is self, report, observed, guess or clear."
-      "Source IDs allow either case and up to 64 characters, including . _ : - after the first. Copy an episode ID exactly for later use with memory-open.")))
 (= (help:lookup $raw)
    (let $name (help:normalize-name $raw)
-     (if (and (is-alpha-member $name ("appraise" "appraisal-note")) (appraisal:on?))
-       (help:appraisal)
-       (help:ordinary $name))))
-(= (help:ordinary $name)
      (if (== $name "") (help:index)
        (let $page (help:find-page $name (help:page-rows))
          (if (!= $page "") $page
@@ -98,7 +83,7 @@
                              (if (== $hi 1) " argument" " arguments") "; your list of commands says what it does.")))
               ($unknown (str:concat "no help for "
                           (str:concat (help:repr-string $name)
-                            " — (help) lists everything")))))))))
+                            " — (help) lists everything"))))))))))
 ; The dispatcher takes one answer. A separate legacy equation here would
 ; answer "no help" before the registered command could return its page.
 (= (help:page $name)

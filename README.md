@@ -517,7 +517,7 @@ written with `(goal-write ...)`, and `(goal-focus "name")` chooses the one being
 worked on. `(goal-edit "name" "note" "blocked-by")` changes the note, or what the goal
 waits for, and leaves the rest; `until-2027-01-15` ends by itself on that day. Notes are
 shown whole, and again only when one changed. At each wake the goal kernel decays every goal's short-term importance
-and, when a command beyond rest, nop or appraisal metadata was dispatched since the last wake
+and, when a command other than rest or nop was dispatched since the last wake
 (failed attempts included: attention follows effort, not success), raises the
 focused goal inside the goal budget, so current work stays above what is idle. Such
 a command counts whatever it served, so the agent changes the focus when it
@@ -554,7 +554,7 @@ previous one. `(goal-intent "")` clears the declaration. An allocation
 persists across focus changes.
 
 A batch counts once if it dispatches a command beyond `rest`, `nop`,
-`goals`, `goal-focus`, `goal-intent` or appraisal metadata. At each wake a root's tank moves
+`goals`, `goal-focus` or `goal-intent`. At each wake a root's tank moves
 2% toward the mean of its observed scores since the previous wake.
 Allocations contribute a share for every root, including zero for an
 unnamed one. With no observations the level holds in sparse mode and
@@ -578,51 +578,6 @@ when it is 0. A timed rest keeps its deadline across earlier heartbeats. Timers
 survive restart. A due command withheld by your `/stop` stays pending and
 runs once after start; an action interrupted while running is reported as
 unknown and is not replayed.
-
-### Appraisal and choice
-
-Set `METTACLAW_APPRAISAL_PATH` to a new file in an existing private directory
-before starting an instance. Leave it unset to disable the feature. Use one
-path per instance. The view spans conversations in that instance, so use
-non-identifying keys and references. The format is defined in
-[default-metadata.md](identity/default-metadata.md). If you maintain your
-own metadata file, include its Appraisal section when using this feature.
-
-```metta
-(appraisal-note "guest" "mood" "report" "curious" "m42")
-(appraise "guest" "play_again" "choose_own_moves=.8 delegate_to_stockfish=.25" "choose_own_moves")
-(appraisal-note "guest" "play_again" "report" "1" "m85" "1/delegate_to_stockfish")
-```
-
-The agent was considering playing chess itself or letting Stockfish play
-its moves. It intended to play itself. In this example it actually delegated,
-and the guest asked for another game. The last call names the forecast
-number returned by `appraise` and the action taken. The error is 1 − .25.
-The other estimate stays untested. Recording an intention executes nothing.
-
-Use `self`, a stable participant key, or `joint` for a shared event. Keys
-use lowercase letters, digits, dots, underscores or hyphens, starting with a
-letter or digit, up to 32 characters. Use `guess`, `self`, `report` or
-`observed` for the basis. A guess cannot replace a sourced note or resolve
-a forecast. A report can replace a current note. Use `clear` with a reason
-tag to remove a note from view.
-
-The caller supplies the source reference. It accepts up to 64 characters,
-preserves letter case and permits colons after the first character in
-addition to the characters allowed in keys. Copy an episode ID exactly
-to reopen it with `memory-open`.
-
-To correct a result, prefix the link with `correct/`. To withdraw it,
-use `clear`, value `unknown`, and the correction link. Missing outcomes
-stay unknown. A correction leaves the original forecast intact.
-
-The working view retains eight notes and eight forecasts. Only changes
-relative to the retained conversation are sent. A fresh conversation
-receives the current view. An evicted forecast can no longer be scored
-here. The original command history is separate. The agent also sees
-identical commands with matching dispositions repeated among the last
-five receipts. Neither metadata calls nor repetition counts earn goal
-credit by themselves.
 
 ## Get started
 

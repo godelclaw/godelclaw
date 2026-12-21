@@ -11,24 +11,6 @@
 !(import! &self (library system))
 !(import! &self ./src/undelivered_prose_unicode.metta)
 
-!(import! &self ./src/appraisal_cetta.metta)
-!(if (appraisal:on?)
-   (progn
-     (add-atom &self (ArityBaseV1 "appraise" 4 4))
-     (add-atom &self (ArityBaseV1 "appraisal-note" 5 6))
-     (add-atom &self (CommandArgumentsV1 "appraise"
-       ((ArgV1 "subject" text "self, joint or a stable participant key")
-        (ArgV1 "event" text "A lowercase event key such as play_again")
-        (ArgV1 "probabilities" text "Space-separated action probabilities, e.g. ask=.8 wait=.3")
-        (ArgV1 "intention" text "Copy one action key exactly, e.g. ask. This records a plan only."))))
-     (add-atom &self (CommandArgumentsV1 "appraisal-note"
-       ((ArgV1 "subject" text) (ArgV1 "event" text)
-        (ArgV1 "basis" text "self, report, observed, guess or clear")
-        (ArgV1 "value" text "Short tag, or binary event outcome 0 or 1")
-        (ArgV1 "reference" text "Exact source ID or short label, case-sensitive")
-        (ArgV1 "forecast" text "Feedback links to number/action taken, e.g. 7/ask. To revise it use correct/7/ask.")))))
-   True)
-
 (ArityBaseV1 "work" 1 4)
 (ArityBaseV1 "work-status" 0 1)
 (ArityBaseV1 "work-steer" 2 2)

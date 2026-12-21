@@ -64,8 +64,6 @@
       ("task-phase" (sv:load $id)) ("development-state" (sv:load $id))
       ("project-evidence" (sv:load $id))
       ("work-state" (gv:observations (gv:path))) ("affect-gestalt" (gv:load $id))
-      ("appraisal" (appraisal:view (appraisal:path)))
-      ("recent-repeats" (er:repeats))
       ("effect-receipts" (er:context-load)) ("coding-sessions" (estate:load))
       ($retained (ctx:source (CtxSourceV1 $views $conversation $id))))))
 ; Python text is String on the native bridge and Symbol on older bridges.
@@ -105,8 +103,6 @@
      (("work-state" "Your goals") ("goal-attention" "Goal attention")
       ("commitment-state" "Your commitment") ("task-phase" "Where the task stands")
       ("active-query-declaration" "Questions in play") ("affect-gestalt" "How you have felt lately")
-      ("appraisal" "Appraisals")
-      ("recent-repeats" "Repeated commands")
       ("pins" "Your pins") ("effect-receipts" "Your recent commands") ("development-state" "Your transformations")
       ("recent-proposals" "Your recent answers") ("relevant-files" "Files you named lately")
       ("project-evidence" "Your projects") ("coding-sessions" "Your coding sessions")

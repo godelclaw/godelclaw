@@ -15,11 +15,7 @@
      (if (re:is-match (get-state &ctx-first-space) (str:char-slice $raw 0 1))
        (re:is-match (get-state &ctx-blank) $raw) False)))
 
-!(import! &self ./appraisal_cetta.metta)
 (= (ctx:specs)
-   (if (appraisal:on?) (append (ctx:base-specs) (("appraisal" Whole False) ("recent-repeats" Whole False)))
-       (ctx:base-specs)))
-(= (ctx:base-specs)
    (("work-state" Whole False) ("commitment-state" 2000 False)
     ("task-phase" 3000 False) ("active-query-declaration" 3000 False)
     ("affect-gestalt" 2000 False) ("pins" 6000 True)

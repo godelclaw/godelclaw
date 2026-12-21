@@ -131,7 +131,7 @@ Focus tells the agent what it is working on. A declaration such as
 `(goal-intent "reliability~.9 speed~.6")` says how one batch serves two
 existing root goals. Each score stands on its own. Omitting a goal leaves
 it unrated. A failed attempt can draw attention to a problem without
-settling it. Rest and appraisal bookkeeping earn no work credit.
+settling it. Rest earns no work credit.
 
 **Compose.** Goals reach the model as text. GödelClaw selects what to
 show, then the model reads it alongside the conversation.
@@ -144,9 +144,8 @@ stays in the runtime.
 
 The [standing facts code](../../src/standing_facts_cetta.metta) looks at
 what the retained conversation already says. It can append a changed
-goal note without repeating every stable fact. The optional appraisal
-view updates individual lines. When the conversation starts afresh, the
-reader needs the current view in full.
+goal note without repeating every stable fact. When a conversation starts
+afresh, the reader needs the current view in full.
 
 **Act.** The model might read a fixture, run a test, ask the maintainer a
 question or rest. GödelClaw accepts structured tool calls or a MeTTa
@@ -171,7 +170,6 @@ Checking what happened is safer than blindly repeating it.
 |---|---|---|
 | The work it has taken on | [Goals and focus](../../src/goal_views_cetta.metta) | A purpose, its current note and any blocker |
 | What it can recall | [Memory](../../README.md#memory) | Searchable records, episodes and links to sources |
-| What it expects | [Appraisal](../../src/appraisal_cetta.metta) | A forecast, its intended action and any later evidence |
 | How it prepares a request | [Iter transformations](../../src/iter_process_policy.metta) | A MeTTa program applied to future requests |
 | How a shared runtime works | [Source and release tooling](../../scripts/sync_instances.py) | A selected set of versioned files, separate from each instance’s private state |
 
@@ -187,44 +185,6 @@ When agents work together, [mail](../../src/mail_cetta.metta) lets one
 ask another for a review without sharing a conversation history. The
 recipient can wake on arrival. Once the recipient commits the turn, it
 can acknowledge the delivery. The review may still be open.
-
-### Revising a prediction
-
-An agent can be eager to try an idea and doubt it will help. The
-[affect trace](../../identity/default-metadata.md) describes the agent’s
-own appraisal of an exchange. The [optional forecast](../../README.md#appraisal-and-choice)
-asks how likely an observable event is under each action.
-
-```metta
-(appraise "self" "reproduce_failure" "replay_fixture=.8 inspect_log=.3" "replay_fixture")
-```
-
-Suppose this returns forecast 1. The agent intended to replay the fixture,
-but the maintainer then supplied a log. The agent inspected it and could
-identify the fault without reproducing it. The original question still
-has a precise answer.
-
-```metta
-(appraisal-note "self" "reproduce_failure" "observed" "0" "log-L42" "1/inspect_log")
-```
-
-The next update in the model’s context names the action taken.
-
-```text
-Δ1 inspect_log self/reproduce_failure=0 observed#log-L42 p=.3 err=-0.3
-```
-
-The signed error is the observed outcome minus the forecast, `0 − .3`.
-The estimate for `replay_fixture` remains untested. The investigation may
-have succeeded even though the predicted event did not occur. This is why
-the system keeps the goal, forecast, intention, action and result distinct.
-
-An agent can also keep separate notes about itself, another participant
-and their interaction. A guess cannot overwrite a report. A source
-reference is the caller’s attribution and can be checked against the
-record. Missing feedback stays unknown. The working view holds eight
-notes and eight forecasts. These records can inform the next choice
-without changing the model’s weights.
 
 ### Revising how the next request is made
 

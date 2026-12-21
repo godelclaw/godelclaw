@@ -10,7 +10,6 @@
 ; is always told.
 !(import! &self (library str))
 !(import! &self (library list))
-!(import! &self ./appraisal_cetta.metta)
 
 (= (stands:none) "(none now)")
 (= (stands:matter $heading $text)
@@ -46,11 +45,7 @@
 (= (stands:new $text $tellings) (stands:new $text $tellings (stands:holds-for)))
 (= (stands:new $text $tellings $holds)
    (let* (($known (stands:told $tellings ())) ($late (stands:recent $tellings $holds)) ($recent (stands:told $late ())))
-     (str:join "\n\n" (filter-atom
-       (map-atom (stands:paragraphs $text) $one
-         (if (and (== (stands:heading $one) "Appraisals:") (appraisal:on?))
-           (appraisal:delta $one $known)
-           (if (stands:news? $one $known $recent) $one ""))) $output (!= $output "")))))
+     (str:join "\n\n" (filter-atom (stands:paragraphs $text) $one (stands:news? $one $known $recent)))))
 (= (stands:news? $one $known $recent)
    (let $heading (stands:heading $one)
      (if (== $heading "") True
