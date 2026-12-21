@@ -166,10 +166,10 @@
               (((JsonString $text) (tools:held $text))
                ($none ((tools:command $name (tools:refused "command takes text, the command as it stands in your list")) 1))))))
         ($unread ((tools:command $name (tools:refused (str:join "" ("the arguments of " $name " are no JSON object, so nothing of them could be read")))) 1))))))
-; After the metadata prefix, an unquoted forecast or feedback marker makes the batch
-; ambiguous. Never pass it to the reader that recovers commands from prose.
+; A misplaced marker or an unmatched delimiter left by the prefix reader
+; must not expose a candidate command to recovery from prose.
 !(bind! &answer-quoted (new-state (re:compile "(?s)\"(?:[^\"\\\\]++|\\\\.)*+\"")))
-!(bind! &answer-marker (new-state (re:compile "[ΨΔ]⟨")))
+!(bind! &answer-marker (new-state (re:compile "[ΨΔ]⟨|\\A\\s*(?:⋄⟨|⟩)")))
 (= (tools:program $text)
    (if (re:is-match (get-state &answer-marker) $text)
      (let $outside (re:replace-literal (get-state &answer-quoted) $text "")
@@ -195,15 +195,25 @@
           ($_ (turn:put "beside" $beside))
           ($kept (tools:keep $result (map-atom $calls $call (json-object-get $call "id")) (map-atom $asks $ask (let ($text $count) $ask (JsonNumber (repr $count)))) $card)))
      (str:join "" ("(" (str:join " " (map-atom $asks $ask (let ($text $count) $ask $text))) ")"))))
-; Only the leading records are metadata. A candidate can mention a command
-; on a line of its own. Remove the whole prefix before command recovery.
-!(bind! &answer-appraisal (new-state (re:compile "\\A\\s*(?:[ΔΨ⋄]⟨[^⟨⟩]*⟩\\s*)+")))
+; END advances only when an outer record closes. An unfinished record
+; stays in the remainder for the misplaced-marker check above.
+!(bind! &answer-brackets (new-state (re:compile "[ΔΨ⋄]?⟨|⟩")))
+(= (tools:metadata-end $text $marks $end $depth)
+   (case $marks
+     ((LNil $end)
+      ((LCons (re:match $at $after $_) $rest)
+        (let $mark (str:byte-slice $text $at $after)
+          (if (== $depth 0)
+            (if (and (is-alpha-member $mark ("Δ⟨" "Ψ⟨" "⋄⟨")) (answer:blank? $text $end $at))
+              (tools:metadata-end $text $rest $end 1) $end)
+            (if (== $mark "⟩")
+              (tools:metadata-end $text $rest (if (== $depth 1) $after $end) (- $depth 1))
+              (tools:metadata-end $text $rest $end (+ $depth 1)))))))))
 (= (tools:split-appraisal $text)
-   (case (re:find (get-state &answer-appraisal) $text)
-     (((re:match $start $end $groups)
-        ((str:trim (str:byte-slice $text 0 $end))
-         (str:byte-slice $text $end (str:byte-length $text))))
-      ($none ("" $text)))))
+   (let* (((re:matches $marks) (re:find-all (get-state &answer-brackets) $text))
+          ($end (tools:metadata-end $text $marks 0 0)))
+     (if (== $end 0) ("" $text)
+       ((str:trim (str:byte-slice $text 0 $end)) (str:byte-slice $text $end (str:byte-length $text))))))
 (= (tools:beside)
    (let $words (turn:get "beside" "")
      (if (re:is-match (get-state &answer-marker) $words) UnreadableMetadataV1 (answer:words $words))))

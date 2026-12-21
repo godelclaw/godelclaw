@@ -8,7 +8,7 @@ Each row in Ψ pairs a move with a partial vector of levels in [−1, 1]. A sing
 
 ## What the runtime does
 
-One model response carries the records and calls. The reader keeps the leading records in the agent’s history. Native tools supply their own arguments. Text commands pass through the command reader after the records have been separated. Incomplete or misplaced Ψ or Δ produces a notice and prevents text command recovery from those words. Independent native calls still stand. An explicit record can follow its step across a model switch while the step remains in context.
+One model response carries the records and calls. The reader keeps the leading records in the agent’s history. It matches balanced angle brackets, so a forecast can quote an earlier ⋄ or a pair such as ⟨x, y⟩. Native tools supply their own arguments. Text commands pass through the command reader after the records have been separated. Incomplete or misplaced Ψ or Δ produces a notice and prevents text command recovery from those words. Independent native calls still stand. An explicit record can follow its step across a model switch while the step remains in context.
 
 Quoted arguments remain literal. An agent could copy metadata into a message, so use a test recipient for trials. The runtime has no score threshold, enforced option count, or extra model call for missing forecasts.
 

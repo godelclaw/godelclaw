@@ -323,4 +323,28 @@
           ($step (index-atom (turns:conversation "" (tt:items (tt:step $kept))) 1)))
      (== (json-object-get $step "content") (JsonString (tt:card)))))
 
-!(let* (($_ (tools:begin "syn:large:text")) ($_ (nt:all-ran 46))) (println! UNIT_TOOL_TURNS_OK))
+; A quoted forecast can contain another forecast, a trace or a math pair.
+(= (tt:nested)
+   "Δ⟨Earlier Ψ⟨read ⟨u, ⟨v, w⟩⟩ | Co:.9⟩ met ⋄⟨Co:.3⟩.⟩\nΨ⟨compare ⟨α, β⟩\n(goals)\n | Ct:.8⟩")
+!(nt:require nested-records-are-one-prefix-with-verbatim-replay
+   (let* (($_ (tools:begin "syn:large:text"))
+          ($got (tools:read (str:join "\n" ((tt:nested) "((nop))"))))
+          ($kept (turn:get "answer" JsonNull)))
+     (and (== $got (AnswerV1 "((nop))" ""))
+          (== (tools:card $kept) (tt:nested)))))
+!(nt:require a-closed-inner-pair-does-not-close-the-record
+   (let $bad (tools:read "Ψ⟨recall ⋄⟨Co:.6⟩\n((goals))")
+     (and (== (answer:commands $bad) (str:string->symbol "()"))
+          (!= (answer:notice $bad ()) ""))))
+!(nt:require partial-trace-after-a-forecast-does-not-run
+   (let $bad (tools:read "Ψ⟨read | Ct:.7⟩\n⋄⟨Cn:.4\n(goals)")
+     (== $bad (AnswerV1 "()" UnreadableMetadataV1))))
+!(nt:require native-calls-can-carry-nested-records
+   (let* (($_ (tools:begin "deepseek:deepseek-flash"))
+          ($escaped (str:join "\\n" (str:split "\n" (tt:nested))))
+          (($runs $notice) (tt:read-with $escaped)))
+     (and (== $notice "")
+     (and (== $runs (str:string->symbol "((shell \"ls\" 60) (nop))"))
+          (== (tools:card (turn:get "answer" JsonNull)) (tt:nested))))))
+
+!(let* (($_ (tools:begin "syn:large:text")) ($_ (nt:all-ran 50))) (println! UNIT_TOOL_TURNS_OK))
