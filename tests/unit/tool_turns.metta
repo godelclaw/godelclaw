@@ -251,4 +251,58 @@
 !(nt:require a-call-without-its-parts-is-refused
    (== (map-atom ("{\"role\":\"assistant\",\"content\":\"\",\"reasoning_content\":\"\",\"tool_calls\":[]}" "{\"role\":\"tool\",\"content\":\"x\"}" "{\"role\":\"assistant\",\"reasoning_content\":\"x\"}" "{\"role\":\"user\",\"tool_calls\":[{}]}")
           $message (preq:role-items? ((preq:parse $message)))) (False False False False)))
-!(let* (($_ (tools:begin "syn:large:text")) ($_ (nt:all-ran 32))) (println! UNIT_TOOL_TURNS_OK))
+
+; A move description is output metadata. Only the call after it has an effect.
+(= (tt:card) "<appraisal>⋄⟨J:.5⟩\nΔ ?\nΨ check alternatives\n(goals)\n</appraisal>")
+!(nt:require descriptions-beside-tools-dont-trigger-a-prose-notice
+   (let* (($_ (tools:begin "deepseek:deepseek-flash"))
+          ($card (str:join "\\n" (str:split "\n" (tt:card))))
+          ($runs (str:string->symbol "((shell \"ls\" 60) (nop))")))
+     (and (== (tt:read-with $card) ($runs ""))
+          (== (tt:read-with (str:concat $card " A real aside")) ($runs "What you said beside your calls reached nobody.")))))
+!(nt:require only-a-text-command-after-the-card-runs
+   (let* (($_ (tools:begin "syn:large:text")) ($_ (turn:put "answer" JsonNull))
+          ($got (tools:read (str:concat (tt:card) "\n((nop))"))))
+     (and (== $got (AnswerV1 "((nop))" ""))
+          (== (json-object-get (turn:get "answer" JsonNull) "appraisal") (JsonString (tt:card))))))
+!(nt:require replay-an-appraisal-once-on-the-assistant-message
+   (let* (($_ (tools:begin "syn:large:text")) ($_ (turn:put "answer" JsonNull))
+          ($_ (tools:read (str:concat (tt:card) "\n((shell \"ls\" 60) (nop))")))
+          ($kept (turn:get "answer" JsonNull)) ($items (tt:items (tt:step $kept)))
+          ($text (json-object-get (index-atom (turns:conversation "" $items) 1) "content")))
+     (== $text (JsonString (str:concat (tt:card) "\n((shell \"ls\" 60) (nop))")))))
+!(nt:require a-truncated-card-gives-no-instruction
+   (== (tools:read "<appraisal>\n(goals)\n") (AnswerV1 "()" "")))
+!(nt:require leave-an-ordinary-quoted-example-intact
+   (let $literal "((send \"Here is <appraisal>text</appraisal> as a literal.\"))"
+      (== (tools:read $literal) (AnswerV1 $literal ""))))
+
+!(nt:require the-next-model-gets-only-the-explicit-appraisal-with-the-calls
+   (let* (($_ (tools:begin "deepseek:deepseek-flash"))
+          ($card "<appraisal>Ψ check reports</appraisal>")
+          ($answer (str:join (str:concat $card " A separate remark.") (str:split "Looking at (2,1)." (tt:deepseek))))
+          (($text $kept) (tt:gave "chat-completions" $answer))
+          ($_ (tools:begin "kimi:k3.1-pro"))
+          ($other (index-atom (turns:conversation "" (tt:items (tt:step $kept))) 1))
+          ($_ (tools:begin "syn:large:text"))
+          ($plain (index-atom (turns:conversation "" (tt:items (tt:step $kept))) 1)))
+     (and (== (json-object-get $other "content") (JsonString $card))
+     (and (== (json-object-get $other "reasoning_content") (JsonString ""))
+          (== (json-object-get $plain "content") (JsonString (str:concat $card "\n((shell \"ls\" 60) (nop))")))))))
+; A misplaced block must never turn a candidate into a call.
+!(nt:require an-appraisal-after-a-preface-does-not-run
+   (let* (($_ (tools:begin "syn:large:text")) ($text (str:concat "A note\n" (tt:card))))
+     (== (answer:commands (tools:read $text)) (str:string->symbol "()"))))
+!(nt:require a-second-block-is-still-not-executable
+   (== (answer:commands (tools:read (str:join "\n" ((tt:card) (tt:card))))) (str:string->symbol "()")))
+!(nt:require a-block-in-the-generic-command-tool-is-not-a-call
+   (let $body (str:join "\n" ("((nop)" (tt:card) ")"))
+     (== (tt:asks $body) ("" 0))))
+!(nt:require the-text-form-survives-a-return-to-tools
+   (let* (($_ (tools:begin "syn:large:text")) ($_ (tools:read (str:concat (tt:card) "\n((nop))")))
+          ($kept (turn:get "answer" JsonNull))
+          ($_ (tools:begin "deepseek:deepseek-flash"))
+          ($step (index-atom (turns:conversation "" (tt:items (tt:step $kept))) 1)))
+     (== (json-object-get $step "content") (JsonString (tt:card)))))
+
+!(let* (($_ (tools:begin "syn:large:text")) ($_ (nt:all-ran 42))) (println! UNIT_TOOL_TURNS_OK))

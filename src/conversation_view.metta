@@ -86,7 +86,10 @@
               (TurnGroup (list:reverse $taken) $items)))
           ($heard (TurnGroup (list:reverse $taken) $items)))))))
 (= (turns:written $group)
-   (str:join "" ("(" (str:join " " (map-atom $group $did (let (Did $of $call $name $note $result $command $kept $told) $did $call))) ")")))
+   (let* (($commands (str:join "" ("(" (str:join " " (map-atom $group $did (let (Did $of $call $name $note $result $command $kept $told) $did $call))) ")")))
+          ((Did $_ $_ $_ $_ $_ $_ $kept $_) (car-atom $group))
+          ($card (tools:card $kept)))
+     (if (== $card "") $commands (str:join "\n" ($card $commands)))))
 (= (turns:numbered $group $at $count $out)
    (if (== $group ()) (str:join "\n\n" (list:reverse $out))
      (let* (((Did $of $call $name $note $result $command $kept $told) (car-atom $group))
@@ -108,7 +111,7 @@
          (((OwnAnswerV1 $message $calls $aside)
             (let* (($said (turns:aside $aside $out)) ($then (turns:told $said $told))) (turns:results $calls $group (cons-atom $message $then))))
           ($other
-            (let* ((($calls $results) (turns:calls $group 0 () ())) ($thought (case $kept (((JsonString $text) $text) ($none "")))) ($written (tools:message $thought $calls)))
+            (let* ((($calls $results) (turns:calls $group 0 () ())) ($thought (case $kept (((JsonString $text) $text) ($none "")))) ($written (tools:message $thought $calls (tools:card $kept))))
               (append $results (cons-atom $written $before)))))))))
 ; What was said without a call, each after what had been told before it.
 (= (turns:aside $answers $out)

@@ -166,8 +166,17 @@
               (((JsonString $text) (tools:held $text))
                ($none ((tools:command $name (tools:refused "command takes text, the command as it stands in your list")) 1))))))
         ($unread ((tools:command $name (tools:refused (str:join "" ("the arguments of " $name " are no JSON object, so nothing of them could be read")))) 1))))))
+; Beyond the single leading block, any unquoted marker makes the batch
+; ambiguous. Never pass it to the reader that recovers commands from prose.
+!(bind! &answer-quoted (new-state (re:compile "(?s)\"(?:[^\"\\\\]++|\\\\.)*+\"")))
+!(bind! &answer-marker (new-state (re:compile "</?appraisal>")))
+(= (tools:program $text)
+   (if (re:is-match (get-state &answer-marker) $text)
+     (let $outside (re:replace-literal (get-state &answer-quoted) $text "")
+       (if (re:is-match (get-state &answer-marker) $outside) (AnswerV1 "()" "") (answer:read $text)))
+     (answer:read $text)))
 (= (tools:held $text)
-   (let* (($bare (str:trim $text)) ($list (if (str:starts-with $bare "(") $bare (str:join "" ("(" $bare ")")))) ((AnswerV1 $commands $words) (answer:read $list)))
+   (let* (($bare (str:trim $text)) ($list (if (str:starts-with $bare "(") $bare (str:join "" ("(" $bare ")")))) ((AnswerV1 $commands $words) (tools:program $list)))
      (case (catch (sread $commands))
        (((Error $call $why) ((tools:command "command" (tools:refused (str:concat "this could not be read (a quote inside a text needs a backslash before it): " $text))) 1))
         ($read ((str:byte-slice $commands 1 (- (str:byte-length $commands) 1)) (size-atom $read)))))))
@@ -181,27 +190,50 @@
           ($asks (map-atom $calls $call
              (let* (($function (json-object-get $call "function")) ((JsonString $name) (json-object-get $function "name"))
                     ((JsonString $arguments) (json-object-get $function "arguments"))) (tools:written $name $arguments))))
-          ($kept (tools:keep $result (map-atom $calls $call (json-object-get $call "id")) (map-atom $asks $ask (let ($text $count) $ask (JsonNumber (repr $count))))))
-          ($_ (turn:put "beside" (case (json-object-get $message "content") (((JsonString $words) $words) ($silent ""))))))
+          ($said (case (json-object-get $message "content") (((JsonString $words) $words) ($silent ""))))
+          (($card $beside) (tools:split-appraisal $said))
+          ($_ (turn:put "beside" $beside))
+          ($kept (tools:keep $result (map-atom $calls $call (json-object-get $call "id")) (map-atom $asks $ask (let ($text $count) $ask (JsonNumber (repr $count)))) $card)))
      (str:join "" ("(" (str:join " " (map-atom $asks $ask (let ($text $count) $ask $text))) ")"))))
-; What the last answer said beside its calls, as far as that is words; and the
-; reading of an answer (src/answer_reading_cetta.metta), where its words are
-; known to be only that.
+; A single leading appraisal belongs to the answer, never to its commands.
+; Native calls already keep the original message. Text commands need the same
+; prefix back on replay. Leave quoted examples in the command itself alone.
+!(bind! &answer-appraisal (new-state (re:compile "(?s)\\A\\s*(<appraisal>.*?</appraisal>)")))
+(= (tools:split-appraisal $text)
+   (if (not (str:starts-with (str:trim $text) "<appraisal>")) ("" $text)
+     (case (re:find (get-state &answer-appraisal) $text)
+       (((re:match $start $end $groups)
+          ((re:group-text (re:match $start $end $groups) $text 1)
+           (str:byte-slice $text $end (str:byte-length $text))))
+        ($unfinished ("" ""))))))
 (= (tools:beside) (answer:words (turn:get "beside" "")))
 (= (tools:read $raw)
-   (let (AnswerV1 $commands $words) (answer:read $raw) (if (tools:on?) (let $beside (tools:beside) (AnswerV1 $commands $beside)) (AnswerV1 $commands $words))))
+   (if (tools:on?)
+     (let (AnswerV1 $commands $words) (answer:read $raw) (AnswerV1 $commands (tools:beside)))
+     (case (answer:text $raw)
+       ((AnswerNoTextV1 (AnswerV1 "()" ""))
+        ($text (let* ((($card $commands) (tools:split-appraisal $text))
+                      ($_ (if (== $card "") _ (turn:put "answer" (JsonObject ((tools:text "appraisal" $card)))))))
+                 (tools:program $commands)))))))
+; Only the explicitly shared appraisal travels with reconstructed calls.
+; An original provider message, when available, still goes back verbatim.
+(= (tools:card $kept)
+   (case $kept
+     (((JsonObject $pairs) (case (json-object-get $kept "appraisal") (((JsonString $text) $text) ($absent ""))))
+      ($other ""))))
 ; An answer that was cut off cannot go back as it is. One that calls nothing
 ; leads to no step: it waits, with what had been told before it, for the next
 ; step and is kept with that. COMMANDS says how many each call holds.
-(= (tools:keep $result $ids $commands)
+(= (tools:keep $result $ids $commands $card)
    (case (llm:v1:replay $result 0)
      (((llm:v1:ok $message)
         (let* (($whole (tools:with-thought $message)) ($aside (tools:set-aside)) ($model (get-state &tools-model)))
           (if (== $ids ())
             (let $now (turn:get "now" "")
               (turn:put "aside" (append $aside ((JsonObject ((tools:text "model" $model) (tools:text "now" $now) (JsonPair "message" $whole)))))))
-            (turn:put "answer" (JsonObject ((tools:text "model" $model) (JsonPair "calls" (JsonArray $ids)) (JsonPair "commands" (JsonArray $commands)) (JsonPair "message" $whole)
-                                            (JsonPair "aside" (JsonArray $aside))))))))
+            (turn:put "answer" (JsonObject (append (if (== $card "") () ((tools:text "appraisal" $card)))
+                                  ((tools:text "model" $model) (JsonPair "calls" (JsonArray $ids)) (JsonPair "commands" (JsonArray $commands)) (JsonPair "message" $whole)
+                                            (JsonPair "aside" (JsonArray $aside)))))))))
       ($unfinished JsonNull))))
 ; The answers of this model that wait for a step.
 (= (tools:set-aside)
@@ -250,8 +282,9 @@
 (= (tools:result-of $id $content)
    (JsonObject ((tools:text "role" "tool") (JsonPair "tool_call_id" $id) (tools:text "content" $content))))
 ; An answer written from its commands.
-(= (tools:message $thought $calls)
-   (JsonObject ((tools:text "role" "assistant") (tools:text "content" "") (tools:text "reasoning_content" $thought) (JsonPair "tool_calls" (JsonArray $calls)))))
+(= (tools:message $thought $calls) (tools:message $thought $calls ""))
+(= (tools:message $thought $calls $card)
+   (JsonObject ((tools:text "role" "assistant") (tools:text "content" $card) (tools:text "reasoning_content" $thought) (JsonPair "tool_calls" (JsonArray $calls)))))
 ; The answer KEPT with a step, if it is this model's own, with those that waited
 ; for it: (OwnAnswerV1 MESSAGE CALLS ASIDE), each call as (HoldsV1 ID COUNT).
 (= (tools:own $kept)

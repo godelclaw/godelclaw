@@ -67,14 +67,22 @@
 ;; advertisement, so Iter may transform them without receiving the command
 ;; dispatcher's executable authority.
 (= (loop:standing-text $model)
-   (request:paragraphs
-     ((identity:prompt (getPrompt) $model)
-      (loop:how-to-act)
-      (str:trim (identity:metadata-text (gk:has-roots?))))))
-(= (loop:how-to-act)
-   (str:concat (if (tools:on?) (loop:acting-by-tools) (loop:acting-in-text)) (loop:the-conversation)))
+   (let $metadata (str:trim (identity:metadata-text (gk:has-roots?)))
+     (request:paragraphs
+       ((identity:prompt (getPrompt) $model)
+        (loop:how-to-act (claw-text:contains? $metadata "<appraisal>"))
+        $metadata))))
+(= (loop:how-to-act $appraisal)
+   (str:concat
+     (if (tools:on?) (loop:acting-by-tools)
+       (if $appraisal
+         "# How you act\n\nAn answer has two parts. Begin with the appraisal below. Follow it with one list of commands to run in order. Only that list acts. "
+         (loop:acting-in-text)))
+     (str:concat (if (tools:on?) "" (loop:command-syntax)) (loop:the-conversation))))
 (= (loop:acting-in-text)
-   "# How you act\n\nYou act by writing commands. Each of your answers is one expression with the commands to run, in order:\n\n((shell \"ls -la\" 60) (read-file \"notes.md\"))\n\nWrite nothing before or after it; there is no other way to call a command. Texts stand in double quotes, with \\\" and \\\\ inside them; numbers stand alone; spaces separate everything. You see what the commands returned before your next answer, so a command that depends on a result belongs in the next answer, or in a script.\n\n")
+   "# How you act\n\nYou act by writing commands. Each of your answers is one expression with the commands to run, in order:\n\n((shell \"ls -la\" 60) (read-file \"notes.md\"))\n\nWrite nothing before or after it; there is no other way to call a command. ")
+(= (loop:command-syntax)
+   "Texts stand in double quotes, with \\\" and \\\\ inside them; numbers stand alone; spaces separate everything. You see what the commands returned before your next answer, so a command that depends on a result belongs in the next answer, or in a script.\n\n")
 (= (loop:acting-by-tools)
    "# How you act\n\nYou act by calling your tools. Every command in the list below is one; those without a tool of their own go through the tool named command, written as they stand there. You see what a call returned before you go on, and several calls can go together when none needs the result of another. What you say beside a call reaches nobody: to speak to somebody, use a command that does.\n\n")
 (= (loop:the-conversation)

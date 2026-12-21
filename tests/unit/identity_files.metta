@@ -56,6 +56,9 @@
         ($sections (identity:sections "notes\n## A\nx\n<!-- review\n## Hidden\n-->\ny\n\n## Goal intent\nz\n## Empty\n"))
         ($_ (nt:require sections-parse
               (== $sections ((IdentitySection "A" "x y") (IdentitySection "Goal intent" "z") (IdentitySection "Empty" "")))))
+        ($_ (nt:require appraisal-sample-keeps-the-line-before-the-command
+             (let $body "<appraisal>\nΨ watch\n</appraisal>\n((nop))"
+               (== (identity:render (identity:sections (str:concat "## Appraisal\n" $body)) False) (str:concat " " $body)))))
         ($_ (nt:require goal-intent-only-with-roots
               (and (== (identity:render $sections False) " x y") (== (identity:render $sections True) " x y z")))))
    (println! UNIT_IDENTITY_METADATA_OK))
