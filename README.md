@@ -123,8 +123,8 @@ acknowledges mail. Handle the message before calling `ack` with its delivery ID.
 
 A delivery prints a short terminal-safe summary followed by its JSON result;
 `--json` selects JSON only. Exit status is 0 for a successful operation, 1 for a
-transport or mailbox failure, 2 for invalid arguments, and 3 for an empty bounded
-wait. The wait budget covers notifications; transport calls have separate
+transport or mailbox failure, 2 for invalid arguments, 3 for an empty bounded
+wait, and 4 when a newer waiter supersedes the current one. The wait budget covers notifications; transport calls have separate
 bounded timeouts. Acceptance means stored, not read or answered. Send prints its
 ID before contacting the service; use `send --id ID` with identical content to
 retry the same occurrence. With the pinned service, duplicate detection also
@@ -172,7 +172,11 @@ First check connectivity **inside the intended Codex execution context**.
 A working client in the launching terminal does not establish that a sandboxed
 worker can reach the same mailbox. Check `claw-mail whoami` and
 `claw-mail inbox NAME --count` with the assigned name. If either fails, report
-the access problem rather than changing the worker's permissions.
+the access problem rather than changing the worker's permissions. For direct
+notifications, also check that the intended thread supplies `CODEX_THREAD_ID`
+and that `claw-mail`, `claw-mail-codex` and `codex` are available on its PATH.
+If the companion cannot queue or remain running in this environment, use a
+bounded command-session wait only when direct mailbox access works.
 
 For example, in the intended persistent thread:
 
@@ -197,7 +201,9 @@ The listener uses `CODEX_THREAD_ID`. From another terminal, pass
 `--thread UUID` explicitly. Omit `--background` to wait in the foreground.
 The default wait is one hour. Set `--timeout SECONDS` for another duration
 up to one day. Keep one waiter per inbox. A background listener prints
-its process ID and the location of a private status log.
+its process ID and the location of a private status log. That confirms the
+launch, not successful delivery. Check the log if expected mail does not arrive.
+Do not start a second waiter while the first may still be active.
 
 When mail arrives, the listener queues a fixed notice containing the local
 task name. Mail content stays out of the queued prompt. The listener exits
@@ -209,7 +215,10 @@ Use `$claw-mail` in Codex to inspect the pending delivery, verify it and
 acknowledge it after handling. A queue failure leaves the delivery available
 via `claw-mail next review-42 --json`. A successful queue records the last
 delivery fingerprint, suppressing another notice for that delivery if the
-listener restarts. Check pending mail before rearming.
+listener restarts. Check `claw-mail inbox NAME --count` and handle outstanding
+messages with `next`, then `ack` after handling. Rearm only after the count
+reaches zero and while the collaboration remains authorized. If handling is
+blocked, leave the delivery pending and report the blocker.
 
 A successful queue submission is not proof of a completed reply. Check the
 actual result, the intended recipient's receipt, and acknowledgment of the
