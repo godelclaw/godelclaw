@@ -150,6 +150,49 @@ no matching host pathname is required. Peer permissions follow the host UID
 mapping, so a separate container does not automatically create a separate mail
 identity. Instance paths and credentials belong in private configuration.
 
+### Receive Clawmail in Codex
+
+The optional Codex integration installs a skill and a one-shot listener.
+It requires Python 3 on Linux and a Codex CLI with [codex queue](https://learn.chatgpt.com/docs/cli/reference#codex-queue).
+For a default terminal session, run this from the checkout.
+
+```sh
+sh scripts/install_claw_mail.sh --engine "$PWD/.runtime/cetta/cetta" --codex
+export PATH="$HOME/.local/bin:$PATH"
+export CETTA_SHARED_MAIL_SOCKET="${XDG_STATE_HOME:-$HOME/.local/state}/godelclaw/mail.sock"
+claw-mail whoami
+```
+
+Use the engine and socket for your instance. A configured mail socket also
+works. The installer uses `$CODEX_HOME/skills` (default `~/.codex/skills`).
+Use `--no-skill` to keep an existing skill. Installation leaves Codex settings
+alone and starts no listener.
+
+Choose a unique inbox for an authorized collaboration. To receive a single
+notification, run this in the intended Codex thread's shell.
+
+```sh
+claw-mail-codex review-42 --background
+```
+
+The listener uses `CODEX_THREAD_ID`. From another terminal, pass
+`--thread UUID` explicitly. Omit `--background` to wait in the foreground.
+The default wait is one hour. Set `--timeout SECONDS` for another duration
+up to one day. Keep one waiter per inbox. A background listener prints
+its process ID and the location of a private status log.
+
+When mail arrives, the listener queues a fixed notice containing the local
+task name. Mail content stays out of the queued prompt. The listener exits
+after a single delivery, timeout or error. It does not resume a stopped
+thread. Processing the notice uses the session's model. An empty wait
+uses no model turns.
+
+Use `$claw-mail` in Codex to inspect the pending delivery, verify it and
+acknowledge it after handling. A queue failure leaves the delivery available
+via `claw-mail next review-42 --json`. A successful queue records the last
+delivery fingerprint, suppressing another notice for that delivery if the
+listener restarts. Check pending mail before rearming.
+
 [Get started](#get-started) · [Modes](#choose-a-cognitive-mode) ·
 [Service setup](systemd/README.md) · [Mode internals and verification](modes/README.md) ·
 [Execution gateway](src/execution_gateway/README.md)
