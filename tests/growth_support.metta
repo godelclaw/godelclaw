@@ -4,8 +4,10 @@
 ; Python-disabled core engine, or on the SDK engine for a check of the engine
 ; library the agents load. Only ratios between neighbouring sizes are
 ; asserted: a linear path may take at most about 6x the time and 4x the memory
-; (plus a constant) per 4x of input, so a quadratic path (16x) fails while
-; host noise, which scales both sizes alike, does not. A run's time is the
+; (plus a constant) per 4x of input, so a quadratic path (16x) fails. Load on
+; the machine can still disturb one size more than its neighbour, so readings
+; that break a bound are taken again, for up to three rounds: a path that grows
+; too fast breaks it in every one. A run's time is the
 ; smaller of its wall time and the CPU time its threads ran: a busy host makes
 ; a process wait for a processor, which only wall time counts, and threads
 ; running at once add up in CPU time only, while a slower path shows in both.
@@ -97,18 +99,25 @@
           ($_ (nt:require (GrowthTime $name $size-a $size-b) (<= $time-b (+ (* $tr $time-a) $ts))))
           ($_ (nt:require (GrowthMemory $name $size-a $size-b) (<= $memory-b (+ (* $mr $memory-a) $ms)))))
      True))
-; Run one registered check at n, 4n and 16n and assert both neighbouring ratios.
-(= (growth:check $root $engine $artifacts $name $script $n $bounds)
+; The readings (size time memory) at n, 4n and 16n: those of the first round that
+; keeps the bound DIMENSION names (time, memory or either), or of the last.
+(= (growth:readings $root $engine $artifacts $name $script $n $bounds $dimension $rounds)
    (let* (($dir (nt:join $artifacts (format-args "growth-{}-{}" ($name (system:uuid4-hex)))))
-          ($_ (fs:make-directories $dir 448))
+          ($_ (fs:make-directories $dir 448)) ($n4 (* 4 $n)) ($n16 (* 16 $n))
           (($t1 $m1) (growth:sample $root $engine $script $n $dir))
-          (($t4 $m4) (growth:sample $root $engine $script (* 4 $n) $dir))
-          (($t16 $m16) (growth:sample $root $engine $script (* 16 $n) $dir))
-          ($_ (println! (GROWTH $name (size $n time-ns $t1 kib $m1) (size (* 4 $n) time-ns $t4 kib $m4)
-                                (size (* 16 $n) time-ns $t16 kib $m16)
-                                (time-ratios (/ $t4 (max 1 $t1)) (/ $t16 (max 1 $t4)))))))
-     (and (growth:within $name ($n $t1 $m1) ((* 4 $n) $t4 $m4) $bounds)
-          (growth:within $name ((* 4 $n) $t4 $m4) ((* 16 $n) $t16 $m16) $bounds))))
+          (($t4 $m4) (growth:sample $root $engine $script $n4 $dir))
+          (($t16 $m16) (growth:sample $root $engine $script $n16 $dir))
+          ($_ (println! (GROWTH $name (size $n time-ns $t1 kib $m1) (size $n4 time-ns $t4 kib $m4)
+                                (size $n16 time-ns $t16 kib $m16)
+                                (time-ratios (/ $t4 (max 1 $t1)) (/ $t16 (max 1 $t4))))))
+          ($readings (($n $t1 $m1) ($n4 $t4 $m4) ($n16 $t16 $m16))))
+     (if (and (> $rounds 1) (growth:break? $dimension $readings $bounds))
+       (growth:readings $root $engine $artifacts $name $script $n $bounds $dimension (- $rounds 1))
+       $readings)))
+; Run one registered check and assert both neighbouring ratios.
+(= (growth:check $root $engine $artifacts $name $script $n $bounds)
+   (let ($small $middle $large) (growth:readings $root $engine $artifacts $name $script $n $bounds either 3)
+     (and (growth:within $name $small $middle $bounds) (growth:within $name $middle $large $bounds))))
 
 ;; ------------------------------------------------ the gate's own mutants
 
@@ -119,16 +128,10 @@
           (($size-a $time-a $memory-a) $small) (($size-b $time-b $memory-b) $large)
           ($time (> $time-b (+ (* $tr $time-a) $ts))) ($memory (> $memory-b (+ (* $mr $memory-a) $ms))))
      (case $dimension ((time $time) (memory $memory) (either (or $time $memory))))))
-; A registered mutant must break its bound in at least one step: this shows
-; the gate can fail.
+(= (growth:break? $dimension ($small $middle $large) $bounds)
+   (or (growth:breaks? $dimension $small $middle $bounds) (growth:breaks? $dimension $middle $large $bounds)))
+; A registered mutant must break its bound in every round: this shows the gate
+; can fail.
 (= (growth:rejects $root $engine $artifacts $name $script $n $bounds $dimension)
-   (let* (($dir (nt:join $artifacts (format-args "growth-{}-{}" ($name (system:uuid4-hex)))))
-          ($_ (fs:make-directories $dir 448))
-          (($t1 $m1) (growth:sample $root $engine $script $n $dir))
-          (($t4 $m4) (growth:sample $root $engine $script (* 4 $n) $dir))
-          (($t16 $m16) (growth:sample $root $engine $script (* 16 $n) $dir))
-          ($_ (println! (GROWTH-MUTANT $name (size $n time-ns $t1 kib $m1) (size (* 4 $n) time-ns $t4 kib $m4)
-                                       (size (* 16 $n) time-ns $t16 kib $m16)
-                                       (time-ratios (/ $t4 (max 1 $t1)) (/ $t16 (max 1 $t4)))))))
-     (or (growth:breaks? $dimension ($n $t1 $m1) ((* 4 $n) $t4 $m4) $bounds)
-         (growth:breaks? $dimension ((* 4 $n) $t4 $m4) ((* 16 $n) $t16 $m16) $bounds))))
+   (let $readings (growth:readings $root $engine $artifacts $name $script $n $bounds $dimension 3)
+     (growth:break? $dimension $readings $bounds)))

@@ -1,5 +1,6 @@
-; Growth workload: a health label from 2n characters, half of them dropped,
-; and a failure recorded over a record holding n/8 other members.
+; Growth workload: the text of a health record that holds n/8 other members and
+; a recorded failure. The record, and a label from 2n characters, half of them
+; dropped, are made before the measuring starts.
 !(import! &self ../growth_support.metta)
 !(import! &self ../../src/turn_health_cetta.metta)
 (= (health-growth:pieces $n $acc)

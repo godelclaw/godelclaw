@@ -28,4 +28,11 @@
        (nt:equal (collapse (let $d (superpose (time memory either))
                              (growth:breaks? $d (1 1000000 1000) (4 8000000 6048) $bounds)))
                  (False False False)))))
+; A check breaks when either of its two steps does.
+!(let $bounds (growth:linear)
+   (nt:require either-step-counts
+     (nt:equal (map-atom ((8000000 32000000) (40000000 80000000) (8000000 80000000)) $times
+                 (let ($middle $large) $times
+                   (growth:break? time ((1 1000000 1000) (4 $middle 1000) (16 $large 1000)) $bounds)))
+               (False True True))))
 !(println! UNIT_GROWTH_STATISTICS_OK)

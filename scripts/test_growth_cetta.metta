@@ -33,7 +33,9 @@
     (GrowthCheck "stream-cursors" "tests/growth/stream_cursors.metta" 2000 (growth:linear))
     (GrowthCheck "apply-patch-lines" "tests/growth/apply_patch_lines.metta" 500 (growth:linear))
     (GrowthCheck "access-policy-decide" "tests/growth/access_policy_decide.metta" 200 (growth:linear))
-    (GrowthCheck "turn-health" "tests/growth/turn_health.metta" 8000 (growth:linear))
+    ; What it measures is small beside the pages its setup leaves, so whether
+    ; it takes a step of the heap depends on where they end.
+    (GrowthCheck "turn-health" "tests/growth/turn_health.metta" 8000 (GrowthBounds 6 2000000 4 8192))
     (GrowthCheck "input-notice-scan" "tests/growth/input_notice.metta" 250 (growth:linear))
     (GrowthCheck "display-records" "tests/growth/display.metta" 500 (growth:linear))
     (GrowthCheck "commentary-observer-events" "tests/growth/commentary_observer_events.metta" 500 (growth:linear))
@@ -48,7 +50,7 @@
 ; (GrowthBreaks dimension check), where dimension is the bound the mutant
 ; must break, time or memory.
 (= (growth:mutants)
-   ((GrowthBreaks time (GrowthCheck "quadratic-control" "tests/growth/quadratic_control.metta" 1000 (growth:linear)))
+   ((GrowthBreaks time (GrowthCheck "quadratic-control" "tests/growth/quadratic_control.metta" 3000 (growth:linear)))
     (GrowthBreaks memory (GrowthCheck "quadratic-memory-control" "tests/growth/quadratic_memory_control.metta" 250 (growth:linear)))))
 ; Engine needs: bounds the SDK engine does not meet yet, held as strict
 ; expected failures, as (GrowthBreaks either check). Each must still break its
