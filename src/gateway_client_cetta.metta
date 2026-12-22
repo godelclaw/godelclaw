@@ -23,7 +23,7 @@
           ($message (JsonObject (list:append
                        ((JsonPair "version" 1) (JsonPair "agent" $agent) (JsonPair "operation" $operation)) $fields)))
           ($text (str:concat (json:stringify-python $message) "\n")))
-     (if (or (== $socket "") (== $agent "")) (gateway:error "KeyError")
+     (if (or (== $socket "") (== $agent "")) (gateway:error "no-gateway-configured")
        (if (> (str:byte-length $text) 1048576) (gateway:error "frame-too-large")
          (case (rpc:line (str:concat "unix://" (if (path:is-absolute $socket) $socket (path:join (system:getcwd) $socket))) $text 3000 1048576)
            (((RpcReplyV1 $reply) (gateway:reply $agent $reply))

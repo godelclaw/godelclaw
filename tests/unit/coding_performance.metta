@@ -34,6 +34,28 @@
                              (and (== $result $repeat) (== (fs:read-text $marker) "once\n"))))))))
    (println! CODING_COMPLETION_CHECKED))
 
+; A read and a command mean the same file by the same relative name, whatever
+; file of that name lies where the runtime itself runs.
+(= (cp:exec-in $dir $cwd $workdir $command)
+   (coding:tool $dir $cwd "exec_command"
+     (cp:args ((JsonPair "cmd" (JsonString $command)) (JsonPair "workdir" (JsonString $workdir))))))
+!(let* (($home (nt:required-env "HOME"))
+        ($dir (cp:case-directory $home "relative"))
+        ($task (cp:case-directory $home "task"))
+        ($_ (cp:case-directory $task "inner"))
+        ($_ (cp:write (path:join $task "README.md") "the task's own words"))
+        ($_ (cp:write (path:join $task "inner/README.md") "the inner words"))
+        ($_ (cp:write (path:join $home "README.md") "the home's words"))
+        ($read (repr (coding:tool $dir $task "read_batch"
+                 (cp:args ((JsonPair "requests" (JsonArray ((JsonObject ((JsonPair "kind" (JsonString "lines")) (JsonPair "path" (JsonString "README.md"))))))))))))
+        ($_ (nt:require the-runtime-has-a-file-of-that-name (fs:exists "README.md")))
+        ($_ (nt:require a-read-means-the-task-s-file (nt:contains $read "the task's own words")))
+        ($_ (nt:require a-command-means-the-same-file (nt:contains (cp:exec-in $dir $task "." "cat README.md") "the task's own words")))
+        ($_ (nt:require a-folder-is-one-of-the-task (nt:contains (cp:exec-in $dir $task "inner" "cat README.md") "the inner words")))
+        ($_ (nt:require a-full-path-stays-itself (nt:contains (cp:exec-in $dir $task (path:join $task "inner") "cat README.md") "the inner words")))
+        ($_ (nt:require a-tilde-is-the-home (nt:contains (cp:exec-in $dir $task "~" "cat README.md") "the home's words"))))
+   (println! CODING_RELATIVE_FOLDER_CHECKED))
+
 !(let* (($home (nt:required-env "HOME"))
         ($dir (cp:case-directory $home "steering"))
         ($inbox (coding:file $dir "inbox.jsonl"))

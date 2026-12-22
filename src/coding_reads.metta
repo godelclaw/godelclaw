@@ -9,7 +9,7 @@
                 (JsonPair "status" "unavailable") (JsonPair "error" $message))))
 (= (coding:read-path $workdir $request)
    (let $path (coding:text (coding:field $request "path"))
-     (if (== $path "") "" (path:join $workdir $path))))
+     (if (== $path "") "" (coding:within $workdir $path))))
 (= (coding:read-window $kind $file $request)
    (let* (($start (coding:number (coding:field $request "start") 1))
           ($count (coding:number (coding:field $request "count") 60)))

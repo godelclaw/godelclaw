@@ -77,7 +77,9 @@
                      "          (assert (== (str:ends-with $said \"So far:\\npartial\") True)) (assert (== (size-atom (str:split $id $said)) 4))\n"
                      "          (assert (== (str:starts-with $listed (str:join \"\" (\"job \" $id \" running for \"))) True))\n"
                      "          (assert (== ($early $due (jobs:field $record \"exit\" -1)) (False True 0)))\n"
-                     "          (assert (== (job-output $id) (str:join \"\" (\"job \" $id \" output, 11 bytes:\\npartiallate\"))))\n"
+                     "          (let $shown (job-output $id) (progn\n"
+                     "            (assert (== (str:starts-with $shown (str:join \"\" (\"job \" $id \" finished exit 0 after \"))) True))\n"
+                     "            (assert (== (str:ends-with $shown \"\\noutput, 11 bytes:\\npartiallate\") True))))\n"
                      "          (println! GOES_ON_OK)))\n")) ())
                  (if (and (== $c7 0) (nt:contains $o7 "GOES_ON_OK")) True (let $_ (println! (LONGER $c7 $o7 $e7)) False)))))
          ; A command that ends in time leaves nothing among the jobs.

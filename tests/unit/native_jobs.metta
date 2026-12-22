@@ -82,6 +82,31 @@
                  "!(let $r (json-parse \"{\\\"id\\\":\\\"7\\\",\\\"state\\\":\\\"done\\\",\\\"started\\\":120,\\\"ended\\\":3810,\\\"exit\\\":3,\\\"command\\\":\\\"fixture\\\"}\")"
                  "   (assert (== (jobs:line $r 9000) \"job 7 done exit 3 after 1h01m: fixture\")))"
                  "!(println! JOBS_OK)" "")))))
+         ($_ (nt:require a-long-command-is-told-by-its-beginning
+               (nj:guest $repo $home $done (str:join "\n" (
+                 "!(import! &self (library list))"
+                 "!(let* (($r (jobs:new \"8\" \"cd /work\\nmake all\\nmake check\" \"/x/8.log\" 120)) ($long (str:join \"\" (list:repeat 300 \"é\")))"
+                 "        ($s (jobs:new \"9\" $long \"/x/9.log\" 120)) ($edge (jobs:new \"10\" (str:char-slice $long 0 120) \"/x/10.log\" 120)))"
+                 "   (progn (assert (str:ends-with (jobs:line $r 125) \": cd /work …\"))"
+                 "          (assert (str:ends-with (jobs:line $s 125) (str:join \"\" (\": \" (str:char-slice $long 0 120) \" …\"))))"
+                 "          (assert (str:ends-with (jobs:line $edge 125) (str:concat \": \" (str:char-slice $long 0 120))))))"
+                 "!(println! JOBS_OK)" "")))))
+         ; Asking for a job's output says how the job stands now, before any other look.
+         ($asked (nj:dir $home "asked"))
+         ($_ (nt:require its-output-comes-with-its-state
+               (nj:guest $repo $home $asked (str:join "\n" (
+                 "!(background \"printf halfway; sleep .3; printf ' there'; exit 4\")"
+                 "!(sleep 0.1)"
+                 "!(let $id (car-atom (collapse (match &self (job:live $id $_ $record) $id)))"
+                 "   (let $during (job-output $id) (progn"
+                 "      (assert (str:starts-with $during (str:join \"\" (\"job \" $id \" running for \"))))"
+                 "      (assert (str:ends-with $during \"\\noutput, 7 bytes:\\nhalfway\"))"
+                 "      (sleep 0.5)"
+                 "      (let $after (job-output $id) (progn"
+                 "         (assert (str:starts-with $after (str:join \"\" (\"job \" $id \" finished exit 4 after \"))))"
+                 "         (assert (str:ends-with $after \"\\noutput, 13 bytes:\\nhalfway there\"))"
+                 "         (assert (== (jobs:receive) (str:concat \"[job ended] \" (job-output $id 1500))))))))) "
+                 "!(println! JOBS_OK)" "")))))
          ($_ (nt:require the-acknowledgement-survives-a-restart
                (nj:guest $repo $home $done "!(jobs:reset)\n!(assert (not (jobs:pending?)))\n!(println! (jobs 0))\n!(println! JOBS_OK)\n")))
          ; A signal is the agent's choice; the result stays observable.
@@ -152,5 +177,5 @@
          ($_ (nt:require it-ran-once-and-its-record-is-whole
                (and (== (fs:read-text $marker) "one\n")
                     (let $kept (nj:records $full) (and (== (size-atom $kept) 1) (let $record (car-atom $kept) (and (== (json:get $record "exit") 0) (== (json:get $record "notified") True))))))))
-         ($_ (nt:all-ran 15)))
+         ($_ (nt:all-ran 17)))
    (println! UNIT_NATIVE_JOBS_OK))

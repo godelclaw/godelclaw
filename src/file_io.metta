@@ -104,8 +104,15 @@
 (= (file-io:change $path $operation $first $second)
    (let $refusal (identity:refusal $path)
      (if (== $refusal "")
-       (file-io:write-present $operation (file-io:update $path $operation $first $second))
+       (file-io:write-present $operation (file-io:applied $path $operation $first $second))
        $refusal)))
+; A write or an append makes the file when there is none, and the folders it is
+; to be in: open to whom the folder opens what is made in it.
+(= (file-io:applied $path $operation $first $second)
+   (if (or (== $operation "edit") (fs:exists $path)) (file-io:update $path $operation $first $second)
+     (let* (($_ (catch (fs:make-directories (path:dirname $path) 511)))
+            ($_ (catch (fs:close (fs:open-write $path ("create" "append") 438)))))
+       (file-io:update $path "replace" (if (== $operation "append") (file-io:join ($first "\n")) $first) ""))))
 (= (file-io:write-present $operation $result)
    (case $result
      ((("written" $path $bytes $hash $backup)

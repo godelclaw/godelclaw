@@ -34,7 +34,7 @@
          (GuidanceOptions $options) (GuidanceFailed "Guidance markers and fallbacks must be filenames.")))
       ($bad (GuidanceFailed "Invalid coding guidance configuration.")))))
 (= (guidance:workspace $path)
-   (case (fs:try-canonical-path $path)
+   (case (fs:try-canonical-path (system:expanduser $path))
      (((FS:CanonicalPath $canonical)
        (case (fs:metadata $canonical follow)
          (((fs:info directory $_ $_) (GuidanceWorkspace $canonical))

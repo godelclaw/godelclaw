@@ -413,4 +413,7 @@
         ($_ (nq:close $world)))
    (nt:require a-stop-interrupts-a-long-default-poll (and (nt:contains $out "Still running") (== $posts 0))))
 
-!(let* (($_ (cw:remove-outside)) ($_ (nt:all-ran 20))) (println! UNIT_CODING_GUIDANCE_OK))
+!(nt:require a-workspace-may-begin-at-the-home
+   (== (guidance:workspace "~") (GuidanceWorkspace (fs:canonical-path (nt:required-env "HOME")))))
+
+!(let* (($_ (cw:remove-outside)) ($_ (nt:all-ran 21))) (println! UNIT_CODING_GUIDANCE_OK))

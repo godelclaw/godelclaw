@@ -51,11 +51,13 @@
          (and (nt:contains $dispatcher "!(import! &self ./src/skills_help.metta)")
               (nt:contains $dispatcher "(help:command-error $command)"))))))
 
-; Every page opens with how to write the command; two commands are written
-; like another and share its page, and one is no longer needed.
+; Every command has a page that opens with how to write it; two commands are
+; written like another and share its page, and one is no longer needed.
 (= (har:pages-open-with-usage)
    (== (filter-atom (help:page-rows) $row (let (HelpPageV1 $name $text) $row
-       (not (or (== $text "") (or (str:starts-with $text "usage: (") (== $name "task-resolve")))))) ()))
+       (not (or (str:starts-with $text "usage: (") (== $name "task-resolve"))))) ()))
+(= (har:commands-without-page)
+   (let $pages (help:page-names) (filter-atom (arity:names) $name (not (is-alpha-member $name $pages)))))
 
 !(let* ((($h $v $a) (match &self (HarCounts $h0 $v0 $a0) ($h0 $v0 $a0)))
         ($_ (nt:require all-help-pages-and-aliases-match (har:cases help $h)))
@@ -63,7 +65,8 @@
         ($_ (nt:require all-command-splits-match (har:cases split $v)))
         ($_ (nt:require all-command-argument-errors-match (har:cases argument $a)))
         ($_ (nt:require every-page-opens-with-its-usage (har:pages-open-with-usage)))
+        ($_ (nt:require every-command-has-a-page (== (har:commands-without-page) ())))
         ($_ (nt:require canonical-pages-are-well-formed-and-current (har:page-check)))
         ($_ (nt:require native-help-is-connected-at-the-dispatch-boundary (har:targets)))
-        ($_ (nt:all-ran 7)))
+        ($_ (nt:all-ran 8)))
    (println! UNIT_HELP_ARITY_REPLAY_OK))

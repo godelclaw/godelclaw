@@ -139,7 +139,7 @@
    (let* (($id (system:uuid4-hex))
           ($cmd (coding:text (coding:field $args "cmd")))
           ($given (coding:text (coding:field $args "workdir")))
-          ($cwd (if (== $given "") $workdir $given))
+          ($cwd (if (== $given "") $workdir (coding:within $workdir $given)))
           ($timeout (max 0 (coding:number (coding:field $args "timeout_ms") 600000)))
           ($yield (max 0 (coding:number (coding:field $args "yield_time_ms") (+ $timeout 1000))))
           ($created (cio:execution-create $dir $id $cmd))

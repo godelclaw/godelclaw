@@ -63,9 +63,8 @@
      ((((TSpecsV1 $specs)) $specs) ($none ()))))
 ; A help page says how to write the command first; a tool needs what follows.
 (= (tools:about $name)
-   (let $page (help:find-page $name (help:page-rows))
-     (if (== $page "") (str:join "" ("The command " $name ", as in your list."))
-       (let $lines (filter-atom (str:split "\n" $page) $line (not (str:starts-with $line "usage:"))) (str:trim (str:join "\n" $lines))))))
+   (let $lines (filter-atom (str:split "\n" (help:find-page $name (help:page-rows))) $line (not (str:starts-with $line "usage:")))
+     (str:trim (str:join "\n" $lines))))
 (= (tools:function $name $about $properties $required)
    (JsonObject ((tools:text "type" "function")
      (JsonPair "function" (JsonObject ((tools:text "name" $name) (tools:text "description" $about)

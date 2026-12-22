@@ -229,7 +229,7 @@
         ($result (sf:get $receipt "result" (JsonObject ())))
         ($_ (ngc:kill $job)))
    (nt:require the-named-gateway-skills-reach-a-read-tool-while-the-turn-goes-on
-     (and (and (nt:contains $out "GATEWAY_SKILL_CONTINUES") (not (nt:contains $out "usage: (gateway-start")))
+     (and (and (nt:contains $out "GATEWAY_SKILL_CONTINUES") (nt:contains $out "usage: (gateway-start"))
           (and (== (sf:get $receipt "state" "") "succeeded")
                (and (== (sf:get $result "agent" "") "test-agent") (nt:contains (sf:get $result "value" "") "import!"))))))
 

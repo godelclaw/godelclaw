@@ -343,7 +343,7 @@
    "sha256": "11507a0e2f5e69d5dfa40a62a1bd7b6ee57e6bcd85c67c9b8431b36fff21c437",
    "bytes": 3,
    "previous_sha256": null,
-   "mode": 384
+   "mode": "usual"
   },
   {
    "call": "(file-io:write-present \"replace\" (file-io:update \"{work}/nested/state.json\" \"replace\" \"{\\\"default\\\":\\\"full\\\"}\" \"\"))",

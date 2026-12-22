@@ -77,13 +77,7 @@
      (if (== $name "") (help:index)
        (let $page (help:find-page $name (help:page-rows))
          (if (!= $page "") $page
-           (case (arity:bounds $name)
-             (((ArityBoundsV1 $lo $hi)
-               (str:join "" ($name " takes " (if (== $hi 0) "no" (help:argument-count $lo $hi))
-                             (if (== $hi 1) " argument" " arguments") "; your list of commands says what it does.")))
-              ($unknown (str:concat "no help for "
-                          (str:concat (help:repr-string $name)
-                            " — (help) lists everything"))))))))))
+           (str:join "" ("no help for " (help:repr-string $name) " — (help) lists everything")))))))
 ; The dispatcher takes one answer. A separate legacy equation here would
 ; answer "no help" before the registered command could return its page.
 (= (help:page $name)

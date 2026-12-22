@@ -52,15 +52,12 @@
         ($_ (nt:require window-end (== (web:window "abcdefghij" 8 5 "<" ">") "[characters 8 to 10 of 10]\nij")))
         ($_ (nt:require read-on (nt:contains (web:present "https://p.example" $page "@10" "") "[characters 10 to")))
         ($_ (nt:require cache-note-shown (nt:contains (web:present "https://p.example" $page "" "(rendered 5 s ago)") "\n(rendered 5 s ago)\n")))
-        ; Only the sandbox's or the scope's own failures fall back.
-        ($_ (nt:require setup-failures
-              (and (web:setup-failure? (proc:exited 1 "" "bwrap: setting up uid map: Permission denied"))
-                   (and (web:setup-failure? (proc:exited 127 "" ""))
-                        (and (web:setup-failure? (proc:exited 1 "" "Failed to connect to bus: No medium found"))
-                             (and (not (web:setup-failure? (proc:exited 1 "" "$level=error url=https://x.example/bwrap err=RobotsBlocked")))
-                                  (not (web:setup-failure? (proc:exited 1 "" "Failed to connect to the browser at 127.0.0.1:9423")))))))))
-        ; A command that timed out after it started is not a setup failure.
-        ($_ (nt:require timeout-is-not-setup (not (web:setup-failure? (proc:timed-out "" "")))))
+        ; A setup counts when a harmless command succeeds in it, whatever a
+        ; setup that does not work says about it; the last is taken as it is.
+        ($broken ("sh" "-c" "echo 'Failed to connect to user scope bus via local transport' >&2; exit 1"))
+        ($_ (nt:require a-setup-that-cannot-run-is-passed-over
+              (and (== (web:probe-level ($broken ("sleep" "0") ("true")) 0) 1)
+                   (and (== (web:probe-level (("no-such-launcher") $broken $broken) 0) 2) (== (web:probe-level (("true") $broken) 0) 0)))))
         ; The launcher is chosen before dispatch: a command runs once, in one setup.
         ($_ (nt:require nth-variant (and (== (web:nth (a b c) 0) a) (and (== (web:nth (a b c) 2) c) (== (web:nth (a b c) 7) c)))))
         ($_ (nt:require three-variants (== (size-atom (web:variants "1G" () "/tmp" ("tool") "5")) 3)))
@@ -81,22 +78,28 @@
         ($_ (web:pace "https://pace-check.invalid/b"))
         ($_ (nt:require pace-really-waits (>= (- (system:monotonic-ns) $t0) 900000000))))
    (println! UNIT_WEB_PACING_OK))
-; Reads present a browser's User-Agent and leave robots.txt to crawlers unless
-; told to obey it.
-!(let* (($default (web:identity-options))
-        ($_ (nt:require reads-present-a-browser-user-agent
-              (and (== $default ("--user-agent" (web:default-agent)))
-                   (str:starts-with (web:default-agent) "Mozilla/5.0 "))))
-        ($_ (nt:require fetch-has-identity
-              (nt:contains (str:join " " (car-atom (web:fetch-variants "https://example.org/")))
-                           (str:concat "--user-agent " (web:default-agent))))))
+; Reads name themselves only when a name is set, since the browser refuses to
+; pass for another, and leave robots.txt to crawlers unless told to obey it.
+!(let* (($_ (nt:require reads-go-under-the-browser-s-own-name
+              (and (== (web:identity-options "" "0") ())
+                   (not (nt:contains (str:join " " (car-atom (web:fetch-variants "https://example.org/"))) "--user-agent")))))
+        ($_ (nt:require a-name-and-robots-are-passed-on
+              (== (web:identity-options "reader/2" "1") ("--user-agent" "reader/2" "--obey-robots")))))
    (println! UNIT_WEB_IDENTITY_OK))
 !(let* (($_ (nt:require robots-reason
               (== (web:failure-reason 1 "$level=error $msg=\"page failed\" url=x err=RobotsBlocked")
                   "robots.txt of the site disallows this page")))
         ($_ (nt:require private-reason (str:starts-with (web:failure-reason 1 "err=CouldntConnect") "could not connect")))
         ($_ (nt:require unknown-reason (== (web:failure-reason 1 "err=SomethingNew") "SomethingNew")))
+        ($_ (nt:require a-refused-option-is-told-with-its-hint
+              (== (web:failure-reason 1 "level=fatal msg=\"invalid user-agent\" err=Reserved hint=\"must be printable ASCII\"")
+                  "invalid user-agent: Reserved (must be printable ASCII)")))
+        ($_ (nt:require a-long-page-says-how-to-read-on
+              (nt:contains (web:present "https://example.org/a" (str:join "" (list:repeat 2000 "0123456789")) "" "")
+                           "(read-url \"https://example.org/a\" \"@12000\") continues")))
         ($_ (nt:require timeout-reason (== (web:failure-reason 124 "") "timed out")))
+        ($_ (nt:require an-unnamed-failure-shows-what-was-said
+              (and (== (web:failure-reason 1 "") "render exit 1") (== (web:failure-reason 1 "bwrap: no such file\n") "render exit 1: bwrap: no such file"))))
         ($_ (nt:require scheme-guard (str:starts-with (web:read "file:///etc/passwd" "") "READ_URL_ERROR: not an http(s) URL"))))
    (println! UNIT_WEB_READ_REFUSAL_OK))
 
@@ -113,12 +116,12 @@
                 (== (browse:snapshot-text "1 RootWebArea 'T'\n 2 [i]\n  4 [i] link 'Jump'\n  5 heading 'Intro'")
                     "RootWebArea 'T'\n @e2\n  @e4 link 'Jump'\n  heading 'Intro'")))
           ($_ (nt:require browse-ref-node (== (browse:node "@e417") 417)))
-          ; The browser offers only the tools browse calls, with a browser's User-Agent.
+          ; The browser offers only the tools browse calls, under its own name.
           ($_ (nt:require browse-server-tools
                 (let $argv (str:join " " (browse:serve-argv "/bin/true" "9431" False))
                   (and (nt:contains $argv " mcp ")
                        (and (nt:contains $argv "--tools goto,tree,markdown,click,fill,press,waitForState,getUrl,evaluate")
-                            (and (nt:contains $argv (str:concat "--user-agent " (web:default-agent))) (not (nt:contains $argv "--obey-robots"))))))))
+                            (and (not (nt:contains $argv "--user-agent")) (not (nt:contains $argv "--obey-robots"))))))))
           ; A failed call says why; a timed-out one says its effect is unknown.
           ($_ (nt:require browse-timeout-unknown
                 (case (browse:reply (McpFailureV1 "incomplete" "MCP request timed out; effects may be uncertain"))

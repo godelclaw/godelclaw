@@ -4,11 +4,12 @@
 ; grep-files patterns and file-io:exists answer exactly as the Python file
 ; skills did (tests/fixtures/file_tools_reference.json). Writes replace a
 ; file at once, keep its mode and keep the previous version as a backup;
-; an edit needs exactly one occurrence; a new file is private; a state
-; replace creates its parents and keeps no backup; an edit of invalid UTF-8
-; leaves the file as it was; nothing temporary is left beside a file. An
-; append needs an existing file, and a replace refused at the rename keeps
-; what was there and cleans up its temporary.
+; an edit needs exactly one occurrence; a state replace creates its parents,
+; keeps no backup and is private; an edit of invalid UTF-8 leaves the file as
+; it was; nothing temporary is left beside a file. A write or an append makes
+; the file and its folders when there are none, open to whom the folder opens
+; what is made in it. A replace refused at the rename keeps what was there and
+; cleans up its temporary.
 !(import! &self ../native_test_support.metta)
 !(import! &self (library list))
 !(import! &self (library json))
@@ -61,6 +62,10 @@
      (== (filter-atom $names $n (str:starts-with (if (== (get-type $n) String) $n (repr $n)) (str:concat "." (str:concat $name ".")))) ())))
 (= (ut-last $xs) (if (== (cdr-atom $xs) ()) (car-atom $xs) (ut-last (cdr-atom $xs))))
 (= (ft:hex16 $hex) (str:byte-slice $hex 0 16))
+; What a file made in the work folder in the ordinary way is open to.
+(= (ft:mode-expected $mode)
+   (if (!= $mode "usual") $mode
+     (let* (($plain (path:join (ft:work) "plain")) ($_ (fs:write $plain ""))) (ft:mode $plain))))
 ; One write step's receipt against what the Python skill left.
 (= (ft:step-ok $step $receipt)
    (let $kind (json:get $step "kind")
@@ -75,7 +80,7 @@
            (and (str:starts-with $receipt (str:concat "WROTE " (str:concat $path " op=")))
            (and (nt:contains $receipt (str:join "" ("bytes=" (repr (json:get $step "bytes")) " sha256=" (ft:hex16 (json:get $step "sha256")))))
            (and (== (ft:digest $path) (json:get $step "sha256"))
-           (and (== (ft:mode $path) (json:get $step "mode"))
+           (and (== (ft:mode $path) (ft:mode-expected (json:get $step "mode")))
            (and (if (== $previous JsonNull) (== $backup "") (== (ft:digest $backup) $previous))
                 (ft:no-temporary $path))))))))))))
 (= (ft:steps-failing $steps $index)
@@ -102,10 +107,19 @@
         ($failing (ft:steps-failing (json:array-items (json:get $reference "writes")) 0))
         ($_ (if (== $failing ()) True (println! (WRITES_DIFFER $failing))))
         ($_ (nt:require writes-replace-keep-mode-and-back-up-as-before (== $failing ())))
-        ($missing (path:join (ft:work) "missing.txt"))
-        (($appended) (ft:answers "append-missing" ((str:join "" ("(append-file " (repr $missing) " \"x\")")))))
-        ($_ (nt:require an-append-needs-an-existing-file
-              (and (str:starts-with $appended "append failed:") (not (fs:exists $missing)))))
+        ($missing (path:join (ft:work) "missing.txt")) ($deep (path:join (ft:work) "made/for/it.txt")) ($far (path:join (ft:work) "also/made/log.txt"))
+        (($appended $again $written $logged $unedited)
+          (ft:answers "missing" ((str:join "" ("(append-file " (repr $missing) " \"x\")")) (str:join "" ("(append-file " (repr $missing) " \"y\")"))
+                                 (str:join "" ("(write-file " (repr $deep) " \"z\")")) (str:join "" ("(append-file " (repr $far) " \"w\")"))
+                                 (str:join "" ("(edit-file " (repr (path:join (ft:work) "not/made.txt")) " \"a\" \"b\")")))))
+        ($_ (nt:require an-append-makes-the-file
+              (and (str:starts-with $appended "WROTE ") (and (nt:contains $appended " op=append bytes=2 ")
+                   (and (not (nt:contains $appended " previous=")) (== (fs:read-text $missing) "x\ny\n"))))))
+        ($_ (nt:require a-write-makes-its-folders
+              (and (nt:contains $written " op=write ") (and (== (fs:read-text $deep) "z") (== (fs:read-text $far) "w\n")))))
+        ($_ (nt:require an-edit-makes-nothing (and (str:starts-with $unedited "edit failed:") (not (fs:exists (path:join (ft:work) "not"))))))
+        ($_ (nt:require what-is-made-is-open-as-its-folder-says
+              (and (== (ft:mode $deep) (ft:mode-expected "usual")) (== (ft:mode $missing) (ft:mode-expected "usual")))))
         ($blocked (path:join (ft:work) "energy.json"))
         ($_ (fs:make-directories (path:join $blocked "inner") 448))
         (($replaced) (ft:answers "replace-refused"

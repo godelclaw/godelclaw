@@ -9,8 +9,8 @@
 ; A read is made for the agent's task, one page at a time, as a person's
 ; browser reads a page they asked for: it does not consult robots.txt, which
 ; governs crawlers (METTACLAW_WEB_OBEY_ROBOTS=1 makes reads obey it too). It
-; presents a desktop browser's User-Agent, as sites expect of a reader;
-; METTACLAW_WEB_AGENT_NAME sets another.
+; goes under Lightpanda's own name, or the one METTACLAW_WEB_AGENT_NAME gives;
+; Lightpanda refuses to pass for another browser.
 ;
 ; The sandbox never costs function. The agent's web state (an HTTP cache, the
 ; cookies its browser kept, and the pages it rendered in the last 15 minutes)
@@ -53,11 +53,11 @@
                                 "--http-cache-entry-limit" (web:setting "METTACLAW_WEB_CACHE_ENTRIES" "1000"))
                                (if (fs:exists $cookies) ("--cookie" $cookies) ()))
                   (if $save ("--cookie-jar" $cookies) ()))))
-; The User-Agent, and whether reads obey robots.txt (see the header).
-(= (web:default-agent) "Mozilla/5.0 (X11; Linux x86_64; rv:133.0) Gecko/20100101 Firefox/133.0")
+; The name reads go under, and whether they obey robots.txt (see the header).
 (= (web:identity-options)
-   (list:append ("--user-agent" (web:setting "METTACLAW_WEB_AGENT_NAME" (web:default-agent)))
-                (if (== (web:setting "METTACLAW_WEB_OBEY_ROBOTS" "0") "1") ("--obey-robots") ())))
+   (web:identity-options (web:setting "METTACLAW_WEB_AGENT_NAME" "") (web:setting "METTACLAW_WEB_OBEY_ROBOTS" "0")))
+(= (web:identity-options $name $robots)
+   (list:append (if (== $name "") () ("--user-agent" $name)) (if (== $robots "1") ("--obey-robots") ())))
 
 ;; The sandbox
 
@@ -106,29 +106,15 @@
          ($first $second $clean)))))
 ; Which way to run commands is decided once per process, before any command
 ; that could act: a harmless `true` is run in each setup, strongest first, and
-; the first that runs is kept. A real command then runs exactly once in it, so
-; a click, a fill or a key press that timed out or failed is never sent again
-; through a weaker setup. A setup failure is one of bubblewrap's or systemd's
-; own: a launcher that cannot start the command (125-127), their error lines,
-; or no result at all.
-(= (web:setup-failure? $result)
-   (case $result
-     (((proc:exited 0 $_ $_) False)
-      ((proc:exited $code $_ $err)
-       (or (and (>= $code 125) (<= $code 127))
-           (case (re:captures (re:compile "(^|\n)(bwrap: |Failed to (start transient|connect to bus|create bus connection))") $err)
-             ((re:no-match False) ($_ True)))))
-      ((proc:timed-out $_ $_) False)
-      ($other True))))
+; the first in which it succeeds is kept. A real command then runs exactly once
+; in it, so a click, a fill or a key press that timed out or failed is never
+; sent again through a weaker setup.
 !(bind! &web-level (new-state -1))
-; A probe that cannot even run `true` in time counts against its setup too.
-(= (web:probe-failed? $result)
-   (case $result (((proc:timed-out $_ $_) True) ($other (web:setup-failure? $result)))))
+(= (web:runs? $command)
+   (case (proc:run $command (system:getcwd) inherit 15000 4096) (((proc:exited 0 $_ $_) True) ($other False))))
 (= (web:probe-level $variants $index)
    (if (== (cdr-atom $variants) ()) $index
-     (if (web:probe-failed? (proc:run (car-atom $variants) (system:getcwd) inherit 15000 4096))
-       (web:probe-level (cdr-atom $variants) (+ $index 1))
-       $index)))
+     (if (web:runs? (car-atom $variants)) $index (web:probe-level (cdr-atom $variants) (+ $index 1)))))
 (= (web:level)
    (let $known (get-state &web-level)
      (if (>= $known 0) $known
@@ -152,16 +138,24 @@
           ($binds (list:append (web:tool-dir $bin) ("--bind" $state $state "--unshare-pid" "--die-with-parent"))))
      (web:variants (web:setting "METTACLAW_READ_URL_MEMORY" "768M") $binds "/tmp" $fetch "45")))
 
-; Lightpanda names why a page failed (err=RobotsBlocked, err=CouldntConnect, ...).
+; Lightpanda names why a page failed (err=RobotsBlocked, err=CouldntConnect, ...);
+; what is not told here in our words is told in its own, with its hint.
+(= (web:logged $pattern $stderr)
+   (case (re:captures (re:compile $pattern) $stderr)
+     ((re:no-match "") ($match (re:group-text $match $stderr 1)))))
 (= (web:failure-reason $code $stderr)
-   (case (re:captures (re:compile "err=([A-Za-z]+)") $stderr)
-     ((re:no-match (if (== $code 124) "timed out" (str:concat "render exit " (repr $code))))
-      ($match (let $name (re:group-text $match $stderr 1)
-                (case $name
-                  (("RobotsBlocked" "robots.txt of the site disallows this page")
-                   ("CouldntConnect" "could not connect (private and local addresses are never fetched)")
-                   ("CouldntResolveHost" "unknown host")
-                   ($other $other))))))))
+   (let* (($name (web:logged "err=([A-Za-z]+)" $stderr))
+          ($message (web:logged "msg=\"([^\"]*)\"" $stderr))
+          ($hint (web:logged "hint=\"([^\"]*)\"" $stderr)))
+     (case $name
+       (("" (if (== $code 124) "timed out"
+              (let $said (str:trim $stderr)
+                (str:join "" ("render exit " (repr $code) (if (== $said "") "" ": ") (str:char-slice $said 0 (min 200 (str:char-length $said))))))))
+        ("RobotsBlocked" "robots.txt of the site disallows this page")
+        ("CouldntConnect" "could not connect (private and local addresses are never fetched)")
+        ("CouldntResolveHost" "unknown host")
+        ($other (str:join "" ((if (== $message "") "" (str:concat $message ": ")) $other
+                              (if (== $hint "") "" (str:join "" (" (" $hint ")"))))))))))
 
 (= (web:cache-seconds) (str:string->number (web:setting "METTACLAW_READ_URL_CACHE_SECONDS" "900")))
 (= (web:pages) (path:join (web:state) "pages"))
@@ -280,7 +274,7 @@
 
 (= (web:present $url $text $phrase $note)
    (let* (($head (if (== $note "") (web:untrusted $url) (str:join "" ((web:untrusted $url) "\n" $note))))
-          ($resume-left (str:join "" ("(read-url " $url " \"@")))
+          ($resume-left (str:join "" ("(read-url \"" $url "\" \"@")))
           ($resume-right "\") continues; (find-in-url URL \"words\") returns passages")
           ($offset (web:offset $phrase)))
      (if (or (== (str:trim $phrase) "") (>= $offset 0))
