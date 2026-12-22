@@ -29,8 +29,8 @@
         ($intent (it:default-section "Goal intent"))
         ($appraisal (it:default-section "Appraisal"))
         ($_ (nt:require metadata-includes-just-the-applicable-sections
-              (and (== (identity:metadata-text True) (str:join "" (" " $appraisal " " $affect " " $intent)))
-                   (== (identity:metadata-text False) (str:join "" (" " $appraisal " " $affect))))))
+              (and (== (identity:metadata-text True) (str:join "\n\n" ($appraisal $affect $intent)))
+                   (== (identity:metadata-text False) (str:join "\n\n" ($appraisal $affect))))))
         ($_ (nt:require units-and-omissions-are-explicit
               (and (nt:contains $affect "[-1,1]") (nt:contains $intent "Unlisted roots remain unrated"))))
         ($_ (nt:require focus-scope-example-shown
@@ -52,16 +52,19 @@
                              "name~0.8 other~0.6"))))
         ($_ (nt:require goal-intent-arity-is-one
               (== (collapse (match &self (ArityBaseV1 "goal-intent" $lo $hi) ($lo $hi))) ((1 1)))))
-        ; Sections: text before the first heading is for people, lines join,
-        ; an empty section shows nothing, Goal intent only with roots.
+        ; Sections: text before the first heading is for people, lines stay as
+        ; written, an empty section shows nothing, Goal intent only with roots.
         ($sections (identity:sections "notes\n## A\nx\n<!-- review\n## Hidden\n-->\ny\n\n## Goal intent\nz\n## Empty\n"))
         ($_ (nt:require sections-parse
-              (== $sections ((IdentitySection "A" "x y") (IdentitySection "Goal intent" "z") (IdentitySection "Empty" "")))))
+              (== $sections ((IdentitySection "A" "x\ny") (IdentitySection "Goal intent" "z") (IdentitySection "Empty" "")))))
         ($_ (nt:require appraisal-shows-feedback-and-sparse-levels-on-separate-lines
               (and (nt:contains $appraisal "Δ⟨") (and (nt:contains $appraisal "⟩\nΨ⟨")
                    (nt:contains $appraisal " | Co:.")))))
         ($_ (nt:require goal-intent-only-with-roots
-              (and (== (identity:render $sections False) " x y") (== (identity:render $sections True) " x y z")))))
+              (and (== (identity:render $sections False) "x\ny") (== (identity:render $sections True) "x\ny\n\nz"))))
+        ; The trace is shown on a line of its own, as it is to be written.
+        ($_ (nt:require affect-example-stands-on-its-own-line
+              (nt:contains (identity:metadata-text False) "\n⋄⟨Cn:.2 C:.9 Ct:.6 I:.8 J:.4 A:.3 S:.7 Co:-.42 Sp:.5⟩\n"))))
    (println! UNIT_IDENTITY_METADATA_OK))
 
 ; Authority: the soul and metadata are read-only for the agent and agents.md is
@@ -182,5 +185,5 @@
         ($_ (nt:require notes-absent-from-instructions (== (str:lower $prefix) "(out false)")))
         ($_ (nt:require settings-are-read
               (and (and (nt:contains $agents "\"allowed\"") (nt:contains $soul "\"read-only\""))
-                   (and (nt:contains $path "own-metadata.md") (nt:contains $text "\" mine\""))))))
+                   (and (nt:contains $path "own-metadata.md") (nt:contains $text "\"mine\""))))))
    (println! UNIT_IDENTITY_SETTINGS_OK))

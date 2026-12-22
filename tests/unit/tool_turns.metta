@@ -286,11 +286,30 @@
    (let* (($text "⋄⟨Cn:.3 C:.4 Ct:.1 I:.9 J:.3 A:.6 S:.7 Co:.8 Sp:.5⟩\nΨ⟨look up the date | Co:.9⟩")
           ($got (tools:read (str:concat $text "\n((nop))"))))
      (and (== $got (AnswerV1 "((nop))" "")) (== (tools:card (turn:get "answer" JsonNull)) $text))))
-!(nt:require an-unfinished-aside-does-not-cancel-independent-native-calls
+; Beside calls that came as JSON nothing can run, so nothing is refused: each
+; record is kept, also one left open or one that quotes a bracket, and only the
+; words around them are said to have reached nobody. (SAID RECORDS WORDS)
+(= (tt:beside-calls)
+   (("Δ⟨It held.⟩\nΨ⟨check in | Cn:.9 Ct:.8" "Δ⟨It held.⟩\nΨ⟨check in | Cn:.9 Ct:.8" "")
+    ("Ψ⟨check\n(goals)" "Ψ⟨check\n(goals)" "")
+    ("Δ⟨The last ⟩ was missing.⟩\nΨ⟨read the log | Ct:.9⟩" "Δ⟨The last ⟩ was missing.⟩\nΨ⟨read the log | Ct:.9⟩" "")
+    ("Δ⟨The last ⟩ was missing.⟩\nΨ⟨read the log | Ct:.9" "Δ⟨The last ⟩ was missing.⟩\nΨ⟨read the log | Ct:.9" "")
+    ("Δ⟨It lost a ⟩ here; ⋄⟨Cn:.9⟩ stayed.⟩ Ψ⟨read the log | Ct:.9⟩" "Δ⟨It lost a ⟩ here; ⋄⟨Cn:.9⟩ stayed.⟩\nΨ⟨read the log | Ct:.9⟩" "")
+    ("Δ⟨She left Ψ⟨ open.⟩\nΨ⟨wait | J:.4⟩" "Δ⟨She left Ψ⟨ open.⟩\nΨ⟨wait | J:.4⟩" "")
+    ("Ψ⟨tell her | Cn:.9⟩\nGood morning!\n⋄⟨Cn:.9 C:.8⟩" "Ψ⟨tell her | Cn:.9⟩\n⋄⟨Cn:.9 C:.8⟩" "Good morning!")
+    ("Ψ⟨check in | Cn:.9\n\nGood morning!" "Ψ⟨check in | Cn:.9" "Good morning!")
+    ("Ψ⟨rest | J:.5\n⋄⟨Cn:.3⟩\nGood night." "Ψ⟨rest | J:.5\n⋄⟨Cn:.3⟩" "Good night.")
+    ("Ψ⟨see why | Ct:.9⟩\nIt stopped at the closing ⟩" "Ψ⟨see why | Ct:.9⟩" "It stopped at the closing ⟩")
+    ("I will look. Ψ⟨look | Ct:.6⟩" "Ψ⟨look | Ct:.6⟩" "I will look.")))
+!(nt:require records-beside-native-calls-are-kept-and-words-are-told
    (let* (($_ (tools:begin "deepseek:deepseek-flash"))
-          (($program $notice) (tt:read-with "Ψ⟨check\\n(goals)")) ($_ (tools:begin "syn:large:text")))
-     (and (== $program (str:string->symbol "((shell \"ls\" 60) (nop))"))
-          (== $notice "Incomplete or misplaced turn metadata beside the calls."))))
+          ($got (map-atom (tt:beside-calls) $case
+             (let* ((($said $records $words) $case) (($runs $notice) (tt:read-with (str:join "\\n" (str:split "\n" $said)))))
+               (if (and (and (== $runs (str:string->symbol "((shell \"ls\" 60) (nop))")) (== (tools:card (turn:get "answer" JsonNull)) $records))
+                        (== $notice (if (== $words "") "" "What you said beside your calls reached nobody.")))
+                 (== (tools:beside) $words) (Wrong $said (tools:card (turn:get "answer" JsonNull)) $notice)))))
+          ($_ (tools:begin "syn:large:text")))
+     (== $got (map-atom (tt:beside-calls) $case True))))
 !(nt:require leave-an-ordinary-quoted-example-intact
    (let $literal "((send \"Here is Ψ⟨text⟩ as a literal.\"))"
       (== (tools:read $literal) (AnswerV1 $literal ""))))

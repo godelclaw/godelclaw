@@ -191,10 +191,29 @@
              (let* (($function (json-object-get $call "function")) ((JsonString $name) (json-object-get $function "name"))
                     ((JsonString $arguments) (json-object-get $function "arguments"))) (tools:written $name $arguments))))
           ($said (case (json-object-get $message "content") (((JsonString $words) $words) ($silent ""))))
-          (($card $beside) (tools:split-appraisal $said))
+          (($card $beside) (tools:records $said))
           ($_ (turn:put "beside" $beside))
           ($kept (tools:keep $result (map-atom $calls $call (json-object-get $call "id")) (map-atom $asks $ask (let ($text $count) $ask (JsonNumber (repr $count)))) $card)))
      (str:join "" ("(" (str:join " " (map-atom $asks $ask (let ($text $count) $ask $text))) ")"))))
+; Nothing beside those calls can run, so nothing there is refused: it is the
+; records of the turn, and words around them. A record ends at the ⟩ that closes
+; it, or at a further one on its line that closes nothing, for it may quote one.
+; One left open ends where the next begins on a line of its own, at an empty
+; line, or with the text.
+(= (tools:pair $within)
+   (str:join "" ("⟨(?:[^⟨⟩]" (if (== $within 0) "" (str:concat "|" (tools:pair (- $within 1)))) ")*⟩")))
+!(bind! &answer-record (new-state (let $pair (tools:pair 3) (re:compile
+   (str:join "" ("[ΔΨ⋄](?:" $pair "(?:(?:[^⟨⟩\\n]|" $pair ")*⟩)*|⟨(?:[^\\n]|\\n(?![ \\t]*(?:\\n|[ΔΨ⋄]⟨)))*)"))))))
+(= (tools:records $text)
+   (let (re:matches $found) (re:find-all (get-state &answer-record) $text)
+     ((str:join "\n" (tools:each $text $found)) (re:replace-literal (get-state &answer-record) $text ""))))
+(= (tools:each $text $found)
+   (case $found
+     ((LNil ())
+      ((LCons (re:match $at $after $_) $rest)
+        (let $others (tools:each $text $rest) (cons-atom (str:trim (str:byte-slice $text $at $after)) $others))))))
+
+; In an answer whose commands stand in its text the records come first, and
 ; END advances only when an outer record closes. An unfinished record
 ; stays in the remainder for the misplaced-marker check above.
 !(bind! &answer-brackets (new-state (re:compile "[ΔΨ⋄]?⟨|⟩")))
@@ -214,9 +233,7 @@
           ($end (tools:metadata-end $text $marks 0 0)))
      (if (== $end 0) ("" $text)
        ((str:trim (str:byte-slice $text 0 $end)) (str:byte-slice $text $end (str:byte-length $text))))))
-(= (tools:beside)
-   (let $words (turn:get "beside" "")
-     (if (re:is-match (get-state &answer-marker) $words) UnreadableMetadataV1 (answer:words $words))))
+(= (tools:beside) (answer:words (turn:get "beside" "")))
 (= (tools:read $raw)
    (if (tools:on?)
      (let (AnswerV1 $commands $words) (answer:read $raw) (AnswerV1 $commands (tools:beside)))

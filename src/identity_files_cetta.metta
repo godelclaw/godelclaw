@@ -101,32 +101,28 @@
       ((JsonObject ((JsonPair "error" (JsonString $why)))) (str:join "" ("could not be read: " $why ".")))
       ($shown (json-stringify $shown)))))
 
-; metadata.md: each "## " heading opens a section whose non-blank lines join
-; into one paragraph; text before the first heading is for people. A section
-; is shown in file order, and "Goal intent" only while the agent has roots.
-; The appraisal example keeps a line for each move.
+; metadata.md is shown as it is written, each section under a "## " heading a
+; paragraph of its own, without the heading. Text before the first heading is
+; for people, and "Goal intent" is shown only while the agent has roots.
 (= (identity:sections $text)
    (identity:section-lines (str:split "\n" (claw-text:prompt $text)) None () ()))
 (= (identity:section-lines $lines $name $body $out)
    (if (== $lines ())
      (list:reverse (identity:close-section $name $body $out))
-     (let* (($line (str:trim (car-atom $lines))) ($rest (cdr-atom $lines)))
-       (if (str:starts-with $line "## ")
-         (identity:section-lines $rest (str:trim (str:byte-slice $line 3 (str:byte-length $line))) ()
+     (let* ((($line $rest) (decons-atom $lines)) ($head (str:trim $line)))
+       (if (str:starts-with $head "## ")
+         (identity:section-lines $rest (str:trim (str:byte-slice $head 3 (str:byte-length $head))) ()
            (identity:close-section $name $body $out))
-         (if (== $name None) (identity:section-lines $rest $name $body $out)
-           (if (== $line "") (identity:section-lines $rest $name $body $out)
-             (identity:section-lines $rest $name (cons-atom $line $body) $out)))))))
+         (identity:section-lines $rest $name (cons-atom $line $body) $out)))))
 (= (identity:close-section $name $body $out)
    (if (== $name None) $out
-     (cons-atom (IdentitySection $name (str:join (if (== $name "Appraisal") "\n" " ") (list:reverse $body))) $out)))
+     (cons-atom (IdentitySection $name (str:trim (str:join "\n" (list:reverse $body)))) $out)))
 (= (identity:render $sections $roots)
-   (if (== $sections ()) ""
-     (let* (((IdentitySection $name $body) (car-atom $sections))
-            ($rest (identity:render (cdr-atom $sections) $roots)))
-       (if (== $body "") $rest
-         (if (and (== $name "Goal intent") (not $roots)) $rest
-           (str:concat (str:concat " " $body) $rest))))))
+   (str:join "\n\n"
+     (filter-atom
+       (map-atom $sections $section
+         (let (IdentitySection $name $body) $section (if (and (== $name "Goal intent") (not $roots)) "" $body)))
+       $body (!= $body ""))))
 (= (identity:metadata-text $roots)
    (identity:render (identity:sections (identity:text (identity:path "metadata"))) $roots))
 

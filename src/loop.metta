@@ -70,7 +70,7 @@
    (request:paragraphs
      ((identity:prompt (getPrompt) $model)
       (loop:how-to-act)
-      (str:trim (identity:metadata-text (gk:has-roots?))))))
+      (identity:metadata-text (gk:has-roots?)))))
 (= (loop:how-to-act)
    (str:concat (if (tools:on?) (loop:acting-by-tools) (loop:acting-in-text)) (loop:the-conversation)))
 (= (loop:acting-in-text)
