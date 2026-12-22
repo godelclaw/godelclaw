@@ -93,6 +93,14 @@
            "   (println! (TOGGLE $first $flag $second (fs:read-text (tc:claude-code-flag)))))" "")) ()))
          ($_ (nt:require the-authorization-command-turns-its-flag-over
                (ci:has-all $toggle ("(TOGGLE \"claude-code authorization: ON\" \"1\" \"claude-code authorization: OFF\" \"0\")"))))
+         ($quota (ci:probe $repo $home "quota"
+           "!(fs:write (system:getenv-or-default \"METTACLAW_MODEL_STATE_PATH\" \"\") \"(active-model openai:fixture)\\n\")\n!(let* (($current \"model=openai:fixture (OpenAI API) | no calls recorded | balance in OpenAI billing\")\n         ($other \"Anthropic API | no calls recorded | balance in the Claude Console\")\n         ($default (tc:answer \"/quota\" \"\"))\n         ($expanded (tc:answer \"/quota\" \" all \"))\n         ($invalid (tc:answer \"/quota\" \"all extra\")))\n   (println! (QUOTA (== $default $current) (== $expanded (str:join \"\\n\" ($current $other)))\n                    (== $invalid \"Expected no argument or 'all'.\")\n                    (not (fs:is-file (model:observation-path))))))\n"
+           (("METTACLAW_MODEL_STATE_PATH" "{folder}/model-state")
+            ("METTACLAW_PROVIDER_OBSERVATION_PATH" "{folder}/observations.json")
+            ("ANTHROPIC_API_KEY" "fixture-only") ("SYNTHETIC_API_KEY" "fixture-only")
+            ("SYNTHETIC_BASE_URL" "http://127.0.0.1:9/openai/v1"))))
+         ($_ (nt:require quota-command-scopes-and-no-excluded-refresh
+               (ci:has-all $quota ("(QUOTA true true true true)"))))
          ($recorded (ci:probe $repo $home "model-recorded"
            "!(fs:write (system:getenv-or-default \"METTACLAW_MODEL_STATE_PATH\" \"\") \"(other atom)\\n(active-model kimi:k2)\\n\")\n!(println! (MODEL (tc:answer \"/model\" \"\")))\n"
            (("METTACLAW_MODEL_STATE_PATH" "{folder}/model-state") ("SYNTHETIC_MODEL" "configured-model"))))

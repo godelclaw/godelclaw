@@ -228,15 +228,16 @@ and full runtime dependencies; the terminal container does not start it.
 A **mode** selects the agent's loop; a **model** selects its LLM; an **engine**
 selects the MeTTa evaluator. These are independent choices.
 
-`/quota` and `(llm-quota)` show the selected provider first, followed by
-other configured providers. DeepSeek reports prepaid balances, Kimi Code
-reports usage windows and resets, and Synthetic reports its available plan
-and search limits. The command waits for them for two seconds at most; what
-has not come by then is shown as last known, with its age. So it answers when
-a provider is down, and a failed refresh preserves the last known figure.
-Anthropic, OpenAI and ChatGPT cannot be asked with the key the agent has. For
-them it shows the agent's own count of today's calls: new input, what came
-from the provider's cache, and output.
+`/quota` and `(llm-quota)` report only the selected provider. Use `/quota all`
+or `(llm-quota "all")` to include other configured providers, with the selected
+provider first when supported. Neither command displays or refreshes Synthetic
+quota. This does not change model selection or the model catalog.
+
+DeepSeek reports prepaid balances and Kimi Code reports usage windows and
+resets. A refresh waits up to two seconds for observations; a failed refresh
+preserves the last known figure with its age. For Anthropic, OpenAI and
+ChatGPT the local counts show this agent's calls, new input, cached input and
+output. Those counts do not measure an account's remaining plan allowance.
 
 | Mode | Behavior |
 |---|---|

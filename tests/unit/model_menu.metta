@@ -105,9 +105,16 @@
                                   "s ago; pinned ChatGPT subscription choices (availability unverified)"))))))
           ($_ (nt:require models-listing
                 (nt:equal (model:models) "((syn-a ctx 128000 provider synthetic) (syn-b ctx ? provider synthetic) (syn-a ctx ? provider synthetic) (kimi:k1 ctx 256000 provider kimi) (claude-unit-a provider anthropic) (claude-unit-b provider anthropic))")))
-          ; The plan's figure, not the weekly one, and the five-hour window.
-          ($_ (nt:require quota-line
-                (nt:equal (car-atom (model:lines (model:quota))) "model=unit-configured-model (Synthetic) | synthetic_weekly=37.5% remaining | 5h=12/40 LIMITED")))
+          ; The cached plan remains parseable, but neither command displays it.
+          ($_ (nt:require quota-plan-parser
+                (nt:equal (model:cached-budget "quota" (model:record (model:observations) "quota") (mm:now))
+                          "synthetic_weekly=37.5% remaining | 5h=12/40 LIMITED")))
+          ($_ (nt:require selected-excluded-provider
+                (nt:equal (model:quota) "Quota unavailable for the selected provider.")))
+          ($_ (nt:require all-excludes-selected-synthetic
+                (let $all (model:quota "all")
+                  (and (nt:contains $all "Kimi Code | 5h 10.0% used")
+                       (and (not (nt:contains $all "ynthetic")) (not (nt:contains $all "unit-configured-model")))))))
           ; A switch keeps the file's other lines and its one choice line.
           ($state (model:state-path))
           ($_ (fs:write $state "(pin a)\n(active-model old)\n(note b)\n"))
@@ -152,9 +159,13 @@
           ($_ (mm:write (path:join (path:dirname (nt:required-env "METTACLAW_COGNITIVE_HEALTH_PATH")) "llm-usage.jsonl")
                 (str:join "\n" ((mm:call 90000 "anthropic" 900 0 9) (mm:call 2 "anthropic" 1250000 1200000 3400) (mm:call 1 "kimi" 7000000 0 70000) (mm:call 0 "anthropic" 713000 712000 0) ""))))
           ($_ (nt:require quota-anthropic-today
-                (let $reply (model:quota)
-                  (and (== (car-atom (model:lines $reply)) "model=claude-unit-b (Anthropic API) | today 2 calls: 51k new in, 1.9M from cache, 3k out (own count) | balance in the Claude Console")
-                       (nt:contains $reply "\nSynthetic | synthetic_weekly=37.5% remaining | 5h=12/40 LIMITED")))))
+                (nt:equal (model:quota) "model=claude-unit-b (Anthropic API) | today 2 calls: 51k new in, 1.9M from cache, 3k out (own count) | balance in the Claude Console")))
+          ($_ (nt:require all-adds-only-eligible-peers
+                (nt:equal (model:lines (model:quota " all ")) ((model:quota) "Kimi Code | 5h 10.0% used"))))
+          ($_ (nt:require quota-current-refresh-scope
+                (nt:equal (model:quota-kinds "anthropic" False) ("anthropic"))))
+          ($_ (nt:require quota-no-duplicate-selected
+                (nt:equal (model:quota-kinds "kimi-quota" True) ("kimi-quota" "anthropic"))))
           ($_ (nt:require session-problems
                 (nt:equal (map-atom ("claude-unit-a" "claude-x" "ok:model" "no good") $n (model:session-problem $n))
                           ("" "unknown anthropic model 'claude-x'; available: claude-unit-a, claude-unit-b" "" "invalid model id 'no good'"))))
@@ -183,7 +194,11 @@
           ($_ (nt:require unkeyed-ids (nt:equal $ids ("syn-a" "unit-configured-model"))))
           ($_ (nt:require unkeyed-status (is-alpha-member $status ("Synthetic catalog observed 0s ago" "Synthetic catalog observed 1s ago"))))
           ($_ (nt:require quota-without-observation
-                (nt:equal (model:quota) "model=unit-configured-model (Synthetic) | not configured")))
+                (nt:equal (model:quota) "Quota unavailable for the selected provider.")))
+          ($_ (nt:require quota-all-unconfigured
+                (nt:equal (model:quota "all") "No supported quota providers configured.")))
+          ($_ (nt:require quota-bad-argument
+                (nt:equal (model:quota "all extra") "Expected no argument or 'all'.")))
           ($_ (nt:require no-anthropic-key
                 (nt:equal (model:set "claude-unit-a") "anthropic provider not configured (ANTHROPIC_API_KEY missing); model unchanged")))
           ($_ (nt:require session-no-anthropic-key

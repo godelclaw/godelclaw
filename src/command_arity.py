@@ -47,7 +47,7 @@ ARITY = {
     "delete-my-recent": (2, 2), "delete-message-exact": (2, 2),
     "recent-messages": (2, 2),
     "search": (1, 1), "search-tavily": (1, 1), "search-ddg": (1, 1),
-    "llm-quota": (0, 0), "llm-models": (0, 0), "llm-set-model": (1, 1),
+    "llm-quota": (0, 1), "llm-models": (0, 0), "llm-set-model": (1, 1),
     "energy": (0, 0), "energy-set": (2, 2),
     "sibling-status": (0, 0), "sibling-on": (0, 0), "sibling-off": (1, 1),
     "mcp-servers": (0, 0), "mcp-tools": (1, 1), "mcp-tool-info": (2, 2),

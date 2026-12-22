@@ -366,7 +366,7 @@
        (str:join "" ($label " " (repr $requests) "/" (repr $limit) " used" (model:reset (json:get $item "renewsAt"))))
        "")))
 ; A balance, a plan window and locally observed tokens are different quantities.
-; The provider in use comes first. The other configured providers are labelled.
+; The default view is the provider in use; the expanded view adds configured peers.
 (= (model:quota-kind $name)
    (if (model:anthropic? $name) "anthropic"
      (if (str:starts-with $name "chatgpt:") "chatgpt"
@@ -385,16 +385,34 @@
      (("quota" "Synthetic") ("deepseek-balance" "DeepSeek") ("kimi-quota" "Kimi Code")
       ("anthropic" "Anthropic API") ("chatgpt" "ChatGPT subscription") ("openai" "OpenAI API"))))
 (= (model:remote-quota? $kind) (is-alpha-member $kind ("quota" "deepseek-balance" "kimi-quota")))
-(= (model:quota)
+(= (model:quota) (model:quota-view False))
+(= (model:quota $scope)
+   (case (str:trim (format-args "{}" ($scope)))
+     (("" (model:quota))
+      ("all" (model:quota-view True))
+      ($invalid "Expected no argument or 'all'."))))
+
+; Scope the refresh and the display together. The Synthetic observation kind
+; remains available to other callers, but neither quota view requests it.
+(= (model:quota-kinds $first $all)
+   (let $other (if $all
+                 (filter-atom ("deepseek-balance" "kimi-quota" "anthropic" "openai" "chatgpt")
+                   $k (and (!= $k $first) (model:configured? $k))) ())
+     (if (== $first "quota") $other (cons-atom $first $other))))
+(= (model:quota-view $all)
    (let* (($name (model:current syn:large:text)) ($first (model:quota-kind $name))
-          ($other (filter-atom ("deepseek-balance" "kimi-quota" "quota" "anthropic" "openai" "chatgpt")
-                    $k (and (!= $k $first) (model:configured? $k))))
-          ($now (system:wall-time))
-          ($started (model:refresh-each (filter-atom (cons-atom $first $other) $k (and (model:remote-quota? $k) (model:configured? $k))) $now))
-          ($records (model:landed $started $now 20))
-          ($primary (str:join "" ("model=" $name " (" (model:quota-label $first) ") | " (model:budget $first $records $now))))
-          ($more (map-atom $other $k (str:join "" ((model:quota-label $k) " | " (model:budget $k $records $now))))))
-     (str:join "\n" (cons-atom $primary $more))))
+          ($kinds (model:quota-kinds $first $all)))
+     (if (== $kinds ())
+       (if $all "No supported quota providers configured." "Quota unavailable for the selected provider.")
+       (let* (($now (system:wall-time))
+              ($remote (filter-atom $kinds $k (and (model:remote-quota? $k) (model:configured? $k))))
+              ($started (model:refresh-each $remote $now))
+              ($records (model:landed $started $now 20)))
+         (str:join "\n" (map-atom $kinds $k (model:quota-line $name $first $k $records $now)))))))
+(= (model:quota-line $name $first $kind $records $now)
+   (let* (($label (model:quota-label $kind))
+          ($prefix (if (== $kind $first) (str:join "" ("model=" $name " (" $label ")")) $label)))
+     (str:join "" ($prefix " | " (model:budget $kind $records $now)))))
 ; The observations once the refreshes STARTED at NOW have written theirs, each
 ; at a time of its own, or after TRIES tenths of a second as they are then.
 (= (model:landed $started $now $tries)

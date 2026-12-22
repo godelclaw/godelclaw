@@ -24,6 +24,6 @@
 (tg-cmd:command "/modes" delegated "Cognitive loop modes, as buttons")
 (tg-cmd:command "/models" delegated "Language models, as buttons")
 (tg-cmd:command "/energy" delegated "Arming energy per sender, as buttons")
-(tg-cmd:command "/quota" delegated "Show model budget")
+(tg-cmd:command "/quota" delegated "Show current provider budget, or /quota all")
 (tg-cmd:command "/delete" delegated "Delete a message: /delete chat message-id")
 (tg-cmd:command "/claude_code_authorization" delegated "Toggle Claude Code authorization")

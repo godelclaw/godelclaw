@@ -21,4 +21,10 @@
 !(nt:require only-commands-run
    (and (str:starts-with (help:command-error (2,1)) "COMMAND_ERROR: there is no command \"2,1\".") (== (help:command-error (pins)) "")))
 
+!(nt:require quota-optional-scope
+   (and (== (arity:bounds "llm-quota") (ArityBoundsV1 0 1))
+     (and (== (help:command-error (llm-quota)) "")
+       (and (== (help:command-error (llm-quota "all")) "")
+            (str:starts-with (help:command-error (llm-quota "all" "extra")) "COMMAND_ERROR: wrong number of arguments")))))
+
 !(println! UNIT_COMMAND_ARITY_OK)

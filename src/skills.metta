@@ -59,7 +59,7 @@
     "(memory-health)  Whether memory works. (memory-pending) shows what is not stored yet, (memory-retry) tries again."
     ""
     "## Yourself"
-    "(llm-models)  The models you can run on. (llm-set-model \"name\") changes yours, (llm-usage [count]) shows your recent calls, (llm-quota) what is left."
+    "(llm-models)  The models you can run on. (llm-set-model \"name\") changes yours, (llm-usage [count]) shows your recent calls, (llm-quota [\"all\"]) shows the current budget or all supported providers."
     "(mode)  The loop you run in. (modes) lists them, (mode-set \"name\") changes it."
     "(settings [\"group\"])  What can be set. (setting \"group\" \"key\" [value]) reads or changes one. (context-policy) shows how much of your past is in view; (context-policy tokens) and (context-policy \"full\") change it."
     "(command-receipts [\"cursor\"])  What your commands did. (model-result \"id\") shows an answer of yours that was not read. (model-jobs), (requests), (request-page offset), (request-status \"id\"), (request-read \"id\" offset)."
@@ -303,6 +303,7 @@
 (= (memory-health) (semantic:health))
 !(import! &self ./src/model_menu_cetta.metta)
 (= (llm-quota) (model:quota))
+(= (llm-quota $scope) (model:quota $scope))
 (= (llm-usage) (effects:usage-view 5))
 (= (llm-usage $count) (effects:usage-view (effects:view-count $count)))
 (= (llm-models) (model:models))

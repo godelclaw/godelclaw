@@ -225,7 +225,7 @@
        (if (== $args "")
          (tc:mode-view (mode:view) "/mode <name> to switch, /modes to list")
          (tc:mode-set $args)))
-      ("/quota" (tc:text (model:quota)))
+      ("/quota" (tc:text (model:quota $args)))
       ("/model"
        (if (== $args "")
          (let $model (model:current "syn:large:text")
