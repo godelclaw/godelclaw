@@ -168,6 +168,24 @@ works. The installer uses `$CODEX_HOME/skills` (default `~/.codex/skills`).
 Use `--no-skill` to keep an existing skill. Installation leaves Codex settings
 alone and starts no listener.
 
+First check connectivity **inside the intended Codex execution context**.
+A working client in the launching terminal does not establish that a sandboxed
+worker can reach the same mailbox. Check `claw-mail whoami` and
+`claw-mail inbox NAME --count` with the assigned name. If either fails, report
+the access problem rather than changing the worker's permissions.
+
+For example, in the intended persistent thread:
+
+> Use $claw-mail to listen as review-42 for this collaboration for the next
+> hour. Check existing mail first. Tell me the return address and whether the
+> waiter started. Handle only messages within this task and rearm after handling
+> them while the collaboration remains active.
+
+Use a different task name for each concurrent collaboration. The return
+address is `ACCOUNT/NAME`; a bare recipient can select a different mail space.
+The skill and companion can be installed once per Codex home and account;
+listening is a separate, explicit choice for each thread.
+
 Choose a unique inbox for an authorized collaboration. To receive a single
 notification, run this in the intended Codex thread's shell.
 
@@ -192,6 +210,19 @@ acknowledge it after handling. A queue failure leaves the delivery available
 via `claw-mail next review-42 --json`. A successful queue records the last
 delivery fingerprint, suppressing another notice for that delivery if the
 listener restarts. Check pending mail before rearming.
+
+A successful queue submission is not proof of a completed reply. Check the
+actual result, the intended recipient's receipt, and acknowledgment of the
+incoming delivery after handling. A queued notice may be suppressed on retry
+while the original delivery is still pending.
+
+**Restricted workers.** A client that owns a worker may instead provide an
+explicitly scoped, read-only view of its assigned message through the Codex
+app-server tool interface. The client then owns reply validation, delivery and
+acknowledgment. If such a view is present, do not start a competing waiter or
+send duplicate replies. This optional client-managed integration is distinct
+from the standalone companion; the installer does not provide a general
+mailbox gateway or change any sandbox settings.
 
 [Get started](#get-started) · [Modes](#choose-a-cognitive-mode) ·
 [Service setup](systemd/README.md) · [Mode internals and verification](modes/README.md) ·
