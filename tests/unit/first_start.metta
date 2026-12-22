@@ -1,7 +1,8 @@
 ; The first start, as a new person goes through it: a fresh copy, the engine
 ; where build_cetta.sh puts it, and run.sh --chat or --task. What is missing is
-; said in one sentence; a model named once is the agent's from then on; and a
-; task whose end has come leaves nothing running.
+; said in one sentence; a model named once is the agent's from then on; a task
+; whose end has come leaves nothing running; and a checkout has one agent, which
+; a second start joins or leaves alone.
 !(import! &self ../native_test_support.metta)
 !(import! &self (library list))
 
@@ -10,6 +11,10 @@
 (= (fs1:environment $more)
    (let* (($home (nt:required-env "HOME")) ($state (path:join $home "s")))
      (list:append (("HOME" $home) ("PATH" "/usr/bin:/bin") ("LANG" "C.UTF-8") ("USER" "somebody") ("XDG_STATE_HOME" $state)) $more)))
+; Everything a line of shell says in the fresh copy.
+(= (fs1:run-shell $script)
+   (case (proc:run ("bash" "-c" (str:concat "exec 2>&1; " $script)) (fs1:root) (fs1:environment (("DEEPSEEK_API_KEY" "none") ("DEEPSEEK_BASE_URL" "http://127.0.0.1:9") ("TERM" "xterm-256color"))) 60000 65536)
+     (((proc:exited $code $out $err) $out) ($other (repr $other)))))
 ; What run.sh answers: (exit code, what it printed, what it complained of).
 (= (fs1:run $arguments $environment)
    (case (proc:run (list:append ("bash" "./run.sh") $arguments) (fs1:root) (fs1:environment $environment) 90000 65536)
@@ -32,5 +37,19 @@
         ($left (nt:leaked-processes-under $root))
         ($_ (nt:require a-task-that-is-done-ends-everything
               (if (and (and (== $code 0) (== $left ())) (nt:contains $out "The agent is at work with deepseek:deepseek-flash")) True (let $_ (println! (TASK $code $out $err $left)) False))))
-        ($_ (nt:all-ran 5)))
+        ($_ (fs:write (path:join $root "config/secrets.env") "DEEPSEEK_API_KEY=none\n"))
+        ($_ (nt:require the-key-in-the-private-file-is-enough
+              (case (fs1:run ("--task" "task.md" "--until" "true") (("DEEPSEEK_BASE_URL" "http://127.0.0.1:9"))) (((0 $said $complaint) True) ($answer (let $_ (println! (KEY_IN_FILE $answer)) False))))))
+        ; A task is at work; another is turned away, and a chat joins it and leaves it working.
+        ($together (fs1:run-shell "./run.sh --task task.md --until 'test -e end' & sleep 3; ./run.sh --task task.md; echo another: $?; (sleep 4; printf '\\004') | script -qec './run.sh --chat' /dev/null; kill -0 $! && echo still at work; touch end; wait $!; echo ended: $?"))
+        ($_ (nt:require a-checkout-has-one-agent
+              (if (and (nt:contains $together "already at work in this checkout") (nt:contains $together "another: 1")) True (let $_ (println! (TOGETHER $together)) False))))
+        ($_ (nt:require a-chat-joins-the-agent-at-work
+              (if (and (nt:contains $together "The agent goes on working.") (and (nt:contains $together "still at work") (nt:contains $together "ended: 0"))) True (let $_ (println! (JOINED $together)) False))))
+        ; An engine that is itself started by a script: what the script started ends as well.
+        ($_ (fs1:shell "rm \"$2/.runtime/cetta\" && mkdir \"$2/.runtime/cetta\" && ln -s \"$1\"/* \"$2/.runtime/cetta/\" && rm \"$2/.runtime/cetta/cetta\" && printf '#!/bin/sh\\n\"%s/cetta\" \"$@\"\\nexit $?\\n' \"$1\" > \"$2/.runtime/cetta/cetta\" && chmod 755 \"$2/.runtime/cetta/cetta\"" ($engine $root)))
+        ($_ (fs1:run ("--task" "task.md" "--until" "sleep 3") (("DEEPSEEK_API_KEY" "none") ("DEEPSEEK_BASE_URL" "http://127.0.0.1:9"))))
+        ($started (nt:leaked-processes-under $root))
+        ($_ (nt:require what-the-agent-started-ends-with-it (if (== $started ()) True (let $_ (println! (STILL_RUNNING $started)) False))))
+        ($_ (nt:all-ran 9)))
    (println! UNIT_FIRST_START_OK))

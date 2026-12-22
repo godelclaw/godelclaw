@@ -1,13 +1,14 @@
 #!/usr/bin/env bash
 # An agent in this terminal, without any service to set up:
-#   run.sh --chat      talk with it; it stops when you leave, and remembers
+#   run.sh --chat      talk with it; it stops when you leave, and remembers.
+#                      One that is at work on a task goes on with it.
 #   run.sh --task FILE [--until COMMAND]      one task, with nobody looking on
 #   both take [--model NAME] [--effort LEVEL] [--context TOKENS]
 # FILE holds the instructions, the agent's first message. COMMAND decides the
 # end: the run stops when it exits 0. If the agent comes to rest before that,
 # it is reminded to go on. Without --until, the run ends when the agent rests.
-# The provider's key comes from the environment (KIMI_API_KEY, ...) or from
-# config/secrets.env. Memory and state stay in this checkout and in
+# The provider's key comes from config/secrets.env or from the environment
+# (KIMI_API_KEY, ...). Memory and state stay in this checkout and in
 # $XDG_STATE_HOME.
 set -euo pipefail
 root=$(cd -- "$(dirname -- "$0")/.." && pwd)
@@ -34,17 +35,31 @@ cetta=${CETTA_BIN:-${CETTA_ROOT:-$root/.runtime/cetta}/cetta}
 [ -x "$cetta" ] || { echo "no engine at $cetta; build it with ./scripts/build_cetta.sh, or name one in CETTA_BIN" >&2; exit 1; }
 engine=$(dirname -- "$(realpath -- "$cetta")")
 logs=$state/logs
-mkdir -p "$state/mail" "$state/ledger" "$logs"
+mkdir -p "$state/mail" "$state/ledger" "$state/display" "$logs"
 
 ./initialize.sh > "$logs/initialize.log" 2>&1
-set -a; . ./.env; set +a
+set -a; . ./.env; [ ! -f config/secrets.env ] || . config/secrets.env; set +a
 export METTACLAW_SKIP_INITIALIZE=1 METTACLAW_SKIP_CONFIG=1 CETTA_ROOT=$engine CETTA_BIN=$cetta
 export METTACLAW_NATIVE_LEDGER=1 METTACLAW_OBSERVED_STRATEGY=1
 export METTACLAW_ENGINE_STATE_PATH=$state/engine METTACLAW_LIFECYCLE_PATH=$state/lifecycle.json
 export METTACLAW_COGNITIVE_HEALTH_PATH=$state/cognitive-health.json
 export METTACLAW_INPUT_LEDGER_SOCKET=$state/ledger/ledger.sock
 export METTACLAW_MAIL_SOCKET=$state/mail.sock METTACLAW_MAIL_NAME=$METTACLAW_INSTANCE METTACLAW_MAIL_SPACE=agent-mail
-export CETTA_SHARED_MAIL_SOCKET=$METTACLAW_MAIL_SOCKET
+export CETTA_SHARED_MAIL_SOCKET=$METTACLAW_MAIL_SOCKET METTACLAW_STREAM_DIR=$state/display
+console() {
+    "$cetta" --no-results --lang petta --profile extended --import-mode ancestor-walk \
+        scripts/agent_console_cetta.metta --agent "$METTACLAW_MAIL_NAME" --root "$root" --state "$state" \
+        --client-state "$state/terminal-client" --dir "$state/display" "$@"
+}
+# One agent to a checkout: two would write the same memory. A chat begun while
+# it works joins it, and leaves it working.
+exec 9> "$state/lock"
+if ! flock -n 9; then
+    [ -n "$chat" ] || { echo "An agent is already at work in this checkout; ./run.sh --chat talks with it. What it does is in $logs/agent.log" >&2; exit 1; }
+    console --chat
+    if flock -n 9; then echo "The agent has finished its work."; else echo "The agent goes on working."; fi
+    exit
+fi
 # A model named here is the agent's from now on, as /model makes it; without
 # one, the choice made last holds.
 choice=${METTACLAW_MODEL_STATE_PATH:-$root/memory/persistent.metta}
@@ -56,7 +71,6 @@ chosen=$(sed -nE 's/^[[:space:]]*\(active-model[[:space:]]+([^[:space:]()]+).*/\
 export SYNTHETIC_MODEL=${chosen:-${SYNTHETIC_MODEL:-}}
 if [ -n "$effort" ]; then export METTACLAW_REASONING_EFFORT=$effort; fi
 if [ -n "$context" ]; then export METTACLAW_CONTEXT_WINDOW_TOKENS=$context; fi
-if [ -n "$chat" ]; then export METTACLAW_STREAM_DIR=$state/display; mkdir -p "$state/display"; fi
 
 # Without the key of the model's provider nothing can begin.
 case "${SYNTHETIC_MODEL:-}" in
@@ -72,14 +86,15 @@ fi
 # stand-in keeps track of them.
 systemctl --user show-environment > /dev/null 2>&1 || export PATH="$root/scripts/without-systemd:$PATH"
 
-# The task's end stops the agent even in the middle of a model call.
+# The task's end stops the agent even in the middle of a model call, and what
+# its launcher is only starting at that moment: they are one process group.
 agent=""
 stop() {
     trap - EXIT
-    local pids; pids=$(jobs -p; [ -z "$agent" ] || pgrep -P "$agent" || true)
-    kill $pids 2>/dev/null || true
-    for _ in $(seq 50); do kill -0 $pids 2>/dev/null || break; sleep 0.1; done
-    kill -KILL $pids 2>/dev/null || true
+    local all; all="${agent:+-$agent} $(jobs -p)"
+    kill -- $all 2>/dev/null || true
+    for _ in $(seq 50); do kill -0 -- $all 2>/dev/null || break; sleep 0.1; done
+    kill -KILL -- $all 2>/dev/null || true
 }
 trap stop EXIT
 trap 'exit 143' TERM; trap 'exit 130' INT
@@ -91,13 +106,8 @@ ready() { [ -S "$METTACLAW_INPUT_LEDGER_SOCKET" ] && [ -S "$METTACLAW_MAIL_SOCKE
 for _ in $(seq 300); do ready && break; sleep 0.1; done
 ready || { echo "the ledger or the mailbox did not start; see $logs" >&2; exit 1; }
 
-console() {
-    "$cetta" --no-results --lang petta --profile extended --import-mode ancestor-walk \
-        scripts/agent_console_cetta.metta --agent "$METTACLAW_MAIL_NAME" --root "$root" --state "$state" \
-        --client-state "$state/terminal-client" --dir "$state/display" "$@"
-}
 printf '{"schema": 1, "state": "running"}' > "$METTACLAW_LIFECYCLE_PATH"
-start() { ./run.sh run.metta >> "$logs/agent.log" 2>&1 & agent=$!; started=$SECONDS; }
+start() { setsid ./run.sh run.metta >> "$logs/agent.log" 2>&1 9>&- & agent=$!; started=$SECONDS; }
 if [ -n "$chat" ]; then start; console --chat; exit; fi
 console --json --submit-file "$task" >> "$logs/submit.log" 2>&1
 start

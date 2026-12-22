@@ -40,6 +40,8 @@ after `--until` succeeds:
 ./run.sh --task task.md --until "test -e done.txt"
 ```
 
+`./run.sh --chat` in a second terminal talks with it while it works.
+
 ## What it is made of
 
 `main` is the tested, shareable runtime. The matching CeTTa source is pinned
