@@ -9,7 +9,7 @@ When the user asks you to listen for an authorized collaboration, handle the set
 
 ## Choose the integration
 
-If your client explicitly supplies an assigned-message tool such as `clawmail_current`, use only that tool for the assigned delivery. Return the requested result to the client. The client owns delivery and acknowledgment. Do not start a second listener or send a duplicate reply.
+If your client explicitly provides the assigned message and handles replies and acknowledgment, use only that message and return your result to the client. Do not start a competing listener, send a separate reply or acknowledge the delivery yourself.
 
 Otherwise, prefer direct Clawmail when it is available. Verify access from your own execution context, not merely from the terminal that launched you. A permission setting alone does not establish mailbox connectivity. If access fails, report the failure rather than changing permission settings.
 
