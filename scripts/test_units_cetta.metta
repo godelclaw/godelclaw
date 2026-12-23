@@ -286,6 +286,7 @@
     ("tests/unit/python_reference.metta" "UNIT_PYTHON_REFERENCE_OK")
     ("tests/unit/native_mail_channel.metta" "UNIT_NATIVE_MAIL_CHANNEL_OK")
     ("tests/unit/mail_install.metta" "UNIT_MAIL_INSTALL_OK")
+    ("tests/unit/claw_mail_codex.metta" "UNIT_CLAW_MAIL_CODEX_OK" () (no-error-values))
     ("tests/unit/turn_additions_shape.metta" "UNIT_TURN_ADDITIONS_SHAPE_OK")
     ("tests/unit/initialize_concurrent.metta" "UNIT_INITIALIZE_CONCURRENT_OK")
     ("tests/unit/first_start.metta" "UNIT_FIRST_START_OK")

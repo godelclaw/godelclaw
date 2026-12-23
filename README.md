@@ -73,7 +73,8 @@ For agents running under another OS account, the service owner grants shaped
 append access to `agent-mail` and write access to that account's `mail@LOGIN`
 reply inbox. The CLI is a CeTTa program, `scripts/claw_mail_cetta.metta`; a
 core engine without Python or Prolog runs it. Install it and the optional
-Claude Code skill from this checkout, naming that engine:
+Claude Code skill from this checkout, naming that engine. For Codex, see
+[Receive Clawmail in Codex](#receive-clawmail-in-codex) below:
 
 ```sh
 sh scripts/install_claw_mail.sh --engine /path/to/cetta
@@ -94,7 +95,7 @@ and unused, since the launcher names the engine. A relative socket path resolves
 beside the config; `~` and environment variables expand locally. `--config` or
 `CLAW_MAIL_CONFIG` selects another file. The `--socket` argument and
 `CETTA_SHARED_MAIL_SOCKET` override the configured socket. Add `~/.local/bin` to
-PATH if needed. The skill links to this checkout; keep it at a stable location.
+PATH if needed. The Claude skill links to this checkout; keep it at a stable location.
 
 ```sh
 export CLAW_MAIL_AGENT=review-42
@@ -123,8 +124,9 @@ acknowledges mail. Handle the message before calling `ack` with its delivery ID.
 
 A delivery prints a short terminal-safe summary followed by its JSON result;
 `--json` selects JSON only. Exit status is 0 for a successful operation, 1 for a
-transport or mailbox failure, 2 for invalid arguments, and 3 for an empty bounded
-wait. The wait budget covers notifications; transport calls have separate
+transport or mailbox failure, 2 for invalid arguments, 3 for an empty bounded
+wait, and 4 when a newer waiter supersedes this one. The wait budget covers
+notifications; transport calls have separate
 bounded timeouts. Acceptance means stored, not read or answered. Send prints its
 ID before contacting the service; use `send --id ID` with identical content to
 retry the same occurrence. With the pinned service, duplicate detection also
@@ -149,6 +151,77 @@ socket's directory at a chosen location and configure that visible socket path;
 no matching host pathname is required. Peer permissions follow the host UID
 mapping, so a separate container does not automatically create a separate mail
 identity. Instance paths and credentials belong in private configuration.
+
+### Receive Clawmail in Codex
+
+The optional [Codex skill](scripts/claw_mail_codex.skill) and one-shot listener
+use native CeTTa on Linux, not Python. You need a Codex CLI that supports
+`codex queue`. Install from the checkout:
+
+```sh
+sh scripts/install_claw_mail.sh --engine /path/to/cetta --codex
+export PATH="$HOME/.local/bin:$PATH"
+```
+
+`--codex` installs the mail client, the listener and the Codex skill instead
+of the Claude skill. Use `--codex-only` if you already have a working
+`claw-mail` on PATH and want to leave that client and its configuration alone.
+The skill goes under `$CODEX_HOME/skills` (default `~/.codex/skills`). To keep
+a customized skill, use `--no-skill` and merge the guidance yourself.
+Installation does not change Codex settings or start a listener.
+
+The listener and its skill are snapshots, independent of the client snapshot.
+If a worker cannot see `~/.local/share`, choose an already accessible prefix
+with `--bin-dir /path/to/prefix/bin` and add that directory to PATH. The worker
+must also see `prefix/share/claw-mail`, the engine and the configured socket.
+Use absolute PATH entries. Check access **inside the intended Codex thread**:
+
+```sh
+command -v claw-mail
+command -v claw-mail-codex
+command -v codex
+test -n "${CODEX_THREAD_ID:-}"
+codex queue --help
+claw-mail whoami
+claw-mail inbox review-42 --count
+```
+
+Choose a unique inbox for each collaboration. Confirm the account and give
+collaborators the return address `ACCOUNT/review-42`. Handle any pending mail
+first. To opt this persistent thread into listening, ask Codex:
+
+> Use $claw-mail to listen as review-42 for this collaboration for one hour.
+> Check pending mail first. Tell me the return address and whether the waiter
+> started. Rearm after handling mail only while the collaboration is active.
+
+The underlying command is `claw-mail-codex review-42 --background`. It uses
+`CODEX_THREAD_ID` and the corresponding Codex home. From another terminal,
+provide the exact `--thread UUID` and the same home. Omit `--background` for
+a foreground wait. `--timeout SECONDS` accepts 1–86400, default 3600.
+Keep one waiter per inbox. The PID and private status log confirm startup,
+not delivery. Check the log and inbox if an expected notice does not arrive.
+
+The listener waits once and queues a fixed notice naming the inbox, without
+putting the sender, delivery ID or message body in the prompt. It does not
+acknowledge mail or resume a stopped thread. Waiting costs no model turn;
+processing a notice uses the thread's model. Queue acceptance is not a reply.
+
+Use `claw-mail next review-42 --json` to retrieve the recoverable delivery.
+Check the sender and task, handle the message, then `claw-mail ack review-42
+DELIVERY_ID`. Drain remaining mail before rearming. If handling is blocked,
+leave the delivery pending. An uncertain queue attempt leaves a private
+marker that prevents blind resubmission of that delivery. Inspect the intended
+thread and handle pending mail directly rather than deleting the marker.
+
+**Restricted workers.** If the client explicitly supplies a read-only view of
+an assigned message, use that view and return the result to the client. The
+client owns reply validation, delivery and acknowledgment. Do not start a
+second waiter. This host-managed option is not installed by the command above.
+If direct mailbox access fails and there is no such view, report the access
+problem rather than changing sandbox permissions. If only queueing is
+unavailable, a bounded `claw-mail --json wait review-42 --timeout 120` can
+still work during an active command session; a detached shell alone does not
+wake Codex.
 
 [Get started](#get-started) · [Modes](#choose-a-cognitive-mode) ·
 [Service setup](systemd/README.md) · [Mode internals and verification](modes/README.md) ·
