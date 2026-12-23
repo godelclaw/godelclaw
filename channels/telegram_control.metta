@@ -164,7 +164,12 @@
 (= (tc:settings-page $state $toast)
    (tc:menu $toast (tc:string (tc:at $state "text")) (tc:at $state "rows")))
 (= (tc:settings-menu $kind $prefix $toast)
-   (tc:settings-page (menu:page $prefix 0 "") $toast))
+   (let $page (menu:page $prefix 0 "")
+     (if (== $prefix "model")
+       (let (JsonArray $rows) (tc:at $page "rows")
+         (tc:menu $toast (tc:string (tc:at $page "text"))
+           (JsonArray (list:append $rows ((menu:row "Refresh" "menu:model:refresh"))))))
+       (tc:settings-page $page $toast))))
 
 (= (tc:energy-menu $toast)
    (let $view (energy:view)
@@ -178,7 +183,12 @@
       ($at (let $kind (str:byte-slice $data 0 $at)
              (let $arg (str:byte-slice $data (+ $at 1) (str:byte-length $data))
                (case $kind
-                 (("menu" (tc:settings-page (menu:button-page $arg) ""))
+                 (("menu" (case $arg
+                     (("model:providers" (tc:settings-menu "models" "model" ""))
+                      ("model:refresh" (tc:settings-menu "models" "model" (model:refresh-menu)))
+                      ($page (if (and (model:hide-synthetic?) (str:starts-with $page "model:synthetic:"))
+                               (tc:settings-menu "models" "model" "Provider disabled")
+                               (tc:settings-page (menu:button-page $page) ""))))))
                   ("choice" (tc:tap (menu:button-choice $arg)))
                   ("mode" (tc:mode-tap $arg))
                   ("fuel" (let $reply (tc:text (fuel:set $arg))

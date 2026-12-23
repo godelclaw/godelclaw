@@ -108,6 +108,10 @@
      (("METTACLAW_INPUT_LEDGER_SOCKET" "{home}/l.sock") ("METTACLAW_OBSERVED_STRATEGY" "1")
       ("METTACLAW_COGNITIVE_HEALTH_PATH" "{home}/health.json") ("METTACLAW_RECYCLE_REQUEST_PATH" "{home}/recycle.requested")
       ("METTACLAW_LIFECYCLE_PATH" "{home}/lifecycle.json")))
+    ("tests/unit/local_models.metta" "UNIT_LOCAL_MODELS_OK"
+     (("METTACLAW_MODEL_MENU_PATH" "{home}/local-models.json")
+      ("METTACLAW_PROVIDER_OBSERVATION_PATH" "{home}/provider-observations.json")
+      ("METTACLAW_MODEL_STATE_PATH" "{home}/model-selection.metta")))
     ("tests/unit/model_menu.metta" "UNIT_MODEL_MENU_KEYED_OK"
      (("METTACLAW_PROVIDER_OBSERVATION_PATH" "{home}/state/provider-observations.json")
       ("ANTHROPIC_API_KEY" "unit-anthropic") ("ANTHROPIC_MODELS" " claude-unit-a , ,claude-unit-b") ("KIMI_API_KEY" "unit-kimi")

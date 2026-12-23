@@ -73,6 +73,8 @@
 (= (model:listed-for $name) (model:listed-where by-name $name (model:listed-providers)))
 ; The catalog that lists NAME.
 (= (model:catalog-kind $name)
+   (if (model:local? $name) "local-models" (model:remote-kind $name)))
+(= (model:remote-kind $name)
    (case (model:listed-for $name)
      (((ListedProviderV1 $prefix $kind $provider $api $label $key $base $url) $kind) ($other "models"))))
 (= (model:listed-kinds)
@@ -126,9 +128,49 @@
 (= (model:valid-id? $name)
    (if (> (str:byte-length $name) 200) False
      (case (re:full-match (get-state &model-id) $name) ((re:no-match False) ($match True)))))
+; Local models and display preferences belong to the instance. The menu and
+; the provider both read this small file, including after a model switch.
+(= (model:preferences)
+   (sf:native-object
+     (system:getenv-or-default "METTACLAW_MODEL_MENU_PATH"
+       (path:join (system:getenv-or-default "METTACLAW_RUNTIME_ROOT" (system:cwd)) "config/model-menu.json"))))
+(= (model:local? $name) (str:starts-with $name "local:"))
+(= (model:hide-synthetic?) (== (sf:get (model:preferences) "hide_synthetic" False) True))
+(= (model:synthetic? $name)
+   (and (== (model:catalog-kind $name) "models")
+     (not (or (model:anthropic? $name)
+              (or (str:starts-with $name "chatgpt:") (str:starts-with $name "openai:"))))))
+(= (model:local-rows)
+   (case (sf:get (model:preferences) "local_models" JsonNull)
+     (((JsonArray $rows)
+       (let $valid (filter-atom $rows $row (model:local-valid? $row))
+         (filter-atom $valid $row
+           (== (size-atom (filter-atom $valid $item (== (json:get $item "id") (json:get $row "id")))) 1))))
+      ($other ()))))
+; Only loopback ports are configurable. The local protocol uses no cloud key.
+(= (model:positive $row $key)
+   (let $n (model:number (sf:get $row $key 0) 0)
+     (if (and (> $n 0) (== $n (math:floor $n))) (math:floor $n) 0)))
+(= (model:local-valid? $row)
+   (let* (($name (sf:get $row "id" "")) ($port (model:positive $row "port"))
+          ($context (model:positive $row "context")) ($output (model:positive $row "output")))
+     (if (!= (get-type $name) String) False
+       (and (and (model:valid-id? $name) (and (model:local? $name) (> (str:byte-length $name) 6)))
+         (and (and (> $port 0) (<= $port 65535)) (and (> $output 0) (< $output $context)))))))
+(= (model:local-row $name)
+   (case (filter-atom (model:local-rows) $row (== (sf:get $row "id" "") $name))
+     ((($only) $only) ($other JsonNull))))
+(= (model:local-tools? $name)
+   (if (model:local? $name) (== (sf:get (model:local-row $name) "tools" False) True) False))
 ; Whether NAME can be selected: ModelUsable, or (ModelUnusable text unchanged),
 ; where unchanged says that a switch adds "; model unchanged".
 (= (model:problem $name)
+   (if (model:local? $name)
+     (if (== (model:local-row $name) JsonNull)
+       (ModelUnusable "local model is not configured" True) ModelUsable)
+     (if (and (model:synthetic? $name) (model:hide-synthetic?))
+       (ModelUnusable "provider disabled in model settings" True) (model:remote-problem $name))))
+(= (model:remote-problem $name)
    (if (model:anthropic? $name)
      (if (not (model:env-set? "ANTHROPIC_API_KEY"))
        (ModelUnusable "anthropic provider not configured (ANTHROPIC_API_KEY missing)" True)
@@ -161,6 +203,11 @@
 (= (model:record $observations $kind) (model:object (json:get $observations $kind)))
 (= (model:stamp $record $key) (model:number (json:get $record $key) 0))
 (= (model:rows $observations $kind)
+   (if (== $kind "local-models") (model:local-rows)
+     (if (== $kind "models")
+       (if (model:hide-synthetic?) () (model:remote-rows $observations $kind))
+       (model:remote-rows $observations $kind))))
+(= (model:remote-rows $observations $kind)
    (case (json:get (model:record $observations $kind) "value") (((JsonArray $rows) $rows) ($other ()))))
 ; The ids a catalog lists, each once, in order.
 (= (model:catalog-ids $observations $kind) (unique-atom (model:row-ids (model:rows $observations $kind))))
@@ -172,13 +219,17 @@
 
 ;; ------------------------------------------------------------ the menu
 
-; The switchable ids: the catalogs observed, the subscription choices,
-; the selected model when no catalog lists it, then the configured Anthropic
-; models. So the menu never offers a model a catalog does not serve.
+; Include an unlisted current cloud model unless its provider is hidden.
+; A local choice must still have a destination in this instance. Never
+; invent a Synthetic account from the built-in default model name.
 (= (model:ids $observations $selected)
    (let* (($catalogs (model:kinds-ids $observations (cons-atom "models" (model:listed-kinds)) ()))
-          ($offered (model:add-new $catalogs (model:subscription-ids $observations)))
-          ($chosen (if (model:anthropic? $selected) $offered (model:add-new $offered ($selected)))))
+          ($remote (model:add-new $catalogs (model:subscription-ids $observations)))
+          ($offered (model:add-new $remote (model:catalog-ids $observations "local-models")))
+          ($omit (or (model:local? $selected) (or (model:anthropic? $selected)
+                   (and (model:synthetic? $selected) (or (model:hide-synthetic?)
+                     (and (== $selected "syn:large:text") (not (model:env-set? "SYNTHETIC_API_KEY"))))))))
+          ($chosen (if $omit $offered (model:add-new $offered ($selected)))))
      (if (model:env-set? "ANTHROPIC_API_KEY") (model:add-new $chosen (model:anthropic-models)) $chosen)))
 ; Each catalog's ids as a set, read once for a menu: (ModelCatalogsV1
 ; synthetic listed anthropic), LISTED the (prefix set) of each provider with a
@@ -198,17 +249,22 @@
      (let ($prefix $set) (car-atom $listed)
        (if (str:starts-with $name $prefix) $set (model:set-for (cdr-atom $listed) $name $otherwise)))))
 (= (model:available (ModelCatalogsV1 $synthetic $listed $anthropic) $name)
-   (if (or (str:starts-with $name "chatgpt:") (str:starts-with $name "openai:")) None
+   (if (or (model:local? $name) (or (str:starts-with $name "chatgpt:") (str:starts-with $name "openai:"))) None
      (if (model:anthropic? $name) (is-alpha-member $name $anthropic)
        (let $set (model:set-for $listed $name $synthetic)
          (if (== $set None) None (str:is-set-member $set $name))))))
 (= (model:in-catalog $observations $name) (model:available (model:catalogs $observations) $name))
 (= (model:unavailable $observations $ids) (model:unavailable-in (model:catalogs $observations) $ids))
 (= (model:unavailable-in $catalogs $ids) (filter-atom $ids $id (== (model:available $catalogs $id) False)))
+(= (model:age $s)
+   (if (< $s 300) (str:concat (repr $s) "s")
+     (if (< $s 3600) (str:concat (repr (math:floor (/ $s 60))) "m")
+       (if (< $s 86400) (str:concat (repr (math:floor (/ $s 3600))) "h")
+         (str:concat (repr (math:floor (/ $s 86400))) "d")))))
 (= (model:catalog-note $observations $kind $provider $now)
    (let $observed (model:stamp (model:record $observations $kind) "observed_at")
      (if (== $observed 0) (str:concat $provider " catalog refreshing")
-       (str:join "" ($provider " catalog observed " (repr (max 0 (math:floor (- $now $observed)))) "s ago")))))
+       (str:join "" ($provider " catalog observed " (model:age (max 0 (math:floor (- $now $observed)))) " ago")))))
 ; Where the choices come from, and how old each catalog is.
 (= (model:catalog-status $observations)
    (let* (($now (system:wall-time))
@@ -217,7 +273,11 @@
              ((NoSubscription ())
               (SubscriptionFallback ("pinned ChatGPT subscription choices (availability unverified)"))
               ((SubscriptionRows $_) ((model:catalog-note $observations "chatgpt-models" "ChatGPT" $now)))))))
-     (str:join "; " (cons-atom (model:catalog-note $observations "models" "Synthetic" $now) (model:append $listed $subscription)))))
+     (let* (($syn (if (or (model:hide-synthetic?) (and (not (model:env-set? "SYNTHETIC_API_KEY"))
+                        (== (model:rows $observations "models") ()))) ()
+                      ((model:catalog-note $observations "models" "Synthetic" $now))))
+            ($notes (model:append $syn (model:append $listed $subscription))))
+       (str:join "; " $notes))))
 (= (model:listed-notes $observations $providers $now)
    (if (== $providers ()) ()
      (let* (((ListedProviderV1 $prefix $kind $provider $api $label $key $base $url) (car-atom $providers))
@@ -242,7 +302,8 @@
                     (model:append (model:listed-items $observations (model:listed-providers))
                       (model:append (model:subscription-items $observations)
                         (if (model:env-set? "ANTHROPIC_API_KEY") (model:anthropic-items (model:anthropic-models)) ()))))))
-     (if (== $items ()) "(catalog refreshing)" (str:join "" ("(" (str:join " " $items) ")")))))
+     (let $all (model:append $items (model:catalog-items (model:local-rows) "local"))
+       (if (== $all ()) "(catalog refreshing)" (str:join "" ("(" (str:join " " $all) ")"))))))
 (= (model:listed-items $observations $providers)
    (if (== $providers ()) ()
      (let* (((ListedProviderV1 $prefix $kind $provider $api $label $key $base $url) (car-atom $providers))
@@ -296,6 +357,8 @@
          (if (sf:failed? $synced) (let $removed (fs:remove $temporary) False)
            (not (sf:failed? (fs:rename $temporary $path))))))))
 (= (model:provider-label $name)
+   (if (model:local? $name) "Local" (model:remote-label $name)))
+(= (model:remote-label $name)
    (case (model:listed-for $name)
      (((ListedProviderV1 $prefix $kind $provider $api $label $key $base $url) $api)
       ($other (if (str:starts-with $name "openai:") "OpenAI API"
@@ -372,7 +435,7 @@
      (if (str:starts-with $name "chatgpt:") "chatgpt"
        (if (str:starts-with $name "openai:") "openai"
          (case (model:catalog-kind $name)
-           (("deepseek-models" "deepseek-balance") ("kimi-models" "kimi-quota") ($other "quota")))))))
+           (("local-models" "local") ("deepseek-models" "deepseek-balance") ("kimi-models" "kimi-quota") ($other "quota")))))))
 (= (model:quota-key $kind)
    (case $kind
      (("anthropic" "ANTHROPIC_API_KEY") ("openai" "OPENAI_API_KEY")
@@ -398,12 +461,14 @@
    (let $other (if $all
                  (filter-atom ("deepseek-balance" "kimi-quota" "anthropic" "openai" "chatgpt")
                    $k (and (!= $k $first) (model:configured? $k))) ())
-     (if (== $first "quota") $other (cons-atom $first $other))))
+     (if (is-alpha-member $first ("quota" "local")) $other (cons-atom $first $other))))
 (= (model:quota-view $all)
    (let* (($name (model:current syn:large:text)) ($first (model:quota-kind $name))
           ($kinds (model:quota-kinds $first $all)))
      (if (== $kinds ())
-       (if $all "No supported quota providers configured." "Quota unavailable for the selected provider.")
+       (if $all "No supported quota providers configured."
+           (if (model:local? $name) (str:concat $name " runs locally without a provider quota.")
+             "Quota unavailable for the selected provider."))
        (let* (($now (system:wall-time))
               ($remote (filter-atom $kinds $k (and (model:remote-quota? $k) (model:configured? $k))))
               ($started (model:refresh-each $remote $now))
@@ -516,9 +581,22 @@
      (and $stale $retry-ok)))
 ; Refresh each of KINDS ("models", "quota") that is due; "models" includes the
 ; catalog of each listed provider whose key is configured. The kinds started.
+(= (model:refresh-kinds $kinds)
+   (let* (($expanded (if (is-alpha-member "models" $kinds)
+                (model:add-new $kinds (model:keyed-kinds (model:listed-providers))) $kinds))
+          ($skip (or (model:hide-synthetic?) (not (model:env-set? "SYNTHETIC_API_KEY")))))
+     (if $skip (filter-atom $expanded $kind (and (!= $kind "models") (!= $kind "quota"))) $expanded)))
 (= (model:refresh $kinds)
-   (let $expanded (if (is-alpha-member "models" $kinds) (model:add-new $kinds (model:keyed-kinds (model:listed-providers))) $kinds)
-     (model:refresh-each $expanded (system:wall-time))))
+   (model:refresh-each (model:refresh-kinds $kinds) (system:wall-time)))
+; A manual refresh can ask sooner than the ordinary five-minute interval.
+; Keep the retry interval, and show the last good list while requests run.
+(= (model:refresh-menu)
+   (let* (($records (model:observations)) ($now (system:wall-time))
+          ($kinds (model:refresh-kinds ("models")))
+          ($due (filter-atom $kinds $kind
+             (>= (- $now (model:stamp (model:record $records $kind) "attempted_at")) (model:retry-seconds))))
+          ($started (filter-atom $due $kind (model:start-refresh $kind $now))))
+     (if (== $started ()) "Menu reloaded" "Updating catalogs. Tap Refresh again for results.")))
 (= (model:keyed-kinds $providers)
    (if (== $providers ()) ()
      (let* (((ListedProviderV1 $prefix $kind $provider $api $label $key $base $url) (car-atom $providers))

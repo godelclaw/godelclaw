@@ -1,6 +1,7 @@
 .env
 .env.*
 config/local.toml
+config/model-menu.json
 config/secrets.env
 config/access.metta
 config/channel.metta

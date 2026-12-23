@@ -75,7 +75,7 @@ if [ -n "$context" ]; then export METTACLAW_CONTEXT_WINDOW_TOKENS=$context; fi
 # Without the key of the model's provider nothing can begin.
 case "${SYNTHETIC_MODEL:-}" in
     deepseek:*) key=DEEPSEEK_API_KEY ;; kimi:*) key=KIMI_API_KEY ;; openai:*) key=OPENAI_API_KEY ;;
-    claude-*) key=ANTHROPIC_API_KEY ;; chatgpt:*) key="" ;; *) key=SYNTHETIC_API_KEY ;;
+    claude-*) key=ANTHROPIC_API_KEY ;; chatgpt:*|local:*) key="" ;; *) key=SYNTHETIC_API_KEY ;;
 esac
 if [ -n "$key" ] && [ -z "${!key:-}" ]; then
     echo "The model ${SYNTHETIC_MODEL:-} needs $key, in the environment or in config/secrets.env. Another model: --model NAME, for instance deepseek:deepseek-flash, kimi:k3.1-pro or claude-opus-5-5." >&2

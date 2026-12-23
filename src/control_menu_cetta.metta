@@ -8,9 +8,11 @@
       ("fuel" (MenuStateV1 (fuel:names) (fuel:current) "" () (fuel:list-view)))
       ("model"
         (let (ModelMenuV1 $ids $current $unavailable $status) (model:menu-state)
-          (MenuStateV1 $ids $current "" $unavailable (str:concat "tap to switch — " $status))))
+          (MenuStateV1 $ids $current "" $unavailable (if (== $status "") "tap to switch" (str:concat "tap to switch — " $status)))))
       ($bad (Error settings-menu (Unsolvable $prefix))))))
 (= (menu:provider $name)
+   (if (model:local? $name) "local" (menu:remote-provider $name)))
+(= (menu:remote-provider $name)
    (case (model:listed-for $name)
      (((ListedProviderV1 $prefix $kind $provider $api $label $key $base $url) $provider)
       ($other (if (str:starts-with $name "chatgpt:") "chatgpt"
@@ -19,7 +21,7 @@
 (= (menu:providers)
    (union-atom
      (map-atom (model:listed-providers) $row (let (ListedProviderV1 $prefix $kind $provider $api $label $key $base $url) $row ($provider $label)))
-     (("synthetic" "Synthetic") ("anthropic" "Anthropic") ("chatgpt" "ChatGPT") ("openai" "OpenAI API"))))
+     (("local" "Local providers") ("synthetic" "Synthetic") ("anthropic" "Anthropic") ("chatgpt" "ChatGPT") ("openai" "OpenAI API"))))
 (= (menu:provider-label $provider)
    (let $found (filter-atom (menu:providers) $row (== (car-atom $row) $provider))
      (if (== $found ()) "" (index-atom (car-atom $found) 1))))
@@ -29,7 +31,8 @@
 (= (menu:page $prefix $offset $provider)
    (let (MenuStateV1 $names $current $selected $unavailable $text) (menu:state $prefix)
      (if (and (== $prefix "model") (== $provider ""))
-       (menu:result (str:concat "Choose a provider, then tap to switch models — " $text)
+       (menu:result (if (== $names ()) "No models listed yet. Configure a provider or refresh the menu."
+                        (str:concat "Choose a provider, then " $text))
          (menu:provider-rows (menu:providers) $names (menu:provider $current)))
        (let* (($filtered (if (== $provider "") $names
                             (filter-atom $names $name (== (menu:provider $name) $provider))))
@@ -45,7 +48,9 @@
               ($rows (list:append $choices
                 (list:append (if (== $navigation ()) () ((JsonArray $navigation)))
                   (if (== $provider "") () ((menu:row "Providers" "menu:model:providers"))))))
-              ($heading (if (== $provider "") $text (str:join "" ((menu:provider-label $provider) " — " $text)))))
+              ($heading (if (== $provider "") $text
+                (if (== $provider "local") "Local providers — tap to switch"
+                  (str:join "" ((menu:provider-label $provider) " — " $text))))))
          (menu:result
            (str:concat $heading (if (> $length 24)
              (str:join "" (" — choices " (repr (+ $start 1)) "–" (repr (min (+ $start 24) $length)) " of " (repr $length))) ""))
@@ -64,7 +69,8 @@
                    (str:join "" ("choice:" $prefix ":" (str:char-slice (str:sha256 $full) 0 40))) $full))
           ($mark (if (== $name $current) "● " (if (== $name $selected) "◌ "
                     (if (is-alpha-member $name $unavailable) "⚠ " ""))))
-          ($label (str:concat $mark $name)))
+          ($display (if (model:local? $name) (sf:get (model:local-row $name) "label" $name) $name))
+          ($label (str:concat $mark (if (== (get-type $display) String) $display $name))))
      (menu:row (str:char-slice $label 0 (min 64 (str:char-length $label))) $data)))
 (= (menu:button-page $argument)
    (let $parts (str:split ":" $argument)

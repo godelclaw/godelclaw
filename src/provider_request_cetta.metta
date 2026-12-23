@@ -457,7 +457,10 @@
 (= (preq:chat-levels $provider)
    (case $provider (("synthetic" ("low" "medium" "high")) ("deepseek" ("low" "high" "max")) ($other ()))))
 (= (preq:chat-adapted $provider $body)
-   (let $levels (preq:chat-levels $provider) (if (== $levels ()) $body (preq:chat-checked $body $levels))))
+   ; The local server chooses its thinking policy. A cloud model's effort
+   ; setting may have no equivalent on a local model.
+   (if (== $provider "local") (preq:drop-keys $body ("reasoning" "reasoning_effort"))
+     (let $levels (preq:chat-levels $provider) (if (== $levels ()) $body (preq:chat-checked $body $levels)))))
 (= (preq:chat-effort $body $reason $levels)
    (case $reason
      ((JsonNull (preq:drop $body "reasoning"))

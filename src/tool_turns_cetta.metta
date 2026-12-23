@@ -20,6 +20,7 @@
 !(import! &self (library list))
 !(import! &self (library llm))
 !(import! &self ./src/command_arity.metta)
+!(import! &self ./src/model_menu_cetta.metta)
 !(import! &self ./src/answer_reading_cetta.metta)
 !(import! &self ./src/own_calls_cetta.metta)
 !(import! &self ./src/request_context.metta)
@@ -28,7 +29,9 @@
 
 ; The models that are spoken to in this form.
 (= (tools:for? $model)
-   (let $name (request:text $model) (or (str:starts-with $name "kimi:") (or (str:starts-with $name "deepseek:") (str:starts-with $name "claude-")))))
+   (let $name (request:text $model)
+     (or (model:local-tools? $name)
+         (or (str:starts-with $name "kimi:") (or (str:starts-with $name "deepseek:") (str:starts-with $name "claude-"))))))
 ; The model of the turn being prepared, when it is one of them; the loop says it
 ; once. A coding session, a summary or another program of ours never is.
 !(bind! &tools-model (new-state ""))

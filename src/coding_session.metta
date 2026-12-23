@@ -115,8 +115,10 @@
        (cons-atom (coding:run-call $dir $workdir (car-atom $calls)) $out))))
 
 (= (coding:tools) (json-parse (fs:read-text "identity/coding-tools.json")))
+(= (coding:output-limit)
+   (if (model:local? (budget:model)) (turn:output-capacity 32768) 32768))
 (= (coding:request $messages $effort $tools)
-   (let* (($pairs ((JsonPair "model" (JsonString "session")) (JsonPair "max_tokens" (JsonNumber "32768"))
+   (let* (($pairs ((JsonPair "model" (JsonString "session")) (JsonPair "max_tokens" (JsonNumber (repr (coding:output-limit))))
                    (JsonPair "messages" (JsonArray (coding:wire-messages $messages))) (JsonPair "cache_messages" (JsonBool True))))
           ($reasoned (if (== $effort "default") $pairs
                        (cons-atom (JsonPair "reasoning" (JsonObject ((JsonPair "effort" (JsonString $effort))))) $pairs))))
@@ -203,7 +205,7 @@
      200000))
 ; Read at every step: the provider reports the model's window after the first.
 (= (coding:window)
-   (let* (($_ (llm:observe-window)) ($capacity (turn:context-capacity 32768))
+   (let* (($_ (llm:observe-window)) ($capacity (turn:context-capacity (coding:output-limit)))
           ($reported (coding:capacity-value $capacity))
           ($raw (str:string->number (system:getenv-or-default "METTACLAW_CODING_CONTEXT_TOKENS" "256000")))
           ($ceiling (if (== (get-type $raw) Number)

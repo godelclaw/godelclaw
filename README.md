@@ -271,6 +271,43 @@ location; `--prompt ./my-prompt.txt` adds instructions when creating new state.
 Ctrl-C stops the foreground launch. See [mode details](modes/README.md#standalone-terminal-launches)
 for scope, supported providers and verification.
 
+## Use a local model
+
+Telegram's `/models` menu reads the current instance's provider catalogs,
+subscription choice and local settings. **Refresh** rereads the menu. Cloud
+catalogs update in the background when due. Each instance keeps its own
+selection in memory and applies a change on the next model request.
+
+For a local Chat Completions server listening on loopback, add
+`config/model-menu.json` in the instance you want to configure. The following
+example also hides Synthetic and stops its catalog refreshes.
+
+```json
+{
+  "hide_synthetic": true,
+  "local_models": [
+    {
+      "id": "local:example",
+      "label": "Example model",
+      "port": 8080,
+      "context": 32768,
+      "output": 4096,
+      "tools": true
+    }
+  ]
+}
+```
+
+Choose **Local providers** in `/models` or send `/model local:example`.
+The same model works with `./run.sh --chat --model local:example`. The server
+must accept the model name after `local:` at
+`http://127.0.0.1:8080/v1/chat/completions` without a cloud credential.
+Use a unique ID for each local model, set the context window and reply limit
+in tokens, and enable `tools` only if the server supports native tool calls.
+The local server controls reasoning effort. An entry describes a configured
+destination and doesn't start a server or check whether it is running.
+Omit `hide_synthetic` to keep Synthetic available. This file is ignored by Git.
+
 ## Choose a cognitive mode
 
 ### Container quick start

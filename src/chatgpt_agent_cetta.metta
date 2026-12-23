@@ -163,11 +163,17 @@
                        (((JsonNumber $default) (parse $default)) ($none 0))))))
          (chatgpt:window $slug (cdr-atom $items))))))
 (= (chatgpt:observe-window $model)
-   (case (chatgpt:model-list)
-     (((ChatGPTModelList $items)
-       (let $slug (str:byte-slice $model 8 (str:byte-length $model))
-         (model:observe-window $model (chatgpt:window $slug $items) "chatgpt-models")))
-      ((ChatGPTUnavailable $why) (model:observe-window $model 0 (repr $why))))))
+   ; Reuse the list already fetched for the context window. A failed
+   ; or partial discovery must not erase the last usable menu.
+   (let $key (model:subscription-key)
+     (case (chatgpt:model-list)
+       (((ChatGPTModelList $items)
+         (let* (($slug (str:byte-slice $model 8 (str:byte-length $model)))
+                ($visible (chatgpt:visible-models $items))
+                ($_ (if (== $visible ()) ()
+                      (collapse (catch (chatgpt:save-catalog $key $visible $items))))))
+           (model:observe-window $model (chatgpt:window $slug $items) "chatgpt-models")))
+        ((ChatGPTUnavailable $why) (model:observe-window $model 0 (repr $why)))))))
 
 ; Controlled subscription-route repeats reused cache with session_id; the
 ; body's cache key alone did not reliably produce repeat hits. Keep this
