@@ -201,6 +201,16 @@
                              (((Val $n) ((JsonPair "stablePrefixChars" (rt:int-json $n)))) (None ())))
                            ())))
            (append $cache (append $cut $stable))))))))
+; Only a current failure has a reason in call-pairs. A later successful
+; prefix must not inherit the previous failure label from health. The
+; separate completion observation may be missing or from an older call.
+(= (rt:empty-cut) (JsonString "output limit reached; no command released"))
+(= (rt:observed-call $health $pairs $extra)
+   (if (and (== (rt:get $health "provider") (JsonString "local"))
+            (== (rt:get (JsonObject $pairs) "reason") (JsonString "output-limit")))
+     (let $rest (filter-atom $extra $item (case $item (((JsonPair "responseCut" $_) False) ($other True))))
+       (JsonObject (append $pairs (cons-atom (JsonPair "responseCut" (rt:empty-cut)) $rest))))
+     (JsonObject (append $pairs $extra))))
 ; (Provider call-object turn-pending) or None.
 (= (rt:provider $now)
    (case (rt:json-object (rt:health-path))
@@ -215,7 +225,7 @@
                (if (or (> $o $now) (> $p $now)) None
                  (let* (($call (rt:call-pairs $health $now $p $r))
                         ($extra (case (rt:try (rt:completion-pairs $now)) ((None ()) ($pairs $pairs)))))
-                   (Provider (JsonObject (append $call $extra)) (!= $o 0))))))))))))
+                   (Provider (rt:observed-call $health $call $extra) (!= $o 0))))))))))))
 
 ; ---- local channel and operator inbox -------------------------------------
 (= (rt:mode-state)
@@ -429,8 +439,11 @@
           (str:join "" ("The model's provider refused your last request" (rt:because $call) "."))
           (if (or (== $phase "failed") (== $phase "backoff"))
             (str:join "" ("Your last model call failed" (rt:because $call) ".")) ""))
-        (if (== (rt:get $call "responseCut") JsonNull) ""
-          "Your last answer was cut off at the length limit: its complete commands ran, the unfinished last one did not."))
+        (let $cut (rt:get $call "responseCut")
+          (if (== $cut JsonNull) ""
+            (if (== $cut (rt:empty-cut))
+              "No command from that answer ran. Check earlier receipts before repeating work. Try one small step now, such as a tool call for the next fact."
+              "Your last answer was cut off at the length limit: its complete commands ran, the unfinished last one did not."))))
        $words (!= $words "")))))
 (= (rt:because $call)
    (let $why (filter-atom ((rt:said (rt:get $call "message")) (rt:said (rt:get $call "reason")) (rt:said (rt:get $call "code"))) $text (!= $text ""))

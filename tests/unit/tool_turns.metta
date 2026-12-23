@@ -4,6 +4,7 @@
 !(import! &self ../../src/task_context_views.metta)
 !(import! &self ../../src/provider_request_cetta.metta)
 !(import! &self ../../src/llm_boundary.metta)
+!(import! &self ../../src/provider_host_cetta.metta)
 
 (= (tt:object $text) (json-parse $text))
 (= (tt:at $object $keys) (if (== $keys ()) $object (let $inner (json-object-get $object (car-atom $keys)) (tt:at $inner (cdr-atom $keys)))))
@@ -366,4 +367,33 @@
      (and (== $runs (str:string->symbol "((shell \"ls\" 60) (nop))"))
           (== (tools:card (turn:get "answer" JsonNull)) (tt:nested))))))
 
-!(let* (($_ (tools:begin "syn:large:text")) ($_ (nt:all-ran 50))) (println! UNIT_TOOL_TURNS_OK))
+; An empty list is a valid reply at a normal stop. At the output limit,
+; however, no tool call means the turn has not handled the input.
+(= (tt:local-release $host $body)
+   (let ($program $_) (tt:gave "chat-completions" $body)
+     (case (host-native:finish $host $body "accepted" $program "")
+       ((("completed" $text $bytes) (Released $text))
+        (("failed" $why $_ $_ $_ $_ $_) (NotReleased $why))
+        ($unexpected $unexpected)))))
+(= (tt:cut $body $stop)
+   (str:join "\"finish_reason\":\"length\"" (str:split (str:join "" ("\"finish_reason\":\"" $stop "\"")) $body)))
+!(let* (($_ (tt:speak "local:fixture")) ($_ (turn:put "aside" ()))
+        ($offered (json:parse (tools:list-text)))
+        ($host (HostCallV1 (JsonObject ((JsonPair "kind" "command") (JsonPair "purpose" "turn")
+                  (JsonPair "provider" "local") (JsonPair "tool" $offered)))))
+        ($normal (tt:local-release $host (tt:words)))
+        ($aside (size-atom (tools:set-aside))) ($_ (turn:put "aside" ()))
+        ($complete (tt:local-release $host (tt:cut (tt:deepseek) "tool_calls")))
+        ($cut (tt:cut (tt:words) "stop"))
+        ($empty (tt:local-release $host (str:join "" (str:split "I wait for you." $cut))))
+        ($prose (tt:local-release $host $cut))
+        ($looks (tt:local-release $host (str:join "((nop))" (str:split "I wait for you." $cut))))
+        ($_ (nt:require local-normal-aside-and-usable-tool-prefix-survive
+              (and (case $offered (((JsonArray $items) (!= $items ())) ($other False)))
+              (and (== ($normal $aside) ((Released "()") 1))
+                   (== $complete (Released "((shell \"ls\" 60) (nop))"))))))
+        ($expected (NotReleased "output-limit")))
+   (nt:require local-length-without-a-tool-does-not-complete-the-turn
+     (nt:equal ($empty $prose $looks) ($expected $expected $expected))))
+
+!(let* (($_ (tools:begin "syn:large:text")) ($_ (nt:all-ran 52))) (println! UNIT_TOOL_TURNS_OK))

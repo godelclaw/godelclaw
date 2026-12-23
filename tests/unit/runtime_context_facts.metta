@@ -194,4 +194,38 @@
 !(nt:require output-limit-is-a-named-failure
    (and (== (rt:classify "output-limit") "output-limit") (== (rt:classify "emptyresponse") "unclassified-failure")))
 
-!(let* (($_ (tcf:stop)) ($_ (nt:all-ran 14))) (println! UNIT_RUNTIME_CONTEXT_FACTS_OK))
+; The health outcome, not the stop reason alone, distinguishes an answer
+; that yielded no command from one with a usable prefix.
+(= (rtc:limit-call $provider $outcome $failure $wait)
+   (let* (($now (rtc:now))
+          ($_ (rtc:health ((JsonPair "schema" (rtc:number 2)) (JsonPair "provider" (JsonString $provider))
+                    (JsonPair "obligation_since" (rtc:number (- $now 20))) (JsonPair "in_flight_since" (rtc:number 0))
+                    (JsonPair "retry_at" (rtc:number (+ $now $wait))) (JsonPair "last_outcome" (JsonString $outcome))
+                    (JsonPair "last_failure_type" (JsonString $failure)) (JsonPair "last_failed_at" (rtc:number (- $now 2)))
+                    (JsonPair "last_completed_at" (rtc:number (- $now 1)))))))
+     (rtc:field (rtc:read) "call")))
+(= (rtc:cut-notice? $call)
+   (let $words (rt:call-words $call)
+     (and (rtc:mentions $words "No command from that answer ran")
+     (and (rtc:mentions $words "one small")
+     (and (rtc:mentions $words "earlier receipts")
+          (not (rtc:mentions $words "complete commands ran")))))))
+!(let* (($_ (rtc:standing))
+        ($_ (rtc:write "llm-completion.json" "{\"observed_at\":1999999999,\"finish_reason\":\"length\"}"))
+        ($backoff (rtc:limit-call "local" "failed" "output-limit" 15))
+        ($due (rtc:limit-call "local" "failed" "output-limit" 0))
+        ($prefix (rtc:limit-call "local" "completed" "output-limit" 0))
+        ($other (rtc:limit-call "local" "failed" "TimeoutError" 15))
+        ($remote (rtc:limit-call "deepseek" "failed" "output-limit" 15))
+        ($_ (fs:remove (rtc:path "llm-completion.json")))
+        ($missing (rtc:limit-call "local" "failed" "output-limit" 0))
+        ($_ (nt:require a-recovered-or-unrelated-call-does-not-get-local-retry-advice
+              (and (== (rtc:field $backoff "phase") (JsonString "backoff"))
+              (and (== (rtc:field $due "phase") (JsonString "failed"))
+              (and (== (rtc:field $prefix "phase") (JsonString "returned"))
+              (and (rtc:mentions (rt:call-words $prefix) "cut off")
+                   (== (map-atom ($prefix $other $remote) $one (rtc:cut-notice? $one)) (False False False)))))))))
+   (nt:require local-output-limit-says-no-command-ran-and-suggests-a-smaller-step
+     (nt:equal (map-atom ($backoff $due $missing) $one (rtc:cut-notice? $one)) (True True True))))
+
+!(let* (($_ (tcf:stop)) ($_ (nt:all-ran 16))) (println! UNIT_RUNTIME_CONTEXT_FACTS_OK))

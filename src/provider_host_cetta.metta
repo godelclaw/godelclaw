@@ -202,6 +202,12 @@
 (= (host-native:first-choice $result)
    (case (state:json-field $result "choices")
      (((JsonArray $items) (if (== $items ()) (JsonObject ()) (car-atom $items))) ($other (JsonObject ())))))
+; The captured tool array distinguishes native calls from the single
+; commentary tool. Do not consult a menu that may have changed mid-call.
+(= (host-native:local-tool-turn? $plan)
+   (case ((host-native:field $plan "provider" "") (host-native:field $plan "kind" "")
+          (host-native:field $plan "purpose" "") (host-native:field $plan "tool" JsonNull))
+     ((("local" "command" "turn" (JsonArray $_)) True) ($other False))))
 (= (host-native:finish $plan $encoded) (host-native:finish $plan $encoded "none" "" ""))
 (= (host-native:finish $plan $encoded $decision $program $code)
    (if (== (host-native:field $plan "kind" "") "structured") ("completed" (str:byte-length $encoded))
@@ -210,7 +216,13 @@
               ($message (state:json-field $choice "message"))
               ($content (if (== $decision "accepted") $program (sf:get $message "content" "")))
               ($reason (sf:get $choice "finish_reason" "unknown"))
-              ($ready (if (== $reason "length") (host-native:complete-prefix $content) $content))
+              ; With no calls tools:answered produces the balanced string "()".
+              ; At a normal stop it can keep an aside. At the limit it kept
+              ; nothing: fail the turn without acknowledging its input.
+              ($ready (if (!= $reason "length") $content
+                        (if (and (== $decision "accepted")
+                                 (and (== $program "()") (host-native:local-tool-turn? $plan)))
+                          "" (host-native:complete-prefix $content))))
               ; Nothing usable before the output limit (at high effort the
               ; thinking can take all of it) is its own failure, not an empty one.
               ($empty (if (== $reason "length") "output-limit" "EmptyResponse")))
