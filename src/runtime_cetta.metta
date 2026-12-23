@@ -442,7 +442,7 @@
         (let $cut (rt:get $call "responseCut")
           (if (== $cut JsonNull) ""
             (if (== $cut (rt:empty-cut))
-              "No command from that answer ran. Check earlier receipts before repeating work. Try one small step now, such as a tool call for the next fact."
+              "Your last answer was cut off at the length limit before its first command was complete: nothing in it ran."
               "Your last answer was cut off at the length limit: its complete commands ran, the unfinished last one did not."))))
        $words (!= $words "")))))
 (= (rt:because $call)
