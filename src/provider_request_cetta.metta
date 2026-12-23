@@ -647,8 +647,10 @@
      (preq:put $body "thinking" (preq:put $thinking "block_binding" (preq:object ((preq:pair "prefix_mismatch_behavior" (preq:string "drop_block"))))))))
 (= (preq:wire $body $provider $protocol $kind $stream $visible $cache)
    (let* (($base (if (and (== $protocol "responses") (== $kind "command")) (preq:drop $body "include") $body))
-          ($adapted (preq:chat-adapted $provider $base))
-          ($active (or $stream $visible))
+          ($adapted (preq:chat-adapted $provider $base)))
+     (preq:render-wire $adapted $protocol $kind $stream $visible $cache)))
+(= (preq:render-wire $adapted $protocol $kind $stream $visible $cache)
+   (let* (($active (or $stream $visible))
           ($shown (if $active (preq:visible $adapted $protocol) $adapted))
           ($streamed (if (and $active (== $protocol "chat-completions"))
             (preq:put (preq:put $shown "stream" (preq:bool True)) "stream_options"
@@ -750,6 +752,19 @@
                 ($other (ProviderPreparationRefusedV1 invalid-system-content))))
              (preq:system-texts (preq:tail $messages) $reversed)))
           ($other (ProviderPreparationRefusedV1 invalid-message)))))))
+; An explicit local effort profile has one source of caller intent:
+; reasoning.effort. Check after structured-extensions has merged extra_body
+; and extensions, before the codec can turn either into transport fields.
+(= (preq:other-effort? $options)
+   (or (or (preq:has $options "reasoning") (preq:has $options "reasoning_effort"))
+       (or (preq:has $options "thinking") (preq:has $options "enable_thinking"))))
+(= (preq:local-structured $request)
+   (let* (($extra (preq:get $request "extensions" (preq:object ())))
+          ($kwargs (preq:get $extra "chat_template_kwargs" (preq:object ())))
+          ($competing (case $kwargs (((JsonObject $_) (preq:other-effort? $kwargs)) ($invalid True)))))
+     (if (or (preq:has $request "thinking") (or (preq:other-effort? $extra) $competing))
+       (ProviderPreparationRefusedV1 conflicting-local-reasoning) $request)))
+
 ; A chat provider's validation sees the extensions' reasoning fields as body
 ; fields. Each case binds its own names: one function body shares its variables.
 (= (preq:structured-chat $provider $request)

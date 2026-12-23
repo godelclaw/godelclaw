@@ -153,8 +153,9 @@
      (if (and (> $n 0) (== $n (math:floor $n))) (math:floor $n) 0)))
 (= (model:local-valid? $row)
    (let* (($name (sf:get $row "id" "")) ($port (model:positive $row "port"))
-          ($context (model:positive $row "context")) ($output (model:positive $row "output")))
-     (if (!= (get-type $name) String) False
+          ($context (model:positive $row "context")) ($output (model:positive $row "output"))
+          ($effort (sf:get $row "reasoning_effort" "default")))
+     (if (or (!= (get-type $name) String) (not (is-alpha-member $effort ("default" "low" "high" "xhigh")))) False
        (and (and (model:valid-id? $name) (and (model:local? $name) (> (str:byte-length $name) 6)))
          (and (and (> $port 0) (<= $port 65535)) (and (> $output 0) (< $output $context)))))))
 (= (model:local-row $name)

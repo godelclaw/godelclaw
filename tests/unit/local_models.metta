@@ -2,6 +2,9 @@
 !(import! &self ../native_test_support.metta)
 !(import! &self ../../channels/telegram_control.metta)
 !(import! &self ../../src/provider_host_cetta.metta)
+!(import! &self ../../src/native_llm.metta)
+!(import! &self ../../src/utils.metta)
+!(import! &self ../../src/conversation_opening_cetta.metta)
 (= (lm:configure $s) (fs:write (system:getenv-or-default "METTACLAW_MODEL_MENU_PATH" "") $s))
 (= (lm:menu) (repr (tc:answer "/models" "")))
 (= (lm:valid)
@@ -40,4 +43,62 @@
                 (ProviderRouteV1 "local" "chat-completions" "fixture" "" "" ""))))
         ($_ (lm:configure "{}")))
    (nt:require preference-cleared (nt:contains (lm:menu) "Synthetic")))
+; Read the actual sealed body and the effort recorded for this very call.
+; Server default means no effort requested, not knowledge of its policy.
+(= (lm:effort-of $prepared)
+   (case $prepared
+     (((PreparedProviderCallV1 $owner $transport)
+       (let* (((PreparedProviderTransportV1 $_ $_ $_ $_ $_ $wire $_ $_ $_ $_ $_) $transport)
+              ($body (preq:parse $wire))
+              ($sent (preq:get $body "reasoning_effort" JsonNull))
+              ($recorded (sf:get (call:context $owner) "effort" ""))
+              ($clean (not (preq:has $body "reasoning")))
+              ($sealed (call:seal-matches? $owner (pcall:seal $transport)))
+              ($_ (call:release $owner)))
+         (LocalEffortV1 $sent $recorded $clean $sealed)))
+      ($other LocalNotPreparedV1))))
+(= (lm:command-effort $model $level $purpose)
+   (let $_ (tools:begin $model)
+     (lm:effort-of (pcall:command-plan-purpose $model 4096 $level "Synthetic request" $purpose))))
+(= (lm:efforts)
+   (let* (($_ (lm:valid))
+          ($plain (lm:command-effort "local:fixture" "max" "turn"))
+          ($_ (lm:configure "{\"local_models\":[{\"id\":\"local:fixture\",\"port\":8080,\"context\":32768,\"output\":4096,\"tools\":true,\"reasoning_effort\":\"xhigh\"},{\"id\":\"local:second\",\"port\":8081,\"context\":32768,\"output\":4096}]}"))
+          ($turn (lm:command-effort "local:fixture" "max" "turn"))
+          ($lower (lm:command-effort "local:fixture" "high" "turn"))
+          ($fold (lm:command-effort "local:fixture" "max" "compaction"))
+          ($coding (lm:effort-of (llm:structured-plan-for-model "local:fixture"
+            (json-parse "{\"max_tokens\":4096,\"messages\":[{\"role\":\"user\",\"content\":\"Synthetic coding request\"}],\"reasoning\":{\"effort\":\"max\"}}") "coding")))
+          ($second (lm:command-effort "local:second" "max" "turn"))
+          ($_ (lm:configure "{}")))
+     ($plain $turn $lower $fold $coding $second)))
+!(let* (($default (LocalEffortV1 JsonNull "default" True True))
+        ($high (LocalEffortV1 (JsonString "high") "high" True True))
+        ($xhigh (LocalEffortV1 (JsonString "xhigh") "xhigh" True True))
+        ($actual (lm:efforts)))
+   (nt:require local-effort-and-usage-follow-the-selected-row-and-ceiling
+     (nt:equal $actual ($default $xhigh $high $xhigh $xhigh $default))))
+
+; A second reasoning control in an extension must not silently override
+; the declared ceiling or contradict the usage receipt.
+(= (lm:structured-option $option)
+   (let* (($text (str:join "" ("{\"max_tokens\":64,\"messages\":[{\"role\":\"user\",\"content\":\"fixture\"}]," $option "}")))
+          ($plan (llm:structured-plan-for-model "local:fixture" (json-parse $text) "coding")))
+     (case $plan
+       (((RefusedProviderCallV1 $_ (CallRefusalV1 $_ (CallPreparation $why))) $why)
+        ($prepared (lm:effort-of $prepared))))))
+!(let* (($_ (lm:configure "{\"local_models\":[{\"id\":\"local:fixture\",\"port\":8080,\"context\":32768,\"output\":4096,\"reasoning_effort\":\"xhigh\"}]}"))
+        ($options ("\"extensions\":{\"reasoning_effort\":\"low\"}"
+                   "\"extra_body\":{\"reasoning\":{\"effort\":\"low\"}}"
+                   "\"extra_body\":{\"chat_template_kwargs\":{\"reasoning_effort\":\"low\"}}"
+                   "\"extensions\":{\"chat_template_kwargs\":{\"enable_thinking\":false}}"))
+        ($conflicts (map-atom $options $one (lm:structured-option $one)))
+        ($allowed (lm:structured-option "\"reasoning\":{\"effort\":\"high\"},\"extra_body\":{\"temperature\":0.75,\"chat_template_kwargs\":{\"preserve_thinking\":false}}"))
+        ($_ (lm:configure "{}"))
+        ($_ (nt:require local-unrelated-options-preserve-the-caller-ceiling
+              (nt:equal $allowed (LocalEffortV1 (JsonString "high") "high" True True)))))
+   (nt:require local-profile-refuses-competing-reasoning-controls
+     (nt:equal $conflicts ("conflicting-local-reasoning" "conflicting-local-reasoning"
+                           "conflicting-local-reasoning" "conflicting-local-reasoning"))))
+
 !(println! UNIT_LOCAL_MODELS_OK)

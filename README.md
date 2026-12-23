@@ -304,9 +304,24 @@ must accept the model name after `local:` at
 `http://127.0.0.1:8080/v1/chat/completions` without a cloud credential.
 Use a unique ID for each local model, set the context window and reply limit
 in tokens, and enable `tools` only if the server supports native tool calls.
-The local server controls reasoning effort. An entry describes a configured
-destination and doesn't start a server or check whether it is running.
-Omit `hide_synthetic` to keep Synthetic available. This file is ignored by Git.
+An entry describes a configured destination and doesn't start a server or
+check whether it is running. Omit `hide_synthetic` to keep Synthetic available.
+This file is ignored by Git.
+
+By default, the local server chooses its reasoning effort. The client sends
+no effort override and records `default` in the usage line; that does not tell
+you which level the server chose internally.
+
+If the server supports the `low`, `high`, `xhigh` reasoning profile, add
+`"reasoning_effort": "xhigh"` to that model's entry to opt in. The available
+settings are `default`, `low`, `high` and `xhigh`. The entry supplies the
+preference when the caller uses its default; a lower caller ceiling still
+wins (`medium` maps to `low`). For example, a caller requesting `max` with
+an `xhigh` entry sends `xhigh`. The setting applies to turns, compaction and
+structured calls. Keep the output limit large enough for both reasoning
+and the final answer or tool calls. Structured callers should use
+`reasoning.effort` for the ceiling, not competing thinking controls in
+`extensions`, `extra_body` or `chat_template_kwargs`.
 
 ## Choose a cognitive mode
 

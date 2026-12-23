@@ -117,17 +117,39 @@
                                       (JsonPair "prompt_bytes" $prompt-bytes)
                                       (JsonPair "effort" $effort)))))
      (JsonObject $pairs)))
+; Only a local row can opt in. The profile uses low/high/xhigh; a caller's
+; lower ceiling still wins. Without a preference, leave the server in charge.
+(= (pcall:local-level $preferred $requested)
+   (if (== $preferred "default") "default"
+     (if (== $requested "default") $preferred
+       (let $rank (min (effort:rank $preferred) (effort:rank $requested))
+         (case (effort:highest-within ("low" "high" "xhigh") $rank None)
+           ((None "default") ($level $level)))))))
+; Both encodings share the same effective choice. The canonical request for
+; accounting and fingerprinting, and the body about to be sealed, agree.
+(= (pcall:wire $facts $request $body $kind $cache)
+   (let* (($provider (pcall:fact $facts "provider")) ($protocol (pcall:fact $facts "protocol"))
+          ($stream (preq:truthy (preq:field $facts "stream")))
+          ($visible (preq:truthy (preq:field $facts "visible"))))
+     (if (!= $provider "local")
+       (CallWireV1 $request (preq:wire $body $provider $protocol $kind $stream $visible $cache))
+       (let* (($preferred (pcall:fact $facts "local_effort"))
+              ($level (pcall:local-level $preferred (pcall:sent-effort $request)))
+              ($clean (preq:chat-adapted "local" $body))
+              ($plain (preq:drop $request "reasoning"))
+              ($record (if (== $level "default") $plain
+                         (preq:put $plain "reasoning" (preq:object ((preq:pair "effort" (preq:string $level)))))))
+              ($send (if (== $level "default") $clean (preq:put $clean "reasoning_effort" (preq:string $level)))))
+         (CallWireV1 $record (preq:render-wire $send $protocol $kind $stream $visible $cache))))))
 (= (pcall:encoded $plan $facts $request $encoding $cache $profile $prompt $encoded)
    (case $encoded
      (((llm:v1:ok (llm:v1:wire $path $body))
-       (let* (($provider (pcall:fact $facts "provider")) ($protocol (pcall:fact $facts "protocol"))
-              ($stream (preq:truthy (preq:field $facts "stream")))
-              ($visible (preq:truthy (preq:field $facts "visible")))
+       (let* (($protocol (pcall:fact $facts "protocol"))
               ; In a model's own form the whole list of tools goes with the call.
               ($kind (case (preq:field $facts "tool") (((JsonArray $tools) "tools") ($other "command"))))
               ($seen (if (== $kind "tools") (pictures:shown $body $protocol) $body))
-              ($result (preq:wire $seen $provider $protocol $kind $stream $visible $cache)))
-         (pcall:bound $plan $facts $path (CommandMetadataV1 $request $encoding $profile $prompt) $result)))
+              ((CallWireV1 $record $result) (pcall:wire $facts $request $seen $kind $cache)))
+         (pcall:bound $plan $facts $path (CommandMetadataV1 $record $encoding $profile $prompt) $result)))
       ($invalid (pcall:refused $plan $facts $invalid)))))
 (= (pcall:prepared $plan $facts $prompt $prepared)
    (case $prepared
@@ -170,7 +192,10 @@
 (= (pcall:structured-prepared $plan $facts $prepared)
    (case $prepared
      (((PreparedProviderStructuredV1 $request $tokens)
-       (let $checked (preq:structured-chat (pcall:fact $facts "provider") $request)
+       (let* (($provider (pcall:fact $facts "provider"))
+              ($profile (preq:get $facts "local_effort" (preq:string "default")))
+              ($checked (if (and (== $provider "local") (!= $profile (preq:string "default")))
+                          (preq:local-structured $request) (preq:structured-chat $provider $request))))
          (case $checked
            (((ProviderPreparationRefusedV1 $why) (pcall:refused $plan $facts $why))
             ($valid (let $encoded (preq:encode (pcall:fact $facts "protocol") "messages" $request)
@@ -180,11 +205,8 @@
 (= (pcall:structured-encoded $plan $facts $request $encoded)
    (case $encoded
      (((llm:v1:ok (llm:v1:wire $path $body))
-       (let* (($stream (preq:truthy (preq:field $facts "stream")))
-              ($visible (preq:truthy (preq:field $facts "visible")))
-              ($result (preq:wire $body (pcall:fact $facts "provider") (pcall:fact $facts "protocol")
-                                  "structured" $stream $visible ProviderCacheNoneV1)))
-         (pcall:bound $plan $facts $path (StructuredMetadataV1 $request) $result)))
+       (let (CallWireV1 $record $result) (pcall:wire $facts $request $body "structured" ProviderCacheNoneV1)
+         (pcall:bound $plan $facts $path (StructuredMetadataV1 $record) $result)))
       ($invalid (pcall:refused $plan $facts $invalid)))))
 (= (pcall:begin $plan $transport)
    (if (not (llm:plan-ready $plan))
