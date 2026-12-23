@@ -135,6 +135,12 @@
                 (and (nt:equal (model:set "chatgpt:gpt-6.3-astra")
                                "model set to 'chatgpt:gpt-6.3-astra' (ChatGPT subscription); persists across restarts")
                      (nt:equal (model:current "") "chatgpt:gpt-6.3-astra"))))
+          ; The user's settings show both plan usage and the separate app cap.
+          ; A local count is not an entitlement or a remaining percentage.
+          ($_ (nt:require quota-chatgpt-manage-usage
+                (let* (($quota-current-line (model:quota)) ($all (model:lines (model:quota "all"))))
+                  (and (str:ends-with $quota-current-line " | Manage usage (plan and app limits): https://chatgpt.com/settings/usage")
+                       (nt:equal (car-atom $all) $quota-current-line)))))
           ($_ (model:update "chatgpt-models"
                 (("account_hash" (model:subscription-key)) ("observed_at" (mm:now))
                  ("value" (JsonArray ((JsonObject ((JsonPair "id" "chatgpt:discovered") (JsonPair "context" 8192))))))) True))
@@ -148,6 +154,8 @@
                 (and (== (model:subscription-ids (model:observations)) (model:chatgpt-choices))
                      (not (nt:contains (model:models) "chatgpt:discovered")))))
           ($_ (mm:write (model:chatgpt-policy-path) "{}"))
+          ($_ (nt:require quota-unconfigured-chatgpt-has-no-usage-link
+                (nt:equal (model:budget "chatgpt" () 0) "not configured")))
           ($_ (nt:require no-subscription-without-selection
                 (== (model:subscription-ids (model:observations)) ())))
           ($_ (nt:require switch-anthropic (nt:equal (model:set "claude-unit-b") "model set to 'claude-unit-b' (anthropic); persists across restarts")))

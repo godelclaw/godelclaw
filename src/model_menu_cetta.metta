@@ -490,7 +490,11 @@
      (if (model:remote-quota? $kind)
        (model:cached-budget $kind (model:record $records $kind) $now)
        (str:concat (model:own-count $kind)
-         (case $kind (("anthropic" " | balance in the Claude Console") ("openai" " | balance in OpenAI billing") ($chatgpt " | plan limits not reported")))))))
+         (case $kind
+           (("anthropic" " | balance in the Claude Console")
+            ("openai" " | balance in OpenAI billing")
+            ("chatgpt" " | Manage usage (plan and app limits): https://chatgpt.com/settings/usage")
+            ($other " | plan limits not reported")))))))
 (= (model:cached-budget $kind $record $now)
    (let* (($value (model:object (json:get $record "value")))
           ($at (model:stamp $record "observed_at"))
