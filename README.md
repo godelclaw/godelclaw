@@ -213,15 +213,10 @@ leave the delivery pending. An uncertain queue attempt leaves a private
 marker that prevents blind resubmission of that delivery. Inspect the intended
 thread and handle pending mail directly rather than deleting the marker.
 
-**Restricted workers.** If the client explicitly supplies a read-only view of
-an assigned message, use that view and return the result to the client. The
-client owns reply validation, delivery and acknowledgment. Do not start a
-second waiter. This host-managed option is not installed by the command above.
-If direct mailbox access fails and there is no such view, report the access
-problem rather than changing sandbox permissions. If only queueing is
-unavailable, a bounded `claw-mail --json wait review-42 --timeout 120` can
-still work during an active command session; a detached shell alone does not
-wake Codex.
+If a worker cannot reach the mailbox, report the access problem rather than
+changing sandbox permissions. If only queueing is unavailable, a bounded
+`claw-mail --json wait review-42 --timeout 120` still works during an active
+command session; a detached shell alone does not wake Codex.
 
 [Get started](#get-started) · [Modes](#choose-a-cognitive-mode) ·
 [Service setup](systemd/README.md) · [Mode internals and verification](modes/README.md) ·
