@@ -266,6 +266,36 @@
           ($_ (fnu:stop-ledger $again)))
      (fnu:passed UNIT_FAILURE_NOTICE_FAULTS_OK)))
 
+; A temporary outage may precede the explicit plan/app limit. The limit
+; needs its own immediate notice, once even across responder restarts.
+(= (fnu:subscription-fail $kind)
+   (let* (($now (system:wall-time))
+          ($started (health:started (health:read) "chatgpt" "fixture" $now)))
+     (health:write (health:failed $started $kind $now 60 (system:uuid4-hex)))))
+
+!(if (== (fnu:socket) "") ()
+   (let* (($server (fnu:start-ledger))
+          ($_ (fnu:clear-outbox))
+          ($_ (fnu:subscription-fail "chatgpt-usage-unavailable"))
+          ($temporary (fnote:notify))
+          ($_ (fnu:subscription-fail "chatgpt-usage-limit"))
+          ($first (fnote:notify)) ($id (fnu:episode))
+          ($text (case (fnu:intents) ((($file) (fnu:notice-text $file)) ($other ""))))
+          ($_ (fnu:clear-outbox)) ($_ (fnu:restart))
+          ($_ (fnu:subscription-fail "chatgpt-usage-limit"))
+          ($again (fnote:notify)) ($same (== (fnu:episode) $id))
+          ($silent (== (fnu:intents) ()))
+          ($_ (fnu:recover (system:wall-time)))
+          ($_ (fnu:subscription-fail "chatgpt-usage-limit"))
+          ($later (fnote:notify)) ($fresh (!= (fnu:episode) $id))
+          ($_ (fnu:clear-outbox)) ($_ (fnu:stop-ledger $server))
+          ($_ (nt:require subscription-limit-notified-once-per-episode
+                (and (nt:equal ($temporary $first $again $later) (0 1 0 1))
+                     (and $same (and $silent $fresh))))))
+     (nt:require subscription-limit-notice-links-to-usage
+       (and (nt:contains $text "https://chatgpt.com/settings/usage")
+            (and (nt:contains $text "/models") (nt:contains $text "automatically"))))))
+
 !(if (== (fnu:socket) "") ()
    (let $blocks (collapse (match &self (fnu:block-passed $block) $block))
      (if (== (size-atom $blocks) 5) (println! UNIT_FAILURE_NOTICE_OK)

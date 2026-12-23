@@ -22,11 +22,16 @@
 ;   0, else -1 (none).
 (= (failure:of $cause $kind $status $retry)
    (let* (((CallClass $code $type $moving $own) (failure:class $cause (failure:text $kind)))
-          ($named (if (health:rejected-status? $status) (str:concat "provider-rejected-" (repr $status))
-                    (if (== $status 429) "provider-rate-limited-429" $code)))
-          ($transient (or $moving (or (== $status 429) (>= $status 500))))
+          ($usage (is-alpha-member $kind (chatgpt-usage-limit chatgpt-usage-unavailable)))
+          ($named (if $usage (failure:text $kind)
+                    (if (health:rejected-status? $status) (str:concat "provider-rejected-" (repr $status))
+                      (if (== $status 429) "provider-rate-limited-429" $code))))
+          ($transient (or $usage (or $moving (or (== $status 429) (>= $status 500)))))
           ($after (if (>= $retry 0) $retry $own)))
-     (CallFailureV1 $named $type $status $transient $after)))
+     ; The ledger and diagnostic use the original HTTP status. For pacing
+     ; and rejection retention, an explicit usage error is transient even
+     ; when a gateway returns it with a deterministic 4xx status.
+     (CallFailureV1 $named $type (if $usage 0 $status) $transient $after)))
 ; A cause's code, error class, whether it is transient by itself, and its own
 ; retry-after. Without a cause, the failure's kind names the class.
 (= (failure:class none $kind)
@@ -54,7 +59,7 @@
     "duplicate-completion" "invalid-phase" "retired-handle" "unfinished-provider-response"
     "refused-tool-call" "incomplete-stream" "ownership-error" "response-too-large"
     "response-budget-exceeded" "non-text-response" "credential-in-response" "submission-limit"
-    "gate-refused"))
+    "gate-refused" "chatgpt-usage-limit" "chatgpt-usage-unavailable"))
 (= (failure:line $cause $provider $kind $status $sent $elapsed $deadline $stated)
    (let* (($text (failure:text $kind))
           ($named (if (is-alpha-member $text (failure:known-kinds)) $text "provider-error"))

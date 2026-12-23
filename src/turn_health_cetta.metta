@@ -184,7 +184,11 @@
                           (and (health:equal? (sf:get $episode "provider" JsonNull) $provider)
                                (health:equal? (sf:get $episode "model" JsonNull) $model))))
                     ($other False))))
-          ($current (if $open $episode
+          ; Promote an explicit subscription limit out of a generic outage.
+          ; Once promoted, the same id covers repeats until actual recovery.
+          ($limit (and (== $failure "chatgpt-usage-limit")
+                       (!= (sf:get $episode "kind" "") "chatgpt-usage-limit")))
+          ($current (if (and $open (not $limit)) $episode
                       (JsonObject ((JsonPair "id" $identity) (JsonPair "first_at" (health:float $now))
                                    (JsonPair "provider" $provider) (JsonPair "model" $model)
                                    (JsonPair "kind" $failure) (JsonPair "count" 0))))))
@@ -288,6 +292,19 @@
           ($wait (if $blocked 0 $floored)))
      ($wait $next)))
 
+; Only explicit subscription exhaustion uses the durable streak. The episode
+; count bounds it to this model, and a different last failure breaks the run.
+; A short Retry-After (or zero generic backoff) must not cause a tight loop.
+; The separate transient streak starts afresh for ordinary provider failures.
+(= (health:limit-wait $record $base $retry $blocked)
+   (let* (($episode (sf:get $record "failure_episode" (JsonObject ())))
+          ($same (and (health:equal? (sf:get $episode "last_kind" "") "chatgpt-usage-limit")
+                      (health:equal? (sf:get $episode "model" JsonNull) (sf:get $record "model" ""))))
+          ($prior (if $same (health:min (health:counted $record "failure_streak") (health:counted $episode "count")) 0))
+          ($pause (* (health:max 15.0 $base) (pow-math 2 (health:min 8 (health:nonnegative $prior)))))
+          ($wait (if $blocked 0 (health:min 3600.0 (health:max $pause $retry)))))
+     ($wait 0)))
+
 ; The streak of transient failures this process has paced.
 (= (health:streak)
    (case (collapse (match &self (TurnPacingV1 $streak) $streak))
@@ -310,7 +327,9 @@
      ((("failed" $code $status $transient $retry $blocked $preparation)
        (let* (($base (health:env-seconds "SYNTHETIC_EMPTY_BACKOFF" 15.0))
               ($cap (health:env-seconds "SYNTHETIC_EMPTY_BACKOFF_CAP" 300.0))
-              (($wait $streak) (health:failure-wait $transient (health:streak) $base $cap $retry $status $blocked))
+              (($wait $streak) (if (health:equal? $code "chatgpt-usage-limit")
+                                 (health:limit-wait (health:read) $base $retry $blocked)
+                                 (health:failure-wait $transient (health:streak) $base $cap $retry $status $blocked)))
               ($kept (health:set-streak $streak))
               ($recorded (health:fail $code $wait))
               ($phase (health:turn-failed))

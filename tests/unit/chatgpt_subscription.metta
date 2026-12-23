@@ -202,6 +202,64 @@
      (and (and (nt:contains $out "(RESULT ") (not (nt:contains $out "(RESULT \"(nop)\")")))
           (and (== $posts 1) (== $states ("failed"))))))
 
+; A plan or app limit may be reported before the stream or after a delta.
+; The turn owns the interruptible delay: a second, generic ledger cooldown
+; would still refuse a request after the operator changed models or wrote.
+(= (cs:limit $name $status $body)
+   (cs:refusal $name $status $body "chatgpt-usage-limit" False))
+(= (cs:refusal $name $status $body $expected $cooldown)
+   (let* (($world (cs:world $name))
+          ($_ (fs:write (nq:path $world "status") $status))
+          ($_ (fs:write (nq:path $world "response.body") $body))
+          ($extra (preq:append (("SYNTHETIC_EMPTY_BACKOFF" "15") ("METTACLAW_LLM_POLICY" "managed")
+                                ("METTACLAW_LLM_QUOTA_COOLDOWN_SECONDS" "300")) (cs:extra $world "chatgpt.json")))
+          ($forms (cs:forms $world True (cs:command "hello")))
+          ($guest (nq:guest $world "chatgpt:fixture-model" "petta" $forms $extra))
+          ($posts (nq:posts $world)) ($states (nq:call-states $world))
+          ($cooldowns (nq:rows $world "cooldowns"))
+          ($_ (nq:close $world))
+          ($out (nq:output $guest))
+          ($record (json:parse-python (fs:read-text (nq:path $world "health.json"))))
+          ($kind (json:get $record "last_failure_type"))
+          ($delay (- (json:get $record "retry_at") (json:get $record "last_failed_at")))
+          ($empty (nt:contains $out "(RESULT \"()\")")))
+     (and (and $empty (and (== $posts 1) (== $states ("failed"))))
+          (and (== $kind $expected)
+               (and (== (!= $cooldowns ()) $cooldown)
+                    (and (== $delay 15) (== (preq:get $record "provider_rejection" JsonNull) JsonNull)))))))
+
+!(let* (($http (cs:limit "usage-limit-http" "429"
+                  "{\"error\":{\"code\":\"subscription_sharing_usage_limit_exceeded\",\"message\":\"fixture usage error\"}}"))
+        ($stream (cs:limit "usage-limit-stream" "200" (nq:rs-text "failed-after-delta"))))
+   (nt:require subscription-exhaustion-is-interruptible-on-both-paths (and $http $stream)))
+
+; Only the exact code changes retry policy. A display fallback to type is
+; not a code, and a real limit is not a request waiting for correction.
+!(let* (($type (cs:refusal "usage-type-only" "429" "{\"error\":{\"type\":\"subscription_sharing_usage_limit_exceeded\"}}" "provider-rate-limited-429" True))
+        ($empty (cs:refusal "usage-empty-code" "429" "{\"error\":{\"code\":\"\",\"type\":\"subscription_sharing_usage_limit_exceeded\"}}" "provider-rate-limited-429" True))
+        ($explicit (cs:limit "usage-limit-400" "400" "{\"error\":{\"code\":\"subscription_sharing_usage_limit_exceeded\"}}")))
+   (nt:require subscription-recovery-follows-the-code-not-the-type-or-status
+     (and $type (and $empty $explicit))))
+
+; The same unresolved limit crosses a guest restart. No waiting in the
+; fixture: each fresh call probes ledger admission and the recorded pause.
+(= (cs:series $world $steps)
+   (let* (($extra (preq:append (("SYNTHETIC_EMPTY_BACKOFF" "15") ("SYNTHETIC_EMPTY_BACKOFF_CAP" "300")
+                                ("METTACLAW_LLM_POLICY" "managed")) (cs:extra $world "chatgpt.json")))
+          ($form (str:join "" ("!(println! (DELAYS (map-atom " (repr $steps) " $step "
+                "(let* (($_ (llm:command \"chatgpt:fixture-model\" 42 \"high\" (repr $step))) ($r (health:read))) "
+                "(math:trunc (- (health:stamp $r \"retry_at\") (health:stamp $r \"last_failed_at\")))))))\n"))))
+     (nq:output (nq:guest $world "chatgpt:fixture-model" "petta" (cs:forms $world True $form) $extra))))
+!(let* (($world (cs:world "usage-limit-series"))
+        ($_ (fs:write (nq:path $world "status") "429"))
+        ($_ (fs:write (nq:path $world "response.body") "{\"error\":{\"code\":\"subscription_sharing_usage_limit_exceeded\"}}"))
+        ($first (cs:series $world (1 2)))
+        ($again (cs:series $world (3 4 5 6 7 8 9 10)))
+        ($posts (nq:posts $world)) ($_ (nq:close $world)))
+   (nt:require subscription-pauses-grow-across-restart-and-stop-at-one-hour
+     (and (== $posts 10) (and (nt:contains $first "(DELAYS (15 30))")
+                              (nt:contains $again "(DELAYS (60 120 240 480 960 1920 3600 3600))")))))
+
 ; A reply that reflects the credential never shows it, in answers or diagnostics.
 !(let* (($world (cs:world "chatgpt-reflected"))
         ($_ (fs:write (nq:path $world "status") "401"))
@@ -222,4 +280,4 @@
           (and (== (cs:field $body "max_output_tokens") JsonNull)
                (cs:same-json (cs:field $body "input") "[{\"role\":\"user\",\"content\":\"hi\"}]")))))
 
-!(let $_ (nt:all-ran 13) (println! UNIT_CHATGPT_SUBSCRIPTION_OK))
+!(let $_ (nt:all-ran 16) (println! UNIT_CHATGPT_SUBSCRIPTION_OK))

@@ -211,8 +211,9 @@
          (if (and (>= $status 200) (< $status 300))
            (llm:decode-body $plan $epoch $correlation $protocol $body)
            ; Keep the provider's explanation, as Codex shows it.
-           (let $_ (call:note-stated $plan (host-native:stated-error $body))
-             (llm:v1:failed $epoch $correlation (http-status $status) response-received)))
+           (let* (($_ (call:note-stated $plan (host-native:stated-error $body)))
+                  ($reason (llm:usage-reason $plan $status $body (http-status $status))))
+             (llm:v1:failed $epoch $correlation $reason response-received)))
          $state))
       ; The answer reached the engine, which refused to keep it: it is named,
       ; never a transport error with no status.
@@ -243,6 +244,9 @@
        (((ResponsesComplete $response)
          (let $rendered (llm:v1:render $response)
            (llm:v1:io-outcome $epoch $correlation $protocol (http:response 200 $rendered))))
+        ((ResponsesStreamError (provider-failed $response))
+          (let $why (llm:usage-reason $plan 0 $response (provider-failed $response))
+            (llm:v1:failed $epoch $correlation $why response-received)))
         ((ResponsesStreamError $why) (llm:v1:failed $epoch $correlation $why response-received))))
      (let ($stream $limit) (call:decode-config $plan)
        (llm:decode-received-body $plan $epoch $correlation $protocol $body (llm:host-flag $stream) $limit 0))))
@@ -288,11 +292,28 @@
                      ($encoded (llm:v1:render-outcome $legacy)))
                 (llm:finish-rendered $plan $epoch $correlation $encoded $canonical)))
              ((llm:v1:error $code) (llm:failed-plan $plan $correlation $code 0))))))
+      ((llm:v1:failed $epoch $correlation (SubscriptionFailure $status $kind) $certainty)
+        (llm:failed-plan $plan $correlation $kind $status))
       ((llm:v1:failed $epoch $correlation (http-status $status) $certainty)
         (llm:failed-plan $plan $correlation http-status $status))
       ((llm:v1:failed $epoch $correlation $reason $certainty)
         (llm:failed-plan $plan $correlation $reason 0))
       ($other (llm:failed-plan $plan unknown invalid-phase 0)))))
+; Only an exact subscription code changes policy. For HTTP, inspect the
+; original error object here: the diagnostic statement also accepts a type
+; and normalizes whitespace. Keep neither the body nor an arbitrary code.
+; For response.failed, DATA is the decoder's response object, not text.
+(= (llm:usage-reason $plan $status $data $fallback)
+   (if (and (== (call:fact $plan "provider" "") "chatgpt")
+            (and (call:command? $plan) (not (call:compaction? $plan))))
+     (let* (($response (if (== $status 0) $data (llm:v1:parse $data)))
+            ($error (llm:v1:get $response "error"))
+            ($fields (if (and (!= $status 0) (== $error JsonNull)) $response $error)))
+       (case (llm:v1:get $fields "code")
+         (((JsonString "subscription_sharing_usage_limit_exceeded") (SubscriptionFailure $status chatgpt-usage-limit))
+          ((JsonString "subscription_sharing_usage_unavailable") (SubscriptionFailure $status chatgpt-usage-unavailable))
+          ($other $fallback))))
+     $fallback))
 (= (llm:failed-plan $plan $correlation $kind $status)
    (account:failed $plan $correlation $kind $status))
 

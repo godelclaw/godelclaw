@@ -524,7 +524,10 @@
                    ($delay
                      (let* (($cools (and (ue:equal $profile "managed")
                                          (and (ue:equal (get-type $status) Number) (or (== $status 402) (== $status 429)))))
-                            ($until (if $cools (lp:after $now $delay) none))
+                            ; Explicit subscription exhaustion has an interruptible
+                            ; turn wait. A second provider-wide cooldown would defeat it.
+                            ($until (if (and $cools (not (ue:equal $reason "chatgpt-usage-limit")))
+                                      (lp:after $now $delay) none))
                             ($output (if (ue:truthy $sent) none 0))
                             ($failed (lp:detail (JsonObject ((JsonPair "http_status" (if (lp:exact-int $status) $status JsonNull))
                                                              (JsonPair "sent" (ue:truthy $sent))))))

@@ -282,4 +282,36 @@
                (== (json:stringify-python-with (sf:get $block "context" JsonNull) ((sort-keys True)))
                    (json:stringify-python-with (json:parse $captured) ((sort-keys True))))))))
 
+; While a subscription is exhausted the loop may observe arrivals, but must
+; not take the pending batch. Simulate a fresh delivery on a given tick and
+; use the actual selection file, including a change during the failed call.
+!(bind! &prj-arrival (new-state -1))
+(= (channel:retry-human?)
+   (let $tick (get-state &prj-arrival)
+     (and (>= $tick 0) (>= (get-state &prj-sleeps) $tick))))
+(= (prj:subscription-wait $name $code $choice $tick)
+   (let* (($root (prj:case $name)) ($file (path:join $root "selection"))
+          ($_ (change-state! &prj-env (cons-atom ("METTACLAW_MODEL_STATE_PATH" $file) (get-state &prj-env))))
+          ($_ (fs:write $file (str:join "" ("(active-model " $choice ")\n"))))
+          ($started (health:started (JsonObject ()) "chatgpt" "fixture" 99))
+          ($_ (health:write (health:failed $started $code 100 3600 "episode")))
+          ($delay (gate:retry-wait-at (health:path) 100))
+          ($_ (change-state! &prj-arrival $tick)) ($_ (change-state! &prj-sleeps 0))
+          ($_ (change-state! &prj-enabled (1 1 0)))
+          ($result (runtime-support:wait-for-retry $delay))
+          ($ticks (get-state &prj-sleeps)) ($_ (change-state! &prj-enabled ()))
+          ($_ (change-state! &prj-arrival -1))
+          ($kept (health:set? (health:read) "obligation_since")))
+     ($ticks (== $result "stopped while waiting for the provider") $kept)))
+!(let* (($limit "chatgpt-usage-limit") ($same "chatgpt:fixture")
+        ($old (prj:subscription-wait "retained" $limit $same -1))
+        ($during (prj:subscription-wait "during" $limit $same 0))
+        ($later (prj:subscription-wait "later" $limit $same 1))
+        ($switch (prj:subscription-wait "switch" $limit "chatgpt:other" -1))
+        ($ordinary (prj:subscription-wait "ordinary" "provider-rate-limited-429" "chatgpt:other" 0))
+        ($temporary (prj:subscription-wait "temporary" "chatgpt-usage-unavailable" $same 0)))
+   (nt:require only-a-fresh-message-or-model-change-ends-the-subscription-wait-early
+     (nt:equal ($old $during $later $switch $ordinary $temporary)
+               ((2 True True) (0 False True) (1 False True) (0 False True) (2 True True) (2 True True)))))
+
 !(println! UNIT_PROVIDER_REJECTION_OK)

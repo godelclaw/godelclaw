@@ -417,6 +417,14 @@
                   ($_ (cut)))
              $banked))))))
 
+;; Do not spend the last authorized turn before it can retry an unresolved
+;; subscription refusal. This never arms an idle or parked agent.
+(= (loop:last-retry? $p)
+   (if (!= (loop-budget $p) 1) False
+     (let $record (health:read)
+       (if (== (runtime-support:limited-model $record) "") False
+         (and (health:set? $record "obligation_since") (== (loop-resting $p) 0))))))
+
 ;; The policy process computes freely.  Only this wrapper converts its result
 ;; to the kernel's success/failure vocabulary.
 (= (enabledTurnCandidate $periphery)
@@ -429,7 +437,7 @@
             (coordinate-set active-policy $selected
               (coordinate-set autonomous-ready 0 $periphery)))
           ($decremented
-            (if (== $iteration 1)
+            (if (or (== $iteration 1) (loop:last-retry? $selectedPeriphery))
                 $selectedPeriphery
                 (coordinate-set loops
                   (fuel:spend (loop-budget $selectedPeriphery))

@@ -20,7 +20,7 @@
 ;Receive the latest user message considering all communication channels:
 !(import! &self ./src/input_scope_cetta.metta)
 (= (receive-channel)
-   (if (== (commchannel) telegram) (tg:activity-batch) (chat:receive (commchannel))))
+   (if (== (commchannel) telegram) (let $_ (channel:retry-prefix) (tg:activity-batch)) (chat:receive (commchannel))))
 
 ; Conversation arrivals retain their own acknowledgement path. Native mail
 ; is its own input, so settling a conversation cannot settle unrelated mail.
@@ -82,6 +82,103 @@
 ;; The arming allowance of the batch's routed sender.
 (= (channel:wake-allowance)
    (tg:last-message-arm-loops))
+
+; A subscription backoff may end on new human input. The failed turn still
+; owns its presentation: neither poll nor receive here. NEXT only observes
+; the service's queue; no seen mark, dispatch or acknowledgement is made.
+(= (channel:retry-human?)
+   (let* (($kind (commchannel))
+          ($fresh (if (== $kind telegram)
+                    (if (== (tg:socket) "") False (channel:retry-page))
+                    (let $dir (chat:inbox $kind) (channel:retry-chat $dir (chat:names $dir))))))
+     (if $fresh True (channel:retry-console))))
+(= (channel:unpresented? $id)
+   (if (or (== $id "") (is-alpha-member $id (input-scope:ids))) False
+     (== (input-scope:settled $id) False)))
+; Read the spool without chat:pending's cleanup of committed or broken files.
+(= (channel:retry-chat $dir $names)
+   (if (== $names ()) False
+     (let* (($item (chat:item (path:join $dir (car-atom $names))))
+            ($new (case $item
+                    (((JsonObject $_) (if (is-alpha-member (chat:field $item "note") ("sender-wake" "addressed" "quiet"))
+                                        (channel:unpresented? (chat:field $item "id")) False))
+                     ($bad False)))))
+       (if $new True (channel:retry-chat $dir (cdr-atom $names))))))
+; Only accepted console submissions since the call started. A draft, an
+; already presented id, a duplicate or an agent's mail cannot end the wait.
+(= (channel:newer? $path $since)
+   (case (fs:metadata $path no-follow-observed)
+     (((fs:info-v2 $kind $_ $_ (fs:modified $s $ns) $_ $_ $_)
+       (and (is-alpha-member $kind (directory regular)) (> (+ $s (/ $ns 1000000000.0)) $since)))
+      ($other False))))
+(= (channel:retry-console)
+   (let* (($engine (system:getenv-or-default "METTACLAW_ENGINE_STATE_PATH" ""))
+          ($since (health:stamp (health:read) "last_started_at")))
+     (if (or (== $engine "") (<= $since 0)) False
+       (let $dir (path:join (path:dirname $engine) "terminal-client/accepted")
+         (if (channel:newer? $dir $since) (channel:accepted? $dir (chat:names $dir) $since) False)))))
+(= (channel:accepted? $dir $names $since)
+   (if (== $names ()) False
+     (let* (($name (car-atom $names)) ($path (path:join $dir $name))
+            ($new (if (channel:newer? $path $since)
+                    (let* (($row (sf:native-object $path)) ($record (sf:get $row "record" JsonNull))
+                           ($receipt (sf:get $row "receipt" JsonNull)) ($id (sf:get $record "id" "")))
+                      (if (and (== (sf:get $receipt "status" "") "accepted")
+                               (and (== $name (str:concat $id ".json")) (== (sf:get $receipt "id" "") $id)))
+                        (if (and (== (sf:get $record "recipient" "") (mail:name))
+                                 (== (str:join "" ((system:getenv-or-default "USER" "") "/" (sf:get $record "sender" ""))) (mail:terminal)))
+                          (channel:unpresented? (str:concat "mail:" $id)) False) False)) False)))
+       (if $new True (channel:accepted? $dir (cdr-atom $names) $since)))))
+; Keep a private cursor, never the received bodies. NEXT after a pending
+; tail is idle until something follows it. UNKNOWN means the cursor was
+; answered meanwhile: start again, still within this tick's read budget.
+!(bind! &retry-page (new-state NoRetryScan))
+(= (channel:retry-page)
+   (let $until (+ (system:monotonic-ns) 200000000)
+     (case (get-state &retry-page)
+       (((RetryScan $after $count $groups) (channel:retry-next $after $count $groups 256 $until))
+        ($new (channel:retry-next "" 0 () 256 $until))))))
+(= (channel:retry-next $after $count $groups $left $until)
+   (if (or (<= $left 0) (>= (system:monotonic-ns) $until))
+     (let $_ (change-state! &retry-page (RetryScan $after $count $groups)) False)
+     (case (cwp:call (tg:socket) 1 $after "" 200)
+       (((cwp:reply 65 $task $body)
+         (let* (($note (if (tg:seen? $task) False (channel:retry-input $body)))
+                ($more (case $note (((CountGroup $chat) (cons-atom $chat $groups)) ($other $groups))))
+                ($wake (case $note (((CountGroup $chat) (>= (tg:count-of $chat $more) (tg:wake-every $chat))) ($other $other)))))
+           (if $wake (let $_ (change-state! &retry-page (RetryFound $task $count)) True)
+             (channel:retry-next $task (+ $count 1) $more (- $left 1) $until))))
+        ((cwp:reply 68 $_ $_) (channel:retry-next "" 0 () (- $left 1) $until))
+        ($idle (let $_ (change-state! &retry-page (RetryScan $after $count $groups)) False))))))
+; Only receive owns intake. On a wake beyond its first page, let it process
+; earlier pages first, never skip them or acknowledge anything in the wait.
+(= (channel:retry-prefix)
+   (case (get-state &retry-page)
+     ((NoRetryScan True)
+      ((RetryFound $task $count)
+       (let* (($_ (change-state! &retry-page NoRetryScan)) ($_ (tg:set poll-after "")))
+         (channel:earlier-pages $task $count)))
+      ($other (let $_ (change-state! &retry-page NoRetryScan) True)))))
+(= (channel:earlier-pages $task $count)
+   (if (or (< $count 256) (tg:seen? $task)) True
+     (let $_ (tg:poll) (channel:earlier-pages $task (- $count 256)))))
+(= (channel:retry-input $body)
+   (case (catch (json-parse $body))
+     (((JsonArray ((JsonString "input") $_ (JsonString "message") (JsonString $role) $update))
+       (let* (($id (tg:str (tg:at $update "update_id"))) (($kind $message) (tg:message-of $update))
+              ($from (tg:at $message "from")) ($sender (tg:str (tg:at $from "id")))
+              ($text (tg:message-text $message)) ($chat (tg:at $message "chat"))
+              ($group (if (== (tg:str (tg:at $chat "type")) "private") "" (tg:str (tg:at $chat "id")))))
+         (if (or (or (== $id "") (is-alpha-member $id (input-scope:ids)))
+                 (or (or (== $sender "") (tg:truthy (tg:at $from "is_bot")))
+                     (or (tg:local-control? $text $sender) (and (== $text "") (not (tg:attachment? $message)))))) False
+           (case (ap:decide telegram $sender $group (tg:addressed-to-me? $message $text) $role)
+             (((AccessDecisionV1 record $note $_ $_ $_)
+               (if (or (== $note silent) (!= (input-scope:settled $id) False)) False
+                 (if (and (== $note quiet) (> (tg:wake-every $group) 1))
+                   (if (== $kind "message") (CountGroup $group) False) True)))
+              ($dropped False))))))
+      ($other False))))
 
 (= (channel:sleep-until-message $seconds $enabled)
    (tg:sleep-until-message $seconds $enabled))

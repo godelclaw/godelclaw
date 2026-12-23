@@ -125,15 +125,33 @@
    (let $_ (if (runtime-support:recycle-due?) (engine-native:recycle) False)
      (if (== (boot-state:recycle) True) 1 0)))
 (= (runtime-support:recycle-exit) (system:exit 0))
+; Only an explicit subscription limit can be interrupted this way. Compare
+; against the model of the failed call, not the selection after it failed.
+; An unreadable selection or channel is not evidence of a change.
+(= (runtime-support:limited-model $record)
+   (if (and (health:equal? (sf:get $record "last_outcome" "") "failed")
+            (and (health:equal? (sf:get $record "provider" "") "chatgpt")
+                 (health:equal? (sf:get $record "last_failure_type" "") "chatgpt-usage-limit")))
+     (let $wire (sf:get $record "model" "")
+       (if (== (get-type $wire) String) (str:concat "chatgpt:" $wire) "")) ""))
+(= (runtime-support:limit-wake? $limited)
+   (if (== $limited "") False
+     (let $chosen (model:recorded (model:state-path))
+       (if (and (!= $chosen ()) (not (health:equal? $chosen $limited))) True
+         (case (collapse (once (catch (channel:retry-human?))))
+           (((True) True) ($unavailable False)))))))
 (= (runtime-support:wait-for-retry $seconds)
-   (let* (($delay (max 0 $seconds)) ($deadline (+ (system:monotonic-ns) (* $delay 1000000000))))
-     (runtime-support:retry-until $delay $deadline 0)))
-(= (runtime-support:retry-until $delay $deadline $next-progress)
+   (let* (($delay (max 0 $seconds)) ($deadline (+ (system:monotonic-ns) (* $delay 1000000000)))
+          ($limited (runtime-support:limited-model (health:read))))
+     (runtime-support:retry-until $delay $deadline 0 $limited)))
+(= (runtime-support:retry-until $delay $deadline $next-progress $limited)
    (if (!= (lifecycle-native:enabled) 1) "stopped while waiting for the provider"
      (if (== (runtime-support:recycle-requested) 1) "recycle requested"
        (let* (($now (system:monotonic-ns)) ($remaining (max 0 (/ (- $deadline $now) 1000000000)))
-              ($blocked (rejection:blocked?)))
-         (if (and $blocked (rejection:repair-pending?)) "provider context repair requested"
+              ($blocked (rejection:blocked?))
+              ($wake (if (or $blocked (<= $remaining 0)) False (runtime-support:limit-wake? $limited))))
+         (if (or $wake (and $blocked (rejection:repair-pending?)))
+           (if $wake "subscription retry requested" "provider context repair requested")
            (if (and (<= $remaining 0) (not $blocked))
              (str:join "" ("rested " (repr (math:ceil $delay)) "s provider retry"))
              (let* (($_ (if $blocked (rejection:notify) 0))
@@ -142,7 +160,7 @@
                           (progress:phase (if $blocked "provider-rejected" "provider-backoff") $window) 0))
                     ($next (if (>= $now $next-progress) (+ $now (* (max 1 $window) 1000000000)) $next-progress))
                     ($_ (sleep (if $blocked 1 (min 1 $remaining)))))
-               (runtime-support:retry-until $delay $deadline $next))))))))
+               (runtime-support:retry-until $delay $deadline $next $limited))))))))
 (= (runtime-support:gigabytes $kb) (str:concat (str:format-fixed (/ $kb 1048576.0) 1) "G"))
 (= (runtime-support:vitals)
    (let* (($uptime (str:split-whitespace (runtime-support:read "/proc/uptime")))

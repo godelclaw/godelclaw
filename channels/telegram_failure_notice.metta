@@ -53,7 +53,7 @@
 (= (fnote:due? $episode $now)
    (let* (($kind (sf:get $episode "kind" ""))
           ($first (sf:get $episode "first_at" FnoteMissing)))
-     (if (fnote:needs-person? $kind) True
+     (if (or (== $kind "chatgpt-usage-limit") (fnote:needs-person? $kind)) True
        (if (not (== (get-type $first) Number)) False
          (>= (- $now $first) (fnote:grace))))))
 
@@ -63,6 +63,11 @@
 (= (fnote:needs-person? $kind)
    (or (== $kind "provider-rejected-401") (or (== $kind "provider-rejected-403") (== $kind "provider-rejected-402"))))
 (= (fnote:reason $kind)
+   (if (== $kind "chatgpt-usage-limit")
+     (str:join "" ("ChatGPT reported a plan or app usage limit. Check https://chatgpt.com/settings/usage. "
+                   "I'll retry automatically with growing pauses, up to one hour. Send a message or change models with /models to try sooner."))
+     (fnote:other-reason $kind)))
+(= (fnote:other-reason $kind)
    (if (== $kind "provider-rate-limited-429")
      "HTTP 429: the provider is limiting requests (rate or quota) and retries have not got through. Check its limits/balance, or choose a model with /models."
      (if (== $kind "provider-rejected-402")
