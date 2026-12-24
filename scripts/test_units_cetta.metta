@@ -329,6 +329,7 @@
     ("tests/unit/loop_retry_safety.metta" "UNIT_LOOP_RETRY_SAFETY_OK")
     ("tests/unit/host_text.metta" "UNIT_HOST_TEXT_OK")
     ("tests/unit/control_input.metta" "UNIT_CONTROL_INPUT_OK")
+    ("tests/unit/control_answers.metta" "UNIT_CONTROL_ANSWERS_OK")
     ("tests/unit/native_libraries.metta" "UNIT_NATIVE_LIBRARIES_OK")
     ("tests/unit/effect_receipts_source.metta" "UNIT_EFFECT_RECEIPTS_SOURCE_OK")
     ("tests/unit/engine_launcher.metta" "UNIT_ENGINE_LAUNCHER_OK")

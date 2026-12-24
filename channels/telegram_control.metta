@@ -18,6 +18,7 @@
 !(import! &self cwp)
 !(import! &self system)
 !(import! &self (library path))
+!(import! &self (library waiting))
 !(import! &self ./src/control_menu_cetta.metta)
 !(import! &self ./src/diagnostic_cetta.metta)
 !(import! &self ./src/mode_state.metta)
@@ -61,13 +62,16 @@
                                    (JsonString (tc:cut $text 3800)) $rows))))
       ($text (json-stringify (JsonArray ((JsonString "answer") (JsonString (tc:cut $text 3800)))))))))
 
-(= (tc:answer-task $task $reply)
-   (let $body (tc:body $reply)
-     (case (tc:call 2 $task $body)
-       (((cwp:reply 66 $n $b) True)
-        ((cwp:reply 68 $n $b) True)
-        ((cwp:reply 69 $n $b) True)
-        ($other False)))))
+; Give the service an answer, and by itself again until it can take it: the
+; command is not carried out again for that. What the service does not know (68),
+; has already (69) or finds invalid (70) is not given again.
+(= (tc:give $task $body)
+   (case (tc:call 2 $task $body)
+     (((cwp:reply 66 $n $b) ())
+      ((cwp:reply 68 $n $b) ())
+      ((cwp:reply 69 $n $b) ())
+      ((cwp:reply 70 $n $b) ())
+      ($not-now (par (let $_ (sleep 1) (tc:give $task $body)))))))
 
 (= (tc:text $value) (format-args "{}" ($value)))
 
@@ -272,25 +276,66 @@
                  (remove-atom &tc-parsed (tc:cached $task $body $value)) 0)
          (tc:drop-off-page (cdr-atom $tasks))))))
 
-; Answer every command task but /delete, and every tap, once each.
-(= (tc:handle $tasks)
-   (if (== $tasks ()) 0
-     (let $head (car-atom $tasks)
-       (let $tail (cdr-atom $tasks)
-         (let ($task $body) $head
-           (let $done
-                (case (tc:parse $task $body)
-                  (((JsonArray ((JsonString "command") (JsonString $key) (JsonString $name) (JsonString $args) (JsonString $lane)))
-                    (if (== $name "/delete") 0
-                      (let $reply (tc:guarded (catch (tc:answer $name $args)) $name)
-                        (if (tc:answer-task $task $reply) 1 0))))
-                   ((JsonArray ((JsonString "callback") (JsonString $key) (JsonString $data) (JsonString $lane) $message))
-                    (let $reply (tc:guarded (catch (tc:tap $data)) $data)
-                      (if (tc:answer-task $task $reply) 1 0)))
-                   ((JsonArray ((JsonString "input") (JsonString $lane) (JsonString $kind) (JsonString $role) $update))
-                    (let $noticed (tc:guarded (catch (tc:input-notice $task $lane $kind $role $update)) "receipt notice") 0))
-                   ($other 0)))
-             (+ $done (tc:handle $tail))))))))
+;; ------------------------------------------------------------ what is asked
+
+; A command or a tap stays at the service until it is answered. Each is taken up
+; once and carried out by itself, so none waits for a receipt notice, the ledger,
+; a provider or a command that hangs.
+!(bind! &asked (new-space))
+
+(= (tc:asked $body)
+   (case (catch (json-parse $body))
+     (((JsonArray ((JsonString "command") (JsonString $key) (JsonString $name) (JsonString $args) (JsonString $lane)))
+       (if (== $name "/delete") NotForUs (CommandAsked $name $args)))
+      ((JsonArray ((JsonString "callback") (JsonString $key) (JsonString $data) (JsonString $lane) $message)) (TapAsked $data))
+      ($other NotForUs))))
+(= (tc:only-looks? $asked)
+   (case $asked (((CommandAsked $name $args) (tc:member? $name ("/health" "/activity" "/quota"))) ($other False))))
+
+(= (tc:take-up $task $asked)
+   (if (or (== $asked NotForUs) (tc:in-hand? $task)) ()
+     (progn (add-atom &asked (InHand $task))
+            (if (tc:only-looks? $asked) (par (tc:carry-out $task $asked))
+              (add-atom &asked (Change $task $asked))))))
+(= (tc:in-hand? $task) (not (== (collapse (match &asked (InHand $task) True)) ())))
+
+; What may change something goes in the order asked, one after another. One that
+; takes longer than a second goes on by itself: its end and that second both
+; reach for the turn, and whoever takes it goes on with the next.
+(= (tc:changes)
+   (await (transform &asked (take (Change $task $asked))
+            (progn (add-atom &asked (Turn $task))
+                   (par (progn (tc:carry-out $task $asked) (tc:next $task))
+                        (progn (sleep 1) (tc:next $task)))))))
+(= (tc:next $task) (transform &asked (take (Turn $task)) (tc:changes)))
+
+(= (tc:carry-out $task $asked)
+   (tc:give $task
+     (case (collapse (once (catch (tc:body (tc:reply $asked)))))
+       ((($body) (if (== (get-type $body) String) $body (tc:body "no answer")))
+        ($none (tc:body "no answer"))))))
+(= (tc:reply (CommandAsked $name $args)) (tc:guarded (catch (tc:answer $name $args)) $name))
+(= (tc:reply (TapAsked $data)) (tc:guarded (catch (tc:tap $data)) $data))
+
+; Take up what the service shows, and forget what it no longer does. True if all
+; of it was seen.
+(= (tc:look)
+   (let $page (tc:tasks-after-code 6 "" 256)
+     (progn (map-atom $page $entry (let ($task $body) $entry (tc:take-up $task (tc:asked $body))))
+            (if (tc:shown? "runtime-scan-unavailable" $page) False
+              (let $_ (collapse (transform &asked (, (take (InHand $held)) (let False (tc:shown? $held $page))) ())) True)))))
+(= (tc:shown? $task $page) (not (== (filter-atom $page $entry (== (car-atom $entry) $task)) ())))
+
+; The service answers as soon as it has something newer than $token, and after
+; twenty seconds at the latest. Whatever a look comes to, the next one follows.
+(= (tc:listen $token)
+   (case (cwp:call (tc:socket) 5 $token "20000" 21000)
+     (((cwp:reply 64 $now $_) (tc:listen-on $now))
+      ((cwp:reply 67 $now $_) (tc:listen-on $now))
+      ($not-there (tc:listen-later)))))
+(= (tc:listen-on $now)
+   (if (== (collapse (once (catch (tc:look)))) (True)) (par (tc:listen $now)) (tc:listen-later)))
+(= (tc:listen-later) (let $_ (sleep 2) (par (tc:listen ""))))
 
 (= (tc:notices $tasks)
    (if (== $tasks ()) 0
@@ -329,15 +374,13 @@
        (if $control $tail (cons-atom ($task $body) $tail)))))
 
 (= (tc:serve-once)
-   (let $controls (tc:tasks-after-code 6 "" 256)
-    (let $handled (tc:handle $controls)
-     (let $tasks (tc:tasks-after (notice:scan-after) 256)
-      (let $ordinary (tc:notice-tasks $tasks)
-       (let $scanned (notice:begin-scan $ordinary $tasks)
-        (let $_ (tc:prune $ordinary)
-         (let $failure (tc:guarded (catch (fnote:notify)) "failure notice")
-          (let $noticed (tc:notices $tasks)
-           (let $cleaned (tc:guarded (catch (nc:pump)) "receipt cleanup") $handled))))))))))
+   (let $tasks (tc:tasks-after (notice:scan-after) 256)
+    (let $ordinary (tc:notice-tasks $tasks)
+     (let $scanned (notice:begin-scan $ordinary $tasks)
+      (let $_ (tc:prune $ordinary)
+       (let $failure (tc:guarded (catch (fnote:notify)) "failure notice")
+        (let $noticed (tc:notices $tasks)
+         (tc:guarded (catch (nc:pump)) "receipt cleanup"))))))))
 
 ; One effectful cycle has one committed outcome. Alternatives inside a scan
 ; must not survive into a later cycle and replay already submitted effects.
@@ -351,4 +394,4 @@
            $answered))))))
 
 (= (tc:serve)
-   (let $_ (once (tc:cycle)) (tc:serve)))
+   (let $_ (collapse (once (tc:cycle))) (tc:serve)))

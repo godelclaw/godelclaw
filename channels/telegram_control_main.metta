@@ -1,2 +1,3 @@
 !(import! &self ./channels/telegram_control.metta)
-!(tc:serve)
+!(tc:changes)
+!(par (tc:listen "") (tc:serve))
