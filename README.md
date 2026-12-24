@@ -1121,18 +1121,22 @@ remain an explicit qualification limit for large contexts and replies.
 
 The native Responses decoder accepts JSON replies and collected SSE bodies. It
 keeps the terminal Response object, including ordered output, opaque reasoning,
-tool-call identities and usage. Stream deltas remain provisional; a truncated,
-failed or incomplete stream returns a failure. Existing API-key requests retain
-their request format.
+tool-call identities and usage. Stream deltas remain provisional; a truncated
+or failed stream returns a failure. So does an incomplete one, except in a turn
+of an OpenAI model: there the calls it had finished run. In such a turn the
+commands are function tools, and every answer goes back word for word, with its
+encrypted reasoning. Other API-key requests retain their request format.
 
 `src/chatgpt_plan_cetta.metta` is an explicit, pure request profile for the
 [ChatGPT-plan Responses route](https://developers.openai.com/siwc/token-sharing-open-source/preview-limitations).
 It uses array input, `stream: true` and `store: false`, and omits the ordinary
-encoder's `max_output_tokens`. Other documented incompatible options return a
-named error. Eligible ChatGPT subscriptions use the public Responses endpoint
-through native browser OAuth, independently of API-key billing. This profile
-currently supports the **godelclaw command loop**; the separate Iter/Omega
-structured-tool profiles retain their existing providers.
+encoder's `max_output_tokens`. A turn's functions go as an `additional_tools`
+item at the start of `input`; coding sessions still send theirs in `tools`.
+Other documented incompatible options return a named error. Eligible ChatGPT
+subscriptions use the public Responses endpoint through native browser OAuth,
+independently of API-key billing. This profile currently supports the
+**godelclaw command loop**; the separate Iter/Omega structured-tool profiles
+retain their existing providers.
 
 Build CeTTa with `ENABLE_HTTP=1 ENABLE_SIWC=1` and cJOSE 0.8.1 or newer; see
 CeTTa's `docs/siwc/README.md` for dependencies and the standalone MeTTa sign-in

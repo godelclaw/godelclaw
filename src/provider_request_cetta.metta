@@ -648,14 +648,28 @@
 (= (preq:wire $body $provider $protocol $kind $stream $visible $cache)
    (let* (($base (if (and (== $protocol "responses") (== $kind "command")) (preq:drop $body "include") $body))
           ($adapted (preq:chat-adapted $provider $base))
-          ($offered (if (and (== $kind "tools") (preq:member? $provider ("openai" "chatgpt"))) (preq:not-strict $adapted) $adapted)))
+          ($stated (if (and (== $kind "tools") (preq:member? $provider ("openai" "chatgpt"))) (preq:not-strict $adapted) $adapted))
+          ($offered (if (and (== $kind "tools") (== $provider "chatgpt")) (preq:plan-tools $stated) $stated)))
      (preq:render-wire $offered $protocol $kind $stream $visible $cache)))
-; OpenAI takes a tool that does not say otherwise as a strict one, whose every
+; OpenAI tries to make a tool strict that does not say otherwise, and then every
 ; argument must be given. Ours have some that may be left out.
 (= (preq:not-strict $body)
    (case (preq:get $body "tools" JsonNull)
      (((JsonArray $tools)
         (let $said (map-atom $tools $tool (preq:put $tool "strict" (preq:bool False))) (preq:put $body "tools" (JsonArray $said))))
+      ($none $body))))
+; The ChatGPT plan takes functions in a namespace or as an item of the input.
+; Codex sends it both: an item before all others, and in it the namespace that
+; a function without one belongs to. Coding sessions and commentary (another
+; kind) still send theirs plain.
+(= (preq:plan-tools $body)
+   (case (preq:get $body "tools" JsonNull)
+     (((JsonArray $tools)
+        (let* (($group (preq:object ((preq:pair "type" (preq:string "namespace")) (preq:pair "name" (preq:string "functions"))
+                                     (preq:pair "description" (preq:string "")) (preq:pair "tools" (preq:array $tools)))))
+               ($item (preq:object ((preq:pair "type" (preq:string "additional_tools")) (preq:pair "role" (preq:string "developer"))
+                                    (preq:pair "tools" (preq:array ($group)))))))
+          (preq:put (preq:drop $body "tools") "input" (preq:array (preq:cons $item (preq:items $body "input"))))))
       ($none $body))))
 (= (preq:render-wire $adapted $protocol $kind $stream $visible $cache)
    (let* (($active (or $stream $visible))

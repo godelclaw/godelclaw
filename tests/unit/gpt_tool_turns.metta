@@ -96,14 +96,29 @@
 ; (OpenAPI 2.3.0: FunctionTool, FunctionCallOutputItemParam, ReasoningItem,
 ; FunctionObject, CreateResponse) and what Codex holds its own requests to
 ; (core/src/context_manager/normalize.rs, core/tests/common/responses.rs
-; validate_request_body_invariants, core/src/guardian/tests.rs).
+; validate_request_body_invariants, core/src/guardian/tests.rs). The ChatGPT
+; plan takes functions in a namespace or as an item of the input
+; (developers.openai.com/siwc/token-sharing-open-source/preview-limitations),
+; and Codex sends that item before all others (core/src/client.rs).
 (= (gt:faults $body)
-   (let* (($input (gt:input $body)) ($tools (gt:list (json-object-get $body "tools"))))
+   (let* (($input (gt:input $body)) ($tools (gt:offered $body)))
      (append (gt:walk $input ())
        (append (if (== (gt:ids $input "function_call") (gt:ids $input "function_call_output")) () (every-call-has-one-result-and-in-their-order))
          (append (if (and (== (json-object-get $body "store") (JsonBool False)) (== (json-object-get $body "include") (JsonArray ((JsonString "reasoning.encrypted_content"))))) ()
                    (thoughts-are-asked-for-where-nothing-is-stored))
-           (if (and (!= $tools ()) (== () (filter-atom $tools $tool (gt:bad-tool? $tool)))) () (a-tool-has-a-name-and-says-strict-or-not)))))))
+           (append (if (== (gt:plan? $body) (== (json-object-get $body "tools") JsonNull)) () (the-plan-is-offered-functions-as-an-item-and-the-api-is-not))
+             (if (and (!= $tools ()) (== () (filter-atom $tools $tool (gt:bad-tool? $tool)))) () (a-tool-has-a-name-and-says-strict-or-not))))))))
+; Only a request to the plan names the key of its cache.
+(= (gt:plan? $body) (!= (json-object-get $body "prompt_cache_key") JsonNull))
+; The functions a request offers: its tools, or the one group of its first item.
+(= (gt:offered $body)
+   (let $first (car-atom (gt:input $body))
+     (if (== (gt:kind $first) "additional_tools") (gt:grouped (gt:list (json-object-get $first "tools"))) (gt:list (json-object-get $body "tools")))))
+(= (gt:grouped $groups)
+   (case $groups
+     ((($group) (if (== (map-atom ("type" "name" "description") $key (json-object-get $group $key)) ((JsonString "namespace") (JsonString "functions") (JsonString "")))
+                  (gt:list (json-object-get $group "tools")) ()))
+      ($other ()))))
 (= (gt:bad-tool? $tool)
    (or (!= (json-object-get $tool "type") (JsonString "function"))
      (or (!= (json-object-get $tool "strict") (JsonBool False))
@@ -126,7 +141,11 @@
 (= (gt:refuses-field? $body $fault $field $value) (let $wrong (llm:v1:with $body $field $value) (is-alpha-member $fault (gt:faults $wrong))))
 (= (gt:without $items $kind $id) (filter-atom $items $item (or (!= (gt:kind $item) $kind) (!= (json-object-get $item "call_id") (JsonString $id)))))
 (= (gt:changed $items $id $field $value) (map-atom $items $item (if (== (json-object-get $item "id") (JsonString $id)) (llm:v1:with $item $field $value) $item)))
-(= (gt:says-strict $body $how) (JsonArray (map-atom (gt:list (json-object-get $body "tools")) $tool (llm:v1:with $tool "strict" $how))))
+(= (gt:says-strict $body $how) (JsonArray (map-atom (gt:offered $body) $tool (llm:v1:with $tool "strict" $how))))
+; The input of a request to the plan, offering TOOLS in its first item instead.
+(= (gt:offering $body $tools)
+   (let (($first $rest) $named) ((decons-atom (gt:input $body)) $tools) (cons-atom (llm:v1:with $first "tools" $named) $rest)))
+(= (gt:group $tools) (JsonArray ((JsonObject ((JsonPair "type" (JsonString "namespace")) (JsonPair "name" (JsonString "functions")) (JsonPair "description" (JsonString "")) (JsonPair "tools" $tools))))))
 
 ; ------------------------------------------------------------------ comparisons
 (= (gt:first $n $items) (list:take $n $items))
@@ -227,13 +246,15 @@
           ($_ (nt:require a-step-whose-answer-was-lost-is-told-as-a-call-of-ours
                 (and (== (map-atom $calls $call (json-object-get $call "id")) (JsonNull)) (== () (filter-atom $input $item (== (json-object-get $item "id") (JsonString "rs_9"))))))))
      $last))
-; The check is worth something: it finds what is wrong with a request.
-(= (gt:checked $body)
+; The check is worth something: it finds what is wrong with a request, to the
+; PLAN or by key (BODY).
+(= (gt:checked $plan $body)
    (let* (($input (gt:input $body)) ($one-call-one-result every-call-has-one-result-and-in-their-order)
+          ($placed the-plan-is-offered-functions-as-an-item-and-the-api-is-not) ($shaped a-tool-has-a-name-and-says-strict-or-not) ($offered (JsonArray (gt:offered $plan)))
           ($late (filter-atom $input $item (and (== (gt:kind $item) "function_call_output") (== (json-object-get $item "call_id") (JsonString "call_1"))))) ($gone (gt:without $input "function_call_output" "call_1"))
           ($long (str:join "" (map-atom (gt:numbers 65) $n "x"))))
      (nt:require what-the-api-refuses-is-found
-       (and (== (gt:faults $body) ())
+       (and (== ((gt:faults $plan) (gt:faults $body)) (() ()))
             (gt:every ((gt:refuses? $body $one-call-one-result $gone)
                        (gt:refuses? $body $one-call-one-result (append $gone $late))
                        (gt:refuses? $body (a-result-follows-its-call "call_1") (gt:without $input "function_call" "call_1"))
@@ -242,8 +263,9 @@
                        (gt:refuses? $body (a-call-id-of-more-than-64-characters $long) (gt:changed $input "fc_1" "call_id" (JsonString $long)))
                        (gt:refuses-field? $body thoughts-are-asked-for-where-nothing-is-stored "store" (JsonBool True))
                        (gt:refuses-field? $body thoughts-are-asked-for-where-nothing-is-stored "include" (JsonArray ()))
-                       (gt:refuses-field? $body a-tool-has-a-name-and-says-strict-or-not "tools" (gt:says-strict $body JsonNull))
-                       (gt:refuses-field? $body a-tool-has-a-name-and-says-strict-or-not "tools" (gt:says-strict $body (JsonBool True)))))))))
+                       (gt:refuses-field? $body $shaped "tools" (gt:says-strict $body JsonNull)) (gt:refuses-field? $body $shaped "tools" (gt:says-strict $body (JsonBool True)))
+                       (gt:refuses? $plan $shaped (gt:offering $plan (gt:group (gt:says-strict $plan JsonNull)))) (not (gt:refuses? $plan $shaped (gt:offering $plan (gt:group $offered))))
+                       (gt:refuses-field? $plan $placed "tools" $offered) (gt:refuses-field? $body $placed "prompt_cache_key" (JsonString "k")) (gt:refuses? $plan $shaped (cdr-atom (gt:input $plan)))))))))
 
 
 ; ----------------------------------------------------- other models in between
@@ -324,12 +346,11 @@
      (nt:require a-summary-is-asked-for-in-the-conversation-and-stands-in-it-then
        (gt:every ($grown $done (== $ran ("1" "2" "3" "4")) (== (size-atom $asked) (if $instead 6 5))
                   (== (gt:faults $question) ()) (gt:goes-on? (index-atom $asked 2) $question) (gt:has (gt:said-last $question) "Write the summary that will stand in its place")
-                  (== (json-object-get (index-atom $asked (if $instead 4 2)) "tools") (if $instead JsonNull (json-object-get $question "tools")))
+                  (== (gt:offered (index-atom $asked (if $instead 4 2))) (if $instead () (gt:offered $question)))
                   (== (gt:faults $next) ()) (gt:has (json-stringify $next) "SUMMED-UP") (== (gt:thoughts (gt:input $next)) ("rs_3")))))))
 
 !(gt:summary "chatgpt:" False)
 !(gt:summary "openai:" True)
-!(let* (($last (gt:conversation "chatgpt:")) ($_ (gt:checked $last))) (println! CHATGPT_ROUTE_READ))
-!(let $last (gt:conversation "openai:") (println! OPENAI_ROUTE_READ))
+!(let* (($plan (gt:conversation "chatgpt:")) ($_ (println! CHATGPT_ROUTE_READ)) ($key (gt:conversation "openai:")) ($_ (println! OPENAI_ROUTE_READ))) (gt:checked $plan $key))
 !(gt:changing)
 !(let $_ (nt:all-ran 37) (println! UNIT_GPT_TOOL_TURNS_OK))
