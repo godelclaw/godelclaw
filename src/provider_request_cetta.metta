@@ -645,18 +645,15 @@
 (= (preq:bind-thinking $body)
    (let $thinking (preq:get $body "thinking" (preq:object ((preq:pair "type" (preq:string "adaptive")))))
      (preq:put $body "thinking" (preq:put $thinking "block_binding" (preq:object ((preq:pair "prefix_mismatch_behavior" (preq:string "drop_block"))))))))
+; The codec asks for the thoughts, encrypted. An answer in text has no use for
+; them, and OpenAI's models that do not think refuse the question where no tool
+; is offered; where one is, they take it.
 (= (preq:wire $body $provider $protocol $kind $stream $visible $cache)
-   (let* (($base (if (and (== $protocol "responses") (not (preq:asks-for-thoughts? $body $provider $kind))) (preq:drop $body "include") $body))
+   (let* (($base (if (and (== $protocol "responses") (== $kind "command")) (preq:drop $body "include") $body))
           ($adapted (preq:chat-adapted $provider $base))
           ($stated (if (and (== $kind "tools") (preq:member? $provider ("openai" "chatgpt"))) (preq:not-strict $adapted) $adapted))
           ($offered (if (and (== $kind "tools") (== $provider "chatgpt")) (preq:plan-tools $stated) $stated)))
      (preq:render-wire $offered $protocol $kind $stream $visible $cache)))
-; The codec asks for the thoughts, encrypted; an answer in text has no use for
-; them. OpenAI's API gives them without being asked where nothing is stored, and
-; some of its models that do not think refuse the question (gpt-4.1-mini). Those
-; take no effort either, so there a turn asks only along with one.
-(= (preq:asks-for-thoughts? $body $provider $kind)
-   (case ($kind $provider) ((("command" $any) False) (("tools" "openai") (preq:has $body "reasoning")) ($other True))))
 ; OpenAI tries to make a tool strict that does not say otherwise, and then every
 ; argument must be given. Ours have some that may be left out.
 (= (preq:not-strict $body)

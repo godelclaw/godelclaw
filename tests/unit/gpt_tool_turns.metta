@@ -105,16 +105,10 @@
    (let* (($input (gt:input $body)) ($tools (gt:offered $body)))
      (append (gt:walk $input ())
        (append (if (== (gt:ids $input "function_call") (gt:ids $input "function_call_output")) () (every-call-has-one-result-and-in-their-order))
-         (append (if (and (== (json-object-get $body "store") (JsonBool False)) (== (gt:asks-for-thoughts? $body) (or (gt:plan? $body) (gt:effort? $body)))) ()
-                   (nothing-is-stored-and-thoughts-are-asked-for-where-they-must-be))
+         (append (if (and (== (json-object-get $body "store") (JsonBool False)) (== (json-object-get $body "include") (JsonArray ((JsonString "reasoning.encrypted_content"))))) ()
+                   (thoughts-are-asked-for-where-nothing-is-stored))
            (append (if (== (gt:plan? $body) (== (json-object-get $body "tools") JsonNull)) () (the-plan-is-offered-functions-as-an-item-and-the-api-is-not))
              (if (and (!= $tools ()) (== () (filter-atom $tools $tool (gt:bad-tool? $tool)))) () (a-tool-has-a-name-and-says-strict-or-not))))))))
-; The API gives thoughts encrypted without being asked where nothing is stored
-; (developers.openai.com/api/docs/guides/reasoning), and refuses the question for
-; some models that do not think. Those take no effort either: a request with one
-; may ask. Codex asks the plan every time (core/src/client.rs).
-(= (gt:asks-for-thoughts? $body) (== (json-object-get $body "include") (JsonArray ((JsonString "reasoning.encrypted_content")))))
-(= (gt:effort? $body) (!= (preq:get (preq:get $body "reasoning" JsonNull) "effort" JsonNull) JsonNull))
 ; Only a request to the plan names the key of its cache.
 (= (gt:plan? $body) (!= (json-object-get $body "prompt_cache_key") JsonNull))
 ; The functions a request offers: its tools, or the one group of its first item.
@@ -256,7 +250,7 @@
 ; The check is worth something: it finds what is wrong with a request, to the
 ; PLAN or by key (BODY).
 (= (gt:checked $plan $body)
-   (let* (($input (gt:input $body)) ($one-call-one-result every-call-has-one-result-and-in-their-order) ($asked nothing-is-stored-and-thoughts-are-asked-for-where-they-must-be)
+   (let* (($input (gt:input $body)) ($one-call-one-result every-call-has-one-result-and-in-their-order)
           ($placed the-plan-is-offered-functions-as-an-item-and-the-api-is-not) ($shaped a-tool-has-a-name-and-says-strict-or-not) ($offered (JsonArray (gt:offered $plan)))
           ($late (filter-atom $input $item (and (== (gt:kind $item) "function_call_output") (== (json-object-get $item "call_id") (JsonString "call_1"))))) ($gone (gt:without $input "function_call_output" "call_1"))
           ($long (str:join "" (map-atom (gt:numbers 65) $n "x"))))
@@ -268,9 +262,8 @@
                        (gt:refuses? $body a-thought-is-followed-by-what-it-led-to (gt:without $input "function_call" "call_2"))
                        (gt:refuses? $body (an-item-that-is-not-finished "function_call") (gt:changed $input "fc_1" "status" (JsonString "in_progress")))
                        (gt:refuses? $body (a-call-id-of-more-than-64-characters $long) (gt:changed $input "fc_1" "call_id" (JsonString $long)))
-                       (gt:refuses-field? $body $asked "store" (JsonBool True)) (gt:refuses-field? $plan $asked "include" (JsonArray ()))
-                       (gt:refuses-field? $body $asked "include" (json-object-get $plan "include"))
-                       (gt:refuses-field? $body $asked "reasoning" (JsonObject ((JsonPair "effort" (JsonString "high")))))
+                       (gt:refuses-field? $body thoughts-are-asked-for-where-nothing-is-stored "store" (JsonBool True))
+                       (gt:refuses-field? $body thoughts-are-asked-for-where-nothing-is-stored "include" (JsonArray ()))
                        (gt:refuses-field? $body $shaped "tools" (gt:says-strict $body JsonNull)) (gt:refuses-field? $body $shaped "tools" (gt:says-strict $body (JsonBool True)))
                        (gt:refuses? $plan $shaped (gt:offering $plan (gt:group (gt:says-strict $plan JsonNull)))) (not (gt:refuses? $plan $shaped (gt:offering $plan (gt:group $offered))))
                        (gt:refuses-field? $plan $placed "tools" $offered) (gt:refuses-field? $body $placed "prompt_cache_key" (JsonString "k")) (gt:refuses? $plan $shaped (cdr-atom (gt:input $plan)))))))))
