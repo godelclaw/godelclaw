@@ -367,7 +367,7 @@
             ($record (task:record-with $pair $shown)))
        (task:records-from (cdr-atom $pairs) $known (cons-atom $record $out)))))
 (= (task:pair-tokens $pair $ratio)
-   (math:ceil (/ (+ (+ 96 (str:byte-length (task:record-text $pair))) (+ (str:byte-length (turns:now $pair)) (if (tools:on?) (str:byte-length (json-stringify (turns:kept $pair))) 0))) $ratio)))
+   (math:ceil (/ (+ (+ 96 (str:byte-length (task:record-text $pair))) (+ (str:byte-length (turns:now $pair)) (tools:size (turns:kept $pair)))) $ratio)))
 (= (task:sum-tokens $pairs $ratio $total)
    (if (== $pairs ()) $total
      (task:sum-tokens (cdr-atom $pairs) $ratio (+ $total (task:pair-tokens (car-atom $pairs) $ratio)))))

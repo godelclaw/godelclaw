@@ -372,6 +372,26 @@
                  ($aside (case (json-object-get $kept "aside") (((JsonArray $waited) $waited) ($none ())))))
             (OwnAnswerV1 $message (tools:holds $ids (json-object-get $kept "commands")) $aside))))
       ($none NotOwnV1))))
+; What a step takes in this form beside its record, in bytes, where a conversation
+; is measured (task:pair-tokens). KEPT is what is kept with it of its answer. With
+; OpenAI's models what goes back to them counts. Of a step told anew: a call and
+; its result, whose identities and frames take about 200 bytes, and the card of its
+; answer or a bare thought. Of an answer of their own: all but the words of its
+; calls, which the records of its commands hold, and less the 200 that each further
+; command of it counts. With the other models all that is kept counts.
+(= (tools:size $kept)
+   (if (not (tools:on?)) 0
+     (if (not (tools:openai? (get-state &tools-model))) (str:byte-length (json-stringify $kept))
+       (case (tools:own $kept)
+         (((OwnAnswerV1 $message $calls $aside)
+            (let $others (foldl-atom $calls -1 $sum $call (let (HoldsV1 $id $count) $call (+ $sum $count)))
+              (- (str:byte-length (json-stringify $kept)) (+ (tools:words-of $message) (* 200 $others)))))
+          ($other (+ 200 (str:byte-length (case $kept (((JsonString $thought) $thought) ($none (tools:card $kept))))))))))))
+(= (tools:words-of $message)
+   (case (json-object-get (json-object-get $message "native_items") "value")
+     (((JsonArray $items)
+        (foldl-atom $items 0 $sum $item (+ $sum (case (json-object-get $item "arguments") (((JsonString $words) (str:byte-length $words)) ($none 0))))))
+      ($none 0))))
 ; Answers kept before 2026-12-19 do not say how many commands a call held: each
 ; counts as one, and the last as all that are left.
 (= (tools:holds $ids $counts)

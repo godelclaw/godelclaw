@@ -420,4 +420,47 @@
 !(let* (($first (JsonString "1")) ($second (JsonString "2")) ($each (map-atom ("in_progress" "incomplete") $broken (tt:stands $broken))))
    (nt:require an-answer-that-broke-off-stands-up-to-its-first-unfinished-item (nt:equal $each (($first $second) ($first $second)))))
 
-!(let* (($_ (tools:begin "syn:large:text")) ($_ (nt:all-ran 55))) (println! UNIT_TOOL_TURNS_OK))
+; A conversation is measured by what is told of it (tools:size). Counted too small, one
+; near its limit is told larger than its room before a summary is due, and no request
+; of it goes out any more. Counted too large, it is summed up too early.
+(= (tt:words-of $count) (str:join "" (list:repeat $count "word ")))
+(= (tt:json $text) (json-stringify (JsonString $text)))
+; One answer with three commands, two of them in one call, as OpenAI's API gives it.
+(= (tt:gpt $command)
+   (let* (($thought (tt:json (tt:words-of 200))) ($one (tt:json (json-stringify (JsonObject ((JsonPair "command" (JsonString $command)))))))
+          ($shell (str:join "" ("(shell " (tt:json $command) " 60)"))) ($list (str:join "" ("(" $shell " " $shell ")")))
+          ($two (tt:json (json-stringify (JsonObject ((JsonPair "text" (JsonString $list))))))))
+     (str:join "" ("{\"id\":\"resp_1\",\"object\":\"response\",\"model\":\"gpt-5.5\",\"status\":\"completed\",\"incomplete_details\":null,\"error\":null,\"output\":[{\"id\":\"rs_1\",\"type\":\"reasoning\",\"summary\":[],\"encrypted_content\":" $thought
+        "},{\"id\":\"fc_1\",\"type\":\"function_call\",\"status\":\"completed\",\"call_id\":\"call_1\",\"name\":\"shell\",\"arguments\":" $one
+        "},{\"id\":\"fc_2\",\"type\":\"function_call\",\"status\":\"completed\",\"call_id\":\"call_2\",\"name\":\"command\",\"arguments\":" $two "}],\"usage\":{\"input_tokens\":1,\"output_tokens\":1,\"total_tokens\":2}}"))))
+; What is kept of an answer: nothing, before 2026-12-18; then only its thought; the
+; whole of another model's, with its card; the whole of this one's.
+(= (tt:keeps $kind $command)
+   (let $long (tt:words-of 500)
+     (case $kind
+       ((nothing JsonNull)
+        (thought (JsonString $long))
+        (another (tt:object (str:join "" ("{\"appraisal\": \"" $long "\", \"model\": \"kimi:k3.1-pro\", \"calls\": [\"c1\"], \"commands\": [3], \"message\": {\"role\": \"assistant\", \"content\": null, \"reasoning_content\": \"" $long $long "\"}, \"aside\": []}"))))
+        (own (let ($runs $kept) (tt:gave "responses" (tt:gpt $command)) $kept))))))
+(= (tt:three-steps $kept $command $n)
+   (let* (($id (str:join "" ("e:an-answer-with-an-identity-as-long-as-real-" (repr $n) ":"))) ($of (tt:json $command)) ($list (str:join "" ("[\"shell\"," $of ",60]"))) ($call (str:join "" ("(shell " $of " 60)"))))
+     ((tt:kept-row $kept (str:concat $id "0") $list $call "done") (tt:row (str:concat $id "1") $list $call "done" "") (tt:row (str:concat $id "2") $list $call "done" ""))))
+(= (tt:answers $kept $command $count)
+   (if (== $count 0) ()
+     (let* (($rest (tt:answers $kept $command (- $count 1))) ($steps (tt:three-steps $kept $command $count))) (append $steps $rest))))
+; Counted / told of ten such answers, whose commands are COUNT words long.
+(= (tt:measured $model ($kind $count))
+   (let* (($_ (tools:begin $model)) ($command (tt:words-of $count)) ($kept (tt:keeps $kind $command)) ($rows (tt:answers $kept $command 10)) ($items (tt:items $rows))
+          ($told (str:byte-length (json-stringify (JsonArray (turns:conversation "" $items)))))) (/ (task:sum-tokens $rows 1.0 0) $told)))
+(= (tt:kinds) ((nothing 1) (nothing 100) (thought 1) (thought 100) (another 1) (another 100) (own 1) (own 100)))
+!(let* (($each (map-atom ("chatgpt:gpt-5.5" "openai:gpt-5.5") $model (map-atom (tt:kinds) $kind (let $ratio (tt:measured $model $kind) (and (> $ratio 0.95) (< $ratio 1.25))))))
+        ($all (True True True True True True True True)))
+   (nt:require a-conversation-of-openais-models-counts-as-much-as-is-told-of-it (nt:equal $each ($all $all))))
+; With the other models all that is kept counts, as it did, and in text nothing of it.
+(= (tt:sizes $model)
+   (map-atom (nothing thought another own) $kind
+     (let* (($_ (tools:begin $model)) ($kept (tt:keeps $kind "ls")) ($whole (str:byte-length (json-stringify $kept))) ($size (tools:size $kept))) (if (== $size $whole) whole $size))))
+!(let* (($_ (tools:begin "syn:large:text")) ($kept (tt:keeps another "ls")) ($text (tools:size $kept)) ($each (map-atom ("kimi:k3.1-pro" "deepseek:deepseek-flash" "claude-opus-5-5") $model (tt:sizes $model))) ($all (whole whole whole whole)))
+   (nt:require for-the-others-all-that-is-kept-counts-and-in-text-nothing-of-it (nt:equal ($text $each) (0 ($all $all $all)))))
+
+!(let* (($_ (tools:begin "syn:large:text")) ($_ (nt:all-ran 57))) (println! UNIT_TOOL_TURNS_OK))
