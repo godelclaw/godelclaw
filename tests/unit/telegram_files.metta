@@ -4,6 +4,7 @@
 ; downloads, their recovery, send_file and send_image), with the differences
 ; the module states. Needs an engine with http:save and http:multipart.
 !(import! &self ../native_test_support.metta)
+!(import! &self ../../src/utils_cetta.metta)
 !(import! &self ../../channels/telegram_files.metta)
 
 (= (tfu:home) (nt:required-env "HOME"))

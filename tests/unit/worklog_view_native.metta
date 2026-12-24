@@ -7,6 +7,7 @@
 ; - clean empty/disabled fallback message in formatted mode vs empty output in --json mode
 !(import! &self (library list))
 !(import! &self ../native_test_support.metta)
+!(import! &self ../../src/utils_cetta.metta)
 !(import! &self ../../src/state_file_cetta.metta)
 
 (= (wv:json-line $pairs)
