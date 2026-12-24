@@ -111,10 +111,12 @@
              (if (and (!= $tools ()) (== () (filter-atom $tools $tool (gt:bad-tool? $tool)))) () (a-tool-has-a-name-and-says-strict-or-not))))))))
 ; Only a request to the plan names the key of its cache.
 (= (gt:plan? $body) (!= (json-object-get $body "prompt_cache_key") JsonNull))
-; The functions a request offers: its tools, or the one group of its first item.
+; The functions a request offers: its tools, or the one group of its first item,
+; which only the developer may give.
 (= (gt:offered $body)
    (let $first (car-atom (gt:input $body))
-     (if (== (gt:kind $first) "additional_tools") (gt:grouped (gt:list (json-object-get $first "tools"))) (gt:list (json-object-get $body "tools")))))
+     (if (== (map-atom ("type" "role") $key (json-object-get $first $key)) ((JsonString "additional_tools") (JsonString "developer")))
+       (gt:grouped (gt:list (json-object-get $first "tools"))) (gt:list (json-object-get $body "tools")))))
 (= (gt:grouped $groups)
    (case $groups
      ((($group) (if (== (map-atom ("type" "name" "description") $key (json-object-get $group $key)) ((JsonString "namespace") (JsonString "functions") (JsonString "")))
@@ -143,9 +145,9 @@
 (= (gt:without $items $kind $id) (filter-atom $items $item (or (!= (gt:kind $item) $kind) (!= (json-object-get $item "call_id") (JsonString $id)))))
 (= (gt:changed $items $id $field $value) (map-atom $items $item (if (== (json-object-get $item "id") (JsonString $id)) (llm:v1:with $item $field $value) $item)))
 (= (gt:says-strict $body $how) (JsonArray (map-atom (gt:offered $body) $tool (llm:v1:with $tool "strict" $how))))
-; The input of a request to the plan, offering TOOLS in its first item instead.
-(= (gt:offering $body $tools)
-   (let (($first $rest) $named) ((decons-atom (gt:input $body)) $tools) (cons-atom (llm:v1:with $first "tools" $named) $rest)))
+; The input of a request to the plan, with VALUE for FIELD in its first item.
+(= (gt:offering $body $field $value)
+   (let (($first $rest) $instead) ((decons-atom (gt:input $body)) $value) (cons-atom (llm:v1:with $first $field $instead) $rest)))
 (= (gt:group $tools) (JsonArray ((JsonObject ((JsonPair "type" (JsonString "namespace")) (JsonPair "name" (JsonString "functions")) (JsonPair "description" (JsonString "")) (JsonPair "tools" $tools))))))
 
 ; ------------------------------------------------------------------ comparisons
@@ -265,7 +267,8 @@
                        (gt:refuses-field? $body thoughts-are-asked-for-where-nothing-is-stored "store" (JsonBool True))
                        (gt:refuses-field? $body thoughts-are-asked-for-where-nothing-is-stored "include" (JsonArray ()))
                        (gt:refuses-field? $body $shaped "tools" (gt:says-strict $body JsonNull)) (gt:refuses-field? $body $shaped "tools" (gt:says-strict $body (JsonBool True)))
-                       (gt:refuses? $plan $shaped (gt:offering $plan (gt:group (gt:says-strict $plan JsonNull)))) (not (gt:refuses? $plan $shaped (gt:offering $plan (gt:group $offered))))
+                       (gt:refuses? $plan $shaped (gt:offering $plan "tools" (gt:group (gt:says-strict $plan JsonNull)))) (not (gt:refuses? $plan $shaped (gt:offering $plan "tools" (gt:group $offered))))
+                       (gt:refuses? $plan $shaped (gt:offering $plan "role" (JsonString "user")))
                        (gt:refuses-field? $plan $placed "tools" $offered) (gt:refuses-field? $body $placed "prompt_cache_key" (JsonString "k")) (gt:refuses? $plan $shaped (cdr-atom (gt:input $plan)))))))))
 
 

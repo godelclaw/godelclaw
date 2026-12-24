@@ -401,4 +401,23 @@
      (nt:require openais-models-too-keep-what-an-answer-cut-off-before-its-first-command-was-given
        (nt:equal $others ($expected $expected (Released "()") (Released "()") (Released "()"))))))
 
-!(let* (($_ (tools:begin "syn:large:text")) ($_ (nt:all-ran 53))) (println! UNIT_TOOL_TURNS_OK))
+; A call on a ChatGPT plan says with it which tools it offers: the commands in a
+; turn of this form; none in a turn in text, a summary or a coding session.
+(= (tt:offers ($model $kind $purpose))
+   (let* (($_ (tools:begin $model)) (($call $text) (host-native:subscription-seed "chatgpt:gpt-5.5" 1000 $kind $purpose 67108864)))
+     (host-native:field $call "tool" JsonNull)))
+!(let* (($asked (("chatgpt:gpt-5.5" "command" "turn") ("syn:large:text" "command" "turn") ("chatgpt:gpt-5.5" "command" "compaction") ("chatgpt:gpt-5.5" "structured" "coding")))
+        ($offers (map-atom $asked $one (tt:offers $one))) ($commands (json:parse (tools:list-text))))
+   (nt:require a-call-on-a-plan-says-which-tools-it-offers (nt:equal $offers ($commands JsonNull JsonNull JsonNull))))
+
+; What stands of an answer of OpenAI's models that broke off ends before its
+; first item that is not finished, and not on a thought.
+(= (tt:item ($id $type $status)) (JsonObject ((JsonPair "id" (JsonString $id)) (JsonPair "type" (JsonString $type)) (JsonPair "status" (JsonString $status)))))
+(= (tt:stands $broken)
+   (let* (($rows (("1" "reasoning" "completed") ("2" "function_call" "completed") ("3" "reasoning" "completed") ("4" "function_call" $broken) ("5" "function_call" "completed")))
+          ($items (map-atom $rows $row (tt:item $row))) ($left (tools:finished $items)))
+     (map-atom $left $item (json-object-get $item "id"))))
+!(let* (($first (JsonString "1")) ($second (JsonString "2")) ($each (map-atom ("in_progress" "incomplete") $broken (tt:stands $broken))))
+   (nt:require an-answer-that-broke-off-stands-up-to-its-first-unfinished-item (nt:equal $each (($first $second) ($first $second)))))
+
+!(let* (($_ (tools:begin "syn:large:text")) ($_ (nt:all-ran 55))) (println! UNIT_TOOL_TURNS_OK))
