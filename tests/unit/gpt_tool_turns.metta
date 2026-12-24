@@ -9,6 +9,7 @@
 !(import! &self (library json))
 !(import! &self (library list))
 !(import! &self (library llm))
+!(import! &self (library math))
 !(import! &self (library re))
 !(import! &self (library str))
 
@@ -52,7 +53,7 @@
    (gt:join ("{\"status\":\"ok\",\"value\":{\"credential_alias\":\"CHATGPT_FIXTURE\"},\"api_base\":" (gt:quoted (str:concat (nq:base $world) "/")) "}")))
 ; The other models' answers below are whole ones.
 (= (gt:streams $turns) (if (nt:contains $turns "claude-") "0" "1"))
-(= (gt:env $world $turns)
+(= (gt:env $world $turns $window)
    (let* (($scope (str:concat (nq:base $world) "/")) ($none (nq:path $world "transformations")) ($_ (fs:make-directories $none 448)))
      (nq:overlay-env (nr:probe-env $world "tests/gpt_turns_guest.metta" (nt:required-env "HOME") none)
        (("OPENAI_API_KEY" "fixture-secret") ("KIMI_API_KEY" "fixture-secret") ("ANTHROPIC_API_KEY" "fixture-secret") ("SYNTHETIC_API_KEY" "fixture-secret")
@@ -61,14 +62,16 @@
         ("CETTA_IO_AUTH_CHATGPT_FIXTURE_URL_PREFIX" $scope) ("CETTA_IO_AUTH_CHATGPT_FIXTURE_HEADER" "Authorization")
         ("CETTA_IO_AUTH_CHATGPT_FIXTURE_ENV" "CHATGPT_FIXTURE_TOKEN") ("CETTA_IO_AUTH_CHATGPT_FIXTURE_PREFIX" "Bearer ")
         ("CHATGPT_FIXTURE_TOKEN" "fixture-access-1") ("GPT_SESSION" (gt:session $world))
-        ("METTACLAW_CONTEXT_WINDOW_TOKENS" "400000") ("METTACLAW_OBSERVED_STRATEGY" "1") ("METTACLAW_COMMAND_BATCH_LIMIT" "1") ("METTACLAW_LLM_STREAM" (gt:streams $turns))
+        ("METTACLAW_CONTEXT_WINDOW_TOKENS" $window) ("METTACLAW_OBSERVED_STRATEGY" "1") ("METTACLAW_COMMAND_BATCH_LIMIT" "1") ("METTACLAW_LLM_STREAM" (gt:streams $turns))
         ("METTACLAW_STRATEGY_PATH" (nq:path $world "strategy.sqlite3")) ("METTACLAW_EFFECT_RECEIPT_PATH" (nq:path $world "effects.jsonl"))
         ; What a transformation adds is told apart, and not kept.
         ("METTACLAW_ITER_PROCESS_DIR" $none)
         ("SYNTHETIC_MODEL" "syn:large:text") ("GPT_TURNS" $turns)))))
-; TURNS are taken one after the other: whether all of them were.
-(= (gt:turns $world $turns)
-   (let* (($ran (proc:run ("./run.sh" "tests/gpt_turns_guest.metta") (gt:root) (gt:env $world $turns) 180000 4194304))
+; TURNS are taken one after the other, by a model that takes in WINDOW tokens:
+; whether all of them were.
+(= (gt:turns $world $turns) (gt:turns-within $world $turns "400000"))
+(= (gt:turns-within $world $turns $window)
+   (let* (($ran (proc:run ("./run.sh" "tests/gpt_turns_guest.metta") (gt:root) (gt:env $world $turns $window) 180000 4194304))
           ($_ (fs:write (nq:path $world "guest.out") (repr $ran))))
      (nt:contains (repr $ran) "GPT_TURNS_DONE")))
 (= (gt:all $route $numbers) (str:join " " (map-atom $numbers $n (gt:join ($n "=" $route "gpt-5.5")))))
@@ -290,7 +293,39 @@
      (nt:require the-same-model-goes-on-from-its-last-request (gt:goes-on? $eighth $ninth))))
 (= (gt:thoughts $input) (map-atom (gt:of $input "reasoning") $item (gt:text (json-object-get $item "id"))))
 
+; ------------------------------------------------- a summary, asked in between
+; When a conversation grows too long, the model is asked to sum up its older
+; part, as the next message of it (src/context_compaction.metta). Here it does,
+; or it calls something INSTEAD; then that is not run, and the record alone is
+; asked about.
+(= (gt:thinks-long $n)
+   (let $much (gt:join (map-atom (gt:numbers 400) $i "Every+line+of+this+thought+is+a+hundred+bytes+long+and+as+opaque+as+any+other+that+the+model+gives+away/"))
+     (gt:join ("{\"id\":\"rs_" $n "\",\"type\":\"reasoning\",\"summary\":[],\"encrypted_content\":\"" $much "\"}"))))
+(= (gt:next $world $after $body) (fs:write (nq:path $world (gt:join ("response-" (repr (+ (nq:posts $world) $after)) ".body"))) $body))
+(= (gt:summary $route $instead)
+   (let* (($_ (println! (SUMMARY $route $instead))) ($world (gt:world "summary")) ($thoughts (map-atom ("1" "2" "3") $n (gt:thinks-long $n)))
+          ($_ (map-atom ("1" "2" "3") $n (gt:says $world $n (gt:answer $route $n "completed" ((gt:thinks-long $n) (gt:shell $n (gt:does $world $n)))))))
+          ($_ (gt:says $world "4" (gt:answer $route "4" "completed" ((gt:shell "4" (gt:does $world "4"))))))
+          ($grown (gt:turns $world (gt:all $route ("1" "2" "3"))))
+          ($handoff (gt:answer $route "5" "completed" ((gt:thought "5") (gt:words "5" "{\"kind\": \"godelclaw-handoff-v1\", \"summary\": \"SUMMED-UP\", \"claims\": []}"))))
+          ($_ (if $instead (let $_ (gt:next $world 1 (gt:answer $route "6" "completed" ((gt:shell "6" (gt:does $world "instead"))))) (gt:next $world 2 $handoff)) (gt:next $world 1 $handoff)))
+          ; Room for what stands in every request and, tight, for those three
+          ; steps, beside the longest answer. The peer's answers state made-up
+          ; sizes; so 2.5 bytes count as a token, as before any was measured.
+          ($_ (fs:write (nq:path $world "context-token-calibration.json") "{}"))
+          ($first (json-stringify (car-atom (gt:asked $world)))) ($window (+ 32768 (math:ceil (/ (+ (str:byte-length $first) 132000) 2.5))))
+          ($done (gt:turns-within $world (gt:all $route ("4")) (repr $window)))
+          ($asked (gt:asked $world)) ($ran (gt:ran $world)) ($_ (nq:close $world))
+          ($question (index-atom $asked 3)) ($next (last $asked)))
+     (nt:require a-summary-is-asked-for-in-the-conversation-and-stands-in-it-then
+       (gt:every ($grown $done (== $ran ("1" "2" "3" "4")) (== (size-atom $asked) (if $instead 6 5))
+                  (== (gt:faults $question) ()) (gt:goes-on? (index-atom $asked 2) $question) (gt:has (gt:said-last $question) "Write the summary that will stand in its place")
+                  (== (json-object-get (index-atom $asked (if $instead 4 2)) "tools") (if $instead JsonNull (json-object-get $question "tools")))
+                  (== (gt:faults $next) ()) (gt:has (json-stringify $next) "SUMMED-UP") (== (gt:thoughts (gt:input $next)) ("rs_3")))))))
+
+!(gt:summary "chatgpt:" False)
+!(gt:summary "openai:" True)
 !(let* (($last (gt:conversation "chatgpt:")) ($_ (gt:checked $last))) (println! CHATGPT_ROUTE_READ))
 !(let $last (gt:conversation "openai:") (println! OPENAI_ROUTE_READ))
 !(gt:changing)
-!(let $_ (nt:all-ran 34) (println! UNIT_GPT_TOOL_TURNS_OK))
+!(let $_ (nt:all-ran 36) (println! UNIT_GPT_TOOL_TURNS_OK))
