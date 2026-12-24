@@ -164,4 +164,10 @@
              (if (== $now (om:pinned-outside $commentary $model)) True (let $_ (println! (NOW $commentary $model $now)) False))))))
    (nt:require openais-models-are-asked-as-before-outside-the-tool-form (== $same (True True))))
 
-!(let $_ (nt:all-ran 2) (println! UNIT_OTHER_MODELS_REQUESTS_OK))
+; An answer that does not list what it holds is none, in this form as well.
+!(let* (($_ (om:fresh "openai:gpt-5.5")) ($plan (om:plan "openai:gpt-5.5" () "[now]\nDay 7")))
+   (nt:require openais-answer-without-a-list-of-items-is-none
+     (== (map-atom ("" ",\"output\":null" ",\"output\":\"text\"") $output
+            (let ($program $kept) (om:read $plan "responses" (str:join "" ("{\"id\":\"resp_1\",\"status\":\"completed\"" $output "}"))) $program))
+         (map-atom (1 2 3) $n (repr (llm:v1:error unsupported-legacy-item))))))
+!(let $_ (nt:all-ran 3) (println! UNIT_OTHER_MODELS_REQUESTS_OK))

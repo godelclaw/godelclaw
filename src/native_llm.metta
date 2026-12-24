@@ -256,15 +256,18 @@
 ; again what it said (tools:finished, tools:as-said).
 (: llm:decode-response (-> Atom Atom Atom Atom %Undefined%))
 (= (llm:decode-response $plan $epoch $correlation $response)
-   (if (not (llm:openai-turn? $plan))
-     (let $rendered (llm:v1:render $response) (llm:v1:io-outcome $epoch $correlation "responses" (http:response 200 $rendered)))
-     (let* (($items (case (llm:v1:get $response "output") (((JsonArray $all) (tools:finished $all)) ($none ()))))
-            ($readable (map-atom $items $item (tools:readable $item))) ($read (llm:v1:with $response "output" (JsonArray $readable)))
-            ($rendered (llm:v1:render $read)))
-       (case (llm:v1:io-outcome $epoch $correlation "responses" (http:response 200 $rendered))
-         (((llm:v1:completed $its-epoch $its-correlation $result)
-            (let $said (tools:as-said $result $items) (llm:v1:completed $its-epoch $its-correlation $said)))
-          ($failed $failed))))))
+   (case ((llm:openai-turn? $plan) (llm:v1:get $response "output"))
+     (((True (JsonArray $all))
+        (let* (($items (tools:finished $all)) ($readable (map-atom $items $item (tools:readable $item)))
+               ($read (llm:v1:with $response "output" (JsonArray $readable))) ($outcome (llm:decode-whole $epoch $correlation $read)))
+          (case $outcome
+            (((llm:v1:completed $its-epoch $its-correlation $result)
+               (let $said (tools:as-said $result $items) (llm:v1:completed $its-epoch $its-correlation $said)))
+             ($failed $failed)))))
+      ($other (llm:decode-whole $epoch $correlation $response)))))
+(: llm:decode-whole (-> Atom Atom Atom %Undefined%))
+(= (llm:decode-whole $epoch $correlation $response)
+   (let $rendered (llm:v1:render $response) (llm:v1:io-outcome $epoch $correlation "responses" (http:response 200 $rendered))))
 
 ; A local decoder allocation refusal retains this body. Re-entering transport
 ; here would confuse a local resource failure with an unknown remote outcome.
