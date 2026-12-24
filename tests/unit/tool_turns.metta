@@ -375,12 +375,13 @@
        ((("completed" $text $bytes) (Released $text))
         (("failed" $why $_ $_ $_ $_ $_) (NotReleased $why))
         ($unexpected $unexpected)))))
+(= (tt:call-of $provider $offered)
+   (HostCallV1 (JsonObject ((JsonPair "kind" "command") (JsonPair "purpose" "turn") (JsonPair "provider" $provider) (JsonPair "tool" $offered)))))
 (= (tt:cut $body $stop)
    (str:join "\"finish_reason\":\"length\"" (str:split (str:join "" ("\"finish_reason\":\"" $stop "\"")) $body)))
 !(let* (($_ (tt:speak "local:fixture")) ($_ (turn:put "aside" ()))
         ($offered (json:parse (tools:list-text)))
-        ($host (HostCallV1 (JsonObject ((JsonPair "kind" "command") (JsonPair "purpose" "turn")
-                  (JsonPair "provider" "local") (JsonPair "tool" $offered)))))
+        ($host (tt:call-of "local" $offered))
         ($normal (tt:local-release $host (tt:words)))
         ($aside (size-atom (tools:set-aside))) ($_ (turn:put "aside" ()))
         ($complete (tt:local-release $host (tt:cut (tt:deepseek) "tool_calls")))
@@ -393,7 +394,11 @@
               (and (== ($normal $aside) ((Released "()") 1))
                    (== $complete (Released "((shell \"ls\" 60) (nop))"))))))
         ($expected (NotReleased "output-limit")))
-   (nt:require local-length-without-a-tool-does-not-complete-the-turn
-     (nt:equal ($empty $prose $looks) ($expected $expected $expected))))
+   (let* (($_ (nt:require local-length-without-a-tool-does-not-complete-the-turn
+                (nt:equal ($empty $prose $looks) ($expected $expected $expected))))
+          ; So it is for OpenAI's models; the others' turns end as they did.
+          ($others (map-atom ("openai" "chatgpt" "kimi" "deepseek" "anthropic") $provider (tt:local-release (tt:call-of $provider $offered) $cut))))
+     (nt:require openais-models-too-keep-what-an-answer-cut-off-before-its-first-command-was-given
+       (nt:equal $others ($expected $expected (Released "()") (Released "()") (Released "()"))))))
 
-!(let* (($_ (tools:begin "syn:large:text")) ($_ (nt:all-ran 52))) (println! UNIT_TOOL_TURNS_OK))
+!(let* (($_ (tools:begin "syn:large:text")) ($_ (nt:all-ran 53))) (println! UNIT_TOOL_TURNS_OK))

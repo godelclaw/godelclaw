@@ -51,8 +51,9 @@
 ; ------------------------------------------------------------ the agent's turns
 (= (gt:session $world)
    (gt:join ("{\"status\":\"ok\",\"value\":{\"credential_alias\":\"CHATGPT_FIXTURE\"},\"api_base\":" (gt:quoted (str:concat (nq:base $world) "/")) "}")))
-; The other models' answers below are whole ones.
-(= (gt:streams $turns) (if (nt:contains $turns "claude-") "0" "1"))
+; With other models in between, answers come whole, and public words beside the
+; commands are asked for (src/commentary_contract_cetta.metta).
+(= (gt:mixed? $turns) (nt:contains $turns "claude-"))
 (= (gt:env $world $turns $window)
    (let* (($scope (str:concat (nq:base $world) "/")) ($none (nq:path $world "transformations")) ($_ (fs:make-directories $none 448)))
      (nq:overlay-env (nr:probe-env $world "tests/gpt_turns_guest.metta" (nt:required-env "HOME") none)
@@ -62,7 +63,7 @@
         ("CETTA_IO_AUTH_CHATGPT_FIXTURE_URL_PREFIX" $scope) ("CETTA_IO_AUTH_CHATGPT_FIXTURE_HEADER" "Authorization")
         ("CETTA_IO_AUTH_CHATGPT_FIXTURE_ENV" "CHATGPT_FIXTURE_TOKEN") ("CETTA_IO_AUTH_CHATGPT_FIXTURE_PREFIX" "Bearer ")
         ("CHATGPT_FIXTURE_TOKEN" "fixture-access-1") ("GPT_SESSION" (gt:session $world))
-        ("METTACLAW_CONTEXT_WINDOW_TOKENS" $window) ("METTACLAW_OBSERVED_STRATEGY" "1") ("METTACLAW_COMMAND_BATCH_LIMIT" "1") ("METTACLAW_LLM_STREAM" (gt:streams $turns))
+        ("METTACLAW_CONTEXT_WINDOW_TOKENS" $window) ("METTACLAW_OBSERVED_STRATEGY" "1") ("METTACLAW_COMMAND_BATCH_LIMIT" "1") ("METTACLAW_LLM_STREAM" (if (gt:mixed? $turns) "0" "1")) ("METTACLAW_MODEL_COMMENTARY" (if (gt:mixed? $turns) "1" "0"))
         ("METTACLAW_STRATEGY_PATH" (nq:path $world "strategy.sqlite3")) ("METTACLAW_EFFECT_RECEIPT_PATH" (nq:path $world "effects.jsonl"))
         ; What a transformation adds is told apart, and not kept.
         ("METTACLAW_ITER_PROCESS_DIR" $none)
@@ -288,6 +289,9 @@
                 (and (and (== (gt:thoughts $by-key) ("rs_2" "rs_7")) (== (gt:thoughts $by-plan) ("rs_4" "rs_8")))
                      (and (== () (filter-atom $ours $body (gt:has (json-stringify $body) "ANOTHERS+")))
                           (== () (filter-atom ($first $third $fifth $sixth $tenth $eleventh $twelfth) $body (gt:has (json-stringify $body) "THOUGHT+")))))))
+          ; They have no tool named metta, and are not told how to do without it.
+          ($_ (nt:require openais-models-are-not-told-of-a-tool-they-do-not-have
+                (== (map-atom ($second $third $fourth) $body (gt:has (json-stringify $body) "If there is no metta tool")) (False True False))))
           ($_ (nt:require each-of-the-others-is-given-its-own
                 (gt:every (map-atom (($tenth "3") ($eleventh "5") ($twelfth "6")) $pair (let ($body $n) $pair (gt:has (json-stringify $body) (str:concat "ANOTHERS+" $n))))))))
      (nt:require the-same-model-goes-on-from-its-last-request (gt:goes-on? $eighth $ninth))))
@@ -328,4 +332,4 @@
 !(let* (($last (gt:conversation "chatgpt:")) ($_ (gt:checked $last))) (println! CHATGPT_ROUTE_READ))
 !(let $last (gt:conversation "openai:") (println! OPENAI_ROUTE_READ))
 !(gt:changing)
-!(let $_ (nt:all-ran 36) (println! UNIT_GPT_TOOL_TURNS_OK))
+!(let $_ (nt:all-ran 37) (println! UNIT_GPT_TOOL_TURNS_OK))
