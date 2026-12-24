@@ -27,7 +27,7 @@
    (if (claw-text:contains? $path (get-state &sv-nul)) (Error gv:read embedded-nul)
     (case (fs:read-text-result $path 0 "raw")
      ((("ok" $text)
-       (if (== (get-type (str:codepoint-count $text)) Number) (sv:universal $text)
+       (if (== (str:utf8-error $text) StrUtf8WellFormedV1) (sv:universal $text)
          (Error gv:read invalid-utf8)))
       (("missing" $_) GvMissing) (("directory" $_) GvMissing) (("denied" $_) GvMissing)
       (("error" $class $_)

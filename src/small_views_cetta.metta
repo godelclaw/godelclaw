@@ -43,9 +43,8 @@
 (= (sv:read $path)
    (case (fs:read-text-result $path 0 "raw")
      ((("ok" $text)
-       (case (str:codepoint-count $text)
-         (((Error $_ $_) (Error sv:read invalid-utf8))
-          ($count (sv:universal $text)))))
+       (if (== (str:utf8-error $text) StrUtf8WellFormedV1) (sv:universal $text)
+         (Error sv:read invalid-utf8)))
       ($other (Error sv:read $other)))))
 (= (sv:json $path) (json:parse (sv:read $path)))
 (= (sv:run $argv $timeout)
@@ -55,8 +54,8 @@
                           (timeout-ms $timeout) (max-bytes 0)))
      (((proc:result (proc:exited 0) proc:normal $out $err
          (proc:capture $out-size $out-size $err-size $err-size proc:eof proc:eof (proc:input 0 0)))
-       (if (and (== (get-type (str:codepoint-count $out)) Number)
-                (== (get-type (str:codepoint-count $err)) Number))
+       (if (and (== (str:utf8-error $out) StrUtf8WellFormedV1)
+                (== (str:utf8-error $err) StrUtf8WellFormedV1))
          (sv:strip (sv:universal $out)) (Error sv:run invalid-utf8)))
       ($other (Error sv:run probe-failed)))))
 (= (sv:outcome $answers)
@@ -328,7 +327,7 @@
          (sv:report-title (cdr-atom $lines) $default)))))
 !(bind! &sv-words (new-state (re:compile (str:join "" ((prose:pattern space) "+")))))
 (= (sv:report-text $path $raw)
-   (if (== (get-type (str:codepoint-count $raw)) Number) $raw
+   (if (== (str:utf8-error $raw) StrUtf8WellFormedV1) $raw
      ; Production str:utf8-new supports strict/ignore, NOT replace. Only
      ; malformed reports need fs's replacement decoder (a second read).
      (case (fs:read-text-result $path 0 "replace")

@@ -60,7 +60,7 @@
       (Grounded (if (== (get-type $raw) String) (answer:whole $raw) AnswerNoTextV1))
       ($other AnswerNoTextV1))))
 (= (answer:whole $text)
-   (case (str:codepoint-count $text) (((Error $call $why) AnswerNoTextV1) ($count $text))))
+   (if (== (str:utf8-error $text) StrUtf8WellFormedV1) $text AnswerNoTextV1))
 
 ; Nothing but lists: as it stands. Otherwise: the commands among the words.
 (= (answer:of $text $marks)
