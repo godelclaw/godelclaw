@@ -58,8 +58,8 @@
    (str:join "" (append $items ((str:join "" ("data: {\"type\":\"response.incomplete\",\"response\":{\"status\":\"incomplete\",\"output\":" $output "}}\n\n"))))))
 (= (rs:held $body)
    (case (responses:stream $body)
-     (((ResponsesStreamError (provider-incomplete $response))
-        (case (llm:v1:get $response "output") (((JsonArray $all) (map-atom $all $one (let (JsonString $id) (llm:v1:get $one "id") $id))) ($other $other))))
+     (((ResponsesStreamError (provider-incomplete $response $came))
+        (case (llm:v1:get $came "output") (((JsonArray $all) (map-atom $all $one (let (JsonString $id) (llm:v1:get $one "id") $id))) ($other $other))))
       ($other $other))))
 !(nt:require a-broken-off-answer-holds-what-had-come-of-it-up-to-the-first-gap
    (let* (($first (rs:item 0 "a")) ($second (rs:item 1 "b")) ($third (rs:item 2 "c")))

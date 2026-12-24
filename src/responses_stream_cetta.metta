@@ -51,7 +51,7 @@
                      (ResponsesComplete $full))))))
          (ResponsesComplete $response)))
      (ResponsesStreamError invalid-completed-response)))
-; What had come of an answer that was broken off, in its order.
+; RESPONSE as it broke off, with what had come of it, in its order.
 (= (responses:broken-off $response $items)
    (let $output (llm:v1:get $response "output")
      (if (or (== $output (JsonArray ())) (== $output JsonNull))
@@ -77,7 +77,7 @@
          (("response.completed" (responses:complete $response $items))
           ("response.output_item.done" (responses:record-item $value $items))
           ("response.failed" (ResponsesStreamError (provider-failed $response)))
-          ("response.incomplete" (let $came (responses:broken-off $response $items) (ResponsesStreamError (provider-incomplete $came))))
+          ("response.incomplete" (let $came (responses:broken-off $response $items) (ResponsesStreamError (provider-incomplete $response $came))))
           ("error" (ResponsesStreamError (provider-error $value)))
           ($progress (ResponsesPending $items)))))))
 (= (responses:dispatch $event $data $state)

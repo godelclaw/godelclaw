@@ -67,10 +67,12 @@
      (("NATIVE_TEST_HTTP_FIXTURE" "{run}/native-http-peer")))
     ("tests/unit/other_models_requests.metta" "UNIT_OTHER_MODELS_REQUESTS_OK"
      (("METTACLAW_MODEL_COMMENTARY" "0") ("METTACLAW_LLM_STREAM" "1") ("OPENAI_API_KEY" "fixture-secret")
-      ("ANTHROPIC_API_KEY" "fixture-secret") ("KIMI_API_KEY" "fixture-secret") ("DEEPSEEK_API_KEY" "fixture-secret")))
+      ("ANTHROPIC_API_KEY" "fixture-secret") ("KIMI_API_KEY" "fixture-secret") ("DEEPSEEK_API_KEY" "fixture-secret")
+      ("METTACLAW_CHATGPT_POLICY_PATH" "fixture/chatgpt.json")))
     ("tests/unit/other_models_requests.metta" "UNIT_OTHER_MODELS_REQUESTS_OK"
      (("METTACLAW_MODEL_COMMENTARY" "1") ("METTACLAW_LLM_STREAM" "1") ("OPENAI_API_KEY" "fixture-secret")
-      ("ANTHROPIC_API_KEY" "fixture-secret") ("KIMI_API_KEY" "fixture-secret") ("DEEPSEEK_API_KEY" "fixture-secret")))
+      ("ANTHROPIC_API_KEY" "fixture-secret") ("KIMI_API_KEY" "fixture-secret") ("DEEPSEEK_API_KEY" "fixture-secret")
+      ("METTACLAW_CHATGPT_POLICY_PATH" "fixture/chatgpt.json")))
     ("tests/unit/standing_facts.metta" "UNIT_STANDING_FACTS_OK")
     ("tests/unit/conversation_opening.metta" "UNIT_CONVERSATION_OPENING_OK")
     ("tests/unit/cache_warmth.metta" "UNIT_CACHE_WARMTH_OK")

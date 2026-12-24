@@ -1,9 +1,10 @@
 ; What Claude, Kimi and DeepSeek are sent in the tool form, and how their
 ; answers are read, byte for byte. A rule made for one provider's models must
 ; not reach the others: a changed request loses what they had cached, and may
-; make their earlier thoughts invalid. So the digests below were taken before
-; OpenAI's models came to this form. After a change that is meant for these
-; models, the run prints the new ones.
+; make their earlier thoughts invalid. And what OpenAI's models are asked
+; outside this form, which they came to last: a turn in text, a summary, a step
+; of a coding session. The digests below were taken before that. After a change
+; that is meant for one of these, the run prints the new ones.
 !(import! &self ../native_test_support.metta)
 !(import! &self ../../src/native_llm.metta)
 !(import! &self ../../src/task_context_views)
@@ -64,11 +65,12 @@
       (append (if (== $kept JsonNull) () ((JsonPair "answer" $kept))) ((tools:text "now" (str:concat "[now]\nDay " $turn)))))
     (om:row (str:join "" ("e:" $turn ":1")) "[\"goals\"]" "(goals)" "none" ())
     (om:row (str:join "" ("e:" $turn ":2")) "[\"nop\"]" "(nop)" "idle" ())))
-(= (om:plan $model $steps $now)
+(= (om:plan $model $steps $now) (let $prompt (om:prompt $steps $now) (pcall:command-plan $model 32768 "high" $prompt)))
+(= (om:prompt $steps $now)
    (let* (((RenderedStepsV1 $items $carried) (task:items-carried (new-space) $steps)) ($turns (turns:conversation "[earlier]\nWe began." $items))
           ($base (RoleContext (request:initial-messages "You are Ada.\n\nHow to act." $now) "(shell \"text\") runs it" "" () "The clock says ten." "Answer in one of these forms."))
           ($settled (turns:settled (request:format (request:converse $base $turns)))))
-     (pcall:command-plan $model 32768 "high" (request:render $settled))))
+     (request:render $settled)))
 ; Address, headers and body of the request, whole.
 (= (om:sent $plan)
    (case $plan
@@ -101,6 +103,44 @@
             (($program $kept) (om:read $from $protocol (om:says $protocol calls))) ($_ (om:fresh $model)))
        (om:sent (om:plan $model (om:steps "7" $kept) "[now]\nDay 8"))))))
 
+; ------------------------------- OpenAI's models, asked outside the tool form
+; On a ChatGPT plan the session of the account says where, and with what.
+(= (om:account) (llm:v1:parse "{\"status\":\"ok\",\"value\":{\"credential_alias\":\"FIXTURE\"},\"api_base\":\"http://127.0.0.1:1/\"}"))
+(= (om:command $model $prompt $purpose)
+   (if (str:starts-with $model "chatgpt:") (let $session (om:account) (chatgpt:command-plan-purpose $model 32768 "high" $prompt $session $purpose))
+     (pcall:command-plan-purpose $model 32768 "high" $prompt $purpose)))
+(= (om:asked $model text) (let* (($_ (om:fresh "syn:large:text")) ($prompt (om:prompt (om:steps "7" JsonNull) "[now]\nDay 8"))) (om:command $model $prompt "turn")))
+; In the middle of a turn, but of the record alone.
+(= (om:asked $model summary) (let $_ (om:fresh $model) (om:command $model "Sum up what happened." "compaction")))
+(= (om:asked $model session)
+   (let* (($tool (tools:function "exec_command" "Runs it." ((tools:property (ArgV1 "cmd" text)) (tools:property (ArgV1 "timeout" number))) ((JsonString "cmd"))))
+          ($request (json-parse (str:join "" ("{\"model\":\"session\",\"max_tokens\":32768,\"cache_messages\":true,\"reasoning\":{\"effort\":\"high\"},\"tools\":[" (json-stringify $tool) "],\"messages\":["
+             "{\"role\":\"system\",\"content\":\"You are a coder.\"},{\"role\":\"user\",\"content\":\"List them.\"},{\"role\":\"assistant\",\"content\":\"\",\"tool_calls\":["
+             (om:call "chat-completions" "c_1" "exec_command" "{\"cmd\":\"ls\"}") "]},{\"role\":\"tool\",\"tool_call_id\":\"c_1\",\"content\":\"a\"}]}")))) ($tagged (preq:tag $request)))
+     (if (str:starts-with $model "chatgpt:") (let $session (om:account) (chatgpt:structured-plan-purpose $model $tagged $session "coding")) (pcall:structured-plan $model $tagged "coding"))))
+; An answer that was broken off, as it is streamed: its items first.
+(= (om:streamed $body)
+   (let* (($response (json-parse $body)) ((JsonArray $items) (json-object-get $response "output")))
+     (str:join "" (append (map-atom $items $item (str:join "" ("data: {\"type\":\"response.output_item.done\",\"output_index\":" (if (== $item (car-atom $items)) "0" "1") ",\"item\":" (json-stringify $item) "}\n\n")))
+                          ((str:join "" ("data: {\"type\":\"response.incomplete\",\"response\":" (json-stringify (llm:v1:with $response "output" (JsonArray ()))) "}\n\n")))))))
+; What the model is asked, and how each kind of answer to it is read.
+(= (om:outside $model $question)
+   (let* (($plan (om:asked $model $question)) ($sent (om:sent $plan)) ($bodies (append (map-atom (om:kinds) $kind (om:says "responses" $kind)) ((om:streamed (om:says "responses" cut))))))
+     (str:join "\n" (cons-atom $sent (map-atom $bodies $body (repr (om:received $plan $question $body)))))))
+(= (om:received $plan $question $body)
+   (let (PreparedProviderCallV1 $owner $transport) $plan
+     (case (llm:decode-body $owner "e" "c" "responses" $body)
+       (((llm:v1:completed $epoch $correlation $result)
+          (case (llm:v1:project-chat-value $result 0)
+            (((llm:v1:ok $chat) (if (!= $question text) $chat (let* (((llm:v1:ok $told) (llm:v1:render-outcome $chat)) ((llm:v1:ok $whole) (llm:v1:render-outcome $result))) (llm:decided $owner $told $whole))))
+             ($why $why))))
+        ($failed $failed)))))
+(= (om:questions) (text summary session))
+(= (om:pinned-outside "0" "openai:gpt-5.5") ("afb2d7ec06ce" "d6b841c233eb" "ab0f211a444d"))
+(= (om:pinned-outside "0" "chatgpt:gpt-5.5") ("c1511e9b499a" "c966c2867550" "726f1743c31a"))
+(= (om:pinned-outside "1" "openai:gpt-5.5") ("804ccdad2b6d" "d6b841c233eb" "ab0f211a444d"))
+(= (om:pinned-outside "1" "chatgpt:gpt-5.5") ("e6234e7b5e5a" "c966c2867550" "726f1743c31a"))
+
 (= (om:models) ("claude-opus-5-5" "kimi:k3.1-pro" "deepseek:deepseek-flash"))
 (= (om:kinds) (calls words thought cut cut-words broken refused))
 (= (om:digests $model)
@@ -118,5 +158,10 @@
         ($same (map-atom (om:models) $model
            (let $now (om:digests $model) (if (== $now (om:pinned $commentary $model)) True (let $_ (println! (NOW $commentary $model $now)) False))))))
    (nt:require the-other-models-are-sent-what-they-were (== $same (True True True))))
+!(let* (($commentary (nt:required-env "METTACLAW_MODEL_COMMENTARY"))
+        ($same (map-atom ("openai:gpt-5.5" "chatgpt:gpt-5.5") $model
+           (let $now (map-atom (om:questions) $question (let $text (om:outside $model $question) (str:byte-slice (str:sha256 $text) 0 12)))
+             (if (== $now (om:pinned-outside $commentary $model)) True (let $_ (println! (NOW $commentary $model $now)) False))))))
+   (nt:require openais-models-are-asked-as-before-outside-the-tool-form (== $same (True True))))
 
-!(let $_ (nt:all-ran 1) (println! UNIT_OTHER_MODELS_REQUESTS_OK))
+!(let $_ (nt:all-ran 2) (println! UNIT_OTHER_MODELS_REQUESTS_OK))
