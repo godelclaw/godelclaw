@@ -50,14 +50,10 @@
 ; ------------------------------------------------------------ the agent's turns
 (= (gt:session $world)
    (gt:join ("{\"status\":\"ok\",\"value\":{\"credential_alias\":\"CHATGPT_FIXTURE\"},\"api_base\":" (gt:quoted (str:concat (nq:base $world) "/")) "}")))
-; The windows of the models are known.
-(= (gt:windows $world)
-   (let $now (repr (system:wall-time))
-     (fs:write (nq:path $world "providers.json")
-       (gt:join ("{\"schema\":1,\"models\":{\"value\":[{\"id\":\"syn:large:text\",\"context\":524288}]},\"model-window\":{\"observed_at\":" $now ",\"attempted_at\":" $now
-                 ",\"value\":{\"id\":\"chatgpt:gpt-5.5\",\"context\":400000,\"source\":\"chatgpt-models\"}}}")))))
+; The other models' answers below are whole ones.
+(= (gt:streams $turns) (if (nt:contains $turns "claude-") "0" "1"))
 (= (gt:env $world $turns)
-   (let* (($_ (gt:windows $world)) ($scope (str:concat (nq:base $world) "/")) ($none (nq:path $world "transformations")) ($_ (fs:make-directories $none 448)))
+   (let* (($scope (str:concat (nq:base $world) "/")) ($none (nq:path $world "transformations")) ($_ (fs:make-directories $none 448)))
      (nq:overlay-env (nr:probe-env $world "tests/gpt_turns_guest.metta" (nt:required-env "HOME") none)
        (("OPENAI_API_KEY" "fixture-secret") ("KIMI_API_KEY" "fixture-secret") ("ANTHROPIC_API_KEY" "fixture-secret") ("SYNTHETIC_API_KEY" "fixture-secret")
         ("DEEPSEEK_API_KEY" "fixture-secret") ("DEEPSEEK_BASE_URL" (nq:base $world)) ("CETTA_IO_AUTH_LLM_DEEPSEEK_URL_PREFIX" $scope)
@@ -65,7 +61,7 @@
         ("CETTA_IO_AUTH_CHATGPT_FIXTURE_URL_PREFIX" $scope) ("CETTA_IO_AUTH_CHATGPT_FIXTURE_HEADER" "Authorization")
         ("CETTA_IO_AUTH_CHATGPT_FIXTURE_ENV" "CHATGPT_FIXTURE_TOKEN") ("CETTA_IO_AUTH_CHATGPT_FIXTURE_PREFIX" "Bearer ")
         ("CHATGPT_FIXTURE_TOKEN" "fixture-access-1") ("GPT_SESSION" (gt:session $world))
-        ("METTACLAW_OBSERVED_STRATEGY" "1") ("METTACLAW_COMMAND_BATCH_LIMIT" "1") ("METTACLAW_LLM_STREAM" "1")
+        ("METTACLAW_CONTEXT_WINDOW_TOKENS" "400000") ("METTACLAW_OBSERVED_STRATEGY" "1") ("METTACLAW_COMMAND_BATCH_LIMIT" "1") ("METTACLAW_LLM_STREAM" (gt:streams $turns))
         ("METTACLAW_STRATEGY_PATH" (nq:path $world "strategy.sqlite3")) ("METTACLAW_EFFECT_RECEIPT_PATH" (nq:path $world "effects.jsonl"))
         ; What a transformation adds is told apart, and not kept.
         ("METTACLAW_ITER_PROCESS_DIR" $none)
@@ -245,6 +241,56 @@
                        (gt:refuses-field? $body a-tool-has-a-name-and-says-strict-or-not "tools" (gt:says-strict $body JsonNull))
                        (gt:refuses-field? $body a-tool-has-a-name-and-says-strict-or-not "tools" (gt:says-strict $body (JsonBool True)))))))))
 
+
+; ----------------------------------------------------- other models in between
+; What another model says in turn N: a thought of its own, and one command.
+(= (gt:of-another $model $n $line)
+   (let* (($asks (gt:join ("{\"command\": " (gt:quoted $line) "}"))) ($thought (str:concat "ANOTHERS+" $n)))
+     (case $model
+       (("claude-opus-5-5"
+          (gt:join ("{\"id\":\"msg_" $n "\",\"type\":\"message\",\"role\":\"assistant\",\"model\":\"m\",\"stop_reason\":\"tool_use\",\"usage\":{\"input_tokens\":1,\"output_tokens\":1},\"content\":["
+                    "{\"type\":\"thinking\",\"thinking\":\"\",\"signature\":\"" $thought "\"},{\"type\":\"tool_use\",\"id\":\"toolu_" $n "\",\"name\":\"shell\",\"input\":" $asks "}]}")))
+        ("kimi:k3.1-pro"
+          (gt:answer "kimi:" $n "completed" ((gt:join ("{\"id\":\"rs_" $n "\",\"type\":\"reasoning\",\"summary\":[],\"encrypted_content\":\"" $thought "\"}")) (gt:shell $n $line))))
+        ("deepseek:deepseek-flash"
+          (gt:chat "tool_calls" (gt:join ("\"content\":null,\"reasoning_content\":\"" $thought "\",\"tool_calls\":[{\"id\":\"call_" $n "\",\"type\":\"function\",\"function\":{\"name\":\"shell\",\"arguments\":" (gt:quoted $asks) "}}]"))))
+        ; This one writes its commands, as OpenAI's did before.
+        ($writes (gt:chat "stop" (gt:join ("\"content\":" (gt:quoted (gt:join ("((shell " (repr $line) "))"))) ",\"reasoning_content\":\"" $thought "\""))))))))
+(= (gt:chat $end $says)
+   (gt:join ("{\"id\":\"r\",\"object\":\"chat.completion\",\"model\":\"m\",\"choices\":[{\"index\":0,\"finish_reason\":\"" $end "\",\"message\":{\"role\":\"assistant\"," $says "}}],\"usage\":{\"prompt_tokens\":1,\"completion_tokens\":1}}")))
+(= (gt:own $world $n $word) ((gt:thought $n) (gt:words $n "On to it.") (gt:shell $n (gt:does $world $word))))
+; Both routes in one conversation: the thoughts of the one are not the other's.
+(= (gt:changing)
+   (let* (($world (gt:world "models")) ($key "openai:gpt-5.5") ($plan "chatgpt:gpt-5.5") ($kimi "kimi:k3.1-pro") ($claude "claude-opus-5-5") ($deepseek "deepseek:deepseek-flash")
+          ($models ("syn:large:text" $key $kimi $plan $claude $deepseek $key $plan $plan $kimi $claude $deepseek $key))
+          ($words ("one" "two" "three" "four" "five" "six" "seven" "eight" "nine" "ten" "eleven" "twelve"))
+          ($_ (map-atom (gt:numbers 12) $i
+             (let* (($n (repr $i)) ($word (index-atom $words (- $i 1))) ($model (index-atom $models (- $i 1))))
+               (gt:says $world $n (if (== $model $key) (gt:answer "openai:" $n "completed" (gt:own $world $n $word))
+                                    (if (== $model $plan) (gt:answer "chatgpt:" $n "completed" (gt:own $world $n $word)) (gt:of-another $model $n (gt:does $world $word))))))))
+          ($_ (gt:says $world "13" (gt:answer "openai:" "13" "completed" ((gt:call "13" "completed" "nop" "{}")))))
+          ($done (gt:turns $world (str:join " " (map-atom (gt:numbers 13) $i (gt:join ((repr $i) "=" (index-atom $models (- $i 1))))))))
+          ($asked (gt:asked $world)) ($ran (gt:ran $world)) ($_ (nq:close $world))
+          ($_ (nt:require each-model-took-its-turn-and-its-command-ran-once (and $done (and (== (size-atom $asked) 13) (== $ran $words)))))
+          (($first $second $third $fourth $fifth $sixth $seventh $eighth $ninth $tenth $eleventh $twelfth $last) $asked) ($ours ($second $fourth $seventh $eighth $ninth $last))
+          ($by-key (gt:input $last)) ($by-plan (gt:input $ninth)) ($calls (gt:of $by-key "function_call")) ($told (gt:of $by-key "function_call_output"))
+          ($_ (nt:require nothing-is-asked-that-the-api-refuses-after-another-model (== (map-atom $ours $body (gt:faults $body)) (map-atom $ours $body ()))))
+          ($_ (nt:require its-own-answers-go-back-as-they-came
+                (gt:every ((gt:stand? (gt:own $world "2" "two") $by-key) (gt:stand? (gt:own $world "7" "seven") $by-key)
+                           (gt:stand? (gt:own $world "4" "four") $by-plan) (gt:stand? (gt:own $world "8" "eight") $by-plan)))))
+          ($_ (nt:require a-step-of-another-model-is-a-call-with-its-result
+                (and (gt:every (map-atom $words $word (== 1 (size-atom (filter-atom $calls $call (gt:has (gt:text (json-object-get $call "arguments")) (gt:join ("echo " $word " "))))))))
+                     (== (map-atom $told $one (gt:has (gt:text (json-object-get $one "output")) "SHELL_OK")) (map-atom $words $word True)))))
+          ($_ (nt:require no-model-is-given-the-thoughts-of-another
+                (and (and (== (gt:thoughts $by-key) ("rs_2" "rs_7")) (== (gt:thoughts $by-plan) ("rs_4" "rs_8")))
+                     (and (== () (filter-atom $ours $body (gt:has (json-stringify $body) "ANOTHERS+")))
+                          (== () (filter-atom ($first $third $fifth $sixth $tenth $eleventh $twelfth) $body (gt:has (json-stringify $body) "THOUGHT+")))))))
+          ($_ (nt:require each-of-the-others-is-given-its-own
+                (gt:every (map-atom (($tenth "3") ($eleventh "5") ($twelfth "6")) $pair (let ($body $n) $pair (gt:has (json-stringify $body) (str:concat "ANOTHERS+" $n))))))))
+     (nt:require the-same-model-goes-on-from-its-last-request (gt:goes-on? $eighth $ninth))))
+(= (gt:thoughts $input) (map-atom (gt:of $input "reasoning") $item (gt:text (json-object-get $item "id"))))
+
 !(let* (($last (gt:conversation "chatgpt:")) ($_ (gt:checked $last))) (println! CHATGPT_ROUTE_READ))
 !(let $last (gt:conversation "openai:") (println! OPENAI_ROUTE_READ))
-!(let $_ (nt:all-ran 27) (println! UNIT_GPT_TOOL_TURNS_OK))
+!(gt:changing)
+!(let $_ (nt:all-ran 34) (println! UNIT_GPT_TOOL_TURNS_OK))
