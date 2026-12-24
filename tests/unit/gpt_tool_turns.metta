@@ -350,8 +350,11 @@
                   (== (gt:offered (index-atom $asked (if $instead 4 2))) (if $instead () (gt:offered $question)))
                   (== (gt:faults $next) ()) (gt:has (json-stringify $next) "SUMMED-UP") (== (gt:thoughts (gt:input $next)) ("rs_3")))))))
 
-!(gt:summary "chatgpt:" False)
-!(gt:summary "openai:" True)
-!(let* (($plan (gt:conversation "chatgpt:")) ($_ (println! CHATGPT_ROUTE_READ)) ($key (gt:conversation "openai:")) ($_ (println! OPENAI_ROUTE_READ))) (gt:checked $plan $key))
-!(gt:changing)
-!(let $_ (nt:all-ran 37) (println! UNIT_GPT_TOOL_TURNS_OK))
+; In two parts, as the runner lists them: each starts the agent several times,
+; and a unit has ten minutes.
+!(let $_ (case (nt:required-env "GPT_TURNS_PART")
+           (("summaries" (let* (($_ (gt:summary "chatgpt:" False)) ($_ (gt:summary "openai:" True))) (nt:all-ran 2)))
+            ("turns" (let* (($plan (gt:conversation "chatgpt:")) ($_ (println! CHATGPT_ROUTE_READ)) ($key (gt:conversation "openai:")) ($_ (println! OPENAI_ROUTE_READ))
+                            ($_ (gt:checked $plan $key)) ($_ (gt:changing)))
+                       (nt:all-ran 35)))))
+   (println! UNIT_GPT_TOOL_TURNS_OK))
