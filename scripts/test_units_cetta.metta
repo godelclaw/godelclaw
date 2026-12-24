@@ -63,6 +63,8 @@
     ("tests/unit/console_painter.metta" "UNIT_CONSOLE_PAINTER_OK" (("TMUX" "/tmp/unit-tmux,1,0")))
     ("tests/unit/own_calls.metta" "UNIT_OWN_CALLS_OK")
     ("tests/unit/tool_turns.metta" "UNIT_TOOL_TURNS_OK")
+    ("tests/unit/gpt_tool_turns.metta" "UNIT_GPT_TOOL_TURNS_OK"
+     (("NATIVE_TEST_HTTP_FIXTURE" "{run}/native-http-peer")))
     ("tests/unit/other_models_requests.metta" "UNIT_OTHER_MODELS_REQUESTS_OK"
      (("METTACLAW_MODEL_COMMENTARY" "0") ("METTACLAW_LLM_STREAM" "1") ("OPENAI_API_KEY" "fixture-secret")
       ("ANTHROPIC_API_KEY" "fixture-secret") ("KIMI_API_KEY" "fixture-secret") ("DEEPSEEK_API_KEY" "fixture-secret")))

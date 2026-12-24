@@ -53,6 +53,18 @@
 !(nt:require incomplete-invalid-and-conflicting-events-are-named
    (and (rs:shows? "incomplete" "provider-incomplete")
         (and (rs:shows? "invalid-json" "ResponsesStreamError") (rs:shows? "conflicting-type" "conflicting-event-type"))))
+(= (rs:item $at $id) (str:join "" ("data: {\"type\":\"response.output_item.done\",\"output_index\":" (repr $at) ",\"item\":{\"id\":\"" $id "\",\"type\":\"message\"}}\n\n")))
+(= (rs:broken-off $items $output)
+   (str:join "" (append $items ((str:join "" ("data: {\"type\":\"response.incomplete\",\"response\":{\"status\":\"incomplete\",\"output\":" $output "}}\n\n"))))))
+(= (rs:held $body)
+   (case (responses:stream $body)
+     (((ResponsesStreamError (provider-incomplete $response))
+        (case (llm:v1:get $response "output") (((JsonArray $all) (map-atom $all $one (let (JsonString $id) (llm:v1:get $one "id") $id))) ($other $other))))
+      ($other $other))))
+!(nt:require a-broken-off-answer-holds-what-had-come-of-it-up-to-the-first-gap
+   (let* (($first (rs:item 0 "a")) ($second (rs:item 1 "b")) ($third (rs:item 2 "c")))
+     (and (and (== (rs:held (rs:broken-off ($second $first) "[]")) ("a" "b")) (== (rs:held (rs:broken-off ($first $third) "null")) ("a")))
+          (and (== (rs:held (rs:broken-off ($first) "[{\"id\":\"its-own\"}]")) ("its-own")) (== (rs:held (rs:broken-off () "[]")) ())))))
 !(nt:require a-completion-needs-its-status-and-nothing-after-it
    (and (rs:shows? "in-progress" "invalid-completed-response") (rs:shows? "late-data" "data-after-completion")))
 !(nt:require data-only-events-and-an-optional-done-decode

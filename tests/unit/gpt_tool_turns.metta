@@ -1,0 +1,250 @@
+; Turns of OpenAI's models in their own form (src/tool_turns_cetta.metta), by
+; the real loop, on both routes: what they are sent, what runs, and what goes
+; back. The world's HTTP peer says what each answer is; the agent is
+; tests/gpt_turns_guest.metta, and a second guest on the same world is the
+; agent started again. Every command appends a word to a file, so what ran, and
+; how often, can be read there.
+!(import! &self ../runtime_probes_native.metta)
+!(import! &self (library fs))
+!(import! &self (library json))
+!(import! &self (library list))
+!(import! &self (library llm))
+!(import! &self (library re))
+!(import! &self (library str))
+
+(= (gt:root) (nt:required-env "TEST_REPOSITORY"))
+(= (gt:core) (nt:required-env "NATIVE_TEST_CORE"))
+(= (gt:world $name)
+   (nq:world (gt:root) (gt:core) (gt:core) (nt:required-env "HOME") (nt:required-env "NATIVE_TEST_HTTP_FIXTURE") $name))
+
+; ------------------------------------------------- what the model says, as items
+(= (gt:join $parts) (str:join "" $parts))
+(= (gt:quoted $text) (json-stringify (JsonString $text)))
+(= (gt:thought $n) (gt:join ("{\"id\":\"rs_" $n "\",\"type\":\"reasoning\",\"summary\":[],\"encrypted_content\":\"THOUGHT+" $n "/==\"}")))
+(= (gt:message $n $status $content) (gt:join ("{\"id\":\"msg_" $n "\",\"type\":\"message\",\"status\":\"" $status "\",\"role\":\"assistant\",\"phase\":\"commentary\",\"content\":[" $content "]}")))
+(= (gt:words $n $text) (gt:message $n "completed" (gt:join ("{\"type\":\"output_text\",\"text\":" (gt:quoted $text) ",\"annotations\":[],\"logprobs\":[]}"))))
+(= (gt:refusal $n $text) (gt:message $n "completed" (gt:join ("{\"type\":\"refusal\",\"refusal\":" (gt:quoted $text) "}"))))
+(= (gt:call $n $status $name $arguments)
+   (gt:join ("{\"id\":\"fc_" $n "\",\"type\":\"function_call\",\"status\":\"" $status "\",\"call_id\":\"call_" $n "\",\"name\":\"" $name "\",\"arguments\":" (gt:quoted $arguments) "}")))
+(= (gt:does $world $word) (gt:join ("echo " $word " >> " (nq:path $world "ran"))))
+; The same, and then the agent is gone, before what came of it is recorded.
+(= (gt:dies $world $word) (gt:join ((gt:does $world $word) "; kill -9 $(cat " (nq:path $world "pid") "); sleep 5")))
+(= (gt:shell $n $line) (gt:call $n "completed" "shell" (gt:join ("{\"command\": " (gt:quoted $line) "}"))))
+(= (gt:ran $world) (if (fs:is-file (nq:path $world "ran")) (filter-atom (str:split "\n" (fs:read-text (nq:path $world "ran"))) $word (!= $word "")) ()))
+
+; An answer as each route streams it: OpenAI's API says all of it again at the
+; end, the ChatGPT route leaves the items out there.
+(= (gt:event $name $data) (gt:join ("event: " $name "\ndata: {\"type\":\"" $name "\"," $data "}\n\n")))
+(= (gt:done $items $at)
+   (if (== $items ()) ""
+     (str:concat (gt:event "response.output_item.done" (gt:join ("\"output_index\":" (repr $at) ",\"item\":" (car-atom $items)))) (gt:done (cdr-atom $items) (+ $at 1)))))
+(= (gt:answer $route $n $end $items)
+   (let* ((($status $why) (if (== $end "completed") ("completed" "null") ("incomplete" (gt:join ("{\"reason\":\"" $end "\"}")))))
+          ($output (if (== $route "openai:") (str:join "," $items) "")))
+     (str:concat (gt:done $items 0)
+       (gt:event (str:concat "response." $status)
+         (gt:join ("\"response\":{\"id\":\"resp_" $n "\",\"object\":\"response\",\"model\":\"gpt-5.5\",\"status\":\"" $status "\",\"incomplete_details\":" $why
+                   ",\"error\":null,\"output\":[" $output "],\"usage\":{\"input_tokens\":30,\"output_tokens\":20,\"total_tokens\":50}}"))))))
+(= (gt:says $world $n $body) (fs:write (nq:path $world (gt:join ("answer-" $n ".body"))) $body))
+
+; ------------------------------------------------------------ the agent's turns
+(= (gt:session $world)
+   (gt:join ("{\"status\":\"ok\",\"value\":{\"credential_alias\":\"CHATGPT_FIXTURE\"},\"api_base\":" (gt:quoted (str:concat (nq:base $world) "/")) "}")))
+; The windows of the models are known.
+(= (gt:windows $world)
+   (let $now (repr (system:wall-time))
+     (fs:write (nq:path $world "providers.json")
+       (gt:join ("{\"schema\":1,\"models\":{\"value\":[{\"id\":\"syn:large:text\",\"context\":524288}]},\"model-window\":{\"observed_at\":" $now ",\"attempted_at\":" $now
+                 ",\"value\":{\"id\":\"chatgpt:gpt-5.5\",\"context\":400000,\"source\":\"chatgpt-models\"}}}")))))
+(= (gt:env $world $turns)
+   (let* (($_ (gt:windows $world)) ($scope (str:concat (nq:base $world) "/")) ($none (nq:path $world "transformations")) ($_ (fs:make-directories $none 448)))
+     (nq:overlay-env (nr:probe-env $world "tests/gpt_turns_guest.metta" (nt:required-env "HOME") none)
+       (("OPENAI_API_KEY" "fixture-secret") ("KIMI_API_KEY" "fixture-secret") ("ANTHROPIC_API_KEY" "fixture-secret") ("SYNTHETIC_API_KEY" "fixture-secret")
+        ("DEEPSEEK_API_KEY" "fixture-secret") ("DEEPSEEK_BASE_URL" (nq:base $world)) ("CETTA_IO_AUTH_LLM_DEEPSEEK_URL_PREFIX" $scope)
+        ("CETTA_IO_AUTH_LLM_DEEPSEEK_ENV" "DEEPSEEK_API_KEY") ("CETTA_IO_AUTH_LLM_DEEPSEEK_HEADER" "Authorization") ("CETTA_IO_AUTH_LLM_DEEPSEEK_PREFIX" "Bearer ")
+        ("CETTA_IO_AUTH_CHATGPT_FIXTURE_URL_PREFIX" $scope) ("CETTA_IO_AUTH_CHATGPT_FIXTURE_HEADER" "Authorization")
+        ("CETTA_IO_AUTH_CHATGPT_FIXTURE_ENV" "CHATGPT_FIXTURE_TOKEN") ("CETTA_IO_AUTH_CHATGPT_FIXTURE_PREFIX" "Bearer ")
+        ("CHATGPT_FIXTURE_TOKEN" "fixture-access-1") ("GPT_SESSION" (gt:session $world))
+        ("METTACLAW_OBSERVED_STRATEGY" "1") ("METTACLAW_COMMAND_BATCH_LIMIT" "1") ("METTACLAW_LLM_STREAM" "1")
+        ("METTACLAW_STRATEGY_PATH" (nq:path $world "strategy.sqlite3")) ("METTACLAW_EFFECT_RECEIPT_PATH" (nq:path $world "effects.jsonl"))
+        ; What a transformation adds is told apart, and not kept.
+        ("METTACLAW_ITER_PROCESS_DIR" $none)
+        ("SYNTHETIC_MODEL" "syn:large:text") ("GPT_TURNS" $turns)))))
+; TURNS are taken one after the other: whether all of them were.
+(= (gt:turns $world $turns)
+   (let* (($ran (proc:run ("./run.sh" "tests/gpt_turns_guest.metta") (gt:root) (gt:env $world $turns) 180000 4194304))
+          ($_ (fs:write (nq:path $world "guest.out") (repr $ran))))
+     (nt:contains (repr $ran) "GPT_TURNS_DONE")))
+(= (gt:all $route $numbers) (str:join " " (map-atom $numbers $n (gt:join ($n "=" $route "gpt-5.5")))))
+; The questions the model was asked, in their order; a list of models is no question.
+(= (gt:asked $world) (gt:asked-from $world 1 (nq:posts $world)))
+(= (gt:asked-from $world $n $all)
+   (if (> $n $all) ()
+     (let $rest (gt:asked-from $world (+ $n 1) $all)
+       (if (str:starts-with (fs:read-text (nq:path $world (gt:join ("request-" (repr $n) ".headers")))) "POST ")
+         (let $body (json-parse (fs:read-text (nq:path $world (gt:join ("request-" (repr $n) ".body"))))) (cons-atom $body $rest))
+         $rest))))
+
+; ------------------------------------------------------ what the API would refuse
+(= (gt:text $value) (case $value (((JsonString $text) $text) ($other ""))))
+(= (gt:list $value) (case $value (((JsonArray $items) $items) ($other ()))))
+(= (gt:input $body) (gt:list (json-object-get $body "input")))
+(= (gt:kind $item) (let $type (gt:text (json-object-get $item "type")) (if (== $type "") (gt:text (json-object-get $item "role")) $type)))
+(= (gt:of $items $kind) (filter-atom $items $item (== (gt:kind $item) $kind)))
+(= (gt:ids $items $kind) (map-atom (gt:of $items $kind) $item (gt:text (json-object-get $item "call_id"))))
+; What is wrong with a request, () for nothing. Sources: OpenAI's specification
+; (OpenAPI 2.3.0: FunctionTool, FunctionCallOutputItemParam, ReasoningItem,
+; FunctionObject, CreateResponse) and what Codex holds its own requests to
+; (core/src/context_manager/normalize.rs, core/tests/common/responses.rs
+; validate_request_body_invariants, core/src/guardian/tests.rs).
+(= (gt:faults $body)
+   (let* (($input (gt:input $body)) ($tools (gt:list (json-object-get $body "tools"))))
+     (append (gt:walk $input ())
+       (append (if (== (gt:ids $input "function_call") (gt:ids $input "function_call_output")) () (every-call-has-one-result-and-in-their-order))
+         (append (if (and (== (json-object-get $body "store") (JsonBool False)) (== (json-object-get $body "include") (JsonArray ((JsonString "reasoning.encrypted_content"))))) ()
+                   (thoughts-are-asked-for-where-nothing-is-stored))
+           (if (and (!= $tools ()) (== () (filter-atom $tools $tool (gt:bad-tool? $tool)))) () (a-tool-has-a-name-and-says-strict-or-not)))))))
+(= (gt:bad-tool? $tool)
+   (or (!= (json-object-get $tool "type") (JsonString "function"))
+     (or (!= (json-object-get $tool "strict") (JsonBool False))
+       (or (== (json-object-get $tool "parameters") JsonNull) (not (gt:name? (gt:text (json-object-get $tool "name"))))))))
+(= (gt:name? $name) (re:is-match (re:compile "\\A[A-Za-z0-9_-]{1,64}\\z") $name))
+; The kind of an item the model gave, "" of one that we made: that has no id.
+(= (gt:own-kind $item) (if (== (json-object-get $item "id") JsonNull) "" (gt:kind $item)))
+; Item by item: CALLED are the calls so far.
+(= (gt:walk $items $called)
+   (if (== $items ()) ()
+     (let* ((($item $rest) (decons-atom $items)) ($kind (gt:kind $item)) ($id (gt:text (json-object-get $item "call_id"))) ($status (json-object-get $item "status"))
+            ($next (if (== $rest ()) "" (gt:own-kind (car-atom $rest)))) ($after (gt:walk $rest (if (== $kind "function_call") (cons-atom $id $called) $called)))
+            ($more (if (and (== $kind "function_call_output") (not (is-alpha-member $id $called))) (cons-atom (a-result-follows-its-call $id) $after) $after))
+            ($stated (if (or (== $status JsonNull) (== $status (JsonString "completed"))) $more (cons-atom (an-item-that-is-not-finished $kind) $more)))
+            ($named (if (or (== $id "") (<= (str:char-length $id) 64)) $stated (cons-atom (a-call-id-of-more-than-64-characters $id) $stated))))
+       (if (and (== $kind "reasoning") (not (is-alpha-member $next ("reasoning" "function_call" "message")))) (cons-atom a-thought-is-followed-by-what-it-led-to $named) $named))))
+
+; The same request with one thing wrong in its INPUT, or in FIELD.
+(= (gt:refuses? $body $fault $input) (let* (($items (JsonArray $input)) ($wrong (llm:v1:with $body "input" $items))) (is-alpha-member $fault (gt:faults $wrong))))
+(= (gt:refuses-field? $body $fault $field $value) (let $wrong (llm:v1:with $body $field $value) (is-alpha-member $fault (gt:faults $wrong))))
+(= (gt:without $items $kind $id) (filter-atom $items $item (or (!= (gt:kind $item) $kind) (!= (json-object-get $item "call_id") (JsonString $id)))))
+(= (gt:changed $items $id $field $value) (map-atom $items $item (if (== (json-object-get $item "id") (JsonString $id)) (llm:v1:with $item $field $value) $item)))
+(= (gt:says-strict $body $how) (JsonArray (map-atom (gt:list (json-object-get $body "tools")) $tool (llm:v1:with $tool "strict" $how))))
+
+; ------------------------------------------------------------------ comparisons
+(= (gt:first $n $items) (list:take $n $items))
+; Each as one text, whatever the order of its keys.
+(= (gt:texts $items) (map-atom $items $item (preq:canonical $item)))
+; ITEMS, as they were said, stand together in INPUT.
+(= (gt:stand? $items $input)
+   (let* (($read (map-atom $items $item (json-parse $item))) ($said (gt:texts $read)) ($sent (gt:texts $input))) (gt:stand-in? $said (size-atom $said) $sent)))
+(= (gt:stand-in? $said $size $input)
+   (if (> $size (size-atom $input)) False
+     (if (== $said (gt:first $size $input)) True (gt:stand-in? $said $size (cdr-atom $input)))))
+; Whether LATER is EARLIER, whole, with more behind it.
+(= (gt:goes-on? $earlier $later)
+   (let* (($was (gt:texts (gt:input $earlier))) ($is (gt:texts (gt:input $later))))
+     (and (== (gt:besides $earlier) (gt:besides $later)) (and (> (size-atom $is) (size-atom $was)) (== $was (gt:first (size-atom $was) $is))))))
+; All but its last message, where the moment is told anew after a call that failed.
+(= (gt:asks-again? $earlier $later)
+   (let* (($was (gt:texts (gt:input $earlier))) ($is (gt:texts (gt:input $later))) ($n (- (size-atom $was) 1)))
+     (and (== (gt:besides $earlier) (gt:besides $later)) (and (== (size-atom $is) (size-atom $was)) (== (gt:first $n $was) (gt:first $n $is))))))
+(= (gt:besides (JsonObject $pairs)) (filter-atom $pairs $pair (let (JsonPair $name $value) $pair (!= $name "input"))))
+(= (gt:result $body $id)
+   (case (filter-atom (gt:of (gt:input $body) "function_call_output") $item (== (json-object-get $item "call_id") (JsonString $id)))
+     ((($one) (gt:text (json-object-get $one "output"))) ($other ""))))
+(= (gt:said-last $body) (let $said (gt:text (json-object-get (last (gt:input $body)) "content")) (if (== $said "") (gt:text (json-object-get (last (gt:input $body)) "output")) $said)))
+(= (gt:has $text $words) (nt:contains $text $words))
+(= (gt:every $answers) (== () (filter-atom $answers $answer (!= $answer True))))
+
+; ------------------------------------------------------------- one conversation
+; What the model says in each turn, and how that answer ends.
+(= (gt:script $world)
+   (let* (($one (gt:shell "1" (gt:does $world "one"))) ($four (gt:shell "4" (gt:does $world "four"))) ($five (gt:shell "5" (gt:does $world "five")))
+          ($beside (gt:join ("Looking. (shell " (repr (gt:does $world "beside")) ")"))) ($alone (gt:join ("I wait. (shell " (repr (gt:does $world "alone")) ")")))
+          ($two (gt:call "2" "completed" "command" (gt:join ("{\"text\": " (gt:quoted (gt:join ("((shell " (repr (gt:does $world "two")) ") (shell " (repr (gt:does $world "three")) "))"))) "}")))))
+     (("1" "completed" ((gt:thought "1") (gt:words "1" $beside) $one (gt:thought "2") $two))
+      ("2" "completed" ((gt:thought "3") (gt:words "2" $alone)))
+      ("3" "completed" ((gt:call "3" "completed" "shell" "{\"command\": \"echo") $four (gt:call "10" "completed" "jobs" "")))
+      ("4" "max_output_tokens" ((gt:thought "4") $five (gt:call "6" "incomplete" "shell" (gt:join ("{\"command\": \"" (gt:does $world "unfinished"))))))
+      ("5" "max_output_tokens" ((gt:words "3" "I begin to") (gt:call "7" "incomplete" "shell" "{\"comm")))
+      ("6" "completed" ((gt:thought "5") (gt:refusal "4" "I cannot help with that.")))
+      ("7" "completed" ((gt:thought "6")))
+      ("8" "content_filter" ((gt:thought "7") (gt:words "5" "This much I can say.")))
+      ("9" "content_filter" ((gt:shell "8" (gt:does $world "six")) (gt:message "6" "incomplete" "")))
+      ("10" "completed" ((gt:refusal "7" "Not that, but this.") (gt:shell "9" (gt:does $world "seven"))))
+      ("11" "completed" ((gt:thought "8") (gt:shell "11" (gt:does $world "eight")) (gt:shell "12" (gt:dies $world "nine")) (gt:shell "13" (gt:does $world "never"))))
+      ("12" "completed" ((gt:thought "9") (gt:shell "14" (gt:dies $world "ten"))))
+      ("13" "completed" ((gt:call "15" "completed" "nop" "{}"))))))
+; What of an answer can go back: how many of its first items.
+(= (gt:stands) (5 2 3 2 0 2 0 2 1 2 4))
+(= (gt:whole $script $n) (let (($number $end $items) $count) ((index-atom $script (- $n 1)) (index-atom (gt:stands) (- $n 1))) (gt:first $count $items)))
+(= (gt:script-of $script $n) (let ($number $end $items) (index-atom $script (- $n 1)) $items))
+(= (gt:numbers $n) (if (== $n 0) () (append (gt:numbers (- $n 1)) ($n))))
+; The items of the first N answers that cannot go back, by their ids.
+(= (gt:dropped $script $n)
+   (if (== $n 0) ()
+     (append (gt:dropped $script (- $n 1))
+       (map-atom (list:drop (index-atom (gt:stands) (- $n 1)) (gt:script-of $script $n)) $item (let $read (json-parse $item) (json-object-get $read "id"))))))
+
+(= (gt:conversation $route)
+   (let* (($_ (println! (ROUTE $route))) ($world (gt:world "gpt")) ($script (gt:script $world))
+          ($_ (map-atom $script $one (let ($n $end $items) $one (gt:says $world $n (gt:answer $route $n $end $items)))))
+          ($killed (gt:turns $world (gt:all $route ("1" "2" "3" "4" "5" "6" "7" "8" "9" "10" "11")))) ($again (gt:turns $world (gt:all $route ("12")))) ($done (gt:turns $world (gt:all $route ("13"))))
+          ($asked (gt:asked $world)) ($ran (gt:ran $world)) ($_ (nq:close $world))
+          ($_ (nt:require every-turn-was-taken-and-two-were-stopped (and (== ($killed $again $done) (False False True)) (== (size-atom $asked) 13))))
+          ; Every command that was called whole ran once and in its order, also
+          ; when the agent was gone before it could record what came of it;
+          ; nothing that stood in words did, and nothing unfinished.
+          ($_ (nt:require each-command-ran-once-and-in-its-order (== $ran ("one" "two" "three" "four" "five" "six" "seven" "eight" "nine" "ten"))))
+          ($_ (nt:require nothing-is-asked-that-the-api-refuses (== (map-atom $asked $body (gt:faults $body)) (map-atom $asked $body ()))))
+          (($first $second $third $fourth $fifth $sixth $seventh $eighth $ninth $tenth $eleventh $twelfth $last) $asked)
+          ($two (gt:result $second "call_2"))
+          ($_ (nt:require each-result-goes-back-under-its-call
+                (and (gt:has (gt:result $second "call_1") "SHELL_OK") (and (gt:has $two "[result 1 of 2: shell") (gt:has $two "[result 2 of 2: shell")))))
+          ($input (gt:input $last)) ($numbers (gt:numbers 11))
+          ($_ (nt:require an-answer-goes-back-as-it-came-with-its-thoughts-in-their-places
+                (gt:every (map-atom $numbers $n (gt:stand? (gt:whole $script $n) $input)))))
+          ($dropped (gt:dropped $script 11))
+          ($_ (nt:require what-was-not-finished-or-led-to-nothing-does-not
+                (and (== (size-atom $dropped) 5) (== () (filter-atom $input $item (is-alpha-member (json-object-get $item "id") $dropped))))))
+          ($_ (nt:require every-request-begins-with-the-whole-one-before-it
+                (gt:every (map-atom (($first $second) ($second $third) ($third $fourth) ($fourth $fifth) ($sixth $seventh) ($seventh $eighth) ($eighth $ninth) ($ninth $tenth) ($tenth $eleventh) ($eleventh $twelfth))
+                            $pair (let ($was $is) $pair (gt:goes-on? $was $is))))))
+          ; Where there is nothing to go on from, the same is asked again, with
+          ; what happened; the turn has not taken what it was given.
+          ($_ (nt:require an-answer-cut-off-before-its-first-command-is-told-so-and-nothing-else-changes
+                (and (gt:asks-again? $fifth $sixth) (gt:has (gt:said-last $sixth) "before its first command was complete: nothing in it ran"))))
+          ($_ (nt:require one-cut-off-later-is-told-what-ran (gt:has (gt:said-last $fifth) "its complete commands ran, the unfinished last one did not")))
+          ($_ (nt:require arguments-that-cannot-be-read-are-the-result-of-that-call-alone
+                (and (gt:has (gt:result $fourth "call_3") "the arguments of shell are no JSON object") (and (gt:has (gt:result $fourth "call_4") "SHELL_OK") (!= (gt:result $fourth "call_10") "")))))
+          ($_ (nt:require words-a-refusal-a-thought-or-a-filter-alone-are-told-that-nobody-heard
+                (gt:every (map-atom ($third $seventh $eighth $ninth) $body (str:starts-with (gt:said-last $body) (tools:unheard))))))
+          ; Stopped in its second command: each call is told what became of it.
+          ($_ (nt:require started-again-each-call-is-told-what-became-of-it
+                (and (gt:has (gt:result $twelfth "call_11") "SHELL_OK")
+                     (and (str:starts-with (gt:result $twelfth "call_12") "[result, outcome unknown]") (str:starts-with (gt:result $twelfth "call_13") "[result, not run]")))))
+          ; Stopped in its first, nothing of the answer was kept: it is told as a
+          ; call of ours, without the thought.
+          ($calls (filter-atom $input $item (and (== (gt:kind $item) "function_call") (gt:has (gt:text (json-object-get $item "arguments")) "echo ten"))))
+          ($_ (nt:require a-step-whose-answer-was-lost-is-told-as-a-call-of-ours
+                (and (== (map-atom $calls $call (json-object-get $call "id")) (JsonNull)) (== () (filter-atom $input $item (== (json-object-get $item "id") (JsonString "rs_9"))))))))
+     $last))
+; The check is worth something: it finds what is wrong with a request.
+(= (gt:checked $body)
+   (let* (($input (gt:input $body)) ($one-call-one-result every-call-has-one-result-and-in-their-order)
+          ($late (filter-atom $input $item (and (== (gt:kind $item) "function_call_output") (== (json-object-get $item "call_id") (JsonString "call_1"))))) ($gone (gt:without $input "function_call_output" "call_1"))
+          ($long (str:join "" (map-atom (gt:numbers 65) $n "x"))))
+     (nt:require what-the-api-refuses-is-found
+       (and (== (gt:faults $body) ())
+            (gt:every ((gt:refuses? $body $one-call-one-result $gone)
+                       (gt:refuses? $body $one-call-one-result (append $gone $late))
+                       (gt:refuses? $body (a-result-follows-its-call "call_1") (gt:without $input "function_call" "call_1"))
+                       (gt:refuses? $body a-thought-is-followed-by-what-it-led-to (gt:without $input "function_call" "call_2"))
+                       (gt:refuses? $body (an-item-that-is-not-finished "function_call") (gt:changed $input "fc_1" "status" (JsonString "in_progress")))
+                       (gt:refuses? $body (a-call-id-of-more-than-64-characters $long) (gt:changed $input "fc_1" "call_id" (JsonString $long)))
+                       (gt:refuses-field? $body thoughts-are-asked-for-where-nothing-is-stored "store" (JsonBool True))
+                       (gt:refuses-field? $body thoughts-are-asked-for-where-nothing-is-stored "include" (JsonArray ()))
+                       (gt:refuses-field? $body a-tool-has-a-name-and-says-strict-or-not "tools" (gt:says-strict $body JsonNull))
+                       (gt:refuses-field? $body a-tool-has-a-name-and-says-strict-or-not "tools" (gt:says-strict $body (JsonBool True)))))))))
+
+!(let* (($last (gt:conversation "chatgpt:")) ($_ (gt:checked $last))) (println! CHATGPT_ROUTE_READ))
+!(let $last (gt:conversation "openai:") (println! OPENAI_ROUTE_READ))
+!(let $_ (nt:all-ran 27) (println! UNIT_GPT_TOOL_TURNS_OK))

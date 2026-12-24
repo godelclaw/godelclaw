@@ -241,15 +241,30 @@
 (= (llm:decode-body $plan $epoch $correlation $protocol $body)
    (if (== $protocol "responses")
      (case (responses:body $body)
-       (((ResponsesComplete $response)
-         (let $rendered (llm:v1:render $response)
-           (llm:v1:io-outcome $epoch $correlation $protocol (http:response 200 $rendered))))
+       (((ResponsesComplete $response) (llm:decode-response $plan $epoch $correlation $response))
+        ((ResponsesStreamError (provider-incomplete $response))
+          (if (llm:openai-turn? $plan) (llm:decode-response $plan $epoch $correlation $response)
+            (llm:v1:failed $epoch $correlation (provider-incomplete $response) response-received)))
         ((ResponsesStreamError (provider-failed $response))
           (let $why (llm:usage-reason $plan 0 $response (provider-failed $response))
             (llm:v1:failed $epoch $correlation $why response-received)))
         ((ResponsesStreamError $why) (llm:v1:failed $epoch $correlation $why response-received))))
      (let ($stream $limit) (call:decode-config $plan)
        (llm:decode-received-body $plan $epoch $correlation $protocol $body (llm:host-flag $stream) $limit 0))))
+
+; Of an answer in a turn of OpenAI's models, what is finished is read, and says
+; again what it said (tools:finished, tools:as-said).
+(: llm:decode-response (-> Atom Atom Atom Atom %Undefined%))
+(= (llm:decode-response $plan $epoch $correlation $response)
+   (if (not (llm:openai-turn? $plan))
+     (let $rendered (llm:v1:render $response) (llm:v1:io-outcome $epoch $correlation "responses" (http:response 200 $rendered)))
+     (let* (($items (case (llm:v1:get $response "output") (((JsonArray $all) (tools:finished $all)) ($none ()))))
+            ($readable (map-atom $items $item (tools:readable $item))) ($read (llm:v1:with $response "output" (JsonArray $readable)))
+            ($rendered (llm:v1:render $read)))
+       (case (llm:v1:io-outcome $epoch $correlation "responses" (http:response 200 $rendered))
+         (((llm:v1:completed $its-epoch $its-correlation $result)
+            (let $said (tools:as-said $result $items) (llm:v1:completed $its-epoch $its-correlation $said)))
+          ($failed $failed))))))
 
 ; A local decoder allocation refusal retains this body. Re-entering transport
 ; here would confuse a local resource failure with an unknown remote outcome.
@@ -318,8 +333,10 @@
    (account:failed $plan $correlation $kind $status))
 
 ; A turn in a model's own form gives its program in tool calls.
+(= (llm:own-form? $plan) (and (tools:on?) (and (call:command? $plan) (not (call:compaction? $plan)))))
+(= (llm:openai-turn? $plan) (and (llm:own-form? $plan) (is-alpha-member (call:fact $plan "provider" "") ("openai" "chatgpt"))))
 (= (llm:decided $plan $chat $result)
-   (if (and (tools:on?) (and (call:command? $plan) (not (call:compaction? $plan))))
+   (if (llm:own-form? $plan)
      (let* (($_ (pictures:answered)) ($_ (warm:answered)) ($program (tools:answered $chat $result))) (CommentaryAcceptedV1 $program CommentaryNoPublicationV1))
      (commentary:prepare $plan $chat)))
 (: llm:finish-rendered (-> Atom Atom Atom Atom Atom %Undefined%))

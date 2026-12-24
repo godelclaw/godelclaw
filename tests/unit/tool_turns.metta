@@ -10,8 +10,8 @@
 (= (tt:at $object $keys) (if (== $keys ()) $object (let $inner (json-object-get $object (car-atom $keys)) (tt:at $inner (cdr-atom $keys)))))
 
 !(nt:require only-a-model-that-takes-its-thoughts-back-gets-the-form
-   (== (map-atom ("deepseek:deepseek-flash" deepseek:deepseek-v4-pro "kimi:k3.1-pro" "claude-opus-5-5" "chatgpt:gpt-5.5") $model (tools:for? $model))
-       (True True True True False)))
+   (== (map-atom ("deepseek:deepseek-flash" deepseek:deepseek-v4-pro "kimi:k3.1-pro" "claude-opus-5-5" "chatgpt:gpt-5.5" "openai:gpt-5.5" "syn:large:text") $model (tools:for? $model))
+       (True True True True True True False)))
 
 ; ------------------------------------------------------------- the tools offered
 !(nt:require a-command-is-a-tool-with-its-arguments-by-name

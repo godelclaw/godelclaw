@@ -87,7 +87,7 @@
    (addition-protected-request $request 32768))
 
 (= (addition-protected-request $request $tokens)
-   (let* (($formatted (request:format $request)) ($context (hierarchy:context))
+   (let* (($formatted (if (tools:openai? (get-state &tools-model)) $request (request:format $request))) ($context (hierarchy:context))
           ($in-view (stands:matter "The memory you chose to keep in view" $context)))
      (state:prepare-context (request:append $formatted $in-view) $tokens)))
 

@@ -647,8 +647,16 @@
      (preq:put $body "thinking" (preq:put $thinking "block_binding" (preq:object ((preq:pair "prefix_mismatch_behavior" (preq:string "drop_block"))))))))
 (= (preq:wire $body $provider $protocol $kind $stream $visible $cache)
    (let* (($base (if (and (== $protocol "responses") (== $kind "command")) (preq:drop $body "include") $body))
-          ($adapted (preq:chat-adapted $provider $base)))
-     (preq:render-wire $adapted $protocol $kind $stream $visible $cache)))
+          ($adapted (preq:chat-adapted $provider $base))
+          ($offered (if (and (== $kind "tools") (preq:member? $provider ("openai" "chatgpt"))) (preq:not-strict $adapted) $adapted)))
+     (preq:render-wire $offered $protocol $kind $stream $visible $cache)))
+; OpenAI takes a tool that does not say otherwise as a strict one, whose every
+; argument must be given. Ours have some that may be left out.
+(= (preq:not-strict $body)
+   (case (preq:get $body "tools" JsonNull)
+     (((JsonArray $tools)
+        (let $said (map-atom $tools $tool (preq:put $tool "strict" (preq:bool False))) (preq:put $body "tools" (JsonArray $said))))
+      ($none $body))))
 (= (preq:render-wire $adapted $protocol $kind $stream $visible $cache)
    (let* (($active (or $stream $visible))
           ($shown (if $active (preq:visible $adapted $protocol) $adapted))

@@ -215,6 +215,7 @@
         ($prefix (rtc:limit-call "local" "completed" "output-limit" 0))
         ($other (rtc:limit-call "local" "failed" "TimeoutError" 15))
         ($remote (rtc:limit-call "deepseek" "failed" "output-limit" 15))
+        ($key (rtc:limit-call "openai" "failed" "output-limit" 15)) ($plan (rtc:limit-call "chatgpt" "failed" "output-limit" 0))
         ($_ (fs:remove (rtc:path "llm-completion.json")))
         ($missing (rtc:limit-call "local" "failed" "output-limit" 0))
         ($_ (nt:require a-recovered-or-unrelated-call-does-not-get-local-retry-advice
@@ -224,6 +225,6 @@
               (and (rtc:mentions (rt:call-words $prefix) "cut off")
                    (== (map-atom ($prefix $other $remote) $one (rtc:cut-notice? $one)) (False False False)))))))))
    (nt:require local-output-limit-says-no-command-ran-and-suggests-a-smaller-step
-     (nt:equal (map-atom ($backoff $due $missing) $one (rtc:cut-notice? $one)) (True True True))))
+     (nt:equal (map-atom ($backoff $due $missing $key $plan) $one (rtc:cut-notice? $one)) (True True True True True))))
 
 !(let* (($_ (tcf:stop)) ($_ (nt:all-ran 16))) (println! UNIT_RUNTIME_CONTEXT_FACTS_OK))

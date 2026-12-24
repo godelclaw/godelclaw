@@ -181,8 +181,10 @@
        (host-native:refused-seed $kind $purpose "openai" "ValueError")
        (let* (($id (system:uuid4-hex))
               ($facts (host-native:base-facts $selected $tokens $kind $purpose "chatgpt" "responses"
-                         (str:char-slice $selected 8 (str:char-length $selected)) (host-native:streams) $cap $id $id $waits)))
-         ((HostCallV1 $facts) (turn:json $facts))))))
+                         (str:char-slice $selected 8 (str:char-length $selected)) (host-native:streams) $cap $id $id $waits))
+              ($tool (if (and (== $kind "command") (tools:asked? $purpose)) (json:parse (opening:tools)) JsonNull))
+              ($with-tool (sf:put $facts "tool" $tool)))
+         ((HostCallV1 $with-tool) (turn:json $facts))))))
 (= (host-native:accounting-observation-error $plan $stage)
    (let $_ (system:write stderr (str:join "" ("[native_accounting] ledger observation failed; stage=" $stage "\n"))) 0))
 (= (host-native:completion-wait $plan $attempt)
@@ -204,10 +206,10 @@
      (((JsonArray $items) (if (== $items ()) (JsonObject ()) (car-atom $items))) ($other (JsonObject ())))))
 ; The captured tool array distinguishes native calls from the single
 ; commentary tool. Do not consult a menu that may have changed mid-call.
-(= (host-native:local-tool-turn? $plan)
-   (case ((host-native:field $plan "provider" "") (host-native:field $plan "kind" "")
+(= (host-native:keeps-input-when-cut? $plan)
+   (case ((is-alpha-member (host-native:field $plan "provider" "") ("local" "openai" "chatgpt")) (host-native:field $plan "kind" "")
           (host-native:field $plan "purpose" "") (host-native:field $plan "tool" JsonNull))
-     ((("local" "command" "turn" (JsonArray $_)) True) ($other False))))
+     (((True "command" "turn" (JsonArray $_)) True) ($other False))))
 (= (host-native:finish $plan $encoded) (host-native:finish $plan $encoded "none" "" ""))
 (= (host-native:finish $plan $encoded $decision $program $code)
    (if (== (host-native:field $plan "kind" "") "structured") ("completed" (str:byte-length $encoded))
@@ -221,7 +223,7 @@
               ; nothing: fail the turn without acknowledging its input.
               ($ready (if (!= $reason "length") $content
                         (if (and (== $decision "accepted")
-                                 (and (== $program "()") (host-native:local-tool-turn? $plan)))
+                                 (and (== $program "()") (host-native:keeps-input-when-cut? $plan)))
                           "" (host-native:complete-prefix $content))))
               ; Nothing usable before the output limit (at high effort the
               ; thinking can take all of it) is its own failure, not an empty one.

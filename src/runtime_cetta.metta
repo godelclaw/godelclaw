@@ -206,7 +206,7 @@
 ; separate completion observation may be missing or from an older call.
 (= (rt:empty-cut) (JsonString "output limit reached; no command released"))
 (= (rt:observed-call $health $pairs $extra)
-   (if (and (== (rt:get $health "provider") (JsonString "local"))
+   (if (and (is-alpha-member (rt:get $health "provider") ((JsonString "local") (JsonString "openai") (JsonString "chatgpt")))
             (== (rt:get (JsonObject $pairs) "reason") (JsonString "output-limit")))
      (let $rest (filter-atom $extra $item (case $item (((JsonPair "responseCut" $_) False) ($other True))))
        (JsonObject (append $pairs (cons-atom (JsonPair "responseCut" (rt:empty-cut)) $rest))))

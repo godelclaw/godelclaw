@@ -30,8 +30,10 @@
 ; The models that are spoken to in this form.
 (= (tools:for? $model)
    (let $name (request:text $model)
-     (or (model:local-tools? $name)
+     (or (or (model:local-tools? $name) (tools:openai? $name))
          (or (str:starts-with $name "kimi:") (or (str:starts-with $name "deepseek:") (str:starts-with $name "claude-"))))))
+; OpenAI's, by API key or on a ChatGPT plan.
+(= (tools:openai? $name) (or (str:starts-with $name "openai:") (str:starts-with $name "chatgpt:")))
 ; The model of the turn being prepared, when it is one of them; the loop says it
 ; once. A coding session, a summary or another program of ours never is.
 !(bind! &tools-model (new-state ""))
@@ -187,7 +189,8 @@
 ; one list. What it said beside them stands apart (tools:beside), and the answer
 ; itself, as RESULT has it, goes with the step that is recorded next.
 (= (tools:answered $chat $result)
-   (let* (($message (case (json-object-get (json-parse $chat) "choices") (((JsonArray ($first)) (json-object-get $first "message")) ($none (JsonObject ())))))
+   (let* (($choice (case (json-object-get (json-parse $chat) "choices") (((JsonArray ($first)) $first) ($none (JsonObject ((JsonPair "message" (JsonObject ()))))))))
+          ($message (json-object-get $choice "message"))
           ($calls (case (json-object-get $message "tool_calls") (((JsonArray $items) $items) ($no-call ()))))
           ($asks (map-atom $calls $call
              (let* (($function (json-object-get $call "function")) ((JsonString $name) (json-object-get $function "name"))
@@ -195,7 +198,9 @@
           ($said (case (json-object-get $message "content") (((JsonString $words) $words) ($silent ""))))
           (($card $beside) (tools:records $said))
           ($_ (turn:put "beside" $beside))
-          ($kept (tools:keep $result (map-atom $calls $call (json-object-get $call "id")) (map-atom $asks $ask (let ($text $count) $ask (JsonNumber (repr $count)))) $card)))
+          ($cut (and (== (json-object-get $choice "finish_reason") (JsonString "length")) (tools:openai? (get-state &tools-model))))
+          ($stands (if (and $cut (!= $calls ())) (tools:ended-text $result) $result))
+          ($kept (tools:keep $stands (map-atom $calls $call (json-object-get $call "id")) (map-atom $asks $ask (let ($text $count) $ask (JsonNumber (repr $count)))) $card)))
      (str:join "" ("(" (str:join " " (map-atom $asks $ask (let ($text $count) $ask $text))) ")"))))
 ; Nothing beside those calls can run, so nothing there is refused: it is the
 ; records of the turn, and words around them. A record ends at the ⟩ that closes
@@ -277,6 +282,49 @@
         (if (or (== (json-object-get $message "content") JsonNull) (!= (json-object-get $message "reasoning_content") JsonNull)) $message
           (JsonObject (append $pairs ((tools:text "reasoning_content" ""))))))
       ($other $other))))
+
+; -------------------------------------------------- how OpenAI's models answer
+; Every item of such an answer says whether it is finished. So of one that was
+; broken off, what is finished stands: its calls run and it goes back, as Codex
+; has it (codex-rs/core/src/session/turn.rs). A thought that led to nothing does
+; not: the API refuses one without the item that followed it.
+(= (tools:finished $items)
+   (if (== $items ()) ()
+     (let* ((($item $others) (decons-atom $items)) ($status (json-object-get $item "status")))
+       (if (is-alpha-member $status ((JsonString "in_progress") (JsonString "incomplete"))) ()
+         (let $rest (tools:finished $others)
+           (if (and (== $rest ()) (== (json-object-get $item "type") (JsonString "reasoning"))) () (cons-atom $item $rest)))))))
+; An answer is read whole or not at all, and not at all where the arguments of a
+; call are no JSON object. So it is read with none in their place, and then says
+; again what it said: that call is told so (tools:written), and the others run.
+(= (tools:readable $item)
+   (if (== (json-object-get $item "type") (JsonString "function_call"))
+     (case (json-object-get $item "arguments")
+       (((JsonString $text) (case (llm:v1:parse $text) (((JsonObject $pairs) $item) ($other (llm:v1:with $item "arguments" (JsonString "{}"))))))
+        ($no-text $item)))
+     $item))
+; RESULT, read from ITEMS, in their own words. What it refuses is said like the
+; rest: the calls beside it are the model's own as well. Wherever it was broken
+; off, it ends there; only that it ran out of length is told ([now]).
+(= (tools:as-said $result $items)
+   (let* (((JsonArray $read) (json-object-get $result "items")) ($each (tools:each-as-said $read $items))
+          ($response (json-object-get $result "native")) ($whole (llm:v1:with $response "output" (JsonArray $items)))
+          ($again (llm:v1:with $result "items" (JsonArray $each))) ($said (llm:v1:with $again "native" $whole))
+          ($ending (json-object-get $result "termination")))
+     (if (and (== (json-object-get $ending "raw") (JsonString "incomplete")) (!= (json-object-get $ending "normalized") (JsonString "length")))
+       (tools:ended $said) $said)))
+(= (tools:each-as-said $read $items)
+   (if (== $read ()) ()
+     (let* ((($one $read-left) (decons-atom $read)) (($item $items-left) (decons-atom $items)) ($rest (tools:each-as-said $read-left $items-left))
+            ($said (case (json-object-get $one "kind")
+                     (((JsonString "tool-call") (let* (($arguments (json-object-get $item "arguments")) ($call (llm:v1:with $one "arguments" $arguments))) (llm:v1:with $call "native" $item)))
+                      ((JsonString "message") (let* (((JsonArray $parts) (json-object-get $one "parts")) ($words (map-atom $parts $part (tools:as-words $part)))) (llm:v1:with $one "parts" (JsonArray $words))))
+                      ($other $one)))))
+       (cons-atom $said $rest))))
+(= (tools:as-words $part) (if (== (json-object-get $part "kind") (JsonString "refusal")) (llm:v1:with $part "kind" (JsonString "text")) $part))
+(= (tools:ended $result)
+   (let* (($ending (json-object-get $result "termination")) ($here (llm:v1:with $ending "normalized" (JsonString "stop")))) (llm:v1:with $result "termination" $here)))
+(= (tools:ended-text $text) (let* (($result (llm:v1:parse $text)) ($ended (tools:ended $result))) (llm:v1:render $ended)))
 
 ; ------------------------------------------------------- the conversation so far
 (= (tools:call-id $answer $at) (str:join "" ("call-" (str:join "-" (str:split ":" $answer)) "-" (repr $at))))
