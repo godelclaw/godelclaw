@@ -1838,8 +1838,10 @@ format reminder.
 The authored commentary goes to the configured local public worklog; only the
 native tool's `program` (or compatibility `commands`) string continues to the
 ordinary command parser and effect broker.
-Structured coding-mode calls retain their existing contract. The feature is
-off by default and does not send commentary to a chat channel.
+Structured coding-mode calls retain their existing contract. Turns whose
+commands are function tools themselves, as those of Claude, Kimi, DeepSeek and
+OpenAI models are, publish no commentary. The feature is off by default and does
+not send commentary to a chat channel.
 
 Publication captures the worklog sharing epoch before the provider call.
 Output from an earlier sharing epoch is dropped after an off/on cycle. Sink
