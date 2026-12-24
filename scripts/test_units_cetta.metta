@@ -63,6 +63,12 @@
     ("tests/unit/console_painter.metta" "UNIT_CONSOLE_PAINTER_OK" (("TMUX" "/tmp/unit-tmux,1,0")))
     ("tests/unit/own_calls.metta" "UNIT_OWN_CALLS_OK")
     ("tests/unit/tool_turns.metta" "UNIT_TOOL_TURNS_OK")
+    ("tests/unit/other_models_requests.metta" "UNIT_OTHER_MODELS_REQUESTS_OK"
+     (("METTACLAW_MODEL_COMMENTARY" "0") ("METTACLAW_LLM_STREAM" "1") ("OPENAI_API_KEY" "fixture-secret")
+      ("ANTHROPIC_API_KEY" "fixture-secret") ("KIMI_API_KEY" "fixture-secret") ("DEEPSEEK_API_KEY" "fixture-secret")))
+    ("tests/unit/other_models_requests.metta" "UNIT_OTHER_MODELS_REQUESTS_OK"
+     (("METTACLAW_MODEL_COMMENTARY" "1") ("METTACLAW_LLM_STREAM" "1") ("OPENAI_API_KEY" "fixture-secret")
+      ("ANTHROPIC_API_KEY" "fixture-secret") ("KIMI_API_KEY" "fixture-secret") ("DEEPSEEK_API_KEY" "fixture-secret")))
     ("tests/unit/standing_facts.metta" "UNIT_STANDING_FACTS_OK")
     ("tests/unit/conversation_opening.metta" "UNIT_CONVERSATION_OPENING_OK")
     ("tests/unit/cache_warmth.metta" "UNIT_CACHE_WARMTH_OK")
