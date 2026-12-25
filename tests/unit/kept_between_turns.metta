@@ -30,10 +30,17 @@
      (json-parse (str:join "" ("{\"appraisal\": \"card " $n "\", \"model\": \"" $model "\", \"calls\": [" (str:join ", " (map-atom $calls $id (repr $id)))
        "], \"commands\": [" (str:join ", " (map-atom $counts $count (repr $count))) "], \"message\": {\"role\": \"assistant\", " (kt:given $model $n $calls) "}, \"aside\": [" $aside "]}")))))
 (= (kt:given $model $n $calls)
-   (if (str:starts-with $model "chatgpt:")
-     (str:join "" ("\"native_items\": {\"protocol\": \"responses\", \"protocol_version\": \"responses-v1\", \"value\": [{\"type\": \"reasoning\", \"id\": \"rs_" $n "\", \"summary\": [], \"encrypted_content\": \"sealed\"}"
-       (str:join "" (map-atom $calls $id (str:join "" (", {\"type\": \"function_call\", \"call_id\": \"" $id "\", \"name\": \"command\", \"arguments\": \"{}\"}")))) "]}"))
-     (str:join "" ("\"content\": \"answer " $n "\""))))
+   (if (str:starts-with $model "claude-")
+     (kt:native "native_content" "anthropic" (cons-atom (str:join "" ("{\"type\": \"thinking\", \"thinking\": \"\", \"signature\": \"sealed " $n "\"}"))
+       (map-atom $calls $id (str:join "" ("{\"type\": \"tool_use\", \"id\": \"" $id "\", \"name\": \"command\", \"input\": {}}")))))
+     (if (is-alpha-member (car-atom (str:split ":" $model)) ("chatgpt" "kimi"))
+       (kt:native "native_items" "responses" (cons-atom (str:join "" ("{\"type\": \"reasoning\", \"id\": \"rs_" $n "\", \"summary\": [], \"encrypted_content\": \"sealed\"}"))
+         (map-atom $calls $id (str:join "" ("{\"type\": \"function_call\", \"call_id\": \"" $id "\", \"name\": \"command\", \"arguments\": \"{}\"}")))))
+       (str:join "" ("\"content\": \"answer " $n "\", \"reasoning_content\": \"thought " $n "\", \"tool_calls\": ["
+         (str:join ", " (map-atom $calls $id (str:join "" ("{\"id\": \"" $id "\", \"type\": \"function\", \"function\": {\"name\": \"command\", \"arguments\": \"{}\"}}")))) "]")))))
+(= (kt:native $field $protocol $items)
+   (let $version (llm:v1:version $protocol)
+     (str:join "" ("\"" $field "\": {\"protocol\": \"" $protocol "\", \"protocol_version\": \"" $version "\", \"value\": [" (str:join ", " $items) "]}"))))
 (= (kt:waited $model $n) (str:join "" ("{\"model\": \"" $model "\", \"now\": \"[now]\\nWaited " $n ".\", \"message\": {\"role\": \"assistant\", \"content\": \"aside " $n "\"}}")))
 (= (kt:long) (str:join "" (list:repeat 60 "a long result ")))
 (= (kt:longer) (str:join "" (list:repeat 60 (kt:long))))
@@ -50,7 +57,7 @@
         ($quiet ((kt:rest $k)))))))
 (= (kt:turns $model $n $rows) (if (== $n 0) $rows (let $these (kt:turn $model (- $n 1)) (kt:turns $model (- $n 1) (append $these $rows)))))
 (= (kt:items $rows) (let (RenderedStepsV1 $items $carried) (task:items-carried (new-space) $rows) $items))
-(= (kt:models) ("syn:large:text" "chatgpt:gpt-6.3-astra" "kimi:k3.1-pro" "claude-opus-5-5"))
+(= (kt:models) ("syn:large:text" "chatgpt:gpt-6.3-astra" "deepseek:deepseek-flash" "claude-opus-5-5"))
 (= (kt:all? $list) (foldl-atom $list True $so-far $one (and $so-far $one)))
 (= (kt:upto $n $out) (if (== $n 0) $out (kt:upto (- $n 1) (cons-atom $n $out))))
 
@@ -142,8 +149,8 @@
    (let* (($_ (tools:begin $model)) ($_n (kt:know-nothing)) ($rows (kt:turns $model 14 ())))
      (kt:all? (map-atom (kt:upto (size-atom $rows) ()) $n (kt:sent-the-same? $protocol (kt:prompt "" (list:take $n $rows) $n))))))
 !(nt:require a-request-that-grew-is-the-request-made-at-once
-   (nt:equal (map-atom (("chatgpt:gpt-6.3-astra" "responses") ("syn:large:text" "responses") ("kimi:k3.1-pro" "chat-completions") ("claude-opus-5-5" "anthropic")) $case (kt:grown-request $case))
-             (True True True True)))
+   (nt:equal (map-atom (("chatgpt:gpt-6.3-astra" "responses") ("kimi:k3.1-pro" "responses") ("deepseek:deepseek-flash" "chat-completions") ("syn:large:text" "chat-completions") ("claude-opus-5-5" "anthropic")) $case (kt:grown-request $case))
+             (True True True True True)))
 ; What was made of the last request, with marks in it: the oldest entry of its
 ; profile, its oldest item and its oldest picture.
 (= (kt:mark-request)
