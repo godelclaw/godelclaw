@@ -73,6 +73,10 @@
    "fate": "port-tool",
    "phase": 5
   },
+  "scripts/claw_mail_codex.py": {
+   "fate": "port-tool",
+   "phase": 5
+  },
   "scripts/console_entry.py": {
    "fate": "delete-with-native-coverage",
    "phase": 7
@@ -890,6 +894,13 @@
     "scripts/update_instances.py"
    ],
    "sweep": "pass"
+  },
+  "tests/unit/claw_mail_codex_fixture.py": {
+   "fate": "port-test",
+   "phase": 5,
+   "covers": [
+    "scripts/claw_mail_codex.py"
+   ]
   },
   "ui/worklog/console.py": {
    "fate": "delete-with-native-coverage",
