@@ -4,6 +4,7 @@
 !(import! &self (library llm))
 !(import! &self llm:command)
 !(import! &self (library math))
+!(import! &self (library list))
 !(import! &self ./llm_policy_cetta.metta)
 !(import! &self ./effort_ceiling_cetta.metta)
 
@@ -123,6 +124,7 @@
 ; Compute callers before crossing the shared syntax-taking codec boundary.
 (: preq:field (-> %Undefined% %Undefined% %Undefined%))
 (: preq:encode (-> %Undefined% %Undefined% %Undefined% %Undefined%))
+(: preq:encode-all (-> %Undefined% %Undefined% %Undefined% %Undefined%))
 (: preq:value-wire (-> %Undefined% %Undefined% %Undefined% %Undefined%))
 (= (preq:field $object $key) (llm:v1:get $object $key))
 (: preq:member? (-> %Undefined% %Undefined% %Undefined%))
@@ -299,6 +301,18 @@
 (= (preq:system-messages $parts)
    (if (== $parts ()) ()
      (preq:cons (preq:message "system" (preq:head $parts)) (preq:system-messages (preq:tail $parts)))))
+; A conversation only grows: a request begins with the messages of the one before.
+; What was made of those is kept in CELL with them, and serves for as long as that
+; is so. MAKE makes of two lists in a row what JOIN makes of its two results.
+(= (preq:grown $cell $messages $make $join)
+   (let* (((GrownV1 $known $before) (get-state $cell)) ($new (list:drop (preq:size $known) $messages))
+          ($all (if (or (== $known ()) (not (== (list:take (preq:size $known) $messages) $known))) ($make $messages)
+                  (if (== $new ()) $before ($join $before ($make $new)))))
+          ($_ (change-state! $cell (GrownV1 $messages $all))))
+     $all))
+!(bind! &preq-scanned (new-state (GrownV1 () ())))
+(= (preq:scans (RoleObservationScanV1 $trusted $all $stable $total) (RoleObservationScanV1 $trusted-next $all-next $stable-next $total-next))
+   (RoleObservationScanV1 (append $trusted $trusted-next) (append $all $all-next) (+ $stable $stable-next) (+ $total $total-next)))
 (= (preq:role-observation-scan $messages)
    (if (== $messages ()) (RoleObservationScanV1 () () 0 0)
      (let* (($message (preq:head $messages)) ($role (preq:field $message "role"))
@@ -333,7 +347,7 @@
    (case $frame
      (((ProviderRoleFrameV1 $messages)
        (let* (((RoleObservationScanV1 $stable $all $stable-chars $total-chars)
-               (preq:role-observation-scan $messages))
+               (preq:grown &preq-scanned $messages preq:role-observation-scan preq:scans))
               ($prefix-digest (if (== $stable ()) (str:sha256 "")
                                 (if (== (preq:tail $stable) ())
                                   (str:sha256 (preq:head $stable))
@@ -602,11 +616,29 @@
 ; engine without the value entries leaves the call unevaluated: the request
 ; is refused by name, never encoded another way.
 (= (preq:encode $protocol $encoding $request)
+   (if (and (== $protocol "responses") (== (preq:field $request "role_policy") (preq:string "preserve"))) (preq:encode-by-message $request)
+     (preq:encode-all $protocol $encoding $request)))
+(= (preq:encode-all $protocol $encoding $request)
    (let $wire (preq:value-wire $protocol $encoding $request)
      (case $wire
        (((llm:v1:ok (llm:v1:wire $path $body)) $wire)
         ((llm:v1:error $code) $wire)
         ($unevaluated (llm:v1:error value-codec-unavailable))))))
+; There every message becomes items of its own, whatever stands around it.
+!(bind! &preq-items (new-state (GrownV1 () ())))
+(= (preq:encode-by-message $request)
+   (let* (($made (preq:grown &preq-items (preq:items $request "messages") preq:items-of preq:more-items))
+          ($around (preq:encode-all "responses" "messages" (preq:put $request "messages" (preq:array ())))))
+     (case ($made $around)
+       ((((ItemsV1 $items) (llm:v1:ok (llm:v1:wire $path $body))) (llm:v1:ok (llm:v1:wire $path (preq:put $body "input" (preq:array $items)))))
+        ($refused (preq:encode-all "responses" "messages" $request))))))
+(= (preq:items-of $messages)
+   (case (preq:encode-all "responses" "messages"
+           (preq:object ((preq:pair "model" (preq:string "any")) (preq:pair "max_tokens" (preq:number "1"))
+                         (preq:pair "messages" (preq:array $messages)) (preq:pair "role_policy" (preq:string "preserve")))))
+     (((llm:v1:ok (llm:v1:wire $path $body)) (ItemsV1 (preq:items $body "input"))) ($refused ItemsRefusedV1))))
+(= (preq:more-items $items $more)
+   (case ($items $more) ((((ItemsV1 $first) (ItemsV1 $next)) (ItemsV1 (append $first $next))) ($refused ItemsRefusedV1))))
 (= (preq:value-wire $protocol $encoding $request)
    (if (== $encoding "default") (llm:v1:encode-command-wire $protocol $request)
      (llm:v1:encode-wire $protocol $request)))
@@ -645,15 +677,16 @@
 (= (preq:bind-thinking $body)
    (let $thinking (preq:get $body "thinking" (preq:object ((preq:pair "type" (preq:string "adaptive")))))
      (preq:put $body "thinking" (preq:put $thinking "block_binding" (preq:object ((preq:pair "prefix_mismatch_behavior" (preq:string "drop_block"))))))))
+(= (preq:wire $body $provider $protocol $kind $stream $visible $cache)
+   (preq:render-wire (preq:stated $body $provider $protocol $kind) $protocol $kind $stream $visible $cache))
 ; The codec asks for the thoughts, encrypted. An answer in text has no use for
 ; them, and OpenAI's models that do not think refuse the question where no tool
 ; is offered; where one is, they take it.
-(= (preq:wire $body $provider $protocol $kind $stream $visible $cache)
+(= (preq:stated $body $provider $protocol $kind)
    (let* (($base (if (and (== $protocol "responses") (== $kind "command")) (preq:drop $body "include") $body))
           ($adapted (preq:chat-adapted $provider $base))
-          ($stated (if (and (== $kind "tools") (preq:member? $provider ("openai" "chatgpt"))) (preq:not-strict $adapted) $adapted))
-          ($offered (if (and (== $kind "tools") (== $provider "chatgpt")) (preq:plan-tools $stated) $stated)))
-     (preq:render-wire $offered $protocol $kind $stream $visible $cache)))
+          ($stated (if (and (== $kind "tools") (preq:member? $provider ("openai" "chatgpt"))) (preq:not-strict $adapted) $adapted)))
+     (if (and (== $kind "tools") (== $provider "chatgpt")) (preq:plan-tools $stated) $stated)))
 ; OpenAI tries to make a tool strict that does not say otherwise, and then every
 ; argument must be given. Ours have some that may be left out.
 (= (preq:not-strict $body)
@@ -675,6 +708,12 @@
           (preq:put (preq:drop $body "tools") "input" (preq:array (preq:cons $item (preq:items $body "input"))))))
       ($none $body))))
 (= (preq:render-wire $adapted $protocol $kind $stream $visible $cache)
+   (case (preq:finished $adapted $protocol $kind $stream $visible $cache)
+     (((WireValueV1 $value $active)
+        (PreparedProviderWireV1 (preq:render $value) $active (preq:field $value "model")
+          (if (== $protocol "anthropic") (preq:cache-observation $value $cache) JsonNull)))
+      ($refused $refused))))
+(= (preq:finished $adapted $protocol $kind $stream $visible $cache)
    (let* (($active (or $stream $visible))
           ($shown (if $active (preq:visible $adapted $protocol) $adapted))
           ($streamed (if (and $active (== $protocol "chat-completions"))
@@ -684,9 +723,7 @@
                     (preq:cache-options (if (== $kind "tools") (preq:notes-apart (preq:bind-thinking $streamed)) $streamed) $cache))))
      (case $final
        (((ProviderPreparationRefusedV1 $why) $final)
-        ($valid (PreparedProviderWireV1 (preq:render $valid) $active
-          (preq:field $valid "model")
-          (if (== $protocol "anthropic") (preq:cache-observation $valid $cache) JsonNull)))))))
+        ($valid (WireValueV1 $valid $active))))))
 
 ; A structured (coding or iter) conversation, as the imported loops build it.
 ; The caller's fields keep their order; the selected model replaces its name,

@@ -263,15 +263,10 @@
              (llm:v1:with $base-request "reasoning" (JsonObject ((JsonPair "effort" (JsonString $effort-text)))))))
           ($request (llm:v1:with $reasoned-request "extensions"
              (JsonObject ((JsonPair "prompt_cache_key" (JsonString $cache))))))
-          ($profile (chatgpt:prompt-profile $prompt)))
+          ; Only sizes and digests of the prompt, as an API-key command observes them.
+          ($profile (preq:observation $prompt (if (== $frame LegacyPrompt) $frame (ProviderRoleFrameV1 $messages)))))
      (chatgpt:prepared $selected $tokens "command" $purpose $session $request
        (CommandMetadataV1 $request "messages" $profile $prompt))))
-; Only sizes and digests of the prompt, as an API-key command observes them.
-(= (chatgpt:prompt-profile $prompt)
-   (let $frame (preq:frame $prompt)
-     (case $frame
-       (((ProviderPreparationRefusedV1 $why) (preq:observation $prompt LegacyPrompt))
-        ($valid (preq:observation $prompt $valid))))))
 
 ; Structured sessions use the same authenticated subscription route. Only the
 ; request and its purpose change; admission, peer-owned credentials and
@@ -313,18 +308,18 @@
 ; In a model's own form its answers go back whole, thoughts included.
 (= (chatgpt:wire-kind $kind $facts)
    (if (and (== $kind "command") (tools:asked? (pcall:fact $facts "purpose"))) "tools" $kind))
-; The codec answers the wire with its body still a value: rendered once, by
-; preq:wire, as on the API-key route.
+; The codec answers the wire with its body still a value: this route's profile is
+; made of that value, and it is rendered once.
 (= (chatgpt:encoded $plan $facts $kind $spec $encoded)
    (case $encoded
      (((llm:v1:ok (llm:v1:wire $path $body))
        (let* (($visible (preq:truthy (preq:field $facts "visible"))) ($wire-kind (chatgpt:wire-kind $kind $facts))
               ($seen (if (== $wire-kind "tools") (pictures:shown $body "responses") $body)))
-         (case (preq:wire $seen "chatgpt" "responses" $wire-kind (preq:truthy (preq:field $facts "stream")) $visible ProviderCacheNoneV1)
-           (((PreparedProviderWireV1 $wire $active $model $layout)
-             (let $profiled (chatgpt:wire $wire)
-               (if (== (get-type $profiled) String)
-                 (pcall:bound $plan $facts $path $spec (PreparedProviderWireV1 $profiled $active $model $layout))
+         (case (preq:finished (preq:stated $seen "chatgpt" "responses" $wire-kind) "responses" $wire-kind (preq:truthy (preq:field $facts "stream")) $visible ProviderCacheNoneV1)
+           (((WireValueV1 $value $active)
+             (let* (($profiled (chatgpt:profile $value)) ($wire (llm:v1:render $profiled)))
+               (if (== (get-type $wire) String)
+                 (pcall:bound $plan $facts $path $spec (PreparedProviderWireV1 $wire $active (preq:field $value "model") JsonNull))
                  (pcall:refused $plan $facts chatgpt-profile-refused))))
             ($refused (pcall:refused $plan $facts chatgpt-wire-refused))))))
       ($invalid (pcall:refused $plan $facts $invalid)))))

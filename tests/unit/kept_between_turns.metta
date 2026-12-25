@@ -1,10 +1,12 @@
 ; What a turn makes of the steps in view is kept for the next one: the steps as
-; they are read, with their sizes (src/task_context_views.metta), and the messages
-; that tell them (src/conversation_view.metta). It must be what would be made
-; anew; and it must be used, or every turn pays for the whole conversation again
-; and nothing but the bill says so.
+; they are read, with their sizes (src/task_context_views.metta), the messages
+; that tell them (src/conversation_view.metta), and what becomes of these in a
+; request (src/provider_request_cetta.metta). It must be what would be made anew;
+; and it must be used, or every turn pays for the whole conversation again and
+; nothing but the bill says so.
 !(import! &self ../native_test_support.metta)
 !(import! &self ../../src/task_context_views.metta)
+!(import! &self ../../src/pictures_cetta.metta)
 !(import! &self (library json))
 
 ; ------------------------------------------------------- a made-up conversation
@@ -19,22 +21,31 @@
 (= (kt:rest $n)
    (JsonObject ((kt:text "id" (str:join "" ("o:w:" $n ":0"))) (JsonPair "command" (JsonArray ((JsonString "rest") (JsonNumber "600")))) (kt:text "call" "(rest 600)")
                 (kt:text "result" "(RESTING budget-banked)") (kt:text "disposition" "returned"))))
-(= (kt:now $n) (kt:text "now" (str:join "" ("[now]\nMoment " $n "."))))
+(= (kt:moment $n) (str:join "" ("[now]\nMoment " $n ".")))
+(= (kt:now $n) (kt:text "now" (kt:moment $n)))
+; An answer of MODEL that is kept: calls that brought so many commands each, and
+; the answer as its provider gave it.
 (= (kt:kept $model $n $counts $aside)
-   (json-parse (str:join "" ("{\"appraisal\": \"card " $n "\", \"model\": \"" $model "\", \"calls\": [" (str:join ", " (map-atom $counts $count (str:join "" ("\"call_" $n "_" (repr $count) "\""))))
-     "], \"commands\": [" (str:join ", " (map-atom $counts $count (repr $count))) "], \"message\": {\"role\": \"assistant\", \"content\": \"answer " $n "\"}, \"aside\": [" $aside "]}"))))
+   (let $calls (map-atom $counts $count (str:join "" ("call_" $n "_" (repr $count))))
+     (json-parse (str:join "" ("{\"appraisal\": \"card " $n "\", \"model\": \"" $model "\", \"calls\": [" (str:join ", " (map-atom $calls $id (repr $id)))
+       "], \"commands\": [" (str:join ", " (map-atom $counts $count (repr $count))) "], \"message\": {\"role\": \"assistant\", " (kt:given $model $n $calls) "}, \"aside\": [" $aside "]}")))))
+(= (kt:given $model $n $calls)
+   (if (str:starts-with $model "chatgpt:")
+     (str:join "" ("\"native_items\": {\"protocol\": \"responses\", \"protocol_version\": \"responses-v1\", \"value\": [{\"type\": \"reasoning\", \"id\": \"rs_" $n "\", \"summary\": [], \"encrypted_content\": \"sealed\"}"
+       (str:join "" (map-atom $calls $id (str:join "" (", {\"type\": \"function_call\", \"call_id\": \"" $id "\", \"name\": \"command\", \"arguments\": \"{}\"}")))) "]}"))
+     (str:join "" ("\"content\": \"answer " $n "\""))))
 (= (kt:waited $model $n) (str:join "" ("{\"model\": \"" $model "\", \"now\": \"[now]\\nWaited " $n ".\", \"message\": {\"role\": \"assistant\", \"content\": \"aside " $n "\"}}")))
 (= (kt:long) (str:join "" (list:repeat 60 "a long result ")))
 (= (kt:longer) (str:join "" (list:repeat 60 (kt:long))))
 ; Kinds of turns: a message and an answer of which nothing was kept, another
 ; model's answer, two of MODEL's own, the second after one that waited, and
-; rests. One result is too long to be shown whole.
+; rests. One result is too long to be shown whole, and some are a picture.
 (= (kt:turn $model $n)
    (let $k (repr $n)
      (case (% $n 6)
        ((0 ((kt:said $k) (kt:step $k 0 (str:concat "ls " $k) (kt:long) ((kt:now $k))) (kt:step $k 1 "wc a" "1" ())))
         (1 (let $kept (kt:kept "other:model" $k (1) "") ((kt:step $k 0 "make" (if (== $n 7) (kt:longer) (str:concat "made " $k)) ((kt:now $k) (JsonPair "answer" $kept))))))
-        (2 (let $kept (kt:kept $model $k (2 1) "") ((kt:step $k 0 "date" "Friday" ((kt:now $k) (JsonPair "answer" $kept))) (kt:step $k 1 "pwd" "" ()) (kt:step $k 2 "id" "me" ()))))
+        (2 (let $kept (kt:kept $model $k (2 1) "") ((kt:step $k 0 "date" "Friday" ((kt:now $k) (JsonPair "answer" $kept))) (kt:step $k 1 "pwd" "" ()) (kt:step $k 2 "see" (str:join "" ("[picture 0123456789abcde" (repr (% $n 10)) " (png, 2 KB) from " $k ".png]")) ()))))
         (3 (let* (($aside (kt:waited $model $k)) ($kept (kt:kept $model $k (1) $aside))) ((kt:step $k 0 "true" "" ((kt:now $k) (JsonPair "answer" $kept))))))
         ($quiet ((kt:rest $k)))))))
 (= (kt:turns $model $n $rows) (if (== $n 0) $rows (let $these (kt:turn $model (- $n 1)) (kt:turns $model (- $n 1) (append $these $rows)))))
@@ -113,4 +124,63 @@
                 (kt:after $m "" $all $m "" (list:take 6 $all)) (kt:after $m "" $some "kimi:k3.1-pro" "" $all) (kt:after $m "" $some "syn:large:text" "" $all) (kt:after "claude-opus-5-5" "" $some "claude-opus-5-5" "" $all))
                ((True True) (True True) (False True) (False True) (False True) (False True) (False True) (True True)))))
 
-!(let* (($_ (tools:begin "syn:large:text")) ($_ (nt:all-ran 5))) (println! UNIT_KEPT_BETWEEN_TURNS_OK))
+; ------------------------------------------------- the request they go out in
+; How things stand closes a request, and is told again with the step it brought.
+(= (kt:base $n) (let $now (kt:moment (repr $n)) (RoleContext (coding-message-list (coding-message system "Who you are.") (coding-message-list (coding-message user $now) coding-messages-empty)) "" "" () "" "")))
+(= (kt:prompt $earlier $rows $n) (let $turns (turns:conversation $earlier (kt:items $rows)) (request:render (request:converse (kt:base $n) $turns))))
+; What goes to a provider for PROMPT, and what is noted of it.
+(= (kt:sent $protocol $prompt)
+   (let* (((PreparedProviderCommandV1 $request $encoding $cache $profile) (preq:prepare-command $protocol "a-model" 1000 "high" $prompt (json-parse (tools:list-text)) "5m"))
+          ((llm:v1:ok (llm:v1:wire $path $body)) (preq:encode $protocol $encoding $request)))
+     (SentV1 $profile (pictures:shown $body $protocol))))
+(= (kt:known) ((get-state &preq-scanned) (get-state &preq-items) (get-state &pictures-named)))
+(= (kt:know ($scanned $items $named)) (let* (($_ (change-state! &preq-scanned $scanned)) ($_i (change-state! &preq-items $items))) (change-state! &pictures-named $named)))
+(= (kt:know-nothing) (kt:know ((GrownV1 () ()) (GrownV1 () ()) (GrownV1 () ()))))
+(= (kt:sent-the-same? $protocol $prompt)
+   (let* (($sent (kt:sent $protocol $prompt)) ($known (kt:known)) ($_n (kt:know-nothing)) ($anew (kt:sent $protocol $prompt)) ($_k (kt:know $known))) (== $sent $anew)))
+(= (kt:grown-request ($model $protocol))
+   (let* (($_ (tools:begin $model)) ($_n (kt:know-nothing)) ($rows (kt:turns $model 14 ())))
+     (kt:all? (map-atom (kt:upto (size-atom $rows) ()) $n (kt:sent-the-same? $protocol (kt:prompt "" (list:take $n $rows) $n))))))
+!(nt:require a-request-that-grew-is-the-request-made-at-once
+   (nt:equal (map-atom (("chatgpt:gpt-6.3-astra" "responses") ("syn:large:text" "responses") ("kimi:k3.1-pro" "chat-completions") ("claude-opus-5-5" "anthropic")) $case (kt:grown-request $case))
+             (True True True True)))
+; What was made of the last request, with marks in it: the oldest entry of its
+; profile, its oldest item and its oldest picture.
+(= (kt:mark-request)
+   (let* (((GrownV1 $observed (RoleObservationScanV1 $trusted $all $stable $total)) (get-state &preq-scanned))
+          ((GrownV1 $encoded (ItemsV1 $items)) (get-state &preq-items)) ((GrownV1 $looked $names) (get-state &pictures-named)) ($mark (JsonString "KEPT")))
+     (kt:know ((GrownV1 $observed (RoleObservationScanV1 $trusted (cons-atom $mark (cdr-atom $all)) $stable $total)) (GrownV1 $encoded (ItemsV1 (cons-atom $mark (cdr-atom $items)))) (GrownV1 (cons-atom $mark (cdr-atom $looked)) (cons-atom "KEPT" (cdr-atom $names)))))))
+; PROMPT after ANOTHER was sent: whether its profile, its items and its pictures
+; take what was made of that one, and whether it is what it would be anew.
+(= (kt:request-after $another $prompt)
+   (let* (($_n (kt:know-nothing)) ($_s (kt:sent "responses" $another)) ($known (kt:known)) ($_m (kt:mark-request))
+          ((SentV1 $profile $body) (kt:sent "responses" $prompt)) ($noted (json-stringify $profile)) ($sent (json-stringify $body))
+          ((GrownV1 $looked $names) (get-state &pictures-named)) ($_k (kt:know $known)))
+     (((nt:contains $noted "KEPT") (nt:contains $sent "KEPT") (is-alpha-member "KEPT" $names)) (kt:sent-the-same? "responses" $prompt))))
+!(let* (($m "chatgpt:gpt-6.3-astra") ($_ (tools:begin $m)) ($sent (kt:prompt "" (kt:turns $m 8 ()) 8)) ($grown (kt:prompt "" (kt:turns $m 10 ()) 10))
+        ($opened (kt:prompt "[earlier]\nA summary." (kt:turns $m 10 ()) 10)))
+   (nt:require what-is-kept-of-a-request-serves-one-that-begins-with-it
+     (nt:equal ((kt:request-after $sent $sent) (kt:request-after $sent $grown) (kt:request-after $sent $opened) (kt:request-after $grown $sent))
+               (((True True True) True) ((True True True) True) ((False False False) True) ((False False False) True)))))
+; A message that no provider takes is refused as it always was, wherever it
+; stands, and is forgotten with it. And where the system's words are drawn
+; together, a message is no longer an item of its own.
+(= (kt:asked $messages $policy)
+   (JsonObject ((kt:text "model" "a-model") (JsonPair "max_tokens" (JsonNumber "9")) (JsonPair "messages" (JsonArray $messages)) (kt:text "role_policy" $policy))))
+(= (kt:message $role $content) (JsonObject ((kt:text "role" $role) (kt:text "content" $content))))
+(= (kt:encoded $messages $policy)
+   (let* (($request (kt:asked $messages $policy)) ($encoded (preq:encode "responses" "messages" $request)))
+     ((case $encoded (((llm:v1:error $why) $why) ($taken taken))) (== $encoded (preq:encode-all "responses" "messages" $request)))))
+!(let* (($good ((kt:message "system" "You.") (kt:message "user" "Hello.") (kt:message "assistant" "Yes."))) ($bad (append $good ((kt:message "robot" "Beep."))))
+        ($more (append $bad $good)) ($other (append $good $good)) ($_ (kt:know-nothing)))
+   (nt:require what-no-provider-takes-is-refused-as-it-always-was
+     (nt:equal ((kt:encoded $good "preserve") (kt:encoded $bad "preserve") (kt:encoded $more "preserve") (kt:encoded $other "preserve") (kt:encoded $good "merge-system-developer"))
+               ((taken True) (unsupported-message-role True) (unsupported-message-role True) (taken True) (taken True)))))
+; Whatever the messages are and wherever they are parted.
+!(let $messages ((kt:message "system" "You.") (kt:message "user" "Hello.") (kt:message "developer" "Čtyři.") (kt:message "assistant" "Yes."))
+   (nt:require two-parts-give-what-the-whole-gives
+     (kt:all? (map-atom (0 1 2 3 4) $n
+       (let* (($first (list:take $n $messages)) ($next (list:drop $n $messages)))
+         (and (== (preq:scans (preq:role-observation-scan $first) (preq:role-observation-scan $next)) (preq:role-observation-scan $messages))
+              (== (preq:more-items (preq:items-of $first) (preq:items-of $next)) (preq:items-of $messages))))))))
+!(let* (($_ (tools:begin "syn:large:text")) ($_ (nt:all-ran 9))) (println! UNIT_KEPT_BETWEEN_TURNS_OK))

@@ -97,6 +97,9 @@
    (let $field (pictures:field $message $protocol)
      (if (== $field "") "" (case (preq:field $message $field) (((JsonString $text) (pictures:named $text)) ($blocks ""))))))
 
+!(bind! &pictures-named (new-state (GrownV1 () ())))
+(= (pictures:names $results $protocol) (filter-atom (map-atom $results $one (pictures:of $one $protocol)) $name (!= $name "")))
+
 ; How many of the first pictures are no longer shown: all groups but two.
 (= (pictures:left $sizes) (pictures:groups $sizes 0 0 ()))
 (= (pictures:groups $sizes $count $size $groups)
@@ -112,7 +115,7 @@
 (= (pictures:shown $body $protocol)
    (let* (($key (if (== $protocol "responses") "input" "messages")) ($messages (preq:items $body $key))
           ($results (if (== $protocol "anthropic") (pictures:blocks $messages) $messages))
-          ($names (filter-atom (map-atom $results $one (pictures:of $one $protocol)) $name (!= $name "")))
+          ($names (preq:grown &pictures-named $results (|-> ($some) (pictures:names $some $protocol)) append))
           ($left (pictures:left (map-atom $names $name (pictures:size $name))))
           ($_ (change-state! &pictures-sent (filter-atom (list:drop $left $names) $name (> (pictures:size $name) 0)))))
      (if (or (== $names ()) (not (pictures:seen?))) (let $_ (change-state! &pictures-sent ()) $body)
