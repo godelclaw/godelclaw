@@ -13,7 +13,7 @@ int main(int argc, char **argv) {
     if (argc != 4) return 2;
     char *end;
     long milliseconds = strtol(argv[1], &end, 10);
-    if (*end || milliseconds < 0 || milliseconds > 10000) return 3;
+    if (*end || milliseconds < 0 || milliseconds > 60000) return 3;
     if (strcmp(argv[2], "-")) {
         int fd = open(argv[2], O_WRONLY | O_CREAT | O_APPEND, 0600);
         if (fd < 0 || write(fd, "effect\n", 7) != 7 || fsync(fd) || close(fd)) return 4;

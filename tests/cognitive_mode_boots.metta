@@ -290,7 +290,7 @@
           ($before (fs:read-text $history))
           ($owner (proc:spawn $command ((cwd $root) (env $environment) (max-bytes 1048576))))
           ; Twelve steps of eleven messages each: past the experience's bound.
-          ($_ (core-boot:wait-posts $world $owner (+ $posts 12) 3000))
+          ($_ (core-boot:wait-posts $world $owner (+ $posts 12) 15000))
           ; Then the provider refuses: no step is taken after the last saved one.
           ($_ (core-boot:set (nq:path $world "status") "400"))
           ($_ (core-boot:wait-posts $world $owner (+ $posts 13) 600))

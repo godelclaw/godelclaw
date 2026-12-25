@@ -8,6 +8,11 @@
    (let* (($port (path:join (omega.root) "port")) ($_ (fs:make-directories $port 493)))
      (fs:write (path:join $port "channel.metta") (str:join "" ("!(import! &self " (system:cwd) "/modes/omega/port/src/channel)\n")))))
 (= (opb:pause) (let* (((io:pending $t) (io:submit (timer:after 50))) ($_ (io:wait $t 1000))) ok))
+; Whether the server gets no request for a while; one that was under way may still come.
+(= (opb:still? $tries)
+   (let* (($before (oph:requests)) ($_ (opb:pause)) ($_ (opb:pause)) ($_ (opb:pause)))
+     (if (== $before (oph:requests)) True
+       (if (<= $tries 0) False (opb:still? (- $tries 1))))))
 ; The first text received, and how many calls found none before it.
 (= (opb:first $channel $tries)
    (let $text (background.receive $channel)
@@ -37,7 +42,5 @@
         ($_ (nt:require reply-sent-before-the-call-returns
               (== $posts ("chat_id=101&text=hi%0Athere&reply_parameters=%7B%22message_id%22%3A11%2C%22allow_sending_without_reply%22%3Atrue%7D"))))
         ($_ (nt:require channel-stops (== (background.stop $channel) None)))
-        ($_ (opb:pause)) ($_ (opb:pause)) ($_ (opb:pause))
-        ($last (oph:requests)) ($_ (opb:pause)) ($_ (opb:pause)) ($_ (opb:pause))
-        ($_ (nt:require polling-stopped (== $last (oph:requests)))))
+        ($_ (nt:require polling-stopped (opb:still? 40))))
    (println! "UNIT_OMEGA_PORT_BACKGROUND_OK"))

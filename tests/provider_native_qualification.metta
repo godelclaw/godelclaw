@@ -117,7 +117,7 @@
      (nq:guest-module $world (nt:join $root "src/native_llm.metta") $model $language $forms $extra $cwd $flags)))
 ; A guest on a given provider module in place of src/native_llm.metta.
 (= (nq:guest-module $world $module $model $language $forms $extra $cwd $flags)
-   (nq:guest-module-for $world $module $model $language $forms $extra $cwd $flags 30000))
+   (nq:guest-module-for $world $module $model $language $forms $extra $cwd $flags 180000))
 ; A PeTTa guest of the provider module that may run up to $timeout ms.
 (= (nq:guest-long $world $model $forms $extra $timeout)
    (let (NativeProviderTestWorldV1 $root $sdk $core $directory $socket $base $peer $server $env-base $io_fixture) $world

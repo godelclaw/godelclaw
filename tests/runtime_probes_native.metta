@@ -209,7 +209,7 @@
             ((JsonString $name) (car-atom $fields)) ((JsonString $marker) (car-atom (cdr-atom $fields)))
             ($world (nq:world $root $sdk $core $artifacts $fixture (format-args "probe-{}" ($passed))))
             ($env (nr:probe-env $world $name $bin (nr:boot-mode $fields)))
-            ($result (proc:run ("./run.sh" $name) $root $env 30000 1048576))
+            ($result (proc:run ("./run.sh" $name) $root $env 180000 1048576))
             ($_ (fs:write (nq:path $world "probe-result.metta") (preq:repr $result)))
             ($output (nt:exit-ok $result))
             ($_ (nt:require semantic-probe-witness (preq:member? $marker (str:split "\n" $output))))

@@ -222,8 +222,10 @@
      (proc:spawn ($cetta "--lang" "petta" "--import-mode" "ancestor-walk" "--quiet" $script)
                  ((cwd $root) (env $env) (mode stream) (max-bytes 65536) (lifetime owner)))))
 (= (lpr:outputs) (map-atom (lpr:claimants) $claimant (path:join (lpr:home) (str:concat (car-atom $claimant) ".out"))))
+; A claimant's answer is there once its file holds text, not when the file is made.
+(= (lpr:written? $output) (if (fs:exists $output) (!= (fs:read-text $output) "") False))
 (= (lpr:await-outputs $left)
-   (if (== (filter-atom (lpr:outputs) $output (not (fs:exists $output))) ()) True
+   (if (== (filter-atom (lpr:outputs) $output (not (lpr:written? $output))) ()) True
      (if (<= $left 0) False (let $_ (host:wait () 10) (lpr:await-outputs (- $left 1))))))
 ; A stream-mode wait answers (proc:result (proc:exited CODE) ...).
 (= (lpr:exit-code $ended)

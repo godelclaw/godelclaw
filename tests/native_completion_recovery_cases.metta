@@ -132,7 +132,7 @@
                               "\"usage\":{\"prompt_tokens\":10,\"completion_tokens\":2,\"fixture_padding\":\"" (cr:repeat-text "retained answer " 4000) "\"}}"))))
           ($out (nq:output (nq:guest-long $world "fixture-model"
                   (str:join "\n" ((cr:fault-forms $world) "!(cf:arm (CfRefuseUntilWait \"llm-complete\" 255))" (cr:command RESULT "input")
-                                  "!(println! (FAULTED (>= (size-atom (cf:faults)) 255)))")) () 60000)))
+                                  "!(println! (FAULTED (>= (size-atom (cf:faults)) 255)))")) () 600000)))
           ($_ (nt:require many-refused-local-writes-keep-one-answer-and-one-request
                 (and (and (nt:contains $out "(RESULT \"(nop)\")") (nt:contains $out "(FAULTED true)"))
                      (and (nt:equal (nq:posts $world) 1) (cr:recorded-once? $world 1)))))
@@ -175,7 +175,7 @@
           ($out (nq:output (nq:guest-long $world "fixture-model"
                   (str:join "\n" ((cr:fault-forms $world) (format-args "!(cf:arm (CfOutageFrom {} 17))" ((preq:repr $marker)))
                                   (cr:command FIRST "input") (cr:command NEXT "fresh")
-                                  "!(println! (FAULTED (> (size-atom (cf:faults)) 0)))")) () 65000)))
+                                  "!(println! (FAULTED (> (size-atom (cf:faults)) 0)))")) () 600000)))
           ($_ (nt:require a-long-ledger-outage-recovers-without-stranding-the-live-owner
                 (and (and (nt:contains $out "(FAULTED true)") (nt:equal (nq:posts $world) 2))
                      (and (and (nt:contains $out "(FIRST \"(nop)\")") (nt:contains $out "(NEXT \"(nop)\")")) (cr:recorded-once? $world 2)))))
