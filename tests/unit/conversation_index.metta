@@ -61,7 +61,8 @@
      (change-state! &task-prefix-cache (TaskPrefixCacheV1 $form $steps (cons-atom (Heard "KEPT_STEP") (cdr-atom $items)) $sizes $unchanged $carried))))
 
 ; Compute an uncached reference render using legacy conversation-rows + uncached full-context-view
-; (which uses &task-temp-seen, never reading or mutating any warm cache).
+; (which uses &task-temp-seen, never reading or mutating any warm cache), and
+; with nothing kept of the messages.
 (= (ci:uncached-prepare $base $focus $trigger $capacity $model $tokens $effort)
    (let* (($assembled (request:append $base (topics:context)))
           ($ratio (context:ratio $model))
@@ -81,7 +82,8 @@
                               (JsonPair "notes" (JsonArray (state:objects (task:note-columns) $notes)))
                               (JsonPair "transcript" (JsonArray (task:row-pairs $rows $owner)))
                               (JsonPair "archive" JsonNull))))
-          ($rendered (task:full-context-view $assembled $view $render-capacity $ratio)))
+          ($kept (get-state &turns-made)) ($_n (change-state! &turns-made (MadeV1 () () () ())))
+          ($rendered (task:full-context-view $assembled $view $render-capacity $ratio)) ($_k (change-state! &turns-made $kept)))
      (request:render $rendered)))
 
 (= (ci:bump-accepts $n)

@@ -1,7 +1,8 @@
 ; What a turn makes of the steps in view is kept for the next one: the steps as
-; they are read, with their sizes (src/task_context_views.metta). It must be what
-; would be made anew; and it must be used, or every turn pays for the whole
-; conversation again and nothing but the bill says so.
+; they are read, with their sizes (src/task_context_views.metta), and the messages
+; that tell them (src/conversation_view.metta). It must be what would be made
+; anew; and it must be used, or every turn pays for the whole conversation again
+; and nothing but the bill says so.
 !(import! &self ../native_test_support.metta)
 !(import! &self ../../src/task_context_views.metta)
 !(import! &self (library json))
@@ -79,4 +80,37 @@
    (let $rows (kt:turns "chatgpt:gpt-6.3-astra" 12 ())
      (nt:equal (map-atom (kt:models) $model (kt:all? (map-atom (kt:models) $next (kt:measured-after $rows $model $next)))) (True True True True))))
 
-!(let* (($_ (tools:begin "syn:large:text")) ($_ (nt:all-ran 3))) (println! UNIT_KEPT_BETWEEN_TURNS_OK))
+; ------------------------------------------------- the messages that tell them
+(= (kt:nothing-kept) (change-state! &turns-made (MadeV1 () () () ())))
+(= (kt:told $earlier $items) (let* (($messages (turns:conversation $earlier $items)) ($tellings (get-state &turns-tellings))) (ToldV1 $messages $tellings)))
+; Whether ITEMS are told, with what is kept, as they would be with nothing kept.
+(= (kt:told-the-same? $earlier $items)
+   (let* (($told (kt:told $earlier $items)) ($kept (get-state &turns-made)) ($_n (kt:nothing-kept)) ($anew (kt:told $earlier $items)) ($_k (change-state! &turns-made $kept)))
+     (== $told $anew)))
+(= (kt:grown-conversation $model)
+   (let* (($_ (tools:begin $model)) ($_n (kt:nothing-kept)) ($rows (kt:turns $model 18 ()))
+          ($same (kt:all? (map-atom (kt:upto (size-atom $rows) ()) $n (kt:told-the-same? "" (kt:items (list:take $n $rows))))))
+          ((MadeV1 $form $known $messages $told) (get-state &turns-made)))
+     ($same (- (size-atom (kt:items $rows)) (size-atom $known)))))
+; Of the last answer, which may still grow, nothing is kept.
+!(nt:require a-conversation-that-grew-is-told-as-at-once
+   (nt:equal (map-atom (kt:models) $model (kt:grown-conversation $model)) ((True 1) (True 1) (True 1) (True 1))))
+; The oldest of the kept messages, replaced by another.
+(= (kt:mark-messages)
+   (let (MadeV1 $form $known $messages $told) (get-state &turns-made)
+     (let $marked (append (list:take (- (size-atom $messages) 1) $messages) ((request:message "user" "KEPT"))) (change-state! &turns-made (MadeV1 $form $known $marked $told)))))
+(= (kt:kept-message? $messages) (is-alpha-member (request:message "user" "KEPT") $messages))
+; ITEMS told after others were, whose messages are marked: whether one of those
+; is taken, and whether they are told as they would be anew.
+(= (kt:after $model $earlier $items $next-model $next-earlier $next-items)
+   (let* (($_ (tools:begin $model)) ($_n (kt:nothing-kept)) ($_f (kt:told $earlier $items)) ($kept (get-state &turns-made)) ($_m (kt:mark-messages)) ($_b (tools:begin $next-model))
+          ($taken (kt:kept-message? (turns:conversation $next-earlier $next-items))) ($_k (change-state! &turns-made $kept)))
+     ($taken (kt:told-the-same? $next-earlier $next-items))))
+!(let* (($m "chatgpt:gpt-6.3-astra") ($rows (kt:turns $m 12 ())) ($all (kt:items $rows)) ($n (size-atom $all)) ($some (list:take (- $n 4) $all))
+        ($other (append (list:take 3 $all) (cons-atom (Heard "another word") (list:drop 4 $all)))))
+   (nt:require what-is-kept-is-taken-for-the-same-beginning-only
+     (nt:equal ((kt:after $m "" $some $m "" $some) (kt:after $m "" $some $m "" $all) (kt:after $m "" $some $m "" $other) (kt:after $m "" $some $m "[earlier]\nA summary." $all)
+                (kt:after $m "" $all $m "" (list:take 6 $all)) (kt:after $m "" $some "kimi:k3.1-pro" "" $all) (kt:after $m "" $some "syn:large:text" "" $all) (kt:after "claude-opus-5-5" "" $some "claude-opus-5-5" "" $all))
+               ((True True) (True True) (False True) (False True) (False True) (False True) (False True) (True True)))))
+
+!(let* (($_ (tools:begin "syn:large:text")) ($_ (nt:all-ran 5))) (println! UNIT_KEPT_BETWEEN_TURNS_OK))

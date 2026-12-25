@@ -136,27 +136,37 @@
      (let* (($did (car-atom $group)) ((Did $of $call $name $note $result $command $kept $told) $did) ($id (tools:call-id $of $at))
             ($one (tools:call $id $command $call)) ($came (turns:came $did)) ($answer (tools:result $id $came)))
        (turns:calls (cdr-atom $group) (+ $at 1) (cons-atom $one $calls) (cons-atom $answer $results)))))
-(= (turns:walk $items $out)
-   (if (== $items ()) (list:reverse $out)
+; The messages of ITEMS after those of OUT, newest first. LAST are the items from
+; the last answer on, and BEFORE the messages that stood before it.
+(= (turns:walk $items $out $last $before)
+   (if (== $items ()) (WalkedV1 $out $last $before)
      (let $item (car-atom $items)
        (case $item
-         (((Heard $said) (turns:walk (cdr-atom $items) (cons-atom (request:message "user" $said) $out)))
+         (((Heard $said) (turns:walk (cdr-atom $items) (cons-atom (request:message "user" $said) $out) $last $before))
           ((Did $answer $call $name $note $result $command $kept $told)
             (let (TurnGroup $group $others) (turns:same-answer $answer $items ())
-              (turns:walk $others (turns:exchange $group $out)))))))))
+              (turns:walk $others (turns:exchange $group $out) $items $out))))))))
+; What stands in view grows at its end from one turn to the next. So what was made
+; of the steps before the last answer is kept, and only what follows them is made:
+; MadeV1 FORM ITEMS MESSAGES TOLD, for as long as the view begins with those very
+; items. FORM is what else the messages hang on: the model, and what opens them.
+!(bind! &turns-made (new-state (MadeV1 () () () ())))
+(= (turns:made $form $items $opening)
+   (let (MadeV1 $of $known $messages $told) (get-state &turns-made)
+     (if (and (== $of $form) (== (list:take (size-atom $known) $items) $known)) (MadeV1 $form $known $messages $told) (MadeV1 $form () $opening ()))))
 ; What the steps in view were told, oldest first, for the next telling to say
 ; only what is new, and for how long a last word holds
 ; (src/standing_facts_cetta.metta).
 !(bind! &turns-tellings (new-state (TellingsV1 () 50)))
 (= (turns:asked? $items)
    (if (== $items ()) False (case (last $items) (((Heard $said) (heard:from-person? $said)) ($did False)))))
-(= (turns:tellings $items)
-   (if (== $items ()) ()
-     (let $rest (turns:tellings (cdr-atom $items))
-       (case (car-atom $items)
-         (((Did $of $call $name $note $result $command $kept $told)
-            (let $aside (case (tools:own $kept) (((OwnAnswerV1 $message $calls $waited) $waited) ($other ()))) (append (turns:aside-told $aside) (if (== $told "") $rest (cons-atom $told $rest)))))
-          ($heard $rest))))))
+(= (turns:tellings $items $before)
+   (if (== $items ()) $before (turns:tellings (cdr-atom $items) (append $before (turns:telling (car-atom $items))))))
+(= (turns:telling $item)
+   (case $item
+     (((Did $of $call $name $note $result $command $kept $told)
+        (let $aside (case (tools:own $kept) (((OwnAnswerV1 $message $calls $waited) $waited) ($other ()))) (append (turns:aside-told $aside) (if (== $told "") () ($told)))))
+      ($heard ()))))
 (= (turns:aside-told $answers) (filter-atom (map-atom $answers $one (turns:aside-now $one)) $now (!= $now "")))
 ; The request as it goes out: it begins as the conversation began, and of how
 ; things stand it says only what is new, which is kept to go with the step it
@@ -178,10 +188,15 @@
 ; A conversation is opened by what came before it, when there is something;
 ; every provider wants it to begin with a user message.
 (= (turns:conversation $earlier $items)
-   (let* (($aside (tools:set-aside)) ($tellings (append (turns:tellings $items) (turns:aside-told $aside)))
+   (let* (($aside (tools:set-aside)) ($opening (turns:opening $earlier $items)) ($form ((get-state &tools-model) $opening))
+          ((MadeV1 $_f $known $made $told) (turns:made $form $items $opening)) ($new (list:drop (size-atom $known) $items))
+          ((WalkedV1 $out $last $before) (turns:walk $new $made $new $made))
+          ($done (list:take (- (size-atom $new) (size-atom $last)) $new)) ($sealed (append $known $done)) ($since (turns:tellings $done $told))
+          ($_m (change-state! &turns-made (MadeV1 $form $sealed $before $since)))
+          ($tellings (append (turns:tellings $last $since) (turns:aside-told $aside)))
           ($holds (if (and (== $aside ()) (turns:asked? $items)) (stands:holds-when-asked) (stands:holds-for)))
-          ($_ (change-state! &turns-tellings (TellingsV1 $tellings $holds))) ($all (turns:walk $items (turns:opening $earlier $items))))
-     (if (== $aside ()) $all (list:reverse (turns:aside $aside (list:reverse $all))))))
+          ($_t (change-state! &turns-tellings (TellingsV1 $tellings $holds))))
+     (list:reverse (turns:aside $aside $out))))
 (= (turns:opening $earlier $items)
    (if (!= $earlier "") ((request:message "user" $earlier))
      (if (== $items ()) ()
