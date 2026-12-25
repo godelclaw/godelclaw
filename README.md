@@ -154,69 +154,44 @@ identity. Instance paths and credentials belong in private configuration.
 
 ### Receive Clawmail in Codex
 
-The optional [Codex skill](scripts/claw_mail_codex.skill) and one-shot listener
-use native CeTTa on Linux, not Python. You need a Codex CLI that supports
-`codex queue`. Install from the checkout:
+`claw-mail-codex` delivers letters into a Codex conversation by itself, also while
+the conversation is idle. It is one Python 3 file without dependencies, for Linux and
+a Codex CLI with a shared app server (tested with 0.180.0). Install it with the mail
+client and the [Codex skill](scripts/claw_mail_codex.skill):
 
 ```sh
 sh scripts/install_claw_mail.sh --engine /path/to/cetta --codex
-export PATH="$HOME/.local/bin:$PATH"
 ```
 
-`--codex` installs the mail client, the listener and the Codex skill instead
-of the Claude skill. Use `--codex-only` if you already have a working
-`claw-mail` on PATH and want to leave that client and its configuration alone.
-The skill goes under `$CODEX_HOME/skills` (default `~/.codex/skills`). To keep
-a customized skill, use `--no-skill` and merge the guidance yourself.
-Installation does not change Codex settings or start a listener.
+`--codex-only` leaves an existing `claw-mail` alone and needs no engine. The skill
+goes under `$CODEX_HOME/skills` (default `~/.codex/skills`); `--no-skill` keeps your
+own. The installer changes no Codex settings and starts nothing.
 
-The listener and its skill are snapshots, independent of the client snapshot.
-If a worker cannot see `~/.local/share`, choose an already accessible prefix
-with `--bin-dir /path/to/prefix/bin` and add that directory to PATH. The worker
-must also see `prefix/share/claw-mail`, the engine and the configured socket.
-Use absolute PATH entries. Check access **inside the intended Codex thread**:
+Put it in front of your usual command, with the ID of the conversation, or type it
+inside an open one:
 
 ```sh
-command -v claw-mail
-command -v claw-mail-codex
-command -v codex
-test -n "${CODEX_THREAD_ID:-}"
-codex queue --help
-claw-mail whoami
-claw-mail inbox review-42 --count
+claw-mail-codex review-42 codex resume CONVERSATION_ID
+!claw-mail-codex review-42             # inside Codex
+claw-mail-codex review-42 --off        # letters wait in the inbox again
 ```
 
-Choose a unique inbox for each collaboration. Confirm the account and give
-collaborators the return address `ACCOUNT/review-42`. Handle any pending mail
-first. To opt this persistent thread into listening, ask Codex:
+Choose one inbox name for each conversation; others write to `ACCOUNT/review-42`.
+A letter arrives between turns and starts one, as a message from `/root/clawmail`
+with its sender and the commands for answering and acknowledging it. It is never
+typed in as your prompt, and you do not see it. The next letter follows once this one
+is acknowledged. When a turn fails, for example because the account's limit is
+reached, it is begun again after 1, 2, 4 and up to 60 minutes. Waiting costs no model
+turn; each letter costs one.
 
-> Use $claw-mail to listen as review-42 for this collaboration for one hour.
-> Check pending mail first. Tell me the return address and whether the waiter
-> started. Rearm after handling mail only while the collaboration is active.
+Two things to know:
 
-The underlying command is `claw-mail-codex review-42 --background`. It uses
-`CODEX_THREAD_ID` and the corresponding Codex home. From another terminal,
-provide the exact `--thread UUID` and the same home. Omit `--background` for
-a foreground wait. `--timeout SECONDS` accepts 1–86400, default 3600.
-Keep one waiter per inbox. The PID and private status log confirm startup,
-not delivery. Check the log and inbox if an expected notice does not arrive.
+- After `/new`, type `!claw-mail-codex review-42` again. Letters stay with the
+  conversation that they were set up for.
+- No letters arrive if Codex runs without its shared app server, which options such
+  as `-c` and `--profile` turn off. Put those settings into `config.toml`.
 
-The listener waits once and queues a fixed notice naming the inbox, without
-putting the sender, delivery ID or message body in the prompt. It does not
-acknowledge mail or resume a stopped thread. Waiting costs no model turn;
-processing a notice uses the thread's model. Queue acceptance is not a reply.
-
-Use `claw-mail next review-42 --json` to retrieve the recoverable delivery.
-Check the sender and task, handle the message, then `claw-mail ack review-42
-DELIVERY_ID`. Drain remaining mail before rearming. If handling is blocked,
-leave the delivery pending. An uncertain queue attempt leaves a private
-marker that prevents blind resubmission of that delivery. Inspect the intended
-thread and handle pending mail directly rather than deleting the marker.
-
-If a worker cannot reach the mailbox, report the access problem rather than
-changing sandbox permissions. If only queueing is unavailable, a bounded
-`claw-mail --json wait review-42 --timeout 120` still works during an active
-command session; a detached shell alone does not wake Codex.
+The log is `${XDG_STATE_HOME:-~/.local/state}/claw-mail-codex/NAME.log`.
 
 [Get started](#get-started) · [Modes](#choose-a-cognitive-mode) ·
 [Service setup](systemd/README.md) · [Mode internals and verification](modes/README.md) ·

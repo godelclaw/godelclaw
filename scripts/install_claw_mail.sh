@@ -8,7 +8,7 @@
 # usage: install_claw_mail.sh [--engine CETTA] [--bin-dir DIR] [--skill-dir DIR]
 #          [--codex | --codex-only] [--no-skill] [--config PATH] [--socket SOCKET]
 #          [--agent NAME] [--force-links]
-# --codex also installs the native one-shot listener and selects the Codex skill.
+# --codex also installs the Codex listener (Python 3) and selects the Codex skill.
 # --codex-only leaves an existing mail client alone. Neither starts a listener.
 #
 # --socket and --agent write a new private mail.toml (mode 0600); an existing
@@ -56,9 +56,11 @@ else
     fail "--codex-only leaves the mail client configuration alone"
   fi
 fi
-[ -n "$engine" ] || fail "choose the engine with --engine or CETTA_BIN"
-case $engine in /*) ;; *) engine=$(pwd -P)/$engine ;; esac
-[ -x "$engine" ] || fail "$engine is not an executable engine"
+if [ "$codex" != --codex-only ]; then
+  [ -n "$engine" ] || fail "choose the engine with --engine or CETTA_BIN"
+  case $engine in /*) ;; *) engine=$(pwd -P)/$engine ;; esac
+  [ -x "$engine" ] || fail "$engine is not an executable engine"
+fi
 if [ -n "$socket$agent" ] && { [ -e "$config" ] || [ -L "$config" ]; }; then
   fail "$config already exists; edit it to update its settings"
 fi
@@ -96,32 +98,23 @@ printf '{\n  "identity": "%s",\n  "engine": "%s",\n  "files": ["claw-mail", "cla
 # The companion and skill have their own content identity. A documentation
 # update must not replace the native mail client used by other sessions.
 install_codex() {
-  for name in claw_mail_codex.metta claw_mail_codex.skill; do
+  for name in claw_mail_codex.py claw_mail_codex.skill; do
     [ -r "$root/scripts/$name" ] || fail "missing $name"
   done
-  codex_id=$( { sha256sum "$root/scripts/claw_mail_codex.metta" "$root/scripts/claw_mail_codex.skill" | cut -d' ' -f1
-                printf '%s\n' "$engine"; } | sha256sum | cut -d' ' -f1)
+  codex_id=$(sha256sum "$root/scripts/claw_mail_codex.py" "$root/scripts/claw_mail_codex.skill" |
+    cut -d' ' -f1 | sha256sum | cut -d' ' -f1)
   companion=$store/codex/$codex_id
   skill_source=$companion/claw-mail
   mkdir -p "$skill_source"
-  snapshot "$root/scripts/claw_mail_codex.metta" "$companion/claw_mail_codex.metta"
-  snapshot "$root/scripts/claw_mail_codex.skill" "$skill_source/SKILL.md"
-  entry="#!/bin/sh
-exec $(quote "$engine") --no-results --lang petta $(quote "$companion/claw_mail_codex.metta") \"\$@\""
-  if [ -e "$companion/claw-mail-codex" ]; then
-    [ "$(cat "$companion/claw-mail-codex")" = "$entry" ] || fail "installed listener launcher has changed"
-  else
-    printf '%s\n' "$entry" > "$companion/claw-mail-codex.$$"
-    chmod 0755 "$companion/claw-mail-codex.$$"
-    mv "$companion/claw-mail-codex.$$" "$companion/claw-mail-codex"
-  fi
+  snapshot 0755 "$root/scripts/claw_mail_codex.py" "$companion/claw-mail-codex"
+  snapshot 0644 "$root/scripts/claw_mail_codex.skill" "$skill_source/SKILL.md"
 }
 
 snapshot() {
-  if [ -e "$2" ]; then
-    cmp -s "$1" "$2" || fail "installed Codex snapshot has changed: $2"
+  if [ -e "$3" ]; then
+    cmp -s "$2" "$3" || fail "installed Codex snapshot has changed: $3"
   else
-    install -m 0644 "$1" "$2.$$" && mv "$2.$$" "$2"
+    install -m "$1" "$2" "$3.$$" && mv "$3.$$" "$3"
   fi
 }
 
