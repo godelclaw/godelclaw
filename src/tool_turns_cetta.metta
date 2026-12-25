@@ -373,31 +373,34 @@
             (OwnAnswerV1 $message (tools:holds $ids (json-object-get $kept "commands")) $aside))))
       ($none NotOwnV1))))
 ; What a step takes in this form beside its record, in bytes, where a conversation
-; is measured (task:pair-tokens). KEPT is what is kept with it of its answer. With
-; OpenAI's models what goes back to them counts. Of a step told anew: a call and
-; its result, whose identities and frames take about 200 bytes, and the card of its
-; answer or a bare thought. Of an answer of their own: all but the words of its
-; calls, which the records of its commands hold, and less the 200 that each further
-; command of it counts. With the other models all that is kept counts.
+; is measured (task:pair-size). KEPT is what is kept with it of its answer. Of a step
+; told anew that is a call and its result, whose identities and frames take about 200
+; bytes, and the card of its answer or a bare thought. Of an answer of the model's own
+; it is all but the words of its calls, which the records of its commands hold, and
+; less the 200 that each further command of it counts.
 (= (tools:size $kept)
    (if (not (tools:on?)) 0
-     (if (not (tools:openai? (get-state &tools-model))) (str:byte-length (json-stringify $kept))
-       (case (tools:own $kept)
-         (((OwnAnswerV1 $message $calls $aside)
-            (let $others (foldl-atom $calls -1 $sum $call (let (HoldsV1 $id $count) $call (+ $sum $count)))
-              (- (str:byte-length (json-stringify $kept)) (+ (tools:words-of $message) (* 200 $others)))))
-          ($other (+ 200 (str:byte-length (case $kept (((JsonString $thought) $thought) ($none (tools:card $kept))))))))))))
+     (case (tools:own $kept)
+       (((OwnAnswerV1 $message $calls $aside)
+          (let $others (foldl-atom $calls -1 $sum $call (let (HoldsV1 $id $count) $call (+ $sum (if (== $count (tools:all-left)) 1 $count))))
+            (- (str:byte-length (json-stringify $kept)) (+ (tools:words-of $message) (* 200 $others)))))
+        ($other (+ 200 (str:byte-length (case $kept (((JsonString $thought) $thought) ($none (tools:card $kept)))))))))))
+; What the calls of MESSAGE say, in bytes, wherever its provider writes it.
 (= (tools:words-of $message)
-   (case (json-object-get (json-object-get $message "native_items") "value")
-     (((JsonArray $items)
-        (foldl-atom $items 0 $sum $item (+ $sum (case (json-object-get $item "arguments") (((JsonString $words) (str:byte-length $words)) ($none 0))))))
-      ($none 0))))
+   (let* (($calls (tools:listed $message "tool_calls")) ($blocks (tools:listed (json-object-get $message "native_content") "value"))
+          ($items (tools:listed (json-object-get $message "native_items") "value"))
+          ($said (append (map-atom $calls $call (json-object-get (json-object-get $call "function") "arguments"))
+                         (append (map-atom $blocks $block (json-object-get $block "input")) (map-atom $items $item (json-object-get $item "arguments"))))))
+     (foldl-atom $said 0 $sum $words
+       (+ $sum (case $words ((JsonNull 0) ((JsonString $text) (str:byte-length $text)) ($object (str:byte-length (json-stringify $object)))))))))
+(= (tools:listed $holder $key) (case (json-object-get $holder $key) (((JsonArray $items) $items) ($none ()))))
 ; Answers kept before 2026-12-19 do not say how many commands a call held: each
 ; counts as one, and the last as all that are left.
+(= (tools:all-left) 1000000)
 (= (tools:holds $ids $counts)
    (if (== $ids ()) ()
      (let* ((($id $others) (decons-atom $ids))
             (($count $left) (case $counts (((JsonArray $numbers) (let* ((((JsonNumber $digits) $rest) (decons-atom $numbers)) ($number (str:string->number $digits))) ($number (JsonArray $rest))))
-                                           ($unknown ((if (== $others ()) 1000000 1) $unknown)))))
+                                           ($unknown ((if (== $others ()) (tools:all-left) 1) $unknown)))))
             ($tail (tools:holds $others $left)))
        (cons-atom (HoldsV1 $id $count) $tail))))
