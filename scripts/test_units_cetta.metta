@@ -67,6 +67,7 @@
      (("NATIVE_TEST_HTTP_FIXTURE" "{run}/native-http-peer") ("GPT_TURNS_PART" "turns")))
     ("tests/unit/gpt_tool_turns.metta" "UNIT_GPT_TOOL_TURNS_OK"
      (("NATIVE_TEST_HTTP_FIXTURE" "{run}/native-http-peer") ("GPT_TURNS_PART" "summaries")))
+    ("tests/unit/kept_between_turns.metta" "UNIT_KEPT_BETWEEN_TURNS_OK")
     ("tests/unit/other_models_requests.metta" "UNIT_OTHER_MODELS_REQUESTS_OK"
      (("METTACLAW_MODEL_COMMENTARY" "0") ("METTACLAW_LLM_STREAM" "1") ("OPENAI_API_KEY" "fixture-secret")
       ("ANTHROPIC_API_KEY" "fixture-secret") ("KIMI_API_KEY" "fixture-secret") ("DEEPSEEK_API_KEY" "fixture-secret")
@@ -564,7 +565,7 @@
     ("tests/unit/native_console.metta" "UNIT_NATIVE_CONSOLE_OK"
      (("CETTA_SHARED_MAIL_SOCKET" "{home}/s")))
     ("tests/unit/conversation_index.metta" "UNIT_CONVERSATION_INDEX_OK"
-     (("METTACLAW_INPUT_LEDGER_SOCKET" "{home}/l.sock")))
+     (("METTACLAW_INPUT_LEDGER_SOCKET" "{home}/l.sock") ("METTACLAW_ENGINE_STATE_PATH" "{home}/engine")))
     ("tests/unit/conversation_index_differential.metta" "UNIT_CONVERSATION_INDEX_DIFFERENTIAL_OK")
     ("tests/unit/receipt_observation.metta" "UNIT_RECEIPT_OBSERVATION_OK"
      (("METTACLAW_INPUT_LEDGER_SOCKET" "{home}/l.sock") ("METTACLAW_OBSERVED_STRATEGY" "1")

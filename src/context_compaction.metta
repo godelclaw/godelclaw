@@ -346,9 +346,9 @@
    (let $why (model:window-last-error $model)
      (if (== $why "") "context-window-unknown"
        (str:concat "context-window-unknown: " $why))))
-(= (context:drive-detailed $view $cert $raw $checkpoint $offset $capacity $model $tokens $effort $ratio)
-   (context:drive-detailed-with $view $cert $raw $checkpoint $offset $capacity $model $tokens $effort $ratio False))
-(= (context:drive-detailed-with $view $cert $raw $checkpoint $offset $capacity $model $tokens $effort $ratio $unknown-window)
+(= (context:drive-detailed $view $raw $checkpoint $offset $capacity $model $tokens $effort $ratio)
+   (context:drive-detailed-with $view $raw $checkpoint $offset $capacity $model $tokens $effort $ratio False))
+(= (context:drive-detailed-with $view $raw $checkpoint $offset $capacity $model $tokens $effort $ratio $unknown-window)
    (let* (($root (task:string $view "root"))
           ($pairs (task:items $view "transcript"))
           ($view-offset (task:checkpoint-number $view "offset"))
@@ -358,7 +358,7 @@
      (if (and (== $raw none) (> $view-offset 0))
        (if $unknown-window (ContextPreparationFailed (context:window-unknown-reason $model))
          (context:accept-first-window $view $capacity $ratio))
-       (let $win (task:window-and-chunks-cached $pairs $offset $offset $available $ratio $cert)
+       (let $win (task:window-and-chunks-cached $pairs $offset $offset $available $ratio)
          (case $win
            (((WinCompactV1 $start $kept-shown)
              (if $unknown-window (ContextPreparationFailed (context:window-unknown-reason $model))
@@ -400,7 +400,7 @@
      (case (context:checkpoint $root)
        (((ContextPreparationFailed $_) (ContextPreparationFailed "context-conversation-read-failed"))
         ((Checkpoint $raw $offset $_sum)
-         (case (context:drive-detailed $view ConvCertNone $raw (context:old-checkpoint $raw) $offset $capacity $model $tokens $effort $ratio)
+         (case (context:drive-detailed $view $raw (context:old-checkpoint $raw) $offset $capacity $model $tokens $effort $ratio)
            (((ContextReadyPrepared $ready-view $_prep) (ContextReady $ready-view))
             ($other $other))))
         ($other (ContextPreparationFailed "context-conversation-read-failed"))))))
@@ -426,14 +426,14 @@
            (context:checked-text-with (task:render-context $assembled $focus $trigger $render-capacity $model)
                                       $window $ratio 1 $unknown-window $model)
            (let* (($available (max 0 (- (- $window (math:ceil (/ (opening:bytes $assembled) $ratio))) 128)))
-                  ($initial (task:initial-view-certified $focus $trigger $available $ratio)))
+                  ($initial (task:initial-view-from $focus $trigger $available $ratio)))
              (case $initial
                (((ContextPreparationFailed $_) $initial)
-                ((CertifiedInitialV1 $view $cert $raw $checkpoint $chk-offset)
+                ((InitialV1 $view $raw $checkpoint $chk-offset)
                  (let* (($repair (== (rejection:begin-context-repair) 1))
                         ($ready (catch (if $repair
                                   (context:repair-rejected $view $available $model $tokens $effort $ratio)
-                                  (context:drive-detailed-with $view $cert $raw $checkpoint $chk-offset $available $model $tokens $effort $ratio $unknown-window)))))
+                                  (context:drive-detailed-with $view $raw $checkpoint $chk-offset $available $model $tokens $effort $ratio $unknown-window)))))
                    (case $ready
                      (((ContextReadyPrepared $ready-view $prepared)
                         (context:checked-text-with (task:full-context-view-prepared $assembled $ready-view $render-capacity $ratio $prepared)

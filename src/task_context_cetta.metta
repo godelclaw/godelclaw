@@ -86,7 +86,7 @@
               ($req-objs (state:objects $req-cols $requests))
               ($note-objs (state:objects (task:note-columns) $notes))
               ($transcript (task:row-pairs $rows $owner)))
-         (ConvFetchedV1 $req-objs $note-objs $transcript ConvCertNone)))
+         (ConvFetchedV1 $req-objs $note-objs $transcript)))
       ($other (ContextPreparationFailed "context-conversation-read-failed")))))
 
 (= (task:conversation-fetch $request $offset $limit $owner)
@@ -117,15 +117,11 @@
                                         ($added (task:row-pairs $rows $owner)))
                                    (if (== $added ()) $prefix (union-atom $prefix $added)))
                                  (task:row-pairs $rows $owner)))
-                  ($dirty-from (if $use-tail $from-rel 0))
                   ($save (if (!= $gen none)
                            (change-state! &task-conv-mirror
                              (ConvMirrorV1 $socket $owner $offset $limit $gen $rr $nr $er $tot $request $req-objs $note-objs $transcript))
-                           (change-state! &task-conv-mirror ConvMirrorNone)))
-                  ($cert (if (!= $gen none)
-                           (ConvCertV1 $socket $owner $gen $rr $nr $er $offset $dirty-from $req-same $note-same)
-                           ConvCertNone)))
-             (ConvFetchedV1 $req-objs $note-objs $transcript $cert)))
+                           (change-state! &task-conv-mirror ConvMirrorNone))))
+             (ConvFetchedV1 $req-objs $note-objs $transcript)))
           ($other
            (if (task:unknown-delta-verb? $other)
              (let $_ (change-state! &task-conv-mirror ConvMirrorNone)
@@ -139,15 +135,13 @@
        (((Error $_ $_) (ContextPreparationFailed "context-conversation-read-failed"))
         ($task-root
           (case (task:conversation-fetch $request $offset $limit $owner)
-            (((ConvFetchedV1 $req-objs $note-objs $transcript $cert)
-              (let* (($root (str:concat "conversation:" $owner))
-                     ($view (JsonObject ((JsonPair "root" (JsonString $root)) (JsonPair "task_root" (JsonString $task-root))
-                              (JsonPair "focus" (JsonString $request)) (JsonPair "trigger" (JsonString $trigger))
-                              (JsonPair "offset" (JsonNumber (repr $offset)))
-                              (JsonPair "requests" (JsonArray $req-objs))
-                              (JsonPair "notes" (JsonArray $note-objs))
-                              (JsonPair "transcript" (JsonArray $transcript)) (JsonPair "archive" JsonNull)))))
-                (CertifiedViewV1 $view $cert)))
+            (((ConvFetchedV1 $req-objs $note-objs $transcript)
+              (JsonObject ((JsonPair "root" (JsonString (str:concat "conversation:" $owner))) (JsonPair "task_root" (JsonString $task-root))
+                (JsonPair "focus" (JsonString $request)) (JsonPair "trigger" (JsonString $trigger))
+                (JsonPair "offset" (JsonNumber (repr $offset)))
+                (JsonPair "requests" (JsonArray $req-objs))
+                (JsonPair "notes" (JsonArray $note-objs))
+                (JsonPair "transcript" (JsonArray $transcript)) (JsonPair "archive" JsonNull))))
              ($failed $failed))))))))
 
 (= (task:conversation-projection $request $trigger $offset $limit)
@@ -158,9 +152,7 @@
      (case (state:meta "owner")
        (((Error $_ $_) (ContextPreparationFailed "context-conversation-read-failed"))
         ($owner-value
-          (case (task:conversation-projection-with-owner $request $trigger $offset $limit (state:text $owner-value))
-            (((CertifiedViewV1 $view $_) $view)
-             ($failed $failed))))))))
+          (task:conversation-projection-with-owner $request $trigger $offset $limit (state:text $owner-value)))))))
 
 ; One-time first-start selection uses integer sizes inside the ledger. Only the
 ; selected window's text crosses into MeTTa; old bodies remain on disk.
@@ -169,7 +161,8 @@
        (if (== (get-type $start) Number) $start
          (Error task:initial-start $start))))
 
-(= (task:initial-view-certified $focus $trigger $capacity $ratio)
+; InitialV1 VIEW RAW CHECKPOINT START: the conversation from the saved start on.
+(= (task:initial-view-from $focus $trigger $capacity $ratio)
    (case (state:meta "owner")
      (((Error $_ $_) (ContextPreparationFailed "context-conversation-read-failed"))
       ($owner-value
@@ -183,18 +176,16 @@
                  (((Error $_ $_) (ContextPreparationFailed "context-conversation-read-failed"))
                   ($start
                     (case (task:conversation-projection-with-owner $focus $trigger $start (task:result-chars) $owner)
-                      (((CertifiedViewV1 $view $cert)
-                        (CertifiedInitialV1 $view $cert none (JsonObject ()) 0))
+                      (((JsonObject $fields) (InitialV1 (JsonObject $fields) none (JsonObject ()) 0))
                        ($failed $failed)))))))
              ($raw
                (let* (($checkpoint (json-parse $raw))
                       ($start (task:checkpoint-start $checkpoint)))
                  (case (task:conversation-projection-with-owner $focus $trigger $start (task:result-chars) $owner)
-                   (((CertifiedViewV1 $view $cert)
-                     (CertifiedInitialV1 $view $cert $raw $checkpoint $start))
+                   (((JsonObject $fields) (InitialV1 (JsonObject $fields) $raw $checkpoint $start))
                     ($failed $failed))))))))))))
 
 (= (task:initial-view $focus $trigger $capacity $ratio)
-   (case (task:initial-view-certified $focus $trigger $capacity $ratio)
-     (((CertifiedInitialV1 $view $_cert $_raw $_chk $_start) $view)
+   (case (task:initial-view-from $focus $trigger $capacity $ratio)
+     (((InitialV1 $view $_raw $_chk $_start) $view)
       ($failed $failed))))

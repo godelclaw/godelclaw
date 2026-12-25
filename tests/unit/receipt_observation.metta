@@ -174,7 +174,7 @@
               (and (nt:equal $rests (Did "ticket-fixture" "(rest)" "rest" "" "resting; 3 such rests in a row" (JsonArray ((JsonString "rest"))) JsonNull ""))
                    (nt:equal $rest-ids ((JsonString "ticket-fixture:1") (JsonString "ticket-fixture:10") (JsonString "ticket-fixture:11"))))))
         ((MeasuredTailV1 $_ $_ $_ $measured-car)
-         (task:shown-and-measure ($preview-only-row $archive-only-row $truncated-row (ro:row "ticket-fixture:8" "returned" "ok")) 2.5 0 True () ()))
+         (task:shown-and-measure ($preview-only-row $archive-only-row $truncated-row (ro:row "ticket-fixture:8" "returned" "ok")) () True () ()))
         ($_ (nt:require incremental-shown-and-measure-excludes-stubs-and-truncated
               (nt:equal $measured-car ((JsonString "ticket-fixture:8")))))
 

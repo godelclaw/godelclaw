@@ -47,8 +47,21 @@
           ($rep (state:ledger "report" ($tkt "(RESTING budget-banked)" "returned" "unknown" "abcd" 24 (state:request-id)))))
      ($ser $tkt)))
 
+; In use, every answer measures the model's bytes per token anew: no two
+; preparations have the same ratio.
+!(bind! &ci-measured (new-state 0))
+(= (ci:prepare $base $focus $trigger $capacity $model $tokens $effort)
+   (let* (($n (+ 1 (get-state &ci-measured))) ($_n (change-state! &ci-measured $n))
+          ($_w (fs:write (path:join (path:dirname (context:path)) "context-token-calibration.json")
+                 (str:join "" ("{\"" $model "\": {\"bytes_per_token\": " (repr (+ 2.5 (/ $n 1000))) ", \"input_tokens\": 1}}")))))
+     (context:prepare $base $focus $trigger $capacity $model $tokens $effort)))
+; What is kept of the first step, replaced by another.
+(= (ci:mark-kept)
+   (let (TaskPrefixCacheV1 $form $steps $items $sizes $unchanged $carried) (get-state &task-prefix-cache)
+     (change-state! &task-prefix-cache (TaskPrefixCacheV1 $form $steps (cons-atom (Heard "KEPT_STEP") (cdr-atom $items)) $sizes $unchanged $carried))))
+
 ; Compute an uncached reference render using legacy conversation-rows + uncached full-context-view
-; (which uses &task-temp-seen and ConvCertNone, never reading or mutating any warm cache).
+; (which uses &task-temp-seen, never reading or mutating any warm cache).
 (= (ci:uncached-prepare $base $focus $trigger $capacity $model $tokens $effort)
    (let* (($assembled (request:append $base (topics:context)))
           ($ratio (context:ratio $model))
@@ -121,7 +134,7 @@
         ($base (RoleContext coding-messages-empty "skills" "obs" () "data" "inst"))
 
         ; Cold context:prepare (builds server index once: builds == 1)
-        ($p-cold (context:prepare $base "req-main" "continuation-tick" "200000" "unit-model" 4096 "default"))
+        ($p-cold (ci:prepare $base "req-main" "continuation-tick" "200000" "unit-model" 4096 "default"))
         ($u-cold (ci:uncached-prepare $base "req-main" "continuation-tick" "200000" "unit-model" 4096 "default"))
         ($_ (nt:require cold-prepare-exact-parity (nt:equal $p-cold $u-cold)))
         ($_ (nt:require cold-build-count-one (nt:equal (ci:builds) 1)))
@@ -136,10 +149,15 @@
         ($t6 (ci:run-turn "req-main" $owner "step-6" "unique-6"))
         ($t7 (ci:run-turn "req-main" $owner "step-7" "unique-7"))
         ; Now 2 inputs + 7 calls = 9 entries (chunk 0 [0..8) seals, step 8 is in recent!)
-        ($p-seal (context:prepare $base "req-main" "continuation-tick" "200000" "unit-model" 4096 "default"))
+        ($p-seal (ci:prepare $base "req-main" "continuation-tick" "200000" "unit-model" 4096 "default"))
         ($u-seal (ci:uncached-prepare $base "req-main" "continuation-tick" "200000" "unit-model" 4096 "default"))
         ($_ (nt:require chunk-seal-exact-parity (nt:equal $p-seal $u-seal)))
         ($_ (nt:require zero-rebuilds-after-seal (nt:equal (ci:builds) 1)))
+        ($sealed (get-state &task-prefix-cache))
+        ($_mk (ci:mark-kept))
+        ($p-kept (ci:prepare $base "req-main" "continuation-tick" "200000" "unit-model" 4096 "default"))
+        ($_ (nt:require a-ratio-measured-anew-leaves-the-kept-steps-in-use (nt:contains $p-kept "KEPT_STEP")))
+        ($_um (change-state! &task-prefix-cache $sealed))
 
         ; Append another identical >512B result in recent tail (must back-reference step inside sealed chunk 0!)
         ; PLUS a second repeated >512B result ALSO inside recent tail (tests $local-seen!)
@@ -147,7 +165,7 @@
         ($t8 (ci:run-turn "req-main" $owner "step-8" $big-dup))
         ($t9 (ci:run-turn "req-main" $owner "step-9" $big-recent))
         ($t10 (ci:run-turn "req-main" $owner "step-10" $big-recent))
-        ($p-dup (context:prepare $base "req-main" "continuation-tick" "200000" "unit-model" 4096 "default"))
+        ($p-dup (ci:prepare $base "req-main" "continuation-tick" "200000" "unit-model" 4096 "default"))
         ($u-dup (ci:uncached-prepare $base "req-main" "continuation-tick" "200000" "unit-model" 4096 "default"))
         ($pos-s10 (str:find $p-dup "step-10"))
         ($after-s10 (str:byte-slice $p-dup $pos-s10 (str:byte-length $p-dup)))
@@ -167,7 +185,7 @@
         ((issued $tkt-mid) $dec-mid)
         ($_ab-mid (state:ledger "attempt-begin" ($tkt-mid 0 "[\"shell\",\"mid-call\"]" (state:request-id))))
         ($_ar-mid (state:ledger "attempt-result" ($tkt-mid 0 "[\"shell\",\"mid-call\"]" "{\"disposition\":\"returned\",\"result\":\"mid-result\"}" (state:request-id))))
-        ($p-mid (context:prepare $base "req-main" "continuation-tick" "200000" "unit-model" 4096 "default"))
+        ($p-mid (ci:prepare $base "req-main" "continuation-tick" "200000" "unit-model" 4096 "default"))
         ($u-mid (ci:uncached-prepare $base "req-main" "continuation-tick" "200000" "unit-model" 4096 "default"))
         ; Also verify indexed row sequence directly against unindexed reference (limit=0 bypasses index)!
         ((conversation-rows $_ir $_in $idx-rows-mid) (state:ledger "conversation-rows" ("req-main" 0 40000)))
@@ -184,7 +202,9 @@
         ($_a-cov (state:ledger "request-accept" ("input:cov" "Covering superset batch body" "operator" "message" "scov" "dcov" (state:request-id))))
         ($_l-cov (state:ledger "link-inputs" ("input:cov" ("tg:1" "tg:2") (state:request-id))))
         ($_b-cov (state:ledger "task-begin" ("input:cov" "operator-event" "" "chat-1" "" (state:request-id))))
-        ($p-cov (context:prepare $base "req-main" "continuation-tick" "200000" "unit-model" 4096 "default"))
+        ; Another reader of the conversation sees the change before the window does.
+        ($_read (task:conversation-with-checkpoint "req-main" "continuation-tick"))
+        ($p-cov (ci:prepare $base "req-main" "continuation-tick" "200000" "unit-model" 4096 "default"))
         ($u-cov (ci:uncached-prepare $base "req-main" "continuation-tick" "200000" "unit-model" 4096 "default"))
         ($_ (nt:require covered-mid-window-invalidates-prefix
               (and (nt:equal $p-cov $u-cov)
@@ -197,13 +217,13 @@
         ($_n-cl (state:ledger "task-note" ("req-closed" "closed-note-body" "[]" (state:request-id))))
         ($_fin (state:ledger "request-finish" ("req-closed" (state:request-id))))
         ($_disp (state:ledger "request-disposition" ("req-mid" "defer" "deferred-note" (state:request-id))))
-        ($p-cl (context:prepare $base "req-closed" "continuation-tick" "200000" "unit-model" 4096 "default"))
+        ($p-cl (ci:prepare $base "req-closed" "continuation-tick" "200000" "unit-model" 4096 "default"))
         ($u-cl (ci:uncached-prepare $base "req-closed" "continuation-tick" "200000" "unit-model" 4096 "default"))
         ($_ (nt:require closed-focus-and-note-parity
               (and (nt:equal $p-cl $u-cl)
                    (and (nt:contains $p-cl "Closed focus body") (nt:contains $p-cl "closed-note-body")))))
         ($_chk-settle (state:ledger "checkpoint" ("[]" () "req-mid" 1700000100 (state:request-id))))
-        ($p-set (context:prepare $base "req-main" "continuation-tick" "200000" "unit-model" 4096 "default"))
+        ($p-set (ci:prepare $base "req-main" "continuation-tick" "200000" "unit-model" 4096 "default"))
         ($u-set (ci:uncached-prepare $base "req-main" "continuation-tick" "200000" "unit-model" 4096 "default"))
         ($_ (nt:require checkpoint-settle-parity (nt:equal $p-set $u-set)))
         ($_ (nt:require zero-rebuilds-after-status-ops (nt:equal (ci:builds) 1)))
@@ -233,7 +253,7 @@
                                               (JsonPair "start" (JsonNumber "8"))
                                               (JsonPair "summary" (JsonString "Compacted first 8 steps."))))))
         ($_wchk (state:ledger "meta-put" ($wkey $new-chk (state:request-id))))
-        ($p-off (context:prepare $base "req-main" "continuation-tick" "200000" "unit-model" 4096 "default"))
+        ($p-off (ci:prepare $base "req-main" "continuation-tick" "200000" "unit-model" 4096 "default"))
         ($u-off (ci:uncached-prepare $base "req-main" "continuation-tick" "200000" "unit-model" 4096 "default"))
         ($_ (nt:require offset-advance-exact-parity
               (and (nt:equal $p-off $u-off)
@@ -258,7 +278,7 @@
                        (and (== $rmp full) (and (== $nmp full) (== $emp full)))))
                  ($bad False)))))
         ($_ (nt:require rebuild-incremented-build-count (nt:equal (ci:builds) 2)))
-        ($p-leg (context:prepare $base "req-main" "continuation-tick" "200000" "unit-model" 4096 "default"))
+        ($p-leg (ci:prepare $base "req-main" "continuation-tick" "200000" "unit-model" 4096 "default"))
         ($u-leg (ci:uncached-prepare $base "req-main" "continuation-tick" "200000" "unit-model" 4096 "default"))
         ($_ (nt:require post-rebuild-exact-parity (nt:equal $p-leg $u-leg)))
 
