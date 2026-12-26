@@ -272,7 +272,8 @@ The first comparison checks the full bag of plain successors and the decorated r
 for 1,416 distinct inputs. The second runs the pinned Python decision branches
 and the native cycle on 576 combinations of input, phase, clock and tool list.
 The test supplies a fixed clock, channel events and provider calls. Its empty
-tool snapshot prevents external dispatch.
+tool snapshot prevents external dispatch. Another 120 cases compare history
+cleanup with Unicode text, images, tool results and different budgets.
 The Python comparison is a reference test only. Both checks are finite.
 The C engine, external effects and operating-system scheduling remain outside
 the proofs.
