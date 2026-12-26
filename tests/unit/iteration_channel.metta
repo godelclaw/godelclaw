@@ -1,0 +1,36 @@
+!(import! &self ../native_test_support.metta)
+!(import! &self ../provider_native_qualification.metta)
+!(import! &self (library list))
+
+(= (it-channel:run $threads)
+   (let* (($root (nt:required-env "TEST_REPOSITORY")) ($home (nt:required-env "HOME"))
+          ($dir (nt:join $home $threads)) ($_ (fs:make-directories $dir 448))
+          ($socket (nt:join $dir "c.sock"))
+          ($peer (proc:spawn ((nt:join $home "peer") $socket $dir)
+                    ((cwd $dir) (env (nt:environment $dir)) (lifetime owner) (max-bytes 4096))))
+          ($_ (nq:wait-file $peer (nt:join $dir "ready") 200))
+          ($life (nt:join $dir "lifecycle.json"))
+          ($_ (fs:write $life "{\"schema\":1,\"state\":\"running\"}"))
+          ($env (list:append (("METTACLAW_MODE_PROFILE" "supervised") ("METTACLAW_MODE_RUNTIME" $dir)
+                              ("METTACLAW_RUNTIME_ROOT" $root) ("METTACLAW_MODE_STATE_ROOT" $dir)
+                              ("METTACLAW_LIFECYCLE_PATH" $life) ("METTACLAW_TELEGRAM_SERVICE_SOCKET" $socket)
+                              ("METTACLAW_RECYCLE_REQUEST_PATH" (nt:join $dir "recycle"))
+                              ("METTACLAW_HISTORY_PATH" (nt:join $dir "history.metta")))
+                             (nt:environment $dir)))
+          ($result (proc:run ((system:executable) "--lang" "petta" "--profile" "extended" "--no-results"
+                               "--import-mode" "ancestor-walk" "--num-threads" $threads
+                               (nt:join $root "tests/fixtures/iteration_channel.metta"))
+                        $dir $env 30000 65536))
+          ($_ (proc:cancel $peer)) ($_ (proc:await $peer)) ($_ (proc:close $peer)))
+     (case $result
+       (((proc:exited 0 "INPUT_AND_NOTICE\n" $_) True)
+        ($bad (let $_ (println! (CHANNEL_RESULT $bad)) False))))))
+
+!(let* (($home (nt:required-env "HOME")) ($root (nt:required-env "TEST_REPOSITORY")))
+   (nt:exit-ok (proc:run ("cc" "-std=c11" "-O2" "-Wall" "-Wextra" "-Werror"
+                    "tests/fixtures/native_cwp_peer.c" "-o" (nt:join $home "peer"))
+                    $root (nt:environment $home) 30000 65536)))
+!(nt:require receipts-wake-without-claiming-user-input (it-channel:run "1"))
+!(nt:require mixed-batches-keep-their-original-roles (it-channel:run "4"))
+!(nt:all-ran 2)
+!(println! UNIT_ITERATION_CHANNEL_OK)
