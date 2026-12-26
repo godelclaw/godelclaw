@@ -1054,9 +1054,9 @@
           ($_ (tg:publish-rest 0))
           ($_ (tg:set wake-reason ""))
           ($_ (progress:phase "channel-resume")))
-     (case ($to $result)
-       (((Synchronous (WatchFailed $why)) (Error channel-wait $why))
-        ($outcome (reactor:reply $to $result))))))
+     (if (== $to Synchronous)
+       (case $result (((WatchFailed $why) (Error channel-wait $why)) ($wake $wake)))
+       (reactor:reply $to $result))))
 
 ; A wake requested while she was not resting belongs to that time, as with
 ; the Python client: a new rest starts from a clean request.
