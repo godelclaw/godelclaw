@@ -16,6 +16,10 @@
               (== (sf:get $body "max_tokens" 0) 20000)))
         ($_ (nt:require iter-default-tool-choice-required
               (== (sf:get $body "tool_choice" "") "required")))
+        ($kimi (ih:with-model $body "kimi:fixture"))
+        ($_ (nt:require kimi-selects-tools-automatically (== (sf:get $kimi "tool_choice" "") "auto")))
+        ($_ (nt:require switching-back-restores-the-default
+             (== (sf:get (ih:with-model $kimi "chatgpt:unit-model") "tool_choice" "") "required")))
         ; Malformed JSON tool arguments must fail decoding rather than falling through.
         ($bad-json (ih:decode "{"))
         ($_ (nt:require bad-json-decode-fails (not (ih:flag $bad-json "ok"))))

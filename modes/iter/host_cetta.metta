@@ -146,9 +146,11 @@
      (if (!= $override "")
        (max 1 (component:env-int "METTACLAW_ITER_MAX_TOKENS" 20000))
        (max 1 (component:env-int "MAX_TOKENS" 20000)))))
-(= (ih:cfg-tool-choice)
-   (let $raw (str:trim (system:getenv-or-default "TOOL_CHOICE" "required"))
-     (if (== $raw "") "required" $raw)))
+; Kimi's Responses route refuses required. A selected backup has its
+; own default. The operator can still specify TOOL_CHOICE explicitly.
+(= (ih:cfg-tool-choice $model)
+   (let $raw (str:trim (system:getenv-or-default "TOOL_CHOICE" ""))
+     (if (!= $raw "") $raw (if (str:starts-with $model "kimi:") "auto" "required"))))
 (= (ih:cfg-backup-model) (str:trim (system:getenv-or-default "LLM_BACKUP_MODEL" "")))
 
 (= (ih:clip $value)
@@ -697,7 +699,7 @@
           ($backup (ih:backup-model $selected))
           ; What decides a refusal: everything sent but the loop's own notices,
           ; whose step stamps change every second.
-          ($key (str:sha256 (str:join "\n" ($selected $backup (ih:reasoning-effort) (ih:cfg-tool-choice)
+          ($key (str:sha256 (str:join "\n" ($selected $backup (ih:reasoning-effort) (ih:cfg-tool-choice $selected)
                   (repr (ih:cfg-max-tokens)) $system
                   (turn:json (JsonArray $history-items)) (turn:json $tools) (repr $transforms))))))
      (IterRequestV1 (ih:request-body $selected $final-messages $after-tools) $key $selected $backup)))
@@ -708,7 +710,7 @@
 ; agent's own, or medium as Omega uses.
 (= (ih:request-body $model $messages $tools)
    (ih:with-model (JsonObject ((JsonPair "messages" $messages) (JsonPair "tools" $tools)
-                    (JsonPair "tool_choice" (ih:cfg-tool-choice)) (JsonPair "max_tokens" (ih:cfg-max-tokens)))) $model))
+                    (JsonPair "max_tokens" (ih:cfg-max-tokens)))) $model))
 (= (ih:reasoning-effort)
    (let $effort (system:getenv-or-default "METTACLAW_REASONING_EFFORT" "")
      (if (or (== $effort "") (== $effort "default")) "medium" $effort)))
@@ -730,7 +732,8 @@
 ; A local row has its own effort preference. Only an explicit caller
 ; ceiling can lower it. Reconsider this for a separately selected backup.
 (= (ih:with-model $request $model)
-   (let* (($body (sf:put $request "model" $model))
+   (let* (($choice (sf:put $request "tool_choice" (ih:cfg-tool-choice $model)))
+          ($body (sf:put $choice "model" $model))
           ($effort (system:getenv-or-default "METTACLAW_REASONING_EFFORT" "")))
      (if (and (model:local? $model) (is-alpha-member $effort ("" "default")))
        (sf:drop $body "reasoning")

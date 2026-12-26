@@ -109,7 +109,9 @@ restarting during the check preserves the results.
 
 For a custom endpoint set `LLM_MODEL`, `BASE_URL` and `AI_API_KEY`, then
 choose `--protocol responses` (the default) or `--protocol chat-completions`.
-Named providers keep their existing routes. Standalone Iter begins when
+Named providers keep their existing routes. Iter defaults to `tool_choice=auto`
+on Kimi and `required` on other routes. Set `TOOL_CHOICE` to override it.
+Standalone Iter begins when
 the ledger is ready. Set `INIT_WAIT` for an additional delay in seconds.
 In supervised mode the instance's selected model applies.
 
