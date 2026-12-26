@@ -45,9 +45,14 @@ for state in os.environ["TEST_STATES"].split():
             text = params["items"][0]["content"][0]["text"]
             saw("letter: " + " / ".join(text.splitlines()[-3:]))
         if message["method"] == "turn/start":
+            if state == "refuse":
+                saw("turn refused")
+                send({"id": message["id"], "error": {"message": "start refused"}})
+                continue
             saw(f"turn with input {params['input']}")
         if "id" in message:
-            send({"id": message["id"], "result": {"thread": {"status": {"type": state}}}})
+            status = "idle" if state == "refuse" else state
+            send({"id": message["id"], "result": {"thread": {"status": {"type": status}}}})
         if message["method"] == "thread/read" and state == "active":
             time.sleep(0.5)
             saw("its turn ends")
