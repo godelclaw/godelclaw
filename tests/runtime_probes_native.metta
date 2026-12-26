@@ -158,6 +158,7 @@
 (= (nr:scripted) (("SYNTHETIC_API_KEY" "fixture-secret")))
 (= (nr:probe-settings "tests/activity_delivery_full_turn_probe.metta") (nr:scripted))
 (= (nr:probe-settings "tests/weak_process_episode_probe.metta") (nr:scripted))
+(= (nr:probe-settings "tests/provider_yield_probe.metta") (nr:scripted))
 (= (nr:probe-settings "tests/shared_policy_turn_probe.metta") (nr:scripted))
 (= (nr:probe-settings "tests/interrupted_cognitive_turn_probe.metta") (nr:scripted))
 (= (nr:probe-settings "tests/interactive_batch_policy_probe.metta") (nr:scripted))

@@ -37,9 +37,10 @@ class ActivityBatchTests(unittest.TestCase):
     def test_loop_derives_newness_from_nonempty_batch(self):
         loop = (ROOT / "src" / "loop.metta").read_text(encoding="utf-8")
         self.assertIn('($message (eval (receive)))', loop)
-        self.assertIn(
-            '($hasActivity\n            (and (loop-host:nonempty? $message)',
-            loop)
+        observed = loop.index('($hasMessage (loop-host:nonempty? $message))')
+        armed = loop.index('($hasActivity\n            (and $hasMessage', observed)
+        self.assertLess(observed, armed)
+        self.assertIn('(channel:quiet-activity?)', loop[armed:loop.index('($isHuman', armed)])
         self.assertNotIn(
             "($msgnew (prog1 (!= $msg (get-state &prevmsg))", loop)
 
@@ -75,10 +76,12 @@ class ActivityBatchTests(unittest.TestCase):
                        "(settleActivityBatch)", "(tg:ack-activity-batch)"):
             self.assertNotIn(effect, gated)
 
-        wait = loop.index("(= (waitCandidate $periphery)")
+        self.assertIn("(waitCandidate $periphery Synchronous)", loop)
+        self.assertIn("(waitCandidate $p Later)", loop)
+        wait = loop.index("(= (waitCandidate $periphery $when)")
         wait_gate = loop.index("(case (lifecycle:enabled)", wait)
         authorized = loop.index(
-            "(waitAuthorizedCandidate $periphery $policy (== $enabled 1))",
+            "(waitAuthorizedCandidate $periphery $policy (== $enabled 1) $when)",
             wait_gate)
         continuation_guard = loop.index(
             "(if (and $enabled (not $recycling))", authorized)

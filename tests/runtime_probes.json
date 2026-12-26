@@ -16,6 +16,10 @@
     "WEAK_PROCESS_EPISODE_OK"
   ],
   [
+    "tests/provider_yield_probe.metta",
+    "PROVIDER_YIELD_OK"
+  ],
+  [
     "tests/shared_policy_turn_probe.metta",
     "SHARED_POLICY_TURN_OK",
     "godelclaw"

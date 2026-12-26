@@ -288,8 +288,12 @@
 
 ;; One model-and-tools episode.  It returns a candidate periphery; rest and nop
 ;; contribute ordinary policy directives rather than mutating the runner.
-(= (cognitiveTurn $periphery $message $has-activity $is-human
-                  $autonomous $heartbeat)
+(= (cognitiveTurn $periphery $message $has-activity $is-human $autonomous $heartbeat)
+   (case (cognitiveBegin $periphery $message $has-activity $is-human $autonomous $heartbeat)
+     (((TurnWaitV1 $pending $visit)
+       (cognitiveAnswer $visit (turn:after-model-call (llm:finish-now $pending))))
+      ($done $done))))
+(= (cognitiveBegin $periphery $message $has-activity $is-human $autonomous $heartbeat)
    (let* (($iteration (loop-iteration $periphery))
           ;; Ending a burst changes pacing, never the protected obligation.
           ($lastmessage
@@ -327,9 +331,18 @@
           ($_ (addition-request-observation $send))
           ($rmode (policy-reasoning (loop-active-policy $periphery)
                                     (reasoningMode)))
-          ($raw (addition-model-call
+          ($raw (addition-model-call-start
                     (TurnModel $selected) $output $rmode $send
                     (policy-idle-wait (loop-active-policy $periphery))))
+          ($visit (CognitiveVisitV1 $periphery $message $has-activity $source $requestObservations)))
+     (case $raw
+       (((NativePendingV1 $_ $_ $_) (TurnWaitV1 $raw $visit))
+        ($ready (cognitiveAnswer $visit $ready))))))
+
+; A pending visit resumes here with its original input and request
+; observations. No re-reading of a channel, renewal or dispatch on wake.
+(= (cognitiveAnswer (CognitiveVisitV1 $periphery $message $has-activity $source $requestObservations) $raw)
+   (let* (($iteration (loop-iteration $periphery))
           ;; Provider failure is deliberately represented as (), which is
           ;; also a legitimate command list.  The provider receipt is the
           ;; authoritative distinction for history and input settlement.
@@ -487,13 +500,15 @@
               (((Error $source $reason) (Error $source $reason))
                ($heard
                  (if (> (loop-budget $ready) 0)
-                     (cognitiveTurn $ready $message $presentedActivity (and $hasActivity $isHuman)
+                     (cognitiveBegin $ready $message $presentedActivity (and $hasActivity $isHuman)
                                     $autonomous $heartbeat)
                      $ready))))))
-     (case $afterTurn
-       (((Error $call $why) (Error $call $why))
-        ($completed
-         (candidate (coordinate-set iteration (+ 1 $iteration) $completed)))))))))))
+           (turnSuccessor $iteration $afterTurn)))))))
+(= (turnSuccessor $iteration $afterTurn)
+   (case $afterTurn
+     (((Error $call $why) (Error $call $why))
+      ((TurnWaitV1 $_ $_) $afterTurn)
+      ($completed (candidate (coordinate-set iteration (+ 1 $iteration) $completed))))))
 
 ;; Operator authority is an outer lifecycle addition, not a policy encoded in
 ;; the two-equation transformation kernel.  A stopped process keeps only its
@@ -526,7 +541,23 @@
 ;; loop goes on either way, and an input that keeps failing is let pass
 ;; (channel:plainly, src/channels.metta).
 (= (turnProcess $periphery)
-   (let* (($came (case (collapse (once (catch (turnCandidate $periphery)))) ((($one) $one) ($nothing (Error turn "it came to no result")))))
+   (case (turnAttempt $periphery)
+     (((TurnWaitV1 $pending $visit)
+       (turnAnswered $visit (collapse (once (catch (llm:finish-now $pending))))))
+      ($done $done))))
+(= (turnAttempt $periphery)
+   (case (collapse (once (catch (turnCandidate $periphery))))
+     ((((TurnWaitV1 $pending $visit)) (TurnWaitV1 $pending $visit))
+      ($trial (turnOutcome $trial)))))
+(= (turnAnswered $visit $answers)
+   (let (CognitiveVisitV1 $p $_ $_ $_ $_) $visit
+     (case $answers
+       ((($raw)
+         (turnOutcome (collapse (once (catch
+           (turnSuccessor (loop-iteration $p) (cognitiveAnswer $visit (turn:after-model-call $raw))))))))
+        ($bad (turnOutcome ((Error turn "provider produced no single outcome"))))))))
+(= (turnOutcome $trial)
+   (let* (($came (case $trial ((($one) $one) ($nothing (Error turn "it came to no result")))))
           ($_ (case $came (((candidate $next) (health:no-fault)) ((Error $source $why) (channel:failed $why)) ($odd (channel:failed "its outcome made no sense"))))))
      (protectedOutcome $came)))
 
@@ -699,13 +730,18 @@
          (if (== (mail:ack) 1) (jobs:ack) 0) 0) 0)))
 
 ; Do not offer the next turn until this turn has a durable successor.
-(= (processCommit $state)
+(= (processCommit $state) (processCommit $state Synchronous))
+(= (processCommit $state $when)
    (let* (($periphery (process-periphery $state))
           ($_ (working:turn-commit-reset))
           ($_ (progress:phase "turn-start"))
           ($_ (println! (---------iteration (loop-iteration $periphery))))
-          ($outcome (turnProcess $periphery))
-          ($_ (case $outcome (((success $p) 1) ($other (working:turn-commit-reset)))))
+          ($outcome (if (== $when Later) (turnAttempt $periphery) (turnProcess $periphery))))
+     (case $outcome
+       (((TurnWaitV1 $_ $_) $outcome)
+        ($done (processSeal $state $done))))))
+(= (processSeal $state $outcome)
+   (let* (($_ (case $outcome (((success $p) 1) ($other (working:turn-commit-reset)))))
           ($next (process-step $state $outcome))
           ($checkpoint (persistProcessBoundary $next))
           ($_ (if (and (== $checkpoint 1) (== (working:turn-commit-ready) 1))
@@ -735,8 +771,15 @@
 (= (processLoop $state)
    (if (== (runtime-support:recycle-requested) 1)
      (runtime-support:recycle-exit)
-     (let $next (once (processCommit $state))
-       (par (processPark $next)))))
+     (let $next (once (processCommit $state Later))
+       (case $next
+         (((TurnWaitV1 $pending $visit)
+           (llm:when-ready $pending (|-> ($answers) (processAnswer $state $visit $answers))))
+          ($ready (par (processPark $ready))))))))
+(= (processAnswer $state $visit $answers)
+   (let* (($outcome (once (turnAnswered $visit $answers)))
+          ($next (once (processSeal $state $outcome))))
+     (par (processPark $next))))
 
 (= (processPark $next)
    (let $p (process-periphery $next)

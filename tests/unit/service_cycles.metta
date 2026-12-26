@@ -74,7 +74,7 @@
                            "(= (fixture:choice) second)"
                            "!(import! &self waiting)"
                            "(= (processPark $n) (par (processLoop $n)))"
-                           "(= (processCommit $n)"
+                           "(= (processCommit $n Later)"
                            "   (if (>= $n 500)"
                            "     (progn (println! CYCLES_DONE) (system:exit 0))"
                            "     (let $found (collapse (superpose (evidence-a evidence-b evidence-a)))"

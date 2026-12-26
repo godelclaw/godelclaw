@@ -98,12 +98,20 @@
 
 (= (turn:after-model-call $response) $response)
 (= (addition-model-call $model $tokens $reasoning $request $wake)
+   (let $call (addition-model-call-start $model $tokens $reasoning $request $wake)
+     (case $call
+       (((NativePendingV1 $_ $_ $_) (turn:after-model-call (llm:finish-now $call)))
+        ($ready $ready)))))
+(= (addition-model-call-start $model $tokens $reasoning $request $wake)
    (let $begun (health:begin-turn)
      (case $request
        (((ContextPreparationFailed $reason) (health:paced (turn:preparation-failed $reason)))
         ($ready
           (if (== (turn:capture $ready $wake) 1)
-              (turn:after-model-call (llm:command $model $tokens $reasoning $ready))
+              (let $sent (llm:open-command $model $tokens $reasoning $ready)
+                (case $sent
+                  (((NativePendingV1 $_ $_ $_) $sent)
+                   ($terminal (turn:after-model-call $terminal)))))
               (let* (($recorded (health:fail (turn:begin-failure-reason) 0)) ($failed (health:turn-failed))) "()")))))))
 
 (= (addition-request-observation $request)

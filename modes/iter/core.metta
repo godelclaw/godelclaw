@@ -94,7 +94,7 @@
      (iter:requested $history $base $tools $response)))
 (= (iter:requested $history $base $tools $response)
    (case $response
-     (((IterWait $id $owner) (iter:blocked $id $owner $base $tools))
+     (((IterWait $pending $route) (iter:blocked $pending $route $base $tools))
       ($ready
        (if (turn:failed? $ready)
          (case (iteration:response ("Failed")) ((("Handle" ("Recover")) $ready)))
@@ -209,13 +209,12 @@
 (= (iter:advance $history $clock $post $steps $bucket $response)
    (case $response
      (((iter:response $message $tools) (iter:acted $history $message $tools $clock $post $steps $bucket))
-      ((iter:blocked $id $owner $base $tools)
-        (iter:waiting $id $owner $base $tools $clock $post $steps))
+      ((iter:blocked $pending $route $base $tools)
+        (iter:waiting $pending $route $base $tools $clock $post $steps))
       ($failed $failed))))
-; A deadline samples display progress. Only the owned HTTP result can
-; finish the call, and only the original tool snapshot can act on it.
-(= (iter:progress $history $bucket $owner $base $tools $clock $post $steps)
-   (let $answer (iter:requested $history $base $tools (ih:poll $owner))
+; Only the original tool snapshot can act on this reply.
+(= (iter:progress $history $bucket $route $outcome $base $tools $clock $post $steps)
+   (let $answer (iter:requested $history $base $tools (ih:provider-result $route $outcome))
      (iter:advance $history $clock $post $steps $bucket $answer)))
 
 ; Yield between steps. A wait keeps the continuation in a space. If it
@@ -248,11 +247,11 @@
      (collapse (once (catch (iter:cycle $clean $post $steps $new $pending $bucket))))))
 (= (iter:drive $clean $bucket $outcomes)
    (case $outcomes
-     ((((iter:waiting $id $owner $base $tools $clock $post $steps))
-       (reactor:park (io:ids $id) 250
-         (|-> ($notice)
+     ((((iter:waiting $pending $route $base $tools $clock $post $steps))
+       (llm:when-ready $pending
+         (|-> ($outcome)
            (iter:drive $clean $bucket
-             (collapse (once (catch (iter:progress $clean $bucket $owner $base $tools $clock $post $steps))))))))
+             (collapse (once (catch (iter:progress $clean $bucket $route $outcome $base $tools $clock $post $steps))))))))
       (((iter:next $history $next-bucket $pace))
        (let $_ (change-state! &iter-failures 0)
          (if (== $pace ("Rest"))

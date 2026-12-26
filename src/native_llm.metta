@@ -7,6 +7,7 @@
 !(import! &self ./src/interop_flags_cetta.metta)
 !(import! &self ./src/model_selection_cetta.metta)
 !(import! &self ./src/native_call_cetta.metta)
+!(import! &self ./src/reactor.metta)
 !(import! &self ./src/rejection_gate_cetta.metta)
 !(import! &self ./src/turn_health_cetta.metta)
 !(import! &self (library llm))
@@ -48,11 +49,13 @@
      (if (llm:host-flag (host-native:request-allowed)) (gate:release) False)
      True))
 (= (llm:command $model $tokens $effort $prompt)
+   (llm:finish-now (llm:open-command $model $tokens $effort $prompt)))
+(= (llm:open-command $model $tokens $effort $prompt)
    (if (not (llm:request-allowed?)) "()"
      (let $selected (case $model (((TurnModel $name) $name) ($default (model:current $default))))
        (if (str:starts-with $selected "chatgpt:")
-         (chatgpt:command $selected $tokens $effort $prompt)
-         (let $plan (pcall:command-plan $selected $tokens $effort $prompt) (llm:run $plan))))))
+         (chatgpt:open-command $selected $tokens $effort $prompt)
+         (let $plan (pcall:command-plan $selected $tokens $effort $prompt) (llm:open $plan))))))
 
 ; A structured (coding or iter) request is a tagged JSON value; its purpose is
 ; the ledger's: "turn" (iter), "coding" or "compaction". Preparation captures
@@ -91,11 +94,31 @@
 
 ; A refused preparation never claims, admits or submits; it settles as the
 ; failure the host reports for an unadmitted call.
-(= (llm:run $plan)
-   (case $plan
-     (((PreparedProviderCallV1 $owner $transport)
-       (let $state (pcall:begin $owner $transport) (llm:after-submit $owner $state)))
-      ((RefusedProviderCallV1 $host $refusal) (llm:refused $refusal)))))
+(= (llm:run $plan) (llm:finish-now (llm:open $plan)))
+(= (llm:open $plan)
+   (let $state (llm:begin $plan)
+     (case $state
+       (((llm:v1:pending $epoch $correlation $protocol $id)
+         (let $owner (llm:owner $plan) (NativePendingV1 $id $owner $state)))
+        ($other (llm:after-submit $plan $other))))))
+; A finite caller can wait in place. A service gives the scheduler the
+; same pending value and its continuation. A deadline samples progress
+; on the existing transport. Only a terminal answer leaves this loop.
+(= (llm:finish-now $result)
+   (case $result
+     (((NativePendingV1 $id $owner $state) (llm:await $owner $state))
+      ($ready $ready))))
+(= (llm:when-ready (NativePendingV1 $id $owner $state) $resume)
+   (reactor:park (io:ids $id) 250
+     (|-> ($notice) (llm:recheck $owner $state $resume))))
+(= (llm:recheck $owner $state $resume)
+   (case (collapse (once (catch (llm:poll-once $owner $state))))
+     ((((llm:v1:pending $epoch $correlation $protocol $id))
+       (let $pending (llm:v1:pending $epoch $correlation $protocol $id)
+         (llm:when-ready (NativePendingV1 $id $owner $pending) $resume)))
+      (($terminal) ($resume (collapse (once (catch (llm:after-submit $owner $terminal))))))
+      ($bad ($resume $bad)))))
+
 ; A refused preparation settles as an unsent call's failure, from its seed's
 ; facts (src/llm_accounting_cetta.metta).
 (= (llm:refused (CallRefusalV1 $facts $cause))

@@ -324,6 +324,8 @@
             ($refused (pcall:refused $plan $facts chatgpt-wire-refused))))))
       ($invalid (pcall:refused $plan $facts $invalid)))))
 (= (chatgpt:command $selected $tokens $effort $prompt)
+   (llm:finish-now (chatgpt:open-command $selected $tokens $effort $prompt)))
+(= (chatgpt:open-command $selected $tokens $effort $prompt)
    (let $session-value (chatgpt:session)
     (case $session-value
      (((ChatGPTUnavailable $why) (health:paced (host-native:unavailable-action $why)))
@@ -331,4 +333,4 @@
        (let $planned (catch (chatgpt:command-plan $selected $tokens $effort $prompt $session))
         (case $planned
          (((Error $source $reason) (health:paced (host-native:unavailable-action chatgpt-plan-error)))
-          ($plan (llm:run $plan))))))))))
+          ($plan (llm:open $plan))))))))))
