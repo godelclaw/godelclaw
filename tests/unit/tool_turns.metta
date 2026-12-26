@@ -31,6 +31,10 @@
 
 ; ------------------------------------------------- what the model called, in our words
 (= (tt:writes $name $arguments $command) (let ($got $count) (tools:written $name $arguments) (if (== $got $command) True (let $_ (println! (WROTE $got)) False))))
+; Even a tool absent from the menu needs an answer. One unknown key
+; used to drop the whole turn while looking up an arity it did not have.
+!(nt:require an-unknown-call-reaches-command-validation
+   (tt:writes "missing-tool" "{\"key\":\"sample\"}" "(missing-tool \"sample\")"))
 !(nt:require change-a-blocker-without-rewriting-the-note
    (and (tt:writes "goal-edit" "{\"name\":\"review\",\"blocked-by\":\"draft\"}" "(goal-edit \"review\" () \"draft\")")
         (tt:writes "goal-edit" "{\"note\":\"(pins for this)\",\"name\":\"review\"}" "(goal-edit \"review\" \"(pins for this)\")")))
@@ -475,4 +479,4 @@
 !(let* (($_ (tools:begin "kimi:k3.1-pro")) ($each (map-atom (thought another own) $kind (tt:keeps $kind "ls"))) ($_text (tools:begin "syn:large:text")))
    (nt:require in-text-nothing-of-what-is-kept-counts (nt:equal (map-atom $each $kept (tools:size $kept)) (0 0 0))))
 
-!(let* (($_ (tools:begin "syn:large:text")) ($_ (nt:all-ran 57))) (println! UNIT_TOOL_TURNS_OK))
+!(let* (($_ (tools:begin "syn:large:text")) ($_ (nt:all-ran 58))) (println! UNIT_TOOL_TURNS_OK))
