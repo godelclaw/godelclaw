@@ -28,5 +28,9 @@
    (nt:require fallback-leaves-the-event-to-its-owner
      (and (== $observation (Immediate (io:ready ($id))))
           (case $owned (((io:event $id (timer:fired $_)) True) ($bad False))))))
-!(nt:all-ran 5)
+!(reactor:submit invalid (|-> ($reply)
+   (case $reply (((io:refused $_) (add-atom &seen (heard issue refused)))
+                 ($other (add-atom &seen (heard issue unexpected)))))))
+!(nt:require refused-issue-answers-once (== (rw:heard issue) (refused)))
+!(nt:all-ran 6)
 !(println! UNIT_REACTOR_OK)

@@ -3,6 +3,17 @@
 !(import! &self (library waiting))
 !(import! &self (library io))
 
+; A single request gets either a refusal before issue or its own
+; correlated event. The owner interprets the result and decides what
+; to do next. Neither path retries the operation.
+(= (reactor:submit $request $receive)
+   (let $reply (new-space)
+     (case (collapse (once (catch (io:submit $request $reply))))
+       ((((io:pending $id))
+         (await (transform $reply (take (io:event $id $answer))
+                          ($receive (io:event $id $answer)))))
+        ($failure ($receive (io:refused $failure)))))))
+
 ; If a new watcher cannot be allocated, make the same bounded observation
 ; in place. Neither path claims an event or resubmits the underlying work.
 (= (reactor:arm $interest $ms $reply)
