@@ -257,7 +257,7 @@ one in-place sleep per request.
 
 ### What the rules guarantee
 
-The [Lean model of Iter behavior](https://github.com/godelclaw/MeTTapedia/blob/888b19dfaf1aff9db0830224199893504dc1bbd6/lean/mettapedia/Mettapedia/Machines/IterBehavior.lean)
+The [Lean model of Iter behavior](https://github.com/godelclaw/MeTTapedia/blob/405e0eb03c3e902367d8b587d7a07d1ce9151f65/lean/mettapedia/Mettapedia/Machines/IterBehavior.lean)
 separates the evidence the host supplies from the decision Iter makes.
 
 * Each of the 22 possible inputs to `Upstream` has exactly one answer.
@@ -300,16 +300,22 @@ the source. Set `WRITE_ITER_RULES=1` during regeneration and review both files.
   --no-results scripts/generate_iteration.metta
 ```
 
-The [Lean controller](https://github.com/godelclaw/MeTTapedia/blob/888b19dfaf1aff9db0830224199893504dc1bbd6/lean/mettapedia/Mettapedia/Machines/IterController.lean)
+The [Lean controller](https://github.com/godelclaw/MeTTapedia/blob/405e0eb03c3e902367d8b587d7a07d1ce9151f65/lean/mettapedia/Mettapedia/Machines/IterController.lean)
 proves that each allowed step has a base transition and that debits and
 recorded charges agree over successful finite runs. Disjoint accounts commute. Two
 reports on the same pending occurrence can compete, and the first one closes
-it. The recovery laws use the existing inbox model. [Selective readiness](https://github.com/godelclaw/MeTTapedia/blob/888b19dfaf1aff9db0830224199893504dc1bbd6/lean/mettapedia/Mettapedia/Machines/SelectiveReadiness.lean)
+it. The recovery laws use the existing inbox model. [Selective readiness](https://github.com/godelclaw/MeTTapedia/blob/405e0eb03c3e902367d8b587d7a07d1ce9151f65/lean/mettapedia/Mettapedia/Machines/SelectiveReadiness.lean)
 models the first arrival on either side of registration. Its queue bound
 assumes available capacity, finite service slots and a cost bound per slot.
 A timeout already observed can change the outcome.
 
-Use [this MeTTapedia revision](https://github.com/godelclaw/MeTTapedia/tree/888b19dfaf1aff9db0830224199893504dc1bbd6)
+The [checked-task model](https://github.com/godelclaw/MeTTapedia/blob/405e0eb03c3e902367d8b587d7a07d1ce9151f65/lean/mettapedia/Mettapedia/Machines/IterBehavior.lean#L311)
+proves that a pause keeps a checked task in focus across any number of
+completed batches. Its budget theorem assumes that the restarted owner
+restores the recorded model balance. The native tests separately exercise
+the launcher, checkpoint and provider.
+
+Use [this MeTTapedia revision](https://github.com/godelclaw/MeTTapedia/tree/405e0eb03c3e902367d8b587d7a07d1ce9151f65)
 for `METTAPEDIA`. Set `WORK` to a writable absolute path and `ITER_REPO`
 to a Git checkout containing the Iter pin. Run from this repository's root.
 The controller and behavior proofs need only the Lean toolchain specified
