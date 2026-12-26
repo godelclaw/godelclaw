@@ -64,10 +64,12 @@
           ((Transition ("Closed" ("Tool") $verdict) ("None") $record)
              (iteration:resolve ("Tool") $verdict $pending))
           ($history (cons-atom (Receipt $id $action $event $detail $record) $log)))
+     ; Once an action has settled, the old plan is never a residual.
+     ; A handoff carries its reason but has nothing left to issue.
      (case (intent:step $rules ("Observe" $plan $event))
        ((("Resume" $next) (par (intent:next $owner $next $left $history)))
-        (("Return" $why) (intent:end $owner $why $plan $left $history))
-        ($invalid (intent:end $owner ("Invalid") $plan $left $history))))))
+        (("Return" $why) (intent:end $owner $why ("Ask") $left $history))
+        ($invalid (intent:end $owner ("Invalid") ("Ask") $left $history))))))
 
 (= (intent:end (Owner $_ $_ $_ $_ $finish) $why $plan $left $log)
    ($finish (Stopped $why $plan $left (list:reverse $log))))

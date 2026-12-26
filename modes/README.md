@@ -394,8 +394,15 @@ credit and waits on its own reply in a space. The owner classifies
 the observation. A discovery, interruption, terminal result or lost
 answer stops the plan. A lost answer leaves an uncertain receipt.
 Check the environment before deciding whether to repeat that action.
-These receipts are in memory for this invocation. The task's model-call
-allowance and durable tool history remain separate.
+After a terminal observation the residual is `Ask`, so it cannot reissue
+the action. Stopping before issue preserves the untried plan.
+Receipts stay in memory for this invocation. The task's model-call allowance
+and durable tool history remain separate.
+
+The example compiles from source. For repeated runs with the same engine,
+[compile.metta](intent/compile.metta) prints the Transform rules once.
+The EnvTraverse image uses this at build time and reads the rules on each
+invocation of its `advance` command.
 
 Repeat only when the expected observation leaves the next decision
 unchanged. A clear path can still be the wrong way to a remembered exit.

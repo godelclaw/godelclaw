@@ -18,7 +18,7 @@
           ($ids (map-atom $history $entry (index-atom $entry 1)))
           ($distinct (== (size-atom (unique-atom $ids)) (size-atom $ids)))
           ($closed (map-atom $history $entry (index-atom (index-atom $entry 5) 2))))
-     (add-atom &stops (End $case $why $left $actions $distinct $closed))))
+     (add-atom &stops (End $case $why $left $actions $distinct $closed $plan))))
 (= (plan:trial $rules $case)
    (intent:run $rules ("While" ("Here") ("Try" ("There" ("Here")) ("Ask") ("Ask")))
      (("Up") ("Right")) 2
@@ -26,17 +26,20 @@
      (|-> ($action $result) (plan:read $case $action $result))
      (|-> ($record) (plan:stopped $case $record))))
 (= (plan:observed $case)
-   (collapse (match &stops (End $case $why $left $actions True $closed) ($why $left $actions $closed))))
+   (collapse (match &stops (End $case $why $left $actions True $closed $_) ($why $left $actions $closed))))
+
+(= (plan:residual $case)
+   (collapse (match &stops (End $case $_ $_ $_ $_ $_ $plan) $plan)))
 
 !(let $rules (intent:compile (nt:join (nt:required-env "TEST_REPOSITORY") "modes/intent/Plan.module") "Intent")
    (map-atom (wall clear interrupt denied discovery broken ambiguous finished) $case (plan:trial $rules $case)))
 ; IO may finish after the next top-level expression. Check the joint
 ; result when all eight continuations have returned, on any worker count.
 !(await (transform &stops
-   (, (read (End wall $_ $_ $_ $_ $_)) (read (End clear $_ $_ $_ $_ $_))
-      (read (End interrupt $_ $_ $_ $_ $_)) (read (End denied $_ $_ $_ $_ $_))
-      (read (End discovery $_ $_ $_ $_ $_)) (read (End broken $_ $_ $_ $_ $_))
-      (read (End ambiguous $_ $_ $_ $_ $_)) (read (End finished $_ $_ $_ $_ $_)))
+   (, (read (End wall $_ $_ $_ $_ $_ $_)) (read (End clear $_ $_ $_ $_ $_ $_))
+      (read (End interrupt $_ $_ $_ $_ $_ $_)) (read (End denied $_ $_ $_ $_ $_ $_))
+      (read (End discovery $_ $_ $_ $_ $_ $_)) (read (End broken $_ $_ $_ $_ $_ $_))
+      (read (End ambiguous $_ $_ $_ $_ $_ $_)) (read (End finished $_ $_ $_ $_ $_ $_)))
    (progn
       (nt:require wall-selects-the-other-branch
         (== (plan:observed wall) ((("Choice") 0 (("Up") ("Right")) (("Returned") ("Returned"))))))
@@ -55,5 +58,10 @@
       (nt:require actions-are-opaque-and-local
         (and (== (intent:lookup ("There" ("There" ("Here"))) (a b (run data))) (Selected (run data)))
         (== (intent:lookup ("There" ("Here")) (a)) missing)))
-      (nt:all-ran 9)
+      (nt:require completed-or-uncertain-work-leaves-no-action-to-reissue
+        (== (filter-atom (discovery broken ambiguous finished) $case
+              (!= (plan:residual $case) (("Ask")))) ()))
+      (nt:require an-interruption-before-issue-keeps-the-next-action
+        (== (plan:residual interrupt) (("Try" ("There" ("Here")) ("Ask") ("Ask")))))
+      (nt:all-ran 11)
       (println! UNIT_INTENTIONS_OK))))
