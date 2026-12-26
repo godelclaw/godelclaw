@@ -1,6 +1,7 @@
 ; Capture the sorted transformation sources before running any of them.
 ; Each runs in a fresh CeTTa evaluator; failures retain the previous view.
 !(import! &self (library fs))
+!(import! &self ./iteration.metta)
 !(import! &self (library str))
 !(import! &self (library path))
 !(import! &self (library io))
@@ -73,11 +74,12 @@
      (let* (((iter:captured $name $source) (car-atom $captured))
             ($attempt (catch (iter:invoke $source $visible)))
             ((iter:outcome $outcome $detail) (iter:normalize $attempt))
-            ($next (case $outcome (((success $changed) $changed) ($other $visible))))
+            (($ok $proposed) (case $outcome (((success $changed) (True $changed)) ($other (False $visible)))))
+            ($next (case (iteration:edit $ok) ((("Install") $proposed) (("Keep") $visible))))
             ((iter-native-result $final $observations) (iter:fold (cdr-atom $captured) $next)))
        (iter-native-result $final
          (iter-observation-list (iter-observation $name
-           (case $outcome (((success $_) success) ($other-2 failure))) $detail) $observations)))))
+           (if $ok success failure) $detail) $observations)))))
 (= (iter:normalize $attempt)
    (case $attempt
      (((iter:outcome $_ $_) $attempt)

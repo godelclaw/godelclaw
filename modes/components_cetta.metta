@@ -1,5 +1,6 @@
 ; Captured native components: metadata, schemas and invocation share one record.
 !(import! &self ./tool_io_cetta.metta)
+!(import! &self ../src/iteration.metta)
 !(import! &self ../src/tool_output_cetta.metta)
 !(import! &self ../src/semantic_memory_cetta.metta)
 !(import! &self ./history_cetta.metta)
@@ -13,7 +14,7 @@
 (= (component:env-int $name $default)
    (math:floor (component:env-num $name $default)))
 (= (component:dynamic-timeout-ms)
-   (max 100 (math:floor (* 1000 (component:env-num "DYNAMIC_TIMEOUT" 5)))))
+   (max 100 (math:floor (* 1000 (component:env-num "DYNAMIC_TIMEOUT" 180)))))
 (= (component:names $directory)
    (if (fs:exists $directory)
      (filter-atom (sort-atom (fs:entries $directory)) $name
@@ -82,6 +83,9 @@
 (= (component:invoke $set $name $arguments)
    (case (component:find $set $name)
      ((none (str:concat "Unknown tool: " (repr $name)))
+      ((NativeComponentV1 "nop" $_ () (ComponentBuiltinV1 "nop") $_)
+        (case $arguments (((JsonObject $_) (component:builtin "nop" $arguments))
+                          ($bad (Error component-call (Unsolvable arguments-must-be-object))))))
       ((NativeComponentV1 $_ $_ $parameters (ComponentBuiltinV1 "python") $_)
         (let $valid (component:argument-error $parameters $arguments)
           (if (!= $valid True) $valid (component:python (sf:get $arguments "code" "") $set))))
@@ -233,13 +237,13 @@
    (if (== $refs ())
      (let $errors (str:join "\n" (list:reverse $reverse-errors)) (ComponentRequestV1 $messages $tools $errors))
      (let $result (component:one-transform (car-atom $refs) $messages $tools)
-       (case $result
-         (((ComponentTransformedV1 $next-messages $next-tools)
-           (component:transform-next (cdr-atom $refs) $next-messages $next-tools $reverse-errors))
-          ($failure
-            (component:transform-next (cdr-atom $refs) $messages $tools
+       (let $valid (case $result (((ComponentTransformedV1 $_ $_) True) ($other False)))
+         (case (iteration:edit $valid)
+           ((("Install") (let (ComponentTransformedV1 $next-messages $next-tools) $result
+                            (component:transform-next (cdr-atom $refs) $next-messages $next-tools $reverse-errors)))
+            (("Keep") (component:transform-next (cdr-atom $refs) $messages $tools
               (cons-atom (str:join "" ("[RUNTIME ERROR in transformation: "
-                 (diagnostic:text $failure 400) ". Repair the component if needed.]")) $reverse-errors))))))))
+                 (diagnostic:text $result 400) ". Repair the component if needed.]")) $reverse-errors)))))))))
 (= (component:one-transform $ref $messages $tools)
    (case $ref
      (((NativeComponentV1 $_ $_ $_ (ComponentModuleV1 $source) $_)

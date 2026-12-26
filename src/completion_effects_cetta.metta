@@ -124,18 +124,20 @@
             ($parent (path:dirname $path))
             ($made (catch (fs:make-directories $parent 511)))
             ($replaced (catch (effects:replace $path (json:stringify-python $value))))
-            ($output (effects:get $usage "output_tokens" (effects:get $usage "completion_tokens" JsonNull)))
-            ($thinking (ue:thinking $usage))
-            ($shown ((JsonPair "observed_at" $now) (JsonPair "transport" "native")
-                     (JsonPair "provider_stop" $stop) (JsonPair "output_tokens" $output)))
-            ($head (if (== $thinking JsonNull) $shown (effects:append $shown ((JsonPair "thinking_tokens" $thinking)))))
-            ; dict(...) then line[key] = count and line.update(context): a
-            ; known key keeps its place, a new one is appended.
             ($counts (effects:known-counts (effects:pairs (effects:get $evidence "counts" (JsonObject ())))))
-            ($line (effects:put-all (effects:put-all (effects:put-all (JsonObject $head) (effects:pairs $cache)) $counts)
-                                    (effects:pairs $context)))
-            ($appended (catch (effects:append-line (path:join $parent "llm-usage.jsonl") (json:stringify-python $line)))))
+            ($line (effects:usage-line $now $usage $context $cache $counts ((JsonPair "provider_stop" $stop))))
+            ($_ (catch (effects:append-line (path:join $parent "llm-usage.jsonl") (json:stringify-python $line)))))
        True)))
+; The same projection serves a model turn, maintenance and a cache refresh.
+; Keep field order, missing measurements and the original call identity.
+(= (effects:usage-line $now $usage $context $cache $counts $extra)
+   (let* (($output (effects:get $usage "output_tokens" (effects:get $usage "completion_tokens" JsonNull)))
+          ($thinking (ue:thinking $usage))
+          ($base ((JsonPair "observed_at" $now) (JsonPair "transport" "native")))
+          ($shown (effects:append $base (effects:append $extra ((JsonPair "output_tokens" $output)))))
+          ($head (if (== $thinking JsonNull) $shown (effects:append $shown ((JsonPair "thinking_tokens" $thinking))))))
+     (effects:put-all (effects:put-all (effects:put-all (JsonObject $head) (effects:pairs $cache)) $counts)
+                      (effects:pairs $context))))
 (= (effects:object-or-empty $value) (if (effects:object? $value) $value (JsonObject ())))
 
 ; The agent's own recent model calls, from its usage lines, oldest first:
@@ -150,11 +152,7 @@
 (= (effects:tell-usage $now $usage $context)
    (let $path (effects:usage-path)
      (if (== $path "") True
-       (let* (((JsonObject $counts) (effects:cache-observation $usage)) ($thinking (ue:thinking $usage))
-              ($output (effects:get $usage "output_tokens" (effects:get $usage "completion_tokens" JsonNull)))
-              ($said (effects:append ((JsonPair "observed_at" $now) (JsonPair "transport" "native") (JsonPair "output_tokens" $output))
-                                     (if (== $thinking JsonNull) () ((JsonPair "thinking_tokens" $thinking)))))
-              ($line (effects:put-all (effects:put-all (JsonObject $said) $counts) (effects:pairs $context))))
+       (let $line (effects:usage-line $now $usage $context (effects:cache-observation $usage) () ())
          (effects:append-line $path (json:stringify-python $line))))))
 (= (effects:usage-view $count) (effects:usage-view-at (effects:usage-path) $count))
 (= (effects:usage-view-at $path $count)

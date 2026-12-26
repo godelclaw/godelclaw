@@ -12,8 +12,8 @@
         ($_ (nt:require iter-request-valid (== (llm:v1:validate-request $tagged) True)))
         ($_ (nt:require iter-reasoning-is-an-effort
               (== (sf:get (sf:get $body "reasoning" JsonNull) "effort" "") "medium")))
-        ($_ (nt:require iter-default-max-tokens-5000
-              (== (sf:get $body "max_tokens" 0) 5000)))
+        ($_ (nt:require iter-default-max-tokens-20000
+              (== (sf:get $body "max_tokens" 0) 20000)))
         ($_ (nt:require iter-default-tool-choice-required
               (== (sf:get $body "tool_choice" "") "required")))
         ; Malformed JSON tool arguments must fail decoding rather than falling through.

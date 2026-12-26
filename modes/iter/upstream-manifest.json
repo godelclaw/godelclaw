@@ -1,111 +1,138 @@
 {
   "repository": "https://github.com/patham9/iter",
-  "commit": "774f805dd88f64f1b2ddbd55854319f6f1e7f78f",
+  "commit": "d207c43eed3b41888cb9ad48d1bb057b2f2a9a4c",
   "files": [
     {
       "path": ".gitignore",
       "classification": "deployment-addon",
       "vendored": false,
-      "reason": "Outside isolated core qualification; retained by the pinned upstream reference."
+      "sha256": "f8b74b0025fbb6c7d44e76f1f762b63020c6aed32aef3c498405fa2ef8e02564",
+      "reason": "Outside the native loop."
     },
     {
       "path": "LICENSE",
       "classification": "core",
       "vendored": true,
-      "sha256": "10c448e805927ecb41ed847154db2fd154506cf54f62802b1434cbef9efde463"
+      "sha256": "14b8c42b2cb1b51f35f7144a3eb2929537c413becbd222cb949383c52d02619b"
+    },
+    {
+      "path": "README.md",
+      "classification": "deployment-addon",
+      "vendored": false,
+      "sha256": "91814ecc935e95ec60a31b91dcc20add7a0614210d5afa4b533ff3add7a75318",
+      "reason": "Outside the native loop."
     },
     {
       "path": "channels/_example.py",
       "classification": "core",
       "vendored": false,
       "sha256": "4da50a1260e076ebc6cd3e2a7ac1638a2f47de13255ca6e42690f9095ee72be0",
-      "reason": "Python; removed from this repository after tag omega-port-2026-12-09, where the vendored copy remains."
+      "reason": "Pinned reference for the native control port."
     },
     {
       "path": "channels/terminal.py",
       "classification": "core",
       "vendored": false,
       "sha256": "7be809f8131b844ddc1ad75186167b86d5f039037629d6d896778ccd22f289c7",
-      "reason": "Python; removed from this repository after tag omega-port-2026-12-09, where the vendored copy remains."
+      "reason": "Pinned reference for the native control port."
+    },
+    {
+      "path": "get_omega_extensions.sh",
+      "classification": "deployment-addon",
+      "vendored": false,
+      "sha256": "63affd174c5ba6c2d34686a53d84e858a439e0208395e84ff29a3fef07e942e5",
+      "reason": "Outside the native loop."
     },
     {
       "path": "iter.py",
       "classification": "core",
       "vendored": false,
-      "sha256": "b086aada12efa054dc559cb0b9942f3d082ab8123bf046002ac47bd71b4ffa0f",
-      "reason": "Python; removed from this repository after tag omega-port-2026-12-09, where the vendored copy remains."
-    },
-    {
-      "path": "log.py",
-      "classification": "non-core",
-      "vendored": false,
-      "sha256": "b7902922f417a7722ae796a00fdfe19fa8e32dc28ce25e4baa4e0fba10ad3e58",
-      "reason": "Python; removed from this repository after tag omega-port-2026-12-09, where the vendored copy remains."
+      "sha256": "18bbfd0b940343923b4a547020e14dc32cfd2e9ed7abc904118fadfc910e56c1",
+      "reason": "Pinned reference for the native control port."
     },
     {
       "path": "prompt.txt",
       "classification": "core",
       "vendored": true,
-      "sha256": "baa4c8bc77ad3683810608a688a967873e3058771cc269f07d1b49675b18a9b8"
+      "sha256": "f0421b4b35453ebfb6cf4febf0b15a3e5eebdb0724858bb58715a96df1da4f31"
     },
     {
       "path": "reprogramming.txt",
       "classification": "core",
       "vendored": true,
-      "sha256": "53b367ea1a40d0cb0185858dededde9c7b434eac6ec9dd1a23bcb90c85a80f8a"
+      "sha256": "936c79f80d3e6436ae34ca19369618ce5a995748632c84fa5711aa350bd319ca"
     },
     {
       "path": "tools/nop.py",
       "classification": "core",
       "vendored": false,
-      "sha256": "ca79cca46193bd726326df3e43a3680bb314364af92df5e2b3cb46b37bf09c58",
-      "reason": "Python; removed from this repository after tag omega-port-2026-12-09, where the vendored copy remains."
+      "sha256": "fae7ba89166949937aa4e46cffe2b9a55c7c4f51faa6be2c88fdbf83f93c7d09",
+      "reason": "Pinned reference for the native control port.",
+      "previous_sha256": "ca79cca46193bd726326df3e43a3680bb314364af92df5e2b3cb46b37bf09c58"
     },
     {
       "path": "tools/python.py",
       "classification": "core",
       "vendored": false,
       "sha256": "cefd54978b57ae5f90722dca29c510c4062b7a249ae81949ddd7d5bccd1c5572",
-      "reason": "Python; removed from this repository after tag omega-port-2026-12-09, where the vendored copy remains."
+      "reason": "Pinned reference for the native control port."
     },
     {
       "path": "tools/send.py",
       "classification": "core",
       "vendored": false,
       "sha256": "da4dd1a414babdcef6cea95f65e20aa6d2c9428d4afbb7629cabfff82ac6acc5",
-      "reason": "Python; removed from this repository after tag omega-port-2026-12-09, where the vendored copy remains."
+      "reason": "Pinned reference for the native control port."
     },
     {
       "path": "tools/shell.py",
       "classification": "core",
       "vendored": false,
       "sha256": "a7bc41169e7edd3268b480ce0b7a81f143b9bbcb68427bb531d4e9cb1a33ea2d",
-      "reason": "Python; removed from this repository after tag omega-port-2026-12-09, where the vendored copy remains."
+      "reason": "Pinned reference for the native control port."
     },
     {
-      "path": "tools/ui.py",
+      "path": "tools/tui_panel.py",
       "classification": "non-core",
       "vendored": false,
-      "sha256": "3af77d29a34f9a8f89ef7682496dd03a2277b75daec0f133db65efbbdbfa0f75",
-      "reason": "Python; removed from this repository after tag omega-port-2026-12-09, where the vendored copy remains."
+      "sha256": "ee74ebb8b4106290058517343331d5765a4982c106a9585c8dc3a68e22f8df31",
+      "reason": "Outside the native loop."
+    },
+    {
+      "path": "transformations/skills.py",
+      "classification": "core",
+      "vendored": false,
+      "sha256": "e690cf6ad4a70bdd522700822fb7fa3fc81cbb0fd0fc0e4c138f3d02f435a03f",
+      "reason": "Pinned reference for the native control port."
+    },
+    {
+      "path": "transformations/transcript.py",
+      "classification": "core",
+      "vendored": false,
+      "sha256": "571a42cddb5c32c81485edbdac724342adadbb97c8ea77cfacb261c9f3ea5c1f",
+      "reason": "Pinned reference for the native control port."
+    },
+    {
+      "path": "transformations/transcript_to_context.py",
+      "classification": "core",
+      "vendored": false,
+      "sha256": "81b7ef0ba414d23d0d6a8fe99c837300f308c58bbfc773692c0166b24440e123",
+      "reason": "Pinned reference for the native control port."
+    },
+    {
+      "path": "tui.py",
+      "classification": "non-core",
+      "vendored": false,
+      "sha256": "afbb13ce70f292fd96a60768c04f56ad4090b6043c142b6289c9f6143c5a2f3c",
+      "reason": "Outside the native loop."
     },
     {
       "path": "utils.py",
       "classification": "core",
       "vendored": false,
-      "sha256": "31d3b0d5c9011daa527d05c2562b4eb493ff2d041384e0a0d962c860557284b4",
-      "reason": "Python; removed from this repository after tag omega-port-2026-12-09, where the vendored copy remains."
+      "sha256": "141336c1784026a627776c0419cf19049eb6c13f5fbcfd4656395344dcd0aaa2",
+      "reason": "Pinned reference for the native control port."
     }
   ],
-  "patches": [
-    {
-      "repository": "https://github.com/godelclaw/iter",
-      "branch": "master-fixed",
-      "commit": "cd7db8cef510ecbc151bee41c57359c234d1d66c",
-      "files": [
-        "iter.py"
-      ],
-      "summary": "Clean once after a restart (cleanup_bucket starts at -1)"
-    }
-  ]
+  "patches": []
 }

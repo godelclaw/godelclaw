@@ -1,6 +1,7 @@
 ; The native call owner records its policy and lifecycle in the native LLM
 ; ledger. Host calls here only publish existing host effects.
 !(import! &self ./native_lifetime_cetta.metta)
+!(import! &self ./iteration.metta)
 !(import! &self ./src/provider_host_cetta.metta)
 !(import! &self ./interop_flags_cetta.metta)
 !(import! &self ./native_call_cetta.metta)
@@ -206,18 +207,20 @@
 ; of the model the call captured, and an Anthropic call's usage tally. A
 ; compaction is maintenance: it leaves the turn's observation and calibration
 ; alone. No effect can fail delivery.
-(: account:effects (-> %Undefined% %Undefined% %Undefined% %Undefined%))
-(= (account:effects $plan $legacy $usage)
-   (let* (($maintenance (call:compaction? $plan))
-          ($observed (if $maintenance
-                       (catch (effects:tell-usage (system:wall-time) (effects:object-or-empty $usage) (call:context $plan)))
-                       (catch (effects:completion (json:parse $legacy) (call:fact $plan "prompt_layout" JsonNull)
-                                                  (call:context $plan) (ue:evidence $usage)))))
+; The journal names the completed visit. A projection cannot grant a
+; second publication. A charge here is measured usage, never the estimate
+; used when admitting the call.
+(= (account:effects $plan $legacy $usage $report $tally)
+   (let* (($measured (effects:object-or-empty $usage))
+          ($context (call:context $plan))
+          ($_ (if (== $report ("On"))
+                (catch (effects:completion (json:parse $legacy) (call:fact $plan "prompt_layout" JsonNull)
+                                           $context (ue:evidence $measured)))
+                (catch (effects:tell-usage (system:wall-time) $measured $context))))
           ($bytes (call:fact $plan "prompt_bytes" 0))
-          ($calibrated (if (or $maintenance (not (> $bytes 0))) True
-                         (catch (effects:calibrate $bytes (effects:object-or-empty $usage) (call:fact $plan "selected_model" "")))))
-          ($tallied (if (== (call:fact $plan "provider" "") "anthropic")
-                      (catch (effects:tally (effects:object-or-empty $usage))) True)))
+          ($_ (if (and (== $report ("On")) (> $bytes 0))
+                (catch (effects:calibrate $bytes $measured (call:fact $plan "selected_model" ""))) True))
+          ($_ (if (== $tally ("On")) (catch (effects:tally $measured)) True)))
      True))
 ; The committed completion is published once: its effects, its commentary,
 ; the host's program release, the display's end, the turn's health, then the
@@ -226,16 +229,20 @@
 ; output comes back as failure facts, paced and recorded natively.
 (: account:publish (-> %Undefined% %Undefined% %Undefined% %Undefined% %Undefined% %Undefined% %Undefined% %Undefined%))
 (= (account:publish $plan $epoch $correlation $legacy $canonical $usage $decision)
-   (if (call:publication-ready $plan)
-    (let* (($effects (account:effects $plan $legacy $usage))
-           ($shared (observer:decision (call:correlation $plan) $decision))
-           ($released (account:release $plan $legacy $decision))
-           ($answered (account:answered $released))
-           ($ended (account:displayed $plan $legacy $decision $released))
-           ($answer (account:health $released))
-           ($ignored14 (account:note-rejection $plan $decision)))
-      (if (call:replies? $plan) (call:reply $plan $legacy) $answer))
-    (host-native:completion-duplicate (call:host $plan))))
+   (let $publication (iteration:publication (call:compaction? $plan)
+                        (== (call:fact $plan "provider" "") "anthropic") (call:publication-ready $plan))
+     (case $publication
+       (((Transition ("Publish" $report $tally) ("None") ("Booked" $_ $_ ("Nil")))
+         (let* (($_ (account:effects $plan $legacy $usage $report $tally))
+                ($_ (observer:decision (call:correlation $plan) $decision))
+                ($released (account:release $plan $legacy $decision))
+                ($_ (account:answered $released))
+                ($_ (account:displayed $plan $legacy $decision $released))
+                ($answer (account:health $released))
+                ($_ (account:note-rejection $plan $decision)))
+           (if (call:replies? $plan) (call:reply $plan $legacy) $answer)))
+        ((Transition ("Replay") ("None") ("Nil")) (host-native:completion-duplicate (call:host $plan)))
+        ($bad (Error account:publish (Incomplete publication-rule-failed)))))))
 ; The host's release of a completion: a command's program, from the
 ; contract's decision; a structured call's answer. A compaction is
 ; maintenance: the host has nothing to release.

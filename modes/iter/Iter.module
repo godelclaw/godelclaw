@@ -1,0 +1,130 @@
+-- Iter control at the host boundary. Messages, capabilities and results stay
+-- with their owner. A decision mentions only the observations it needs.
+Module Iter {
+  Theory Controller() {
+    Types {
+      Signal; Bit; Phase; Direction; Clock; Speed; Call; Answer;
+      Instruction; Operation; Visit; Provider;
+    }
+    Terms {
+      User . |- "task" : Signal;
+      Notice . |- "notice" : Signal;
+      Quiet . |- "quiet" : Signal;
+      On . |- "yes" : Bit;
+      Off . |- "no" : Bit;
+      Focus . |- "focus" : Phase;
+      Auto . |- "auto" : Phase;
+      Direct . |- "direct" : Direction;
+      Select . |- "select" : Direction;
+      Continue . |- "continue" : Direction;
+      Explore . |- "explore" : Direction;
+      Reset . |- "reset" : Clock;
+      Advance . |- "advance" : Clock;
+      Fast . |- "fast" : Speed;
+      Rest . |- "rest" : Speed;
+      Calls . |- "calls" : Call;
+      Empty . |- "empty" : Call;
+      Length . |- "length" : Call;
+      Failed . |- "failed" : Call;
+      Dispatch . |- "dispatch" : Answer;
+      Retry . |- "retry" : Answer;
+      Shorter . |- "shorter" : Answer;
+      Recover . |- "recover" : Answer;
+      Model . |- "model" : Operation;
+      Tool . |- "tool" : Operation;
+      Job . |- "job" : Operation;
+      Turn . |- "turn" : Operation;
+      Ordinary . |- "ordinary" : Visit;
+      Maintenance . |- "maintenance" : Visit;
+      Anthropic . |- "anthropic" : Provider;
+      Other . |- "other" : Provider;
+
+      Poll . s:Signal, n:Bit, p:Phase |- "poll" s n p : Instruction;
+      Prepare . d:Direction, p:Phase, c:Clock |- "prepare" d p c : Instruction;
+      Fold . ok:Bit |- "fold" ok : Instruction;
+      Keep . |- "keep" : Instruction;
+      Install . |- "install" : Instruction;
+      Response . r:Call |- "response" r : Instruction;
+      Handle . a:Answer |- "handle" a : Instruction;
+      Finish . nop:Bit, full:Bit |- "finish" nop full : Instruction;
+      Boundary . pace:Speed, fresh:Bit, zero:Bit |- "boundary" pace fresh zero : Instruction;
+      Issue . o:Operation |- "issue" o : Instruction;
+      Issued . o:Operation |- "issued" o : Instruction;
+      Complete . v:Visit, provider:Provider, fresh:Bit |- "complete" v provider fresh : Instruction;
+      Publish . report:Bit, tally:Bit |- "publish" report tally : Instruction;
+      Replay . |- "replay" : Instruction;
+    }
+    Rewrites {
+      -- A result can wake the loop without starting a new user task.
+      Human . n:Bit, p:Phase |- poll task n p ~> prepare direct focus reset;
+      SelectQuiet . p:Phase |- poll quiet yes p ~> prepare select auto advance;
+      SelectNotice . p:Phase |- poll notice yes p ~> prepare select auto advance;
+      ContinueQuiet . |- poll quiet no focus ~> prepare continue focus advance;
+      ContinueNotice . |- poll notice no focus ~> prepare continue focus advance;
+      ExploreQuiet . |- poll quiet no auto ~> prepare explore auto advance;
+      ExploreNotice . |- poll notice no auto ~> prepare explore auto advance;
+      -- A captured list is folded left to right. An unsuccessful edit leaves
+      -- the preceding request in place, including earlier successful edits.
+      Changed . |- fold yes ~> install;
+      Unchanged . |- fold no ~> keep;
+      GotCalls . |- response calls ~> handle dispatch;
+      NoCalls . |- response empty ~> handle retry;
+      Exhausted . |- response length ~> handle shorter;
+      Failure . |- response failed ~> handle recover;
+      -- A nop starts a new burst. Hitting the pace boundary only sleeps.
+      Nop . full:Bit |- finish yes full ~> boundary rest yes yes;
+      Limit . |- finish no yes ~> boundary rest no yes;
+      More . |- finish no no ~> boundary fast no no;
+      Submit . o:Operation |- issue o ~> issued o;
+      -- Only the first committed publication produces usage projections.
+      Already . v:Visit, provider:Provider |- complete v provider no ~> replay;
+      OrdinaryA . |- complete ordinary anthropic yes ~> publish yes yes;
+      OrdinaryB . |- complete ordinary other yes ~> publish yes no;
+      ServiceA . |- complete maintenance anthropic yes ~> publish no yes;
+      ServiceB . |- complete maintenance other yes ~> publish no no;
+    }
+  }
+
+  Theory Permitted() {
+    Controller()
+    Types { Grant; }
+    Terms {
+      Refuse . |- "denied" : Grant;
+      Allow . op:Operation, tail:Grant |- "allow" op tail : Grant;
+    }
+    Layer Permit . i:Instruction, g:Grant |- i "under" g : PermittedStep {
+      Submit . |- allow o g ~> allow o g;
+    }
+  }
+  Theory Funded() {
+    Permitted()
+    Types { Purse; }
+    Terms {
+      None . |- "none" : Purse;
+      Credit . op:Operation, tail:Purse |- "credit" op tail : Purse;
+    }
+    Layer Pay . i:PermittedStep, f:Purse |- i "from" f : PaidStep {
+      Submit . |- credit o f ~> f;
+    }
+  }
+  Theory Recorded() {
+    Funded()
+    Types { History; }
+    Terms {
+      Nil . |- "nil" : History;
+      Sent . op:Operation, past:History |- "sent" op past : History;
+      Booked . v:Visit, provider:Provider, past:History |- "booked" v provider past : History;
+      Edited . ok:Bit, past:History |- "edited" ok past : History;
+    }
+    Layer Log . i:PaidStep, h:History |- i "since" h : Receipt {
+      Submit . |- h ~> sent o h;
+      OrdinaryA . |- h ~> booked ordinary anthropic h;
+      OrdinaryB . |- h ~> booked ordinary other h;
+      ServiceA . |- h ~> booked maintenance anthropic h;
+      ServiceB . |- h ~> booked maintenance other h;
+      Changed . |- h ~> edited yes h;
+      Unchanged . |- h ~> edited no h;
+    }
+  }
+  theory Recorded()
+}

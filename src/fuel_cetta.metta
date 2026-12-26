@@ -10,6 +10,7 @@
 ;
 ; The selected discipline lives in METTACLAW_FUEL_MODE_PATH as {"fuel": name}.
 !(import! &self (library fs))
+!(import! &self ./iteration.metta)
 !(import! &self (library json))
 !(import! &self (library math))
 !(import! &self (library str))
@@ -91,7 +92,9 @@
      (if (mv:failed? $held) (mv:raise $held)
        (let $name (fuel:current-result)
          (if (mv:failed? $name) (mv:raise $name)
-           (if (== $name "unlimited") $held (max 0 (- $held 1))))))))
+           (if (== $name "unlimited") $held
+             (case (iteration:debit ("Turn") True $held)
+               (((Spent $left) $left) (Refused 0) ($error $error)))))))))
 
 (= (fuel:view)
    (let $name (fuel:current) (str:join "" ("active fuel: " $name " — " (fuel:description $name)))))

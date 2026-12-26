@@ -1,4 +1,5 @@
 ; Immutable provider configuration and boundary observers. No foreign plan.
+!(import! &self ./iteration.metta)
 !(import! &self ./state_ledger.metta)
 !(import! &self ./turn_frame_cetta.metta)
 !(import! &self ./turn_health_cetta.metta)
@@ -337,8 +338,10 @@
               ($purpose (sf:get $setting "purpose" "")))
          (if (or (not (host-native:count? $remaining)) (!= (get-type $purpose) String)) False
            (if (and (!= $purpose "") (!= $purpose (host-native:field $plan "purpose" "turn"))) True
-             (if (<= $remaining 0) False
-               (== (sf:replace $limit (sf:python-json (sf:put $setting "remaining" (- $remaining 1))) 384 False) True))))))
+             (case (iteration:debit ("Model") True $remaining)
+               (((Spent $left)
+                 (== (sf:replace $limit (sf:python-json (sf:put $setting "remaining" $left)) 384 False) True))
+                ($denied False)))))))
       ($other (host-native:limit-absent? $other)))))
 ; A count is a whole number, neither negative nor unbounded.
 (= (host-native:count? $value)
