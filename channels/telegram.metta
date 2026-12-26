@@ -1054,7 +1054,9 @@
           ($_ (tg:publish-rest 0))
           ($_ (tg:set wake-reason ""))
           ($_ (progress:phase "channel-resume")))
-     (reactor:reply $to $result)))
+     (case ($to $result)
+       (((Synchronous (WatchFailed $why)) (Error channel-wait $why))
+        ($outcome (reactor:reply $to $result))))))
 
 ; A wake requested while she was not resting belongs to that time, as with
 ; the Python client: a new rest starts from a clean request.
@@ -1078,17 +1080,25 @@
 (= (tg:rest-loop $deadline $seconds $enabled $to)
    (let* (($ms (idle:interval $deadline))
           ($armed (idle:arm $ms $enabled))
-          ($result (once (tg:rest-check $deadline $seconds $enabled $ms))))
-     (if (!= $result idle:waiting)
-       (let $_ (idle:finish $armed) (tg:resume $to $result))
-       (if (== $to Synchronous)
-         (tg:recheck $armed $deadline $seconds $enabled $to (idle:wait $armed $ms $enabled))
-         (reactor:park (idle:interest $armed $enabled) $ms
-           (|-> ($notice) (tg:recheck $armed $deadline $seconds $enabled $to $notice)))))))
+          ($result (collapse (once (catch (tg:rest-check $deadline $seconds $enabled $ms))))))
+     (case $result
+       (((idle:waiting)
+         (if (== $to Synchronous)
+           (tg:recheck $armed $deadline $seconds $enabled $to (idle:wait $armed $ms $enabled))
+           (reactor:park (idle:interest $armed $enabled) $ms
+             (|-> ($notice) (tg:recheck $armed $deadline $seconds $enabled $to $notice)))))
+        (((Error $where $why)) (tg:leave $armed $to (WatchFailed ($where $why))))
+        (($wake) (tg:leave $armed $to $wake))
+        ($missing (tg:leave $armed $to (WatchFailed no-channel-result)))))))
+(= (tg:leave $armed $to $result)
+   (let $_ (idle:finish $armed) (tg:resume $to $result)))
 (= (tg:recheck $armed $deadline $seconds $enabled $to $notice)
-   (let* (($_ (idle:finish $armed))
-          ($_ (if $enabled (jobs:observe $notice) ())))
-     (tg:rest-loop $deadline $seconds $enabled $to)))
+   (reactor:guard $to (|-> ($unit)
+     (let $_ (idle:finish $armed)
+       (case $notice
+         (((WatchFailed $_) (tg:resume $to $notice))
+          ($ready (let $_ (if $enabled (jobs:observe $ready) ())
+                    (tg:rest-loop $deadline $seconds $enabled $to)))))))))
 
 (= (tg:rest-check $deadline $seconds $enabled $milliseconds)
    (let $_ (if $enabled (semantic:maintain) True)

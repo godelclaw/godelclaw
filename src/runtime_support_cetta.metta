@@ -166,7 +166,11 @@
                (if (== $to Synchronous)
                  (let $_ (sleep $seconds) (runtime-support:retry-until $delay $deadline $next $limited $to))
                  (reactor:after (math:ceil (* 1000 $seconds))
-                   (|-> ($notice) (runtime-support:retry-until $delay $deadline $next $limited $to)))))))))))
+                   (|-> ($notice)
+                     (case $notice
+                       (((WatchFailed $_) (reactor:reply $to $notice))
+                        ($tick (reactor:guard $to (|-> ($unit)
+                                  (runtime-support:retry-until $delay $deadline $next $limited $to))))))))))))))))
 (= (runtime-support:gigabytes $kb) (str:concat (str:format-fixed (/ $kb 1048576.0) 1) "G"))
 (= (runtime-support:vitals)
    (let* (($uptime (str:split-whitespace (runtime-support:read "/proc/uptime")))

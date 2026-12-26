@@ -1,0 +1,32 @@
+; A watch observes readiness without receiving another owner's result.
+; Both a refused registration and an exception in setup must wake the
+; continuation exactly once, just as a successful observation does.
+!(import! &self ../native_test_support.metta)
+!(import! &self ../../src/reactor.metta)
+!(bind! &seen (new-space))
+(= (rw:note $tag $notice)
+   (case $notice
+     (((WatchFailed $_) (add-atom &seen (heard $tag failed)))
+      ((io:idle) (add-atom &seen (heard $tag idle)))
+      ((io:ready $_) (add-atom &seen (heard $tag ready)))
+      ($other (add-atom &seen (heard $tag unexpected))))))
+(= (rw:heard $tag) (collapse (match &seen (heard $tag $out) $out)))
+!(collapse (catch (reactor:park invalid 0 (|-> ($notice) (rw:note bad $notice)))))
+!(nt:require refused-watch-resumes-once (== (rw:heard bad) (failed)))
+!(reactor:after 0 (|-> ($notice) (rw:note timer $notice)))
+!(nt:require timer-resumes-once (== (rw:heard timer) (idle)))
+!(reactor:guard (|-> ($notice) (rw:note setup $notice))
+   (|-> ($unit) (Error setup fault)))
+!(nt:require failed-setup-resumes-once (== (rw:heard setup) (failed)))
+!(reactor:guard (|-> ($notice) (rw:note missing $notice))
+   (|-> ($unit) (empty)))
+!(nt:require missing-setup-resumes-once (== (rw:heard missing) (failed)))
+!(let* (((io:pending $id) (io:submit (timer:after 0)))
+        ($_ (io:wait-ready (io:ids $id) 5000))
+        ($observation (reactor:fallback (io:ids $id) 0))
+        ($owned (io:poll $id)))
+   (nt:require fallback-leaves-the-event-to-its-owner
+     (and (== $observation (Immediate (io:ready ($id))))
+          (case $owned (((io:event $id (timer:fired $_)) True) ($bad False))))))
+!(nt:all-ran 5)
+!(println! UNIT_REACTOR_OK)
