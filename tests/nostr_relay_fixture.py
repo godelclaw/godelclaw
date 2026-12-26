@@ -44,6 +44,7 @@ class GatedRelay:
         self.allow = set(allow)
         self.auth_window, self.reject_future, self.max_limit = auth_window, reject_future, max_limit
         self.events, self.clients, self.url = {}, [], None
+        self.requests = []
         self.refused = set()
         self.loop = asyncio.new_event_loop()
         self.thread = threading.Thread(target=self.loop.run_forever, daemon=True)
@@ -155,6 +156,7 @@ class GatedRelay:
         me = self.signed_in(client)
         if not me:
             return await self._send(client, ["CLOSED", sub, "auth-required: sign in"])
+        self.requests.append((sub, queries))
         client["subs"][sub] = queries
         sent = set()
         for query in queries:

@@ -205,6 +205,61 @@ class NativeGatewayTests(unittest.TestCase):
         self.assertEqual(len(s.bus("godel")), 1)
         self.assertEqual(list(s.state()["receipted"]), [mail["id"]])
 
+    def test_incremental_refresh_preserves_delayed_mail_and_full_recovery(self):
+        """Reconnects are bounded by a day-scale since, never a short cutoff.
+        Startup and periodic full reads recover even older delayed mail, and
+        every page of one bounded run keeps the same since filter."""
+        s = self.s
+        s.config.write_text("fetch-page = 3\nfull-refresh-every = 8\n" + s.config.read_text())
+        now = int(time.time())
+        for i in range(3):
+            s.publish("alice", nm.seal(s.secret["alice"], s.pub["godel"], "Newer %d" % i, "x", created_at=now - 1))
+        process, stop = s.serve()
+        s.eventually(lambda: len(s.bus("godel")) == 3)
+        time.sleep(0.2)
+        initial = list(s.relay.requests)
+        self.assertTrue(initial)
+        self.assertTrue(all("since" not in q for _, queries in initial for q in queries))
+
+        # A bounded reconnect admits twenty-minute-old mail but not mail older
+        # than the day overlap. The same cutoff survives backward paging.
+        s.relay.shut_out(s.pub["godel"])
+        late = nm.seal(s.secret["alice"], s.pub["godel"], "Delayed twenty minutes", "x", created_at=now - 1200)
+        ancient = nm.seal(s.secret["alice"], s.pub["godel"], "Older than a day", "y", created_at=now - 90000)
+        s.relay.let_in(s.pub["godel"])
+        s.publish("alice", late)
+        s.publish("alice", ancient)
+        start = len(s.relay.requests)
+        s.eventually(lambda: len(s.relay.requests) > start, timeout=40)
+        expected = now - 1 - 86400
+        bounded = s.relay.requests[start:]
+        self.assertTrue(bounded)
+        self.assertTrue(all(q.get("since") == expected for _, queries in bounded for q in queries))
+        s.eventually(lambda: late["id"] in [d["id"] for d in s.bus("godel")])
+        self.assertNotIn(ancient["id"], [d["id"] for d in s.bus("godel")])
+
+        # Once the full-refresh interval has elapsed, a full backward walk
+        # recovers the older delayed event and carries no since on any page.
+        time.sleep(8.2)
+        s.relay.shut_out(s.pub["godel"])
+        start = len(s.relay.requests)
+        s.relay.let_in(s.pub["godel"])
+        s.eventually(lambda: len(s.relay.requests) > start, timeout=40)
+        s.eventually(lambda: ancient["id"] in [d["id"] for d in s.bus("godel")], timeout=40)
+        full = s.relay.requests[start:]
+        self.assertTrue(full)
+        self.assertTrue(all("since" not in q for _, queries in full for q in queries))
+
+        # The next reconnect is bounded again by the same day-scale overlap.
+        s.relay.shut_out(s.pub["godel"])
+        start = len(s.relay.requests)
+        s.relay.let_in(s.pub["godel"])
+        s.eventually(lambda: len(s.relay.requests) > start, timeout=40)
+        bounded_again = s.relay.requests[start:]
+        self.assertTrue(all(q.get("since") == expected for _, queries in bounded_again for q in queries))
+        self.assertEqual(len(s.bus("godel")), 5)
+        stop()
+
     def test_only_registered_signers_whose_mail_opens_are_kept(self):
         s = self.s
         s.publish("eve", nm.seal(s.secret["eve"], s.pub["godel"], "From an unregistered key", "x"))

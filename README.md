@@ -781,6 +781,14 @@ uses the allowlist and space-service socket named in its configuration. Use
 `cetta-space-service --socket PATH --data DIRECTORY` from the same
 installation to serve that store.
 
+Incremental reads use `fetch-overlap` (default 86400 seconds) below the saved
+per-key, per-relay position. The initial subscription and every backward page
+of one run share that cutoff. Startup and after `full-refresh-every` seconds
+(default 86400) instead use a full backward read, so delayed events with older
+sender clocks are still recovered. Only a successfully completed full read
+updates the refresh timestamp; process startup deliberately starts full again.
+A new `--once` process therefore performs a full read.
+
 The pinned core is qualified for these PeTTa entrypoints. The generated
 Prime entrypoint is experimental. The Prime mail suite currently reports
 `capacity-exhausted` in parts of its letter and receipt tests on this pin.

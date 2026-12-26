@@ -405,16 +405,22 @@
           ($s11 (gw:set domain (gw:field-or $config "domain" "")))
           ($s12 (gw:set notice-period (gw:field-or $config "notice-period" (gw:field-or $config "notice_period" 86400))))
           ($s13 (gw:set fetch-page (gw:field-or $config "fetch-page" (gw:field-or $config "fetch_page" 5000))))
-          ($s14 (gw:set ack-overdue (gw:field-or $config "ack-overdue" (gw:field-or $config "ack_overdue" 600)))))
+          ($s14 (gw:set ack-overdue (gw:field-or $config "ack-overdue" (gw:field-or $config "ack_overdue" 600))))
+          ($s15 (gw:set fetch-overlap (gw:field-or $config "fetch-overlap" (gw:field-or $config "fetch_overlap" 86400))))
+          ($s16 (gw:set full-refresh-every (gw:field-or $config "full-refresh-every" (gw:field-or $config "full_refresh_every" 86400)))))
      (if (not (gw:positive-integer (gw:get notice-period)))
        (gw:failed value "notice-period must be at least 1")
        (if (not (gw:positive-integer (gw:get fetch-page)))
          (gw:failed value "fetch-page must be at least 1")
          (if (not (gw:positive-integer (gw:get ack-overdue)))
            (gw:failed value "ack-overdue must be at least 1")
-           (if (or (== (gw:get domain) "") (gw:agent-name (gw:get domain)))
-             (gw:check-config)
-             (gw:failed value (gw:cat ("not a claw-mail domain name: " (gw:quoted (gw:get domain)))))))))))
+           (if (not (gw:positive-integer (gw:get fetch-overlap)))
+             (gw:failed value "fetch-overlap must be at least 1")
+             (if (not (gw:positive-integer (gw:get full-refresh-every)))
+               (gw:failed value "full-refresh-every must be at least 1")
+               (if (or (== (gw:get domain) "") (gw:agent-name (gw:get domain)))
+                 (gw:check-config)
+                 (gw:failed value (gw:cat ("not a claw-mail domain name: " (gw:quoted (gw:get domain)))))))))))))
 
 (= (gw:add-table $pairs $table)
    (if (== $pairs ()) ()
@@ -845,13 +851,43 @@
      (((inbound $key $recipient $url) (gw:start-inbound $key $url))
       ($other ()))))
 
+; A full backward read is required on startup and after the refresh interval.
+; Its timestamp is ephemeral: a process restart deliberately starts full again.
+(= (gw:full-needed? $name)
+   (let $at (gw:get (full-at $name))
+     (if (nostr:is-integer $at)
+       (>= (gw:now) (+ $at (* (gw:get full-refresh-every) 1000)))
+       true)))
+
+; An incremental run uses the day-scale overlap, not the old 600-second value.
+(= (gw:read-cutoff $name $key $url)
+   (if (gw:full-needed? $name) ()
+     (gw:max 0 (- (gw:position $key $url) (gw:get fetch-overlap)))))
+
+; One cutoff covers the initial subscription and every backward page of the run.
+(= (gw:page-filter $name $key $until)
+   (let* (($base (JsonObject ((JsonPair "kinds" (JsonArray (3838 7)))
+                              (JsonPair "#p" (JsonArray ((crypto:xonly-public-key (gw:secret $key)))))
+                              (JsonPair "limit" (gw:get fetch-page)))))
+          ($paged (if (== $until ()) $base
+                    (JsonObject (append (gw:pairs $base) ((JsonPair "until" $until))))))
+          ($cutoff (gw:get (read-since $name))))
+     (if (== $cutoff ()) $paged
+       (JsonObject (append (gw:pairs $paged) ((JsonPair "since" $cutoff)))))))
+
+; Only a successfully completed full read refreshes the full-read timestamp.
+(= (gw:mark-full-read $name)
+   (if (== (gw:get (read-since $name)) ())
+     (gw:set (full-at $name) (gw:now))
+     ()))
+
 ; The mail and receipts addressed to the key, paged backwards to the relay's
 ; end on connect: stored ones oldest first, then live ones in arrival order.
 (= (gw:subscribe $name $role $conn $key $url)
-   (let* (($me (crypto:xonly-public-key (gw:secret $key)))
-          ($sub (crypto:random-hex 8))
-          ($filter (JsonObject ((JsonPair "kinds" (JsonArray (3838 7))) (JsonPair "#p" (JsonArray ($me)))
-                                (JsonPair "limit" (gw:get fetch-page))))))
+   (let* (($sub (crypto:random-hex 8))
+          ($cutoff (gw:read-cutoff $name $key $url))
+          ($saved-cutoff (gw:set (read-since $name) $cutoff))
+          ($filter (gw:page-filter $name $key ())))
      (case (gw:send $name $conn ("REQ" $sub $filter))
        (((GwPending $s)
          (let* (($c1 (gw:set-stored $name ()))
@@ -927,10 +963,8 @@
                 ($next-until (gw:page-next-until $url $prev-until $oldest $newer $fresh)))
            (if (not (== $next-until ()))
              (let* (($key (case $role (((inbound $k $r $u) $k) ($other (gw:inbound-key $name)))))
-                    ($me (crypto:xonly-public-key (gw:secret $key)))
                     ($next-sub (crypto:random-hex 8))
-                    ($filter (JsonObject ((JsonPair "kinds" (JsonArray (3838 7))) (JsonPair "#p" (JsonArray ($me)))
-                                          (JsonPair "limit" (gw:get fetch-page)) (JsonPair "until" $next-until)))))
+                    ($filter (gw:page-filter $name $key $next-until)))
                (case (gw:send $name $conn ("REQ" $next-sub $filter))
                  (((GwPending $s)
                    (let $cleared (gw:set-page $name ())
@@ -974,7 +1008,8 @@
    (let $pruned (gw:prune)
      (case (gw:save)
        (((gw:failed $kind $detail) (gw:link-failed $name (gw:failed $kind $detail)))
-        ($saved (let $reset (gw:reset-backoff $name)
+        ($saved (let* (($marked (gw:mark-full-read $name))
+                       ($reset (gw:reset-backoff $name)))
                   (if (gw:once) (gw:finish-key $name) (gw:pump $name))))))))
 
 (= (gw:take $name $event)
