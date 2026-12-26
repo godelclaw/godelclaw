@@ -65,8 +65,13 @@
                  (ih:append $base (ih:message "user" (str:join "\n" (unique-atom $errors)))))))
      $base))
 
-(= (iter:request $history $base $retry)
-   (let* (($temporary (ih:take $base (ih:size $base)))
+; A provider wait carries the original prompt and its attempt number.
+; A failed retry cannot shorten a later step or another pending request.
+(= (iter:ask $history $base)
+   (iter:request $history (IterAttempt $base 1) ""))
+(= (iter:request $history $attempt $retry)
+   (let* (((IterAttempt $base $_) $attempt)
+          ($temporary (ih:take $base (ih:size $base)))
           ($_ (if (iter:true (ih:not-equal $retry ""))
                   (ih:append $temporary (ih:message "user" $retry)) True))
           ($tools (ih:tools))
@@ -91,19 +96,17 @@
                   (ih:append $temporary (ih:message "user" (ih:memory-overflow $length))) True))
           ($surface (ih:memory-surface $memory (<= $length $max-memory)))
           ($response (iter:structured $history $temporary $tools $transforms (ih:get $skills "surface") $surface)))
-     (iter:requested $history $base $tools $response)))
-(= (iter:requested $history $base $tools $response)
+     (iter:requested $history $attempt $tools $response)))
+(= (iter:requested $history $attempt $tools $response)
    (case $response
-     (((IterWait $pending $route) (iter:blocked $pending $route $base $tools))
+     (((IterWait $pending $route) (iter:blocked $pending $route $attempt $tools))
       ($ready
        (if (turn:failed? $ready)
          (case (iteration:response ("Failed")) ((("Handle" ("Recover")) $ready)))
-         (iter:answer $history $base $ready $tools))))))
-; A reply without a tool call is asked again, as upstream asks, but not without
-; end: each time costs a whole answer. The third in a row fails the step, and
-; the steps after it wait as after any other failure (iter:failure-wait).
-!(bind! &iter-wordy (new-state 0))
-(= (iter:answer $history $base $response $tools)
+         (iter:answer $history $attempt $ready $tools))))))
+; The native host sends a third consecutive reply without a tool call
+; through the usual failed-step recovery path.
+(= (iter:answer $history (IterAttempt $base $number) $response $tools)
    (let* (($message (ih:get $response "message"))
           ($content (ih:optional $message "content"))
           ($_ (if (iter:true (ih:truth $content))
@@ -113,17 +116,15 @@
                     (if (iter:true (ih:equal (ih:get $response "finish") "length")) ("Length") ("Empty"))))
           (("Handle" $decision) (iteration:response $event)))
      (if (== $decision ("Dispatch"))
-         (progn (change-state! &iter-wordy 0)
-                (ih:put $message "tool_calls" (ih:take $calls (ih:cfg-max-tool-calls)))
+         (progn (ih:put $message "tool_calls" (ih:take $calls (ih:cfg-max-tool-calls)))
                 (ih:put $tools "provider_call_id" (ih:get $response "call_id"))
                 (iter:response $message $tools))
-         (if (>= (+ (get-state &iter-wordy) 1) 3)
-             (progn (change-state! &iter-wordy 0) (Error iter:answer (NoToolCall "three answers in a row without a tool call")))
-             (progn (change-state! &iter-wordy (+ (get-state &iter-wordy) 1))
-                    (iter:request $history $base
-                      (if (== $decision ("Shorter"))
-                          "[OUTPUT TOKEN LIMIT REACHED. CALL THE REQUIRED TOOL CONCISELY.]"
-                          (ih:retry-no-tool (ih:optional $message "content")))))))))
+         (if (>= $number 3)
+             (Error iter:answer (NoToolCall "three answers in a row without a tool call"))
+             (iter:request $history (IterAttempt $base (+ $number 1))
+               (if (== $decision ("Shorter"))
+                   "[OUTPUT TOKEN LIMIT REACHED. CALL THE REQUIRED TOOL CONCISELY.]"
+                   (ih:retry-no-tool (ih:optional $message "content"))))))))
 
 ; The native provider call. Its request and reply cross the host as JSON
 ; files, so model text never becomes an interned symbol.
@@ -214,16 +215,16 @@
           ($base (iter:temporary $direction $errors))
           ($_ (iter:accept $history $messages))
           ($_ (change-state! &iter-checkpoint (ih:size $history))))
-     (iter:advance $history $clock $post-next $steps-next $bucket (iter:request $history $base ""))))
+     (iter:advance $history $clock $post-next $steps-next $bucket (iter:ask $history $base))))
 (= (iter:advance $history $clock $post $steps $bucket $response)
    (case $response
      (((iter:response $message $tools) (iter:acted $history $message $tools $clock $post $steps $bucket))
-      ((iter:blocked $pending $route $base $tools)
-        (iter:waiting $pending $route $base $tools $clock $post $steps))
+      ((iter:blocked $pending $route $attempt $tools)
+        (iter:waiting $pending $route $attempt $tools $clock $post $steps))
       ($failed $failed))))
 ; Only the original tool snapshot can act on this reply.
-(= (iter:progress $history $bucket $route $outcome $base $tools $clock $post $steps)
-   (let $answer (iter:requested $history $base $tools (ih:provider-result $route $outcome))
+(= (iter:progress $history $bucket $route $outcome $attempt $tools $clock $post $steps)
+   (let $answer (iter:requested $history $attempt $tools (ih:provider-result $route $outcome))
      (iter:advance $history $clock $post $steps $bucket $answer)))
 
 ; Yield between steps. A wait keeps the continuation in a space. If it
@@ -256,11 +257,11 @@
      (collapse (once (catch (iter:cycle $clean $post $steps $new $pending $bucket))))))
 (= (iter:drive $clean $bucket $outcomes)
    (case $outcomes
-     ((((iter:waiting $pending $route $base $tools $clock $post $steps))
+     ((((iter:waiting $pending $route $attempt $tools $clock $post $steps))
        (llm:when-ready $pending
          (|-> ($outcome)
            (iter:drive $clean $bucket
-             (collapse (once (catch (iter:progress $clean $bucket $route $outcome $base $tools $clock $post $steps))))))))
+             (collapse (once (catch (iter:progress $clean $bucket $route $outcome $attempt $tools $clock $post $steps))))))))
       (((iter:next $history $next-bucket $pace))
        (let $_ (change-state! &iter-failures 0)
          (if (== $pace ("Rest"))
