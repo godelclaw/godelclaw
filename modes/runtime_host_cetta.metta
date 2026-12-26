@@ -147,7 +147,26 @@
 (= (mode-host:checkpoint-with $path $payload $fields)
    (let $ready (mode-host:recover)
      (if (!= $ready True) $ready
-       (mode-host:publish (sf:put-all (mode-host:new-record $path $payload (mode-host:record-read) "replace") $fields)))))
+       (let* (($previous (mode-host:record-read))
+              ($record (sf:put-all (mode-host:new-record $path $payload $previous "replace") $fields)))
+         (mode-host:publish
+           (if (mode-host:same-projection? $previous $record)
+             (sf:put $record "status" "settled") $record))))))
+; A new tool reservation often keeps the last committed experience. It
+; still gets a fresh, durable checkpoint. Only the already settled file
+; can be reused, and only with no input to acknowledge and identical bytes.
+(= (mode-host:same-projection? $old $new)
+   (let $path (sf:get $new "path" "")
+     (and (and (== (get-state &mode-capture) ())
+               (== (mode-host:array $new "tasks") ()))
+       (and (and (== (sf:get $old "status" "") "settled")
+                 (== (sf:get $old "operation" "") "replace"))
+         (and (and (== (sf:get $old "path" "") $path)
+                   (== (sf:get $old "sha256" "") (sf:get $new "sha256" none)))
+           (case (fs:metadata $path no-follow-observed)
+             (((fs:info-v2 regular $_ $_ $_ $_ (fs:permissions 384) $_)
+               (== (fs:read-text-result $path 0 "raw") ("ok" (sf:get $new "payload" none))))
+              ($other False))))))))
 (= (mode-host:file-info $path)
    (case (fs:metadata $path follow-observed)
      (((fs:info-v2 regular $size (fs:identity $device $inode) $_ $_ $_ $_)

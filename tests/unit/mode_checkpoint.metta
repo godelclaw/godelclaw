@@ -34,6 +34,24 @@
         ($_ (nt:require foreign-prefix-unchanged (== (fs:read-text $foreign-path) "Axx")))
         ($_ (nt:require atomic-intent-and-projection (== (mode-host:checkpoint (path:join $root "experience.json") "[]") True)))
         ($_ (nt:require restart-recovers-same-checkpoint (== (mode-host:recover) True)))
+        ; The next reservation changes only the durable receipt. A stale
+        ; or missing projection must still be restored before it can run.
+        ($view (path:join $root "experience.json"))
+        ($original (mode-host:file-info $view))
+        ($_ (nt:require new-reservation-keeps-unchanged-experience
+             (and (== (mode-host:checkpoint-with $view "[]" ((JsonPair "position" 2))) True)
+                  (== $original (mode-host:file-info $view)))))
+        ($reserved (mode-host:record-read))
+        ($_ (nt:require same-experience-still-publishes-new-receipt
+              (and (== (sf:get $reserved "position" -1) 2)
+                   (== (sf:get $reserved "status" "") "settled"))))
+        ($_ (fs:write $view "[1]"))
+        ($_ (nt:require changed-experience-cannot-reuse-the-projection
+             (and (== (mode-host:checkpoint-with $view "[]" ((JsonPair "position" 3))) True)
+                  (== (fs:read-text $view) "[]"))))
+        ($_ (fs:remove $view))
+        ($_ (nt:require missing-experience-is-written
+             (and (== (mode-host:checkpoint $view "[]") True) (== (fs:read-text $view) "[]"))))
         ($_ (nt:require append-checkpoint-uses-current-offset
               (== (mode-host:append-checkpoint $path "!") True)))
         ($_ (nt:require append-checkpoint-keeps-prefix (== (fs:read-text $path) "A€!")))
