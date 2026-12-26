@@ -310,6 +310,7 @@
     ("tests/unit/recycle_request.metta" "UNIT_RECYCLE_REQUEST_OK")
     ("tests/unit/git_import_arguments.metta" "UNIT_GIT_IMPORT_ARGUMENTS_OK")
     ("tests/unit/service_cycles.metta" "UNIT_SERVICE_CYCLES_OK")
+    ("tests/unit/event_turns.metta" "UNIT_EVENT_TURNS_OK")
     ("tests/unit/streaming_process.metta" "UNIT_STREAMING_PROCESS_OK")
     ("tests/unit/iter_process.metta" "UNIT_ITER_PROCESS_OK")
     ("tests/unit/energy_settings.metta" "UNIT_ENERGY_SETTINGS_OK")

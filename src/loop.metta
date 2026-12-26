@@ -592,15 +592,18 @@
          (runRestContinuation $periphery $pending)
          $periphery)))
 
-;; Waiting is another replaceable process.  Channel polling remains in its
-;; adapter; only the resulting readiness bit enters the periphery.
-(= (waitCandidate $periphery)
+; A single wait policy for a caller asking for the next state and the
+; persistent agent that will be resumed by its next event.
+(= (waitCandidate $periphery $when)
    (let $policy (loop-active-policy $periphery)
      (case (lifecycle:enabled)
        (((Error $call $why) (Error $call $why))
-        ($enabled (waitAuthorizedCandidate $periphery $policy (== $enabled 1)))))))
-
+        ($enabled (waitAuthorizedCandidate $periphery $policy (== $enabled 1) $when))))))
+(= (waitCandidate $periphery) (waitCandidate $periphery Synchronous))
 (= (waitAuthorizedCandidate $periphery $policy $enabled)
+   (waitAuthorizedCandidate $periphery $policy $enabled Synchronous))
+
+(= (waitAuthorizedCandidate $periphery $policy $enabled $when)
    (let* (($loops (loop-budget $periphery))
           ($paused (loop-resting $periphery))
           ($policyWait
@@ -621,9 +624,16 @@
           ;; Retained input cannot interrupt the retry it caused. The separate
           ;; command responder remains live, and /stop is checked once per
           ;; second by this bounded wait.
-          ($waitResult (if (and $enabled (> $retryWait 0))
-                         (runtime-support:wait-for-retry $retryWait)
-                         (channel:sleep-until-message $wait $enabled)))
+          ($retry (and $enabled (> $retryWait 0)))
+          ($waitResult (if (== $when Later)
+                         (ParkTurn $enabled $retry $retryWait $wait)
+                         (if $retry (runtime-support:wait-for-retry $retryWait)
+                           (channel:sleep-until-message $wait $enabled)))))
+     (if (== $when Later) $waitResult (finishWait $periphery $enabled $waitResult))))
+
+(= (finishWait $periphery $enabled $waitResult)
+   (let* (($policy (loop-active-policy $periphery))
+          ($paused (loop-resting $periphery))
           ($timedOut (mode:wait-timed-out $waitResult))
           ($_ (if (and $enabled (== $timedOut 1)) (warm:keep (model:current (LLM))) ()))
           ;; A recycle request ends the wait without waking: the rest, its
@@ -688,9 +698,8 @@
        (if (== (channel:ack-chat) 1)
          (if (== (mail:ack) 1) (jobs:ack) 0) 0) 0)))
 
-;; A completed effectful turn and idle wait choose one successor. Commit
-;; before tail recursion, so dormant alternatives cannot retain earlier turns.
-(= (processCycle $state)
+; Do not offer the next turn until this turn has a durable successor.
+(= (processCommit $state)
    (let* (($periphery (process-periphery $state))
           ($_ (working:turn-commit-reset))
           ($_ (progress:phase "turn-start"))
@@ -709,16 +718,38 @@
                        iteration
                        (loop-iteration (process-periphery $next))))
            (runtime-support:recycle-exit))
-         (let* (($waitOutcome (waitProcess (process-periphery $next)))
-                ($waiting (process-step $next $waitOutcome))
-                ($_ (persistProcessBoundary $waiting)))
-           $waiting))))
+         $next)))
 
+(= (processAfterWait $next $outcome)
+   (let* (($waiting (process-step $next $outcome))
+          ($_ (persistProcessBoundary $waiting)))
+     $waiting))
+
+; A finite call for embedders and single-cycle probes.
+(= (processCycle $state)
+   (let $next (once (processCommit $state))
+     (processAfterWait $next (waitProcess (process-periphery $next)))))
+
+; There is only one successor. At a boundary it is either ready to run
+; (par) or stored in the continuation of an outstanding observation.
 (= (processLoop $state)
    (if (== (runtime-support:recycle-requested) 1)
      (runtime-support:recycle-exit)
-     (let $waiting (once (processCycle $state))
-       (processLoop $waiting))))
+     (let $next (once (processCommit $state))
+       (par (processPark $next)))))
+
+(= (processPark $next)
+   (let $p (process-periphery $next)
+     (case (collapse (once (catch (waitCandidate $p Later))))
+       ((((ParkTurn $enabled $retry $retryWait $wait))
+         (let $resume (|-> ($wake) (processResume $next (catch (finishWait $p $enabled $wake))))
+           (if $retry (runtime-support:wait-for-retry $retryWait $resume)
+             (tg:listen $wait $enabled $resume))))
+        (($failure) (processResume $next $failure))
+        ($none (processResume $next (Error wait "no wait plan")))))))
+(= (processResume $next $trial)
+   (let $waiting (once (processAfterWait $next (protectedOutcome $trial)))
+     (par (processLoop $waiting))))
 
 (= (mettaclaw)
    (progn

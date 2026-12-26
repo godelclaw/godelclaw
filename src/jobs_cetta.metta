@@ -71,7 +71,10 @@
    (let* (($id (jobs:field $record "id" "")) ($pid (jobs:pid (io:status $handle)))
           ($running (jobs:set (jobs:set $record "pid" (jobs:number $pid)) "state" (JsonString "running")))
           ($_ (add-atom &self (job:live $id $handle $running))))
-     (jobs:save $running)))
+     (let $saved (jobs:save $running)
+       (case $saved
+         ((("written" $_ $_ $_ $_) $saved)
+          ($failure (let $_ (add-atom &self (job:unwritten $id)) $failure)))))))
 
 (= (background $command) (background $command 0))
 (= (background $command $seconds)
@@ -93,19 +96,29 @@
    (case $status (((proc:running $pid $_ $_ $_) $pid)
                   ((proc:finished $pid $_ $_ $_ $_) $pid) ($other 0))))
 
-; Consume only owned process handles; HTTP and unrelated timers stay queued.
-; A record that could not be written is written as soon as that is possible.
+; A wake can cover many producers. Join by the handle of a live job,
+; never by command, result, pid or order. The readiness notice is a hint.
+; Keep the terminal result with its owner until the record is durable.
+(= (jobs:handles)
+   (collapse (match &self (job:live $_ $handle $record) $handle)))
+(= (jobs:observe (io:ready $handles))
+   (collapse (let $handle (superpose $handles)
+     (match &self (job:live $id $handle $record)
+       (case (io:status $handle)
+         (((proc:finished $_ $state $code $_ $_) (jobs:finish $record $handle $state $code))
+          ($other ())))))))
+(= (jobs:observe (io:idle)) ())
+(= (jobs:retry-records)
+   (collapse (match &self (job:unwritten $id)
+     (match &self (job:live $id $handle $record)
+       (case (jobs:save $record)
+         ((("written" $_ $_ $_ $_) (remove-atom &self (job:unwritten $id)))
+          ($again ())))))))
+; A synchronous caller may ask for output in the very call that started
+; the process. One readiness observation covers all live handles.
 (= (jobs:harvest)
-   (jobs:harvest-list (collapse (match &self (job:live $id $handle $record) (job:live $id $handle $record)))))
-(= (jobs:harvest-list $live)
-   (if (== $live ()) ()
-     (let (job:live $id $handle $record) (car-atom $live)
-       (progn
-         (case (io:status $handle)
-           (((proc:finished $pid $state $code $out $err)
-             (jobs:finish $record $handle $state $code))
-            ($other (if (fs:exists (jobs:path $id ".json")) () (jobs:save $record)))))
-         (jobs:harvest-list (cdr-atom $live))))))
+   (let* (($_ (jobs:retry-records)) ($ids (jobs:handles)))
+     (if (== $ids ()) () (jobs:observe (io:wait-ready (cons-atom io:ids $ids) 0)))))
 (= (jobs:finish $record $handle $state $code)
    (let* (($id (jobs:field $record "id" ""))
           ($with-state (jobs:set $record "state" (jobs:string $state)))
@@ -116,6 +129,7 @@
      (case (jobs:save $next)
        ((("written" $_ $_ $_ $_)
          (progn (io:poll $handle)
+                (remove-atom &self (job:unwritten $id))
                 (remove-atom &self (job:stop-requested $id))
                 (remove-atom &self (job:live $id $handle $record))))
         ($error (println! (JOB_RECORD_ERROR $id $error)))))))

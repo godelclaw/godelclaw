@@ -1,5 +1,5 @@
 ; Operational cycles commit one outcome per cycle without changing search
-; answer bags. The real recursive drivers (the Telegram command responder and
+; answer bags. The real service drivers (the Telegram command responder and
 ; the agent loop) run with synthetic cycles: 500 cycles finish, no cycle
 ; replays an alternative, and the choice depth stays bounded.
 !(import! &self ../native_test_support.metta)
@@ -72,7 +72,9 @@
          ($loop (sc:probe $repo $home "src/loop.metta" "(= (processLoop "
            (str:join "\n" ("(= (fixture:choice) first)"
                            "(= (fixture:choice) second)"
-                           "(= (processCycle $n)"
+                           "!(import! &self waiting)"
+                           "(= (processPark $n) (par (processLoop $n)))"
+                           "(= (processCommit $n)"
                            "   (if (>= $n 500)"
                            "     (progn (println! CYCLES_DONE) (system:exit 0))"
                            "     (let $found (collapse (superpose (evidence-a evidence-b evidence-a)))"

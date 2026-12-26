@@ -1037,20 +1037,24 @@
 (= (tg:sleep-until-message $seconds)
    (tg:sleep-until-message $seconds True))
 (= (tg:sleep-until-message $seconds $enabled)
-   (let $n (if (< $seconds 0) 0 $seconds)
-     (let $_ (progress:phase "channel-wait" 10)
-     (let $deadline (+ (tg:now) $n)
-       (let $a (tg:set wake-reason "")
-        (let $stale (tg:drop-wake-request)
-         (let $b (tg:set rest-notice 0)
-           ;; Notices and health show when the rest ends, not this capped wait.
-           (let $c (tg:set sleep-until (max $deadline (working-state:rest-until-at (working-state:read) (tg:now))))
-             (let $p (tg:publish-rest (tg:get sleep-until 0))
-               (let $result (tg:rest-loop $deadline $n $enabled)
-                 (let $d (tg:set sleep-until 0)
-                   (let $q (tg:publish-rest 0)
-                     (let $e (tg:set wake-reason "")
-                       (let $_ (progress:phase "channel-resume") $result))))))))))))))
+   (tg:listen $seconds $enabled Synchronous))
+(= (tg:listen $seconds $enabled $to)
+   (let* (($n (max 0 $seconds))
+          ($_ (progress:phase "channel-wait" 10))
+          ($deadline (+ (tg:now) $n))
+          ($_ (tg:set wake-reason ""))
+          ($_ (tg:drop-wake-request))
+          ($_ (tg:set rest-notice 0))
+          ; Notices show when the rest ends, even when the wait is capped.
+          ($_ (tg:set sleep-until (max $deadline (working-state:rest-until-at (working-state:read) (tg:now)))))
+          ($_ (tg:publish-rest (tg:get sleep-until 0))))
+     (tg:rest-loop $deadline $n $enabled $to)))
+(= (tg:resume $to $result)
+   (let* (($_ (tg:set sleep-until 0))
+          ($_ (tg:publish-rest 0))
+          ($_ (tg:set wake-reason ""))
+          ($_ (progress:phase "channel-resume")))
+     (reactor:reply $to $result)))
 
 ; A wake requested while she was not resting belongs to that time, as with
 ; the Python client: a new rest starts from a clean request.
@@ -1068,21 +1072,24 @@
          (let $gone (fs:remove $file)
            (tg:wake-request (if (== $reason "") "wake request" $reason)))))))
 
-(= (tg:rest-loop $deadline $seconds $enabled)
-   (let $result (once (tg:rest-cycle $deadline $seconds $enabled))
-     (if (== $result idle:waiting) (tg:rest-loop $deadline $seconds $enabled) $result)))
+; Arm before inspecting the queues. This closes the gap between the last
+; look and going to sleep. An answer only triggers a fresh look. It never
+; gives permission to acknowledge a channel or to run a task.
+(= (tg:rest-loop $deadline $seconds $enabled $to)
+   (let* (($ms (idle:interval $deadline))
+          ($armed (idle:arm $ms $enabled))
+          ($result (once (tg:rest-check $deadline $seconds $enabled $ms))))
+     (if (!= $result idle:waiting)
+       (let $_ (idle:finish $armed) (tg:resume $to $result))
+       (if (== $to Synchronous)
+         (tg:recheck $armed $deadline $seconds $enabled $to (idle:wait $armed $ms $enabled))
+         (reactor:park (idle:interest $armed $enabled) $ms
+           (|-> ($notice) (tg:recheck $armed $deadline $seconds $enabled $to $notice)))))))
+(= (tg:recheck $armed $deadline $seconds $enabled $to $notice)
+   (let* (($_ (idle:finish $armed))
+          ($_ (if $enabled (jobs:observe $notice) ())))
+     (tg:rest-loop $deadline $seconds $enabled $to)))
 
-; Finish every subscription before committing this cycle. Search within a
-; memory query still collects its complete answer bag in the ordinary way.
-(= (tg:rest-cycle $deadline $seconds $enabled)
-   ; Arm before draining any producer queue, so arrivals cannot be lost
-   ; between checking the queue and sleeping. Readiness never acknowledges it.
-   (let* (($milliseconds (idle:interval $deadline))
-          ($subscriptions (idle:arm $milliseconds $enabled))
-          ($result (tg:rest-check $deadline $seconds $enabled $milliseconds))
-          ($_ (if (== $result idle:waiting) (idle:wait $subscriptions $milliseconds $enabled) ()))
-          ($_ (idle:finish $subscriptions)))
-     $result))
 (= (tg:rest-check $deadline $seconds $enabled $milliseconds)
    (let $_ (if $enabled (semantic:maintain) True)
    (if (== (boot-state:recycle) True) "recycle requested"

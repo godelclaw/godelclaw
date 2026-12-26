@@ -1,6 +1,8 @@
 ; One native readiness wait. These subscriptions never receive or acknowledge
 ; channel input; the existing routing and commit paths still do that.
 !(import! &self (library io))
+!(import! &self ./reactor.metta)
+!(import! &self ./jobs_cetta.metta)
 !(import! &self (library system))
 !(import! &self (library path))
 !(import! &self (library str))
@@ -83,16 +85,15 @@
    (if (== $subscriptions ()) ()
      (let ($_ $id) (car-atom $subscriptions)
        (cons-atom $id (idle:ids (cdr-atom $subscriptions))))))
-(= (idle:job-ids)
-   (collapse (match &self (job:live $_ $handle $record) $handle)))
 ; Other requests in flight whose completion ends the wait, each declared by
 ; its owner as (idle:extra-io HANDLE), such as a Telegram file's download.
 (= (idle:extra-ids)
    (collapse (match &self (idle:extra-io $handle) $handle)))
+(= (idle:interest $subscriptions $enabled)
+   (cons-atom io:ids (append (append (idle:ids $subscriptions) (idle:extra-ids))
+                         (if $enabled (append (jobs:handles) (semantic:io-ids)) ()))))
 (= (idle:wait $subscriptions $milliseconds $enabled)
-   (let $ids (append (append (idle:ids $subscriptions) (idle:extra-ids))
-                (if $enabled (append (idle:job-ids) (semantic:io-ids)) ()))
-     (io:wait-ready (cons-atom io:ids $ids) $milliseconds)))
+   (io:wait-ready (idle:interest $subscriptions $enabled) $milliseconds))
 (= (idle:finish $subscriptions)
    (if (== $subscriptions ()) ()
      (let ($role $id) (car-atom $subscriptions)
