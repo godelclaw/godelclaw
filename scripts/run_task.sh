@@ -8,7 +8,7 @@ usage() {
     echo 'usage: run.sh --chat | --task FILE [--until COMMAND] [--mode iter] [--model NAME] [--repo DIR] [--state-dir DIR] [--max-calls N] [--timeout SECONDS]' >&2
     exit 2
 }
-task="" chat="" until="" model="" effort="" context="" state="" calls="" seconds="" protocol="" mode=default
+task="" chat="" until="" model="" effort="" context="" requested_state="" calls="" seconds="" protocol="" mode=default
 repo=$PWD
 args=()
 while [ "$#" -gt 0 ]; do
@@ -19,7 +19,7 @@ while [ "$#" -gt 0 ]; do
         --task) task=$2 ;;
         --until) until=$2 ;;
         --repo) repo=$2 ;;
-        --state-dir) state=$2 ;;
+        --state-dir) requested_state=$2 ;;
         --model) model=$2 ;;
         --effort) effort=$2 ;;
         --context) context=$2 ;;
@@ -47,20 +47,19 @@ fi
 [[ -z $calls || $calls =~ ^(0|[1-9][0-9]*)$ ]] || usage
 [[ -z $seconds || $seconds =~ ^[1-9][0-9]*$ ]] || usage
 root=$app
-if [ "$mode" = default ] && [ "$repo" = "$app" ] && [ -z "$state" ]; then
-    # Retain this checkout's own identity, including an attached chat.
-    export METTACLAW_INSTANCE=${METTACLAW_INSTANCE:-$(basename "$app")}
-    state=${XDG_STATE_HOME:-$HOME/.local/state}/$METTACLAW_INSTANCE
-else
-    state=$(realpath -m -- "${state:-$(project_state "$repo")}")
-    if [ "$mode" = default ]; then
+state=$(realpath -m -- "${requested_state:-$(project_state "$repo")}")
+if [ "$mode" = default ]; then
+    if [ "$repo" != "$app" ] || [ -n "$requested_state" ]; then
         root="$state/agent"
         project_home "$app" "$root"
-        XDG_STATE_HOME=$(dirname "$state")
-        METTACLAW_INSTANCE=$(basename "$state")
-        export XDG_STATE_HOME METTACLAW_INSTANCE
         if [ -f "$app/config/model-menu.json" ]; then export METTACLAW_MODEL_MENU_PATH="$app/config/model-menu.json"; fi
+    elif [ -n "${METTACLAW_INSTANCE:-}" ]; then
+        # A named installation keeps its existing state and attached chat.
+        state=${XDG_STATE_HOME:-$HOME/.local/state}/$METTACLAW_INSTANCE
     fi
+    XDG_STATE_HOME=$(dirname "$state")
+    METTACLAW_INSTANCE=$(basename "$state")
+    export XDG_STATE_HOME METTACLAW_INSTANCE
 fi
 export METTACLAW_PROJECT_ROOT="$repo"
 mkdir -p -- "$state"

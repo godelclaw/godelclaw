@@ -9,10 +9,7 @@
 !(import! &self ./channels/telegram.metta)
 !(import! &self ./src/utils)
 !(import! &self ./channels/chat_spool.metta)
-; A project session shares this source but owns its channel configuration.
-!(let $root (system:getenv-or-default "METTACLAW_RUNTIME_ROOT" "")
-   (if (== $root "") (import! &self ./config/channel.metta)
-     (let $channel (path:join $root "config/channel.metta") (import! &self $channel))))
+!(import! &self ./config/channel.metta)
 !(import! &self ./src/channels)
 !(import! &self ./src/weak_process_core)
 !(import! &self ./src/open_assemblage)
