@@ -126,6 +126,13 @@ int main(int argc, char **argv) {
         perror("relay");
         return 2;
     }
+    /* bind creates the socket before clients can connect. Publish the
+       empty event log only when the listener is ready. */
+    FILE *ready = fopen(events, "w");
+    if (!ready || fclose(ready)) {
+        perror("relay events");
+        return 2;
+    }
     alarm((unsigned)atoi(argv[5]));
     int dropped = strcmp(argv[6], "1") != 0, closing = !strcmp(argv[6], "close");
     for (;;) {

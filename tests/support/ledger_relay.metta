@@ -43,7 +43,7 @@
           ($options ((cwd $home) (env $env) (lifetime owner)))
           ($argv (list:append ($binary $listen $upstream $events $release "120" $drops) $mark))
           ($handle (proc:spawn $argv $options)))
-     (if (lrl:wait-path $listen $handle 500) (LrlRelayV1 $handle $listen $events $release) (lrl:stop relay-not-listening $name))))
+     (if (lrl:wait-path $events $handle 500) (LrlRelayV1 $handle $listen $events $release) (lrl:stop relay-not-listening $name))))
 (= (lrl:socket (LrlRelayV1 $handle $listen $events $release)) $listen)
 (= (lrl:events (LrlRelayV1 $handle $listen $events $release)) $events)
 (= (lrl:release (LrlRelayV1 $handle $listen $events $release)) $release)
