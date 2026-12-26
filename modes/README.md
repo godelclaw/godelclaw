@@ -259,7 +259,7 @@ one in-place sleep per request.
 
 ### What the rules guarantee
 
-The [Lean model of Iter behavior](https://github.com/godelclaw/MeTTapedia/blob/405e0eb03c3e902367d8b587d7a07d1ce9151f65/lean/mettapedia/Mettapedia/Machines/IterBehavior.lean)
+The [Lean model of Iter behavior](https://github.com/godelclaw/MeTTapedia/blob/2b63dc86452ef90f261efbf3a50a59dbf63f5174/lean/mettapedia/Mettapedia/Machines/IterBehavior.lean)
 separates the evidence the host supplies from the decision Iter makes.
 
 * Each of the 22 possible inputs to `Upstream` has exactly one answer.
@@ -302,22 +302,22 @@ the source. Set `WRITE_ITER_RULES=1` during regeneration and review both files.
   --no-results scripts/generate_iteration.metta
 ```
 
-The [Lean controller](https://github.com/godelclaw/MeTTapedia/blob/405e0eb03c3e902367d8b587d7a07d1ce9151f65/lean/mettapedia/Mettapedia/Machines/IterController.lean)
+The [Lean controller](https://github.com/godelclaw/MeTTapedia/blob/2b63dc86452ef90f261efbf3a50a59dbf63f5174/lean/mettapedia/Mettapedia/Machines/IterController.lean)
 proves that each allowed step has a base transition and that debits and
 recorded charges agree over successful finite runs. Disjoint accounts commute. Two
 reports on the same pending occurrence can compete, and the first one closes
-it. The recovery laws use the existing inbox model. [Selective readiness](https://github.com/godelclaw/MeTTapedia/blob/405e0eb03c3e902367d8b587d7a07d1ce9151f65/lean/mettapedia/Mettapedia/Machines/SelectiveReadiness.lean)
+it. The recovery laws use the existing inbox model. [Selective readiness](https://github.com/godelclaw/MeTTapedia/blob/2b63dc86452ef90f261efbf3a50a59dbf63f5174/lean/mettapedia/Mettapedia/Machines/SelectiveReadiness.lean)
 models the first arrival on either side of registration. Its queue bound
 assumes available capacity, finite service slots and a cost bound per slot.
 A timeout already observed can change the outcome.
 
-The [checked-task model](https://github.com/godelclaw/MeTTapedia/blob/405e0eb03c3e902367d8b587d7a07d1ce9151f65/lean/mettapedia/Mettapedia/Machines/IterBehavior.lean#L311)
+The [checked-task model](https://github.com/godelclaw/MeTTapedia/blob/2b63dc86452ef90f261efbf3a50a59dbf63f5174/lean/mettapedia/Mettapedia/Machines/IterBehavior.lean#L311)
 proves that a pause keeps a checked task in focus across any number of
 completed batches. Its budget theorem assumes that the restarted owner
 restores the recorded model balance. The native tests separately exercise
 the launcher, checkpoint and provider.
 
-Use [this MeTTapedia revision](https://github.com/godelclaw/MeTTapedia/tree/405e0eb03c3e902367d8b587d7a07d1ce9151f65)
+Use [this MeTTapedia revision](https://github.com/godelclaw/MeTTapedia/tree/2b63dc86452ef90f261efbf3a50a59dbf63f5174)
 for `METTAPEDIA`. Set `WORK` to a writable absolute path and `ITER_REPO`
 to a Git checkout containing the Iter pin. Run from this repository's root.
 The controller and behavior proofs need only the Lean toolchain specified
@@ -326,26 +326,32 @@ in MeTTapedia's `lean-toolchain` file.
 ```sh
 (
   set -e
+  app=$PWD
   cd "$METTAPEDIA/lean/mettapedia"
   export LEAN_PATH="$WORK/olean"
   mkdir -p "$LEAN_PATH/Mettapedia/Tools" "$LEAN_PATH/Mettapedia/Machines"
   for module in Tools/ExposedRepr Machines/AsyncWait Machines/AdmissionFrontier \
                 Machines/CooperativeQueue Machines/EventPump Machines/IterController \
-                Machines/IterBehavior
+                Machines/IterBehavior Machines/Intention
   do
     lean -R . -o "$LEAN_PATH/Mettapedia/$module.olean" "Mettapedia/$module.lean"
   done
   lean -R . --run Mettapedia/Machines/IterControllerOracle.lean > "$WORK/iter.jsonl"
+  lean --run "$app/modes/conformance/Intentions.lean" > "$WORK/intentions"
 )
 "$CETTA_BIN" --lang petta --profile extended --import-mode ancestor-walk \
   --no-results scripts/check_iteration.metta "$WORK/iter.jsonl"
+"$CETTA_BIN" --lang petta --profile extended --import-mode ancestor-walk \
+  --no-results modes/conformance/intentions.metta "$WORK/intentions"
 LEAN_PATH="$WORK/olean" python3 modes/conformance/check_iter.py \
   --upstream "$ITER_REPO" --cetta "$CETTA_BIN" --lean-project "$METTAPEDIA/lean/mettapedia"
 ```
 
 The first comparison checks all 22 standalone inputs, plus the full bag of
 plain successors and the decorated result for 1,416 distinct controller inputs.
-The second runs 576 combinations of input, phase, clock and proposed calls
+The next checks 253 plan decisions against Lean, including loops,
+nested branches and every observation kind. The Python comparison runs
+576 combinations of input, phase, clock and proposed calls
 twice. With the built-in `nop` installed, the native loop must agree with
 the pin. With no tools installed, a failed `nop` must have the same pacing
 as another unavailable tool. The test compares the retained calls in both
@@ -353,9 +359,61 @@ runs and checks [both policies in Lean](conformance/IterCycles.lean).
 Another 120 cases compare history
 cleanup between Python and CeTTa with Unicode text, images, tool results
 and different budgets. Omit `--lean-project` for the Python and CeTTa comparison
-alone. The Python comparison is a reference test only. Both checks are finite.
+alone. These are finite reference checks.
 The C engine, external effects and operating-system scheduling remain outside
 the proofs.
+
+## Conditional plans
+
+Suppose you want to run the tests and see the first failure if they fail.
+From a project with a `make test` target, try the [example](../examples/intentions/check.metta).
+Set `APP` to the GödelClaw checkout and choose a new directory name for the logs.
+
+```sh
+"$APP/.runtime/cetta/cetta" --lang petta --profile extended --quiet \
+  --import-mode ancestor-walk --no-results "$APP/examples/intentions/check.metta" trial
+```
+
+A passing run uses one action and leaves `trial/test.log`. On failure the
+second action extracts a diagnostic into `trial/first.txt`, prints it and
+returns control with a nonzero exit. No model or agent session is needed.
+
+[Plan.module](intent/Plan.module) describes the decision. `Try` selects
+one of two continuations. `While` repeats when the condition holds and
+otherwise follows its fallback. `Ask` returns control. For example, the
+test plan uses the first entry in a local table for testing, the second
+for inspection. `Here` and `There` index that table.
+
+```metta
+("Try" ("Here") ("Ask") ("Try" ("There" ("Here")) ("Ask") ("Ask")))
+```
+
+The [runner](intent/intent.metta) asks the owner for a request before
+each action, including a repeat. Each submission spends one action
+credit and waits on its own reply in a space. The owner classifies
+the observation. A discovery, interruption, terminal result or lost
+answer stops the plan. A lost answer leaves an uncertain receipt.
+Check the environment before deciding whether to repeat that action.
+These receipts are in memory for this invocation. The task's model-call
+allowance and durable tool history remain separate.
+
+Repeat only when the expected observation leaves the next decision
+unchanged. A clear path can still be the wrong way to a remembered exit.
+The [action model](https://github.com/godelclaw/MeTTapedia/blob/2b63dc86452ef90f261efbf3a50a59dbf63f5174/lean/mettapedia/Mettapedia/Machines/Intention.lean)
+proves that splitting a sequence of observations and resuming its residual
+preserves the trace. [Delegated choice](https://github.com/godelclaw/MeTTapedia/blob/2b63dc86452ef90f261efbf3a50a59dbf63f5174/lean/mettapedia/Mettapedia/CognitiveArchitecture/DelegatedChoice.lean)
+characterizes when a cheaper decision loses no value and when reusing one
+decision preserves every action. The [modal model](https://github.com/godelclaw/MeTTapedia/blob/2b63dc86452ef90f261efbf3a50a59dbf63f5174/lean/mettapedia/Mettapedia/CognitiveArchitecture/IntentionProgress.lean)
+distinguishes a possible return from a guaranteed one. A finite credit
+supply bounds actions. It cannot make an external request answer.
+
+Two plans can each finish on their own and still cycle if an owner keeps
+switching between them. The [revision theorem](https://github.com/godelclaw/MeTTapedia/blob/2b63dc86452ef90f261efbf3a50a59dbf63f5174/lean/mettapedia/Mettapedia/CognitiveArchitecture/IntentionRevision.lean)
+gives a way to check a whole menu of choices. Some measure of remaining
+work must decrease for every offered action and every possible response
+until the boundary. When revising a plan after a handoff, pass its
+remaining credits to the next invocation and keep the prior receipts.
+A fixed allowance guarantees a handoff or a goal if each request settles.
 
 ## Channel and control boundary
 

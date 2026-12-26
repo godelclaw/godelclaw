@@ -58,13 +58,23 @@ session explicitly. A new directory starts fresh. The default loop run
 inside its own installation keeps that installation's memory. A second
 `--chat` can join a running default task in the same session.
 
-`--until` succeeds when the command exits zero. Without it, a rest ends
-an unattended run without verifying the result. Add `--max-calls 60` or
+`--until` checks the project before startup and after each saved batch
+of actions. A zero exit verifies the task. The next model call waits for
+the check. Its output is in `logs/check.log` in the session directory.
+Without a check, an untimed rest ends the run without verifying the result.
+An explicit timed rest keeps its timer. Add `--max-calls 60` or
 `--timeout 1200` to bound submissions or elapsed seconds. Retries count.
 The same task file, contents, check, project and loop resume the same
 allowance and deadline in that session. For a new budget choose a fresh
 `--state-dir`. Exit 3 means the call allowance ran out, 124 means the
 deadline passed, and 130 or 143 means interruption.
+
+With `--effort high`, the agent can choose less reasoning for one
+routine decision by running `echo low > "$GODELCLAW_RUN_DIR/next-effort"`
+in a task. The following decision returns to the configured effort.
+This keeps the same model, conversation and tools. For a known sequence
+of actions, a [conditional plan](modes/README.md#conditional-plans)
+can branch on the results without making any model calls.
 
 ## Run upstream Iter as a GSLT
 

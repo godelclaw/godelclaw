@@ -1,0 +1,41 @@
+-- An owner binds each action to a local operation. Only the observation
+-- needed for control enters a rewrite. The full result stays with the owner.
+Module Plan {
+  Theory Intent() {
+    Types { Action; Plan; Evidence; Decision; }
+    Terms {
+      -- The table and its labels stay with the owner. The two
+      -- constructors address any slot in a finite table.
+      Here . |- "here" : Action;
+      There . k:Action |- "there" k : Action;
+      Ask . |- "ask" : Plan;
+      Try . a:Action, yes:Plan, no:Plan |- "try" a yes no : Plan;
+      While . a:Action, no:Plan |- "while" a no : Plan;
+      Holds . |- "holds" : Evidence;
+      Breaks . |- "breaks" : Evidence;
+      Choice . |- "choice" : Evidence;
+      Done . |- "done" : Evidence;
+      Lost . |- "unknown" : Evidence;
+      Interrupted . |- "interrupt" : Evidence;
+      Next . p:Plan |- "next" p : Decision;
+      Need . a:Action |- "need" a : Decision;
+      Observe . p:Plan, e:Evidence |- "observe" p e : Decision;
+      Resume . p:Plan |- "resume" p : Decision;
+      Return . e:Evidence |- "return" e : Decision;
+    }
+    Rewrites {
+      HandBack . |- next ask ~> return choice;
+      Once . a:Action, p:Plan, q:Plan |- next (try a p q) ~> need a;
+      Start . a:Action, q:Plan |- next (while a q) ~> need a;
+      Then . a:Action, p:Plan, q:Plan |- observe (try a p q) holds ~> resume p;
+      Otherwise . a:Action, p:Plan, q:Plan |- observe (try a p q) breaks ~> resume q;
+      Repeat . a:Action, q:Plan |- observe (while a q) holds ~> resume (while a q);
+      Leave . a:Action, q:Plan |- observe (while a q) breaks ~> resume q;
+      Reconsider . p:Plan |- observe p choice ~> return choice;
+      Achieved . p:Plan |- observe p done ~> return done;
+      Check . p:Plan |- observe p unknown ~> return unknown;
+      Stop . p:Plan |- observe p interrupt ~> return interrupt;
+    }
+  }
+  theory Intent()
+}
