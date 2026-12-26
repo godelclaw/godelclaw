@@ -22,9 +22,11 @@
               ("KIMI_API_KEY" "fixture") ("KIMI_BASE_URL" $url))
              (nt:environment $dir)))
           ($args (list:append ("bash" (nt:join $repo "run.sh"))
-                  (list:append $mode ("--task" "instructions" "--until" "cmp -s expected proof"
+                  (list:append $mode ("--task" "instructions" "--until"
+                                     "if test -f writing; then touch early; fi; cmp -s expected proof"
                                      "--model" "kimi:fixture" "--max-calls" "1"))))
           ($result (proc:run $args $project $environment 90000 65536))
+          ($_ (nt:require ($mode $side committed-before-check) (not (fs:exists (nt:join $project "early")))))
           ($request (car-atom (list:reverse (project:posts $dir))))
           ($body (fs:read-text (nt:join $dir (str:concat (car-atom (str:split "." $request)) ".body")))))
      (nt:require ($mode $side project-task)
@@ -43,10 +45,12 @@
         ($_ (nq:wait-file $peer (nt:join $dir "port") 300))
         ($_ (project:trial $dir "a" ("--mode" "iter") "first-marker" "second-marker"))
         ($_ (project:trial $dir "b" ("--mode" "iter") "second-marker" "first-marker"))
+        ; A correct but provisional file used to pass the external poll
+        ; before the shell finished. Record any such overlapping check.
         ($_ (fs:write (nt:join $dir "response.body")
-           "{\"id\":\"reply\",\"status\":\"completed\",\"output\":[{\"type\":\"function_call\",\"status\":\"completed\",\"id\":\"fc2\",\"call_id\":\"two\",\"name\":\"shell\",\"arguments\":\"{\\\"command\\\":\\\"cp expected proof\\\"}\"}],\"usage\":{\"input_tokens\":1,\"output_tokens\":1}}"))
+           "{\"id\":\"reply\",\"status\":\"completed\",\"output\":[{\"type\":\"function_call\",\"status\":\"completed\",\"id\":\"fc2\",\"call_id\":\"two\",\"name\":\"shell\",\"arguments\":\"{\\\"command\\\":\\\"touch writing; cp expected proof; sleep 2.2; rm writing\\\"}\"}],\"usage\":{\"input_tokens\":1,\"output_tokens\":1}}"))
         ($_ (project:trial $dir "c" () "third-marker" "first-marker"))
         ($_ (proc:cancel $peer)) ($_ (proc:await $peer)) ($_ (proc:close $peer)))
    (nt:require one-admission-per-project (== (size-atom (project:posts $dir)) 3)))
-!(nt:all-ran 4)
+!(nt:all-ran 7)
 !(println! UNIT_PROJECT_TASK_OK)

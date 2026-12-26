@@ -9,6 +9,7 @@
 !(import! &self ./src/turn_health_cetta.metta)
 !(import! &self ./src/rejection_gate_cetta.metta)
 !(import! &self ./src/loop_host_cetta.metta)
+!(import! &self ./src/project_task_cetta.metta)
 !(import! &self ./src/model_selection_cetta.metta)
 !(import! &self ./src/strategy_broker_cetta.metta)
 !(import! &self ./src/strategy_attempts_cetta.metta)
@@ -56,7 +57,7 @@
      ;; Only the launcher acknowledges the previous process's request,
      ;; before selecting its engine and mode. A newer request belongs to us.
      (working:boot)
-     (configure sleepInterval 1)
+     (configure sleepInterval (if (project:checked?) 0 1))
      (configure LLM syn:large:text)
      (configure maxOutputToken 32768)
      (configure reasoningMode (loop-host:reasoning-effort))
@@ -109,6 +110,7 @@
          (str:join "" ("You are running on " (format-args "{}" (cons-atom $model ())) "."))
          (loop:workspace-words (ws:setting "active")))))
       (loop:restart-words (loop-last-results $periphery))
+      (coordinate-get-or task-check "" $periphery)
       (coordinate-get-or undelivered "" $periphery))))))
 ; With the ledger, what somebody said is already in the conversation.
 (= (loop:new-words $lastmessage)
@@ -331,8 +333,7 @@
           ;; Normal operation records shape and identity, never prompt bytes.
           ;; The prompt already lives in the owned task/history stores.
           ($_ (addition-request-observation $send))
-          ($rmode (policy-reasoning (loop-active-policy $periphery)
-                                    (reasoningMode)))
+          ($rmode (project:effort (policy-reasoning (loop-active-policy $periphery) (reasoningMode))))
           ($raw (addition-model-call-start
                     (TurnModel $selected) $output $rmode $send
                     (policy-idle-wait (loop-active-policy $periphery))))
@@ -415,7 +416,8 @@
                 (if (== $undelivered "") $turnFeedback
                     (utils:py-str ($undelivered " " $turnFeedback))))
               ($withResults
-                (coordinate-set undelivered $undelivered (coordinate-set last-results $feedback $paced)))
+                (coordinate-set task-check ""
+                  (coordinate-set undelivered $undelivered (coordinate-set last-results $feedback $paced))))
               ($directed (loop-directives-apply $withResults))
               ($banked (applyRestBanking $directed))
               ($_ (loop-directives-clear))
@@ -784,6 +786,28 @@
      (par (processPark $next))))
 
 (= (processPark $next)
+   (if (system:env-nonempty? "GODELCLAW_RUN_DIR")
+     (project:after-check (|-> ($status) (processUnchecked $next $status)) processChecked)
+     (processWait $next)))
+
+; A failed task check can wake a bare rest. Keep the saved work and a
+; timer's own continuation. No operator message or new task is involved.
+(= (processUnchecked $next $status)
+   (let $p (process-periphery $next)
+     (if (or (> (loop-budget $p) 0) (== (working:rest-holding) 1)) (processWait $next)
+       (if (== $status Unchecked) (processChecked Rested)
+         (let* (($awake (restoreAfterWait $p 0))
+                ($ready (applyAutonomousBurst $awake (<= (loop-budget $awake) 1)))
+                ($note (str:join "" ("Task check exited " (repr $status)
+                                      ". See $GODELCLAW_CHECK_LOG."))))
+           (processWait (process-step $next (success (coordinate-set task-check $note $ready)))))))))
+
+(= (processChecked $outcome)
+   (if (is-alpha-member $outcome (Verified Rested))
+     (let $run (system:getenv-or-default "GODELCLAW_RUN_DIR" "")
+       (progn (fs:write (path:join $run "result") (repr $outcome)) (system:exit 0)))
+     (progn (println! (CHECK_FAILED $outcome)) (system:exit 75))))
+(= (processWait $next)
    (let $p (process-periphery $next)
      (case (collapse (once (catch (waitCandidate $p Later))))
        ((((ParkTurn $enabled $retry $retryWait $wait))

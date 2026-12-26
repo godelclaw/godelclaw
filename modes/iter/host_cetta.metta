@@ -1,4 +1,5 @@
 !(import! &self ./events.metta)
+!(import! &self ../../src/project_task_cetta.metta)
 !(import! &self ./transcript.metta)
 ; Native mutable JSON values. Lists use occurrence indices, so append is constant work.
 !(import! &self ../runtime_host_cetta.metta)
@@ -601,17 +602,15 @@
           ($_ (ih:capture $experience $numbers))
           ($_ (ih:checkpoint $experience $numbers))
           ($_ (ih:place))) True))
-; Verification runs after saving all outcomes, independently of the model.
-(= (ih:checked?) (system:env-nonempty? "GODELCLAW_UNTIL"))
-(= (ih:after-batch $rest)
-   (if (not (system:env-nonempty? "GODELCLAW_RUN_DIR")) True
-     (let $check (system:getenv-or-default "GODELCLAW_UNTIL" "")
-       (if (== $check "")
-         (if $rest (ih:end-task "Task at rest (no completion check)") True)
-         (case (proc:run ("bash" "-c" $check) (mode-tool:cwd) inherit 0 65536)
-           (((proc:exited 0 $_ $_) (ih:end-task "Task verified"))
-            ((proc:exited $_ $_ $_) True)
-            ($bad (mode-host:stop-uncommitted (Error iter:check $bad)))))))))
+(= (ih:checked?) (project:checked?))
+(= (ih:after-batch $new $resume)
+   (if (and $new (and (system:env-nonempty? "GODELCLAW_RUN_DIR") (not (ih:checked?))))
+     (ih:end-task "Task at rest (no completion check)")
+     (project:after-check $resume ih:checked)))
+(= (ih:checked $outcome)
+   (case $outcome
+     ((Verified (ih:end-task "Task verified"))
+      ($bad (mode-host:stop-uncommitted (Error iter:check $bad))))))
 (= (ih:end-task $line)
    (progn (system:write stdout (str:concat $line "\n")) (mode-host:stop-ledger) (system:exit 0)))
 (= (ih:strip-reasoning $message)
@@ -698,12 +697,13 @@
                 (JsonArray $with-notice)))))
           ($selected (model:current (system:getenv-or-default "LLM_MODEL" "mlx-community/gemma-4-26b-a4b-it-4bit")))
           ($backup (ih:backup-model $selected))
+          ($request (ih:request-body $selected $final-messages $after-tools))
           ; What decides a refusal: everything sent but the loop's own notices,
           ; whose step stamps change every second.
-          ($key (str:sha256 (str:join "\n" ($selected $backup (ih:reasoning-effort) (ih:cfg-tool-choice $selected)
+          ($key (str:sha256 (str:join "\n" ($selected $backup (ih:request-effort $request) (ih:cfg-tool-choice $selected)
                   (repr (ih:cfg-max-tokens)) $system
                   (turn:json (JsonArray $history-items)) (turn:json $tools) (repr $transforms))))))
-     (IterRequestV1 (ih:request-body $selected $final-messages $after-tools) $key $selected $backup)))
+     (IterRequestV1 $request $key $selected $backup)))
 ; The provider request, in the fields the native request contract admits.
 ; Upstream Iter asks its provider to think through extra_body.enable_thinking,
 ; which the contract refuses before sending, for the agents' ChatGPT models
@@ -711,7 +711,7 @@
 ; agent's own, or medium as Omega uses.
 (= (ih:request-body $model $messages $tools)
    (ih:with-model (JsonObject ((JsonPair "messages" $messages) (JsonPair "tools" $tools)
-                    (JsonPair "max_tokens" (ih:cfg-max-tokens)))) $model))
+                    (JsonPair "max_tokens" (ih:cfg-max-tokens)))) $model (project:effort (ih:reasoning-effort))))
 (= (ih:reasoning-effort)
    (let $effort (system:getenv-or-default "METTACLAW_REASONING_EFFORT" "")
      (if (or (== $effort "") (== $effort "default")) "medium" $effort)))
@@ -732,13 +732,17 @@
          (if (== $normalized $primary) "" $normalized)))))
 ; A local row has its own effort preference. Only an explicit caller
 ; ceiling can lower it. Reconsider this for a separately selected backup.
+(= (ih:request-effort $request)
+   (sf:get (sf:get $request "reasoning" (JsonObject ())) "effort" (ih:reasoning-effort)))
 (= (ih:with-model $request $model)
+   (ih:with-model $request $model (ih:request-effort $request)))
+(= (ih:with-model $request $model $level)
    (let* (($choice (sf:put $request "tool_choice" (ih:cfg-tool-choice $model)))
           ($body (sf:put $choice "model" $model))
           ($effort (system:getenv-or-default "METTACLAW_REASONING_EFFORT" "")))
      (if (and (model:local? $model) (is-alpha-member $effort ("" "default")))
        (sf:drop $body "reasoning")
-       (sf:put $body "reasoning" (JsonObject ((JsonPair "effort" (ih:reasoning-effort))))))))
+       (sf:put $body "reasoning" (JsonObject ((JsonPair "effort" $level)))))))
 ; Exact match to upstream utils.py:is_refusal.
 (= (ih:reply-refusal? $boxed)
    (case $boxed

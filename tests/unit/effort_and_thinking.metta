@@ -2,6 +2,17 @@
 !(import! &self ../../src/completion_effects_cetta.metta)
 !(import! &self ../../src/provider_request_cetta.metta)
 !(import! &self (library list))
+!(import! &self ../../src/project_task_cetta.metta)
+
+!(let* (($run (nt:required-env "HOME"))
+        ($file (path:join $run "next-effort"))
+        ($_ (fs:write $file "low\n"))
+        ($_ (nt:require lower-one-decision (== (project:next-effort $run high) "low")))
+        ($_ (nt:require resume-default-effort (== (project:next-effort $run high) high)))
+        ($_ (fs:write $file "max"))
+        ($_ (nt:require respect-effort-ceiling (== (project:next-effort $run "high") "high")))
+        ($_ (fs:write $file "low")))
+   (nt:require preserve-model-default (== (project:next-effort $run "default") "default")))
 
 ; The configured effort is a ceiling: each model is sent the strongest level it
 ; accepts that does not exceed it, so a model switch never sends a level the new

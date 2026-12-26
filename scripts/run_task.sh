@@ -10,7 +10,7 @@ usage() {
 }
 task="" chat="" until="" model="" effort="" context="" requested_state="" calls="" seconds="" protocol="" mode=default
 # A terminal started by another agent owns its own input and budget.
-unset GODELCLAW_CHAT GODELCLAW_RUN_DIR GODELCLAW_TASK_FILE GODELCLAW_UNTIL GODELCLAW_SUBMISSION_ID
+unset GODELCLAW_CHAT GODELCLAW_RUN_DIR GODELCLAW_TASK_FILE GODELCLAW_UNTIL GODELCLAW_CHECK_LOG GODELCLAW_SUBMISSION_ID
 repo=$PWD
 args=()
 while [ "$#" -gt 0 ]; do
@@ -78,8 +78,14 @@ if [ "$mode" = iter ]; then
     if [ -n "$context" ]; then launch+=(--context "$context"); fi
     if [ -z "$task" ]; then exec "${launch[@]}"; fi
 fi
-# The task's end stops the agent even in the middle of a model call, and what
-# its launcher is only starting at that moment: they are one process group.
+# The native scope follows descendants even when tools start a new
+# process group. Only the unattended task has this lifetime.
+cetta=${CETTA_BIN:-${CETTA_ROOT:-$app/.runtime/cetta}/cetta}
+[ -x "$cetta" ] || { echo "no engine at $cetta; build it with ./scripts/build_cetta.sh, or name one in CETTA_BIN" >&2; exit 1; }
+owner=()
+if [ -n "$task" ]; then
+    owner=("$cetta" --quiet --lang petta --profile extended --no-results --import-mode ancestor-walk "$app/scripts/task_owner.metta")
+fi
 agent="" timer="" checker=""
 stop() {
     trap - EXIT
@@ -108,6 +114,7 @@ if [ -n "$task" ]; then
     exec 8>>"$run/lock"
     flock -n 8 || { echo 'An agent is already at work in this checkout on this task.' >&2; exit 1; }
     export GODELCLAW_RUN_DIR=$run GODELCLAW_TASK_FILE=$task GODELCLAW_UNTIL=$until
+    export GODELCLAW_CHECK_LOG=$logs/check.log
     if [ -n "$calls" ] && [ ! -e "$run/submission-limit.json" ]; then
         printf '{"remaining":%s}\n' "$calls" > "$run/submission-limit.json"
     fi
@@ -122,7 +129,7 @@ if [ -n "$task" ]; then
 fi
 finished() {
     [ -n "$until" ] || return 1
-    setsid bash -c 'cd -- "$1" && exec bash -c "$2"' check "$repo" "$until" > "$logs/check.log" 2>&1 8>&- 9>&- &
+    setsid "${owner[@]}" bash -c 'cd -- "$1" && exec bash -c "$2"' check "$repo" "$until" > "$logs/check.log" 2>&1 8>&- 9>&- &
     checker=$!
     local result=0
     wait "$checker" || result=$?
@@ -137,7 +144,7 @@ allowance() {
 if [ "$mode" = iter ]; then
     if finished; then echo 'Task verified'; exit 0; fi
     allowance
-    setsid "${launch[@]}" </dev/null 8>&- & agent=$!
+    setsid "${owner[@]}" "${launch[@]}" </dev/null 8>&- & agent=$!
     while kill -0 "$agent" 2>/dev/null; do allowance; sleep 0.2; done
     result=0
     wait "$agent" || result=$?
@@ -149,8 +156,6 @@ fi
 cd "$root"
 
 export USER=${USER:-$(id -un)}
-cetta=${CETTA_BIN:-${CETTA_ROOT:-$app/.runtime/cetta}/cetta}
-[ -x "$cetta" ] || { echo "no engine at $cetta; build it with ./scripts/build_cetta.sh, or name one in CETTA_BIN" >&2; exit 1; }
 engine=$(dirname -- "$(realpath -- "$cetta")")
 mkdir -p "$state/mail" "$state/ledger" "$state/display" "$logs"
 
@@ -164,12 +169,18 @@ export METTACLAW_COGNITIVE_HEALTH_PATH=$state/cognitive-health.json
 export METTACLAW_RECYCLE_REQUEST_PATH=$state/recycle.requested
 # Keep Unix socket names short even with deeply nested project states.
 sockets=$state
-if [ "${#state}" -gt 84 ]; then
+ledger=$state/ledger/ledger.sock
+if [ "$(printf %s "$ledger" | wc -c)" -gt 107 ]; then
     short=$(printf %s "$state" | sha256sum)
     sockets="${XDG_RUNTIME_DIR:-/tmp}/gc-$UID-${short:0:24}"
-    (umask 077; mkdir -p -- "$sockets/ledger")
+    ledger=$sockets/db
+    if [ "$(printf %s "$sockets/mail.sock" | wc -c)" -gt 107 ]; then
+        echo 'set XDG_RUNTIME_DIR to a shorter directory for the mailbox socket' >&2
+        exit 2
+    fi
+    mkdir -p -m 700 -- "$sockets"
 fi
-export METTACLAW_INPUT_LEDGER_SOCKET=$sockets/ledger/ledger.sock
+export METTACLAW_INPUT_LEDGER_SOCKET=$ledger
 export METTACLAW_MAIL_SOCKET=$sockets/mail.sock METTACLAW_MAIL_NAME=$METTACLAW_INSTANCE METTACLAW_MAIL_SPACE=agent-mail
 export CETTA_SHARED_MAIL_SOCKET=$METTACLAW_MAIL_SOCKET METTACLAW_STREAM_DIR=$state/display
 console() {
@@ -221,43 +232,26 @@ for _ in $(seq 300); do ready && break; sleep 0.1; done
 ready || { echo "the ledger or the mailbox did not start; see $logs" >&2; exit 1; }
 
 printf '{"schema": 1, "state": "running"}' > "$METTACLAW_LIFECYCLE_PATH"
-start() { setsid ./run.sh run.metta >> "$logs/agent.log" 2>&1 8>&- 9>&- & agent=$!; started=$SECONDS; }
+start() { setsid "${owner[@]}" ./run.sh run.metta >> "$logs/agent.log" 2>&1 8>&- 9>&- & agent=$!; started=$SECONDS; }
 if [ -n "$chat" ]; then start; console --chat; exit; fi
 echo "The agent is at work with ${SYNTHETIC_MODEL}; what it does is in $logs/agent.log"
 if finished; then echo 'Task verified'; exit 0; fi
 allowance
+rm -f -- "$run/result"
 if [ ! -f "$run/submitted" ]; then
     GODELCLAW_SUBMISSION_ID="$task_id" console --json --submit-file "$task" >> "$logs/submit.log" 2>&1
     touch "$run/submitted"
 fi
 start
-# At rest until input, or out of steps. A rest with a time of its own is a choice, and is left alone.
-working=${METTACLAW_WORKING_SET_PATH:-$root/memory/working_set.json}
-resting() {
-    local until
-    until=$(grep -oE '"(rest_until|deadline)": *[0-9]+' "$working" 2> /dev/null | grep -oE '[0-9]+$' | sort -n | tail -n 1)
-    [ "${until:-0}" -le "$(date +%s)" ] && grep -qE '"rest_await_input": *true|"loops": *0[,}]' "$working" 2> /dev/null
-}
-printf 'The task is not finished yet. Keep working toward its goal; read the instructions again if you need them.\n' > "$state/continue.txt"
 while :; do
-    if ! kill -0 "$agent" 2>/dev/null; then
-        allowance
-        [ $((SECONDS - started)) -ge 60 ] || { echo "The agent stopped; see $logs/agent.log" >&2; exit 1; }
-        start
+    while kill -0 "$agent" 2>/dev/null; do allowance; sleep 0.2; done
+    allowance
+    if [ -f "$run/result" ]; then
+        case "$(<"$run/result")" in
+            Verified) echo "Task verified"; exit 0 ;;
+            Rested) echo "Task at rest (no completion check)"; exit 0 ;;
+        esac
     fi
-    for _ in $(seq 15); do
-        sleep 2
-        if finished; then
-            # A tool can create the expected file before its turn commits.
-            # Give that turn a chance to settle its input before leaving.
-            touch "$METTACLAW_RECYCLE_REQUEST_PATH"
-            for _ in $(seq 50); do kill -0 "$agent" 2>/dev/null || break; sleep 0.1; done
-            echo 'Task verified'; exit 0
-        fi
-        allowance
-    done
-    if resting; then
-        [ -n "$until" ] || { echo 'Task at rest (no completion check)'; exit 0; }
-        console --json --submit-file "$state/continue.txt" >> "$logs/submit.log" 2>&1
-    fi
+    [ $((SECONDS - started)) -ge 60 ] || { echo "The agent stopped; see $logs/agent.log" >&2; exit 1; }
+    start
 done

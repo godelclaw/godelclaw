@@ -293,7 +293,7 @@
 (= (ih:wire $item) (ih:json $item))
 (= (ih:checked?) False)
 (= (ih:chat?) False)
-(= (ih:after-batch $rest) True)
+(= (ih:after-batch $new $resume) ($resume ()))
 (= (ih:pending $history) True)
 (= (ih:receive)
    (let* (($idx (get-state &fix-receive))

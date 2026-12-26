@@ -339,6 +339,9 @@ case "$METTACLAW_ENGINE" in
         if [ "$shutdown_requested" -eq 1 ]; then
             exit 0
         fi
+        if [ "$status" -eq 0 ] && [ -n "${GODELCLAW_RUN_DIR:-}" ] && [ -f "$GODELCLAW_RUN_DIR/result" ]; then
+            exit 0
+        fi
         if [ "$status" -eq 0 ] && METTACLAW_BOOT_OPERATION=recycle \
             "$CETTA_BIN" --no-results --lang petta --profile extended --import-mode ancestor-walk \
             "$ROOT/scripts/loop_bootstrap_cetta.metta"; then
