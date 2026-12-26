@@ -27,7 +27,7 @@ def reference(repo):
     if hashlib.sha256(source).hexdigest() != expected:
         raise ValueError("the upstream source differs from the recorded pin")
     # Execute the direction, call cap, tool refusal and final pace branches.
-    # The fixture has no installed tools, provider, persistence or UI.
+    # Its only optional tool is a nop that returns normally.
     module = ast.parse(source)
     defaults = {
         node.targets[0].id: int(node.value.args[0].args[1].value)
@@ -56,30 +56,34 @@ def reference(repo):
     return program, defaults, trim
 
 
-def expected(program, defaults, event, burst, post, steps, names, arguments="{}"):
-    waits, errors = [], []
+def expected(program, defaults, event, burst, post, steps, names, arguments="{}", *, installed=False):
+    waits, results = [], []
     calls = [SimpleNamespace(id=str(i), function=SimpleNamespace(name=name, arguments=arguments))
              for i, name in enumerate(names)]
 
     def report(name, args, text, failed):
-        if not failed:
-            raise AssertionError(f"uninstalled tool ran: {name}")
-        errors.append(text)
+        if installed and name == "nop" and arguments == "{}":
+            if failed or text != "SUCCESS":
+                raise AssertionError((name, text, failed))
+        else:
+            reason = "Unknown tool:" if arguments == "{}" else "Invalid tool arguments from model:"
+            if not failed or not text.startswith(reason):
+                raise AssertionError((name, text, failed))
+        results.append(name)
 
     context = dict(
         user_task=bool(event) and event["user_task"], new_burst=burst,
         post_task_mode=post, autonomous_steps=steps, **defaults,
         message=SimpleNamespace(tool_calls=calls), get_current_time=lambda: "time",
         tui=SimpleNamespace(status=lambda *_: None, tool_call=report),
-        experience=[], channel_errors=[], INOPS={}, json=json,
+        experience=[], channel_errors=[], INOPS={"nop": ("nop",)} if installed else {}, json=json,
+        invoke_dynamic=lambda *_: {"ok": True, "result": "SUCCESS"},
         slow_wait_for_input=lambda *_: waits.append(True) or ([], False),
-        __builtins__=dict(any=any, len=len, str=str),
+        __builtins__=dict(any=any, len=len, str=str, isinstance=isinstance, dict=dict, Exception=Exception),
     )
     exec(program, context)
-    reason = "Unknown tool:" if arguments == "{}" else "Invalid tool arguments from model:"
-    if len(errors) != len(context["message"].tool_calls) or not all(
-            text.startswith(reason) for text in errors):
-        raise AssertionError((names, arguments, errors))
+    if results != names[:defaults["MAX_TOOL_CALLS"]]:
+        raise AssertionError((names, results))
     return [context["base_temporary_message"], context["post_task_mode"],
             context["autonomous_steps"], context["new_burst"], bool(waits),
             [call.function.name for call in context["message"].tool_calls]]
@@ -103,23 +107,23 @@ def direction(messages):
     raise ValueError(f"unrecognized Iter prompt: {message!r}")
 
 
-def compare_lean(project, defaults, cases, wanted):
+def compare_lean(project, defaults, cases, pinned, corrected, installed):
     samples = [dict(userTask=None if event is None else event["user_task"],
                     burst=burst, post=post, count=steps, names=names)
                for event, burst, post, steps, names in cases]
     batch = dict(limit=defaults["MAX_FAST_STEPS"], cap=defaults["MAX_TOOL_CALLS"],
-                 samples=samples)
+                 samples=samples, installed=installed)
     result = subprocess.run(["lean", "--run", str(HERE / "IterCycles.lean")],
                             cwd=project, input=json.dumps(batch) + "\n",
                             text=True, stdout=subprocess.PIPE)
     if result.returncode:
         raise RuntimeError(result.stdout)
     observed = [json.loads(line) for line in result.stdout.splitlines()]
-    for case, (messages, *fields), actual in zip(cases, wanted, observed, strict=True):
-        prediction = [direction(messages), *fields]
+    for case, old, new, actual in zip(cases, pinned, corrected, observed, strict=True):
+        prediction = [[direction(messages), *fields] for messages, *fields in (old, new)]
         if not same_json(actual, prediction):
             raise AssertionError((case, prediction, actual))
-    print(f"{len(observed)} matching Iter cycles in Lean")
+    print(f"{len(observed)} matching pairs in Lean (pinned and corrected)")
 
 
 def example_message(rng):
@@ -198,7 +202,6 @@ def main():
                   ["shell"] * cap + ["nop"], ["nop", "nop"]])
     cases = list(itertools.product(events, [True, False], [True, False],
                                    [0, 1, 18, 19, 20, 91], calls))
-    wanted = [expected(program, defaults, *case) for case in cases]
     # Invalid arguments and an unknown tool take different failure paths.
     # Either rejected nop still requests a new burst on a focused turn.
     for name, fresh in [("nop", True), ("other", False)]:
@@ -206,9 +209,29 @@ def main():
             result = expected(program, defaults, None, False, False, 0, [name], arguments)
             if result[3] is not fresh:
                 raise AssertionError((name, arguments, result))
-    if args.lean_project:
-        compare_lean(args.lean_project, defaults, cases, wanted)
-    compare(args.cetta, "Iter cycles", cases, wanted, {})
+    for installed in (False, True):
+        label = "installed" if installed else "unavailable"
+        pinned = [expected(program, defaults, *case, installed=installed) for case in cases]
+        # A refused nop must pace the turn just like any other refused
+        # name. Run the pinned branch on that control and keep the actual
+        # retained names. A working nop must agree with the pin directly.
+        corrected = []
+        for case, old in zip(cases, pinned, strict=True):
+            new = old
+            if not installed:
+                renamed = ["other" if name == "nop" else name for name in case[4]]
+                control = expected(program, defaults, *case[:4], renamed)
+                new = [*control[:-1], old[-1]]
+            changed = not same_json(old, new)
+            if changed != (not installed and "nop" in old[-1]):
+                raise AssertionError((case, old, new))
+            corrected.append(new)
+        changes = sum(not same_json(a, b) for a, b in zip(pinned, corrected, strict=True))
+        print(f"nop {label}: {changes} intentional changes from the pin")
+        if args.lean_project:
+            compare_lean(args.lean_project, defaults, cases, pinned, corrected, installed)
+        compare(args.cetta, f"Iter cycles with nop {label}", cases, corrected,
+                {"ITER_FIXTURE_NOP": int(installed)})
     for label, inputs, outputs, settings in cleanups(trim):
         compare(args.cetta, label, inputs, outputs, settings)
 

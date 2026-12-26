@@ -47,7 +47,7 @@ after `--until` succeeds:
 ## Run upstream Iter as a GSLT
 
 What happens to an unfinished task when Iter pauses? Try the same turn
-twice, changing only whether the model requested `nop`. From this checkout,
+twice, changing only the `nop` signal. From this checkout,
 install the [build dependencies](#get-started) and run
 
 ```sh
@@ -59,13 +59,17 @@ install the [build dependencies](#get-started) and run
 The demo tells Iter it has reached the default 20-step limit. Both runs
 choose `Rest`. The last line shows what happens on the next quiet poll.
 
-| Retained calls | Last line | Next action |
+| Signal | Last line | Next action |
 |---|---|---|
-| No `nop` | `Poll Quiet Off Focus -> Prepare Continue Focus Advance` | Continue the user task |
-| Include `nop` | `Poll Quiet On Focus -> Prepare Select Auto Advance` | Pick an autonomous task |
+| Off | `Poll Quiet Off Focus -> Prepare Continue Focus Advance` | Continue the user task |
+| On | `Poll Quiet On Focus -> Prepare Select Auto Advance` | Pick an autonomous task |
 
-[The demo](modes/iter/demo.metta) supplies the observations and compiles the
-16 rules of `Upstream` straight from [Iter.module](modes/iter/Iter.module).
+The demo supplies this signal directly. In the native loop, a retained
+`nop` must return successfully to turn it on. The [pinned Python loop](modes/README.md#what-the-rules-guarantee)
+also turns it on for a failed call.
+
+[The demo](modes/iter/demo.metta) compiles the 16 rules of `Upstream`
+straight from [Iter.module](modes/iter/Iter.module).
 It makes no model calls, runs no tools and saves no agent state. With the
 built CeTTa bundle you can copy just those two files together, edit a rule
 and rerun the demo. GödelClaw imports the same theory into its

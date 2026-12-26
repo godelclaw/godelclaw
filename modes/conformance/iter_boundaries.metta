@@ -1,6 +1,6 @@
 ; Replay control decisions through Iter's actual cycle. Only time,
 ; channel input, provider and persistence are supplied by the fixture.
-; The empty executable snapshot denies every attempted external action.
+; The snapshot either has no tools or only the built-in nop.
 !(import! &self ../iter/core.metta)
 !(import! &self ../../src/cli_values_cetta.metta)
 !(bind! &calls (new-state ()))
@@ -9,11 +9,18 @@
 !(match &self (= (ih:incoming) $body) (remove-atom &self (= (ih:incoming) $body)))
 !(match &self (= (ih:step $s) $body) (remove-atom &self (= (ih:step $s) $body)))
 !(match &self (= (ih:save $h) $body) (remove-atom &self (= (ih:save $h) $body)))
+!(match &self (= (ih:issuing $h $i $c $r) $body)
+   (remove-atom &self (= (ih:issuing $h $i $c $r) $body)))
 !(match &self (= (iter:request $h $b $r) $body)
    (remove-atom &self (= (iter:request $h $b $r) $body)))
 (= (ih:incoming) (iter:quiet))
 (= (ih:step $text) (str:concat "Step time: " $text))
 (= (ih:save $history) True)
+(= (ih:issuing $h $i $c $r) True)
+(= (fixture:tools)
+   (if (== (system:getenv-or-default "ITER_FIXTURE_NOP" "0") "1")
+     (ComponentSetV1 ((NativeComponentV1 "nop" "" () (ComponentBuiltinV1 "nop") "fixture")) 0 "")
+     (ComponentSetV1 () 0 "")))
 
 (= (fixture:call $name)
    (JsonObject ((JsonPair "id" $name) (JsonPair "type" "function")
@@ -25,7 +32,7 @@
           ($message (JsonObject ((JsonPair "role" "assistant") (JsonPair "tool_calls" (JsonArray $calls)))))
           ($reply (ih:box (JsonObject ((JsonPair "message" $message) (JsonPair "finish" "tool_calls")))))
           ($tools (ih:object))
-          ($_ (ih:put $tools "snapshot" (ComponentSetV1 () 0 ""))))
+          ($_ (ih:put $tools "snapshot" (fixture:tools))))
      (iter:answer $history $attempt $reply $tools)))
 (= (fixture:one (JsonArray ($bucket $record)))
    (let* (((iter:cleaned $history $next) (iter:clean (ih:box $record) $bucket))

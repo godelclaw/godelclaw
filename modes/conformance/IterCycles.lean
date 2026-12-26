@@ -20,18 +20,20 @@ structure Sample where
 structure Batch where
   limit : Nat
   cap : Nat
+  installed : Bool
   samples : Array Sample
   deriving FromJson
 
-def observe (limit cap : Nat) (s : Sample) : Except String Json := do
+def observe (limit cap : Nat) (installed : Bool) (s : Sample) : Except String Json := do
   let signal : Signal := match s.userTask with
     | none => .quiet
     | some true => .user
     | some false => .notice
   let p : Upstream.Pace := ⟨s.count, s.burst, s.post⟩
-  -- The fixture has an empty executable snapshot. No tool gets a receipt.
-  let v : Upstream.Cycle := ⟨signal, s.names.map (fun name => ⟨name, none⟩)⟩
-  let q := Upstream.next limit cap p v
+  -- The fixture can install only the built-in nop. Each proposal has
+  -- valid object arguments. The observation applies the call cap first.
+  let v : Upstream.Cycle := ⟨signal, s.names.map (fun name =>
+    ⟨name, if installed && name == "nop" then some .returned else none⟩)⟩
   let .prepare direction _ _ := Upstream.prompt p signal
     | throw "poll did not prepare a request"
   let label := match direction with
@@ -39,12 +41,15 @@ def observe (limit cap : Nat) (s : Sample) : Except String Json := do
     | .select => "Select"
     | .continue => "Continue"
     | .explore => "Explore"
-  return Json.arr #[toJson label, toJson q.post, toJson q.count, toJson q.burst,
-    toJson (Upstream.rest limit cap p v), toJson (s.names.take cap)]
+  let row (cycle : Upstream.Cycle) :=
+    let q := Upstream.next limit cap p cycle
+    Json.arr #[toJson label, toJson q.post, toJson q.count, toJson q.burst,
+      toJson (Upstream.rest limit cap p cycle), toJson (s.names.take cap)]
+  return Json.arr #[row v, row (SuccessfulNop.observed cap v)]
 
 def main : IO Unit := do
   let line ← (← IO.getStdin).getLine
   let batch : Batch ← IO.ofExcept (Json.parse line >>= fromJson?)
   for sample in batch.samples do
-    let result ← IO.ofExcept (observe batch.limit batch.cap sample)
+    let result ← IO.ofExcept (observe batch.limit batch.cap batch.installed sample)
     IO.println result.compress
