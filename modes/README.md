@@ -1,7 +1,6 @@
 # Iter and Omega modes
 
-Iter and Omega are selectable, differentially qualified cognitive loops in
-MeTTaClaw. Each configured instance keeps its own identity, credentials,
+Iter and Omega are selectable cognitive loops in MeTTaClaw. Each configured instance keeps its own identity, credentials,
 process and mode state. A single instance can switch qualified loops without
 sharing its state with another instance.
 Supervised, both make the agent's native provider call (CeTTa's `llm:v1:`
@@ -10,7 +9,7 @@ library), preserving each core's structured-call protocol.
 Start with the [project README](../README.md) for installation and the
 [service guide](../systemd/README.md) for supervised deployment. This guide
 describes the mode interfaces, pinned sources, compatibility adapters and
-verification scope on `main`.
+verification scope for this revision.
 
 ## Standalone terminal launches
 
@@ -30,7 +29,7 @@ Configure the model endpoint before starting:
 
 | Mode | Upstream configuration retained |
 |---|---|
-| ITER | `LLM_MODEL`, `BASE_URL`, `AI_API_KEY`, plus upstream parameters (`MAX_TOKENS`, `MAX_SKILLS`, `MAX_CONTEXT_TRANSFORMATIONS`, `MAX_TOOLS`, `TOOL_CHOICE`, window sizes, and opt-in `LLM_BACKUP_MODEL`, unset/off by default); the pinned defaults apply when absent. |
+| ITER | `LLM_MODEL`, `BASE_URL`, `AI_API_KEY`, plus upstream parameters (`MAX_TOKENS`, `MAX_SKILLS`, `MAX_CONTEXT_TRANSFORMATIONS`, `MAX_TOOLS`, `TOOL_CHOICE`, window sizes, and opt-in `LLM_BACKUP_MODEL`, unset by default). |
 | Omega core | `OMEGA_provider` and `OMEGA_model`. `OpenAIAPI` uses `OMEGA_openaiapi_url`, `OMEGA_openaiapi_model`, and the key variable named by `OMEGA_api_token_var` (default `OPENAIAPI_API_KEY`). The launcher also accepts `ASICloud`, `Anthropic`, and `OpenAI` with their provider-specific API keys. |
 
 The two commands select the standalone profile explicitly. They do not read
@@ -86,6 +85,42 @@ export NATIVE_TEST_MODE_SOCKET_ROOT=/short/socket/directory
   scripts/test_standalone_modes_cetta.metta
 ```
 
+### Iter settings and local models
+
+The current control pin uses 20 fast autonomous steps, a one-second slow
+wait, 10 tool calls per reply, 100,000 characters per tool result and 20,000
+output tokens per request. At 100 messages the loop retains 30, then applies
+a separate one-million-character window and drops orphaned tool results.
+Reaching the fast-step limit preserves the task. A `nop` anywhere in the
+retained calls starts a new burst.
+
+The native host keeps its configured provider routes and terminal or
+supervised channel. Set `LLM_MODEL`, `BASE_URL` and `AI_API_KEY` explicitly
+for a standalone Responses endpoint. Existing standalone endpoint defaults
+remain in [the launcher](launch_native.sh). Changing the upstream pin does
+not redirect a configured provider. In supervised mode the instance's
+selected model applies. On a fresh Iter setup, the prompt names CeTTa and
+`reprogramming-native.txt`. Existing prompts and tool definitions stay in place.
+
+For a **local** standalone endpoint, put a menu entry in
+`standalone-state/iter/model-menu.json`. This example assumes a running
+Chat Completions server on the given loopback port. Replace the model ID
+and limits with those advertised by that server.
+
+```json
+{"local_models":[{"id":"local:example","port":8080,"context":32768,"output":4096,"tools":true}]}
+```
+
+```sh
+LLM_MODEL=local:example ./run.sh --mode iter --state-dir standalone-state
+```
+
+A local request uses the menu's loopback port without a cloud credential.
+The smaller of the requested and declared output limits applies. The row
+can opt into `reasoning_effort`. An explicit lower caller ceiling wins.
+A missing local row fails preparation. A backup requires a separate explicit
+selection via `LLM_BACKUP_MODEL`.
+
 ## Select and operate a mode
 
 | Command | Purpose |
@@ -100,8 +135,8 @@ export NATIVE_TEST_MODE_SOCKET_ROOT=/short/socket/directory
 Mode changes persist and take effect through a supervised cognition restart.
 The menus distinguish a requested mode from a running one. Older saved
 names `agent`, `default`, `generic` and `claw23` map to `godelclaw`;
-`iter-coding` maps to `coding`. The current `iter` selection runs the qualified
-behavior-preserving MeTTa port of the pinned upstream core.
+`iter-coding` maps to `coding`. The `iter` selection runs the native
+controller and the host adapters described below.
 
 The running process keeps its original mode until it checkpoints and exits;
 a newer selection never becomes a policy inside the old loop. Startup consumes
@@ -110,11 +145,137 @@ Unexpected evaluator exits preserve the selected engine and report failure.
 Automatic framework fallback to PeTTa is opt-in via
 `METTACLAW_ENGINE_FALLBACK=petta`; an explicit `/engine petta` remains available.
 
-Iter renews its work after an idle boundary and can make provider calls without
-new input. Omega keeps its own wake/counter behavior. Framework fuel settings remain separate from these loops. Optional managed
-admission limits and quota cooldowns are shared across modes; repository
-Iter/Omega defaults follow upstream without those added limits. See the
+Iter can renew its work after an idle boundary and make provider calls without
+new input. Omega has its own wake rules. Framework fuel settings remain separate
+from these loops. Optional managed admission limits and quota cooldowns apply
+across modes. See the
 [provider and policy guide](../README.md#provider-calls-and-tools).
+
+## Executable Iter controller
+
+[Iter.module](iter/Iter.module) defines the decisions in a graph-structured
+lambda theory (GSLT). The running loop applies its generated Transform
+rules through [iteration:step](../src/iteration.metta). A decorated step requires one
+complete successor. Zero successors means refusal. Incomplete searches and
+ambiguous decisions raise errors.
+
+| Decision | Owner of the evidence | What the step can do |
+|---|---|---|
+| Start a cycle | Captured channel events and the saved clock | Follow a new task, continue the current one, select another or continue autonomous work |
+| Edit a request | One captured transformation | Install a valid result or keep the preceding version |
+| Issue work | Caller holding a grant and a matching credit | Spend one credit of the named kind and record one reservation |
+| Close a tool reservation | The pending occurrence | Record a returned value, fault or uncertain effect once |
+| Publish a reply | The call owner after ledger settlement | Project measured usage, apply the appropriate reporting policy or suppress a replay |
+| Inspect mail or a job | The delivery's recorded history and adapter | Present open work, recover a missing acknowledgment or wait for evidence |
+| End a cycle | The retained call list and clock | Continue, rest at the pace limit, or begin a new burst after `nop` |
+
+Three layers decorate the base rewrites. `Permit` checks authority, `Pay`
+takes matching credits, and `Log` records the transition or consults the
+history of the current occurrence. For example, plain `inspect job` admits
+three outcomes. A settled job with an acknowledgment grant admits only
+`retire job`. An unknown ledger state selects `defer job`. Recovery spends
+no new model credit. A grant in the theory describes a host check.
+The host holds the actual handles and commits changes at the owning store.
+The model assumes that host checks and occurrence identities are trustworthy.
+
+Framework turns, optional model submission allowances and tool positions
+are distinct accounts. The quantity reserved at submission and the measured
+tokens reported at completion can differ. The native ledger remains the
+source of usage evidence. The admission record and the sealed local request
+use the same output limit. A receipt records the provider call ID, position,
+digest of the captured component, remaining tool allowance and outcome.
+These local fields stay out of subsequent provider messages.
+
+The checkpoint contains the completed history and, while issuing a tool,
+the assistant request and settled prefix of that batch. A restart can restore
+the prefix, label the in-flight effect uncertain and label later calls unissued.
+It never infers permission to rerun an effect from the lack of a reply.
+External systems may have acted before a crash. The short transcript is
+another view of the same numbered history. It preserves the roles of earlier
+task text and confirmed built-in sends after experience trimming. A queued
+send by itself supplies no proof of delivery.
+
+### Scheduling and waiting
+
+A recurring agent must return control to the evaluator between turns.
+Recursive calls within one top-level expression can starve a waiting rule.
+The framework commits a turn before scheduling its successor. While waiting
+for a provider or the next input, the controller leaves a continuation in a
+space. Calls to the finite, synchronous interfaces can still block.
+
+* `(io:when-ready (io:ids ...) timeout-ms)` observes matching completions
+  without taking them. A one-shot `await` takes the notification. A timeout
+  for a progress check keeps the original provider call and its snapshot.
+* A persistent `whenever` can consume equal-looking notices separately.
+  Each result carries its own identity. The job writer retires when the
+  terminal record is durable, and acknowledgment follows settlement.
+* A channel result can wake Iter without becoming a user task. A batch
+  with both keeps the individual roles. A user task takes precedence for
+  scheduling. The supervised wait uses the channel's revision token.
+* The scheduler is cooperative. An unbounded computation or a synchronous
+  foreign call can still hold a worker. Simultaneous consumers can race.
+  The pinned engine's `choose` gives priority to the first ready arm.
+
+The design draws on [operational semantics as rewrites](https://arxiv.org/abs/1704.03080),
+[capability policies](https://arxiv.org/abs/1307.7766) and
+[stored RSpace continuations](https://github.com/F1R3FLY-io/f1r3node-rust/blob/49c8f5532ac7dd6a609a4f40b7fb97bec70bc571/rspace%2B%2B/src/rspace/rspace/ops_consume.rs#L96-L145).
+[CHR propagation history](https://www.comp.nus.edu.sg/~gregory/papers/iclp2004a.pdf)
+motivates distinguishing equal occurrences. [Erlang receive](https://www.erlang.org/doc/system/expressions.html#receive)
+and [Go's scheduler](https://go.dev/src/runtime/HACKING#L158) illustrate
+selective receipt and releasing a worker while a task waits.
+
+Run the [timer example](../examples/parked_turns.metta) from the repository
+root. It waits for 64 distinct receipts. Append `blocking` to compare with
+one in-place sleep per request.
+
+```sh
+"$CETTA_BIN" --lang petta --profile extended --num-threads 1 \
+  --import-mode ancestor-walk --no-results examples/parked_turns.metta
+```
+
+### Checking and changing the rules
+
+Use the engine selected by [CETTA_REF](../CETTA_REF). The compiler and its
+grammar ship with the bundle. This command checks the generated rules against
+the source. Set `WRITE_ITER_RULES=1` during regeneration and review both files.
+
+```sh
+"$CETTA_BIN" --lang petta --profile extended --import-mode ancestor-walk \
+  --no-results scripts/generate_iteration.metta
+```
+
+The [Lean controller](https://github.com/godelclaw/MeTTapedia/blob/4863a0cc8345e4984f9a0ffd4c91dfb4fbc5dc42/lean/mettapedia/Mettapedia/Machines/IterController.lean)
+proves that each allowed step has a base transition and that debits and
+recorded charges agree over successful finite runs. Disjoint accounts commute. Two
+reports on the same pending occurrence can compete, and the first one closes
+it. The recovery laws use the existing inbox model. [Selective readiness](https://github.com/godelclaw/MeTTapedia/blob/4863a0cc8345e4984f9a0ffd4c91dfb4fbc5dc42/lean/mettapedia/Mettapedia/Machines/SelectiveReadiness.lean)
+models the first arrival on either side of registration. Its queue bound
+assumes available capacity, finite service slots and a cost bound per slot.
+A timeout already observed can change the outcome.
+
+Use a checkout of that MeTTapedia revision for `METTAPEDIA`. Set `WORK`
+to a writable absolute path and `ITER_REPO` to a Git checkout containing
+the Iter pin. Run from this repository's root.
+
+```sh
+(
+  cd "$METTAPEDIA/lean/mettapedia" &&
+  lake build Mettapedia.Machines.IterController &&
+  lake env lean --run Mettapedia/Machines/IterControllerOracle.lean > "$WORK/iter.jsonl"
+)
+"$CETTA_BIN" --lang petta --profile extended --import-mode ancestor-walk \
+  --no-results scripts/check_iteration.metta "$WORK/iter.jsonl"
+python3 modes/conformance/check_iter.py --upstream "$ITER_REPO" --cetta "$CETTA_BIN"
+```
+
+The first comparison checks the full bag of plain successors and the decorated result
+for 1,416 distinct inputs. The second runs the pinned Python decision branches
+and the native cycle on 576 combinations of input, phase, clock and tool list.
+The test supplies a fixed clock, channel events and provider calls. Its empty
+tool snapshot prevents external dispatch.
+The Python comparison is a reference test only. Both checks are finite.
+The C engine, external effects and operating-system scheduling remain outside
+the proofs.
 
 ## Channel and control boundary
 
@@ -157,7 +318,7 @@ uses current evaluator semantics instead of the old utility reevaluation shim.
 ## Production modes
 
 The existing `/modes` menu exposes `godelclaw`, `coding`, `iter` and `omega`.
-`/mode iter` selects the qualified Iter port; `iter` is no longer an alias.
+`/mode iter` selects the native Iter controller.
 `/mode omega` selects the current pinned native-tool loop. Mode changes persist
 and request a supervised recycle.
 The UI distinguishes the requested selection from the currently running loop.
@@ -181,10 +342,10 @@ Earlier builds can pass startup checks and then fail during evaluator cleanup.
 Iter uses native tool-call JSON through the configured HTTP transport and
 the configured provider/model. Anthropic messages translate native tool-use
 IDs, argument objects, grouped tool results and token-limit stop reasons at
-this boundary. The native generic codec preserves forced tool choice; the
-imported-mode adapter explicitly selects `auto-for-thinking` when translating
-Iter's `enable_thinking` to Anthropic adaptive thinking. Iter's existing loop
-retains its retry rule for responses with no tools. Omega uses the same canonical
+this boundary. The adapter uses the provider's reasoning effort field.
+A response without a tool triggers a temporary retry. Three successive
+replies without a call end that attempt. Repeated failures are paced and
+a deterministically refused request waits for a changed request. Omega uses the same canonical
 `ToolSpecV1`/`ToolCallV1`/`ToolResultV1` theory at the provider boundary. Each
 carrier is a MeTTa constructor around named `JsonObject`/`JsonPair` fields;
 provider JSON is only a wire projection. Omega retains its own loop, message
@@ -261,32 +422,31 @@ storage of the person who runs it, outside the published source tree.
 
 | Component | Exact source |
 |---|---|
-| Iter | `patham9/iter` `774f805dd88f64f1b2ddbd55854319f6f1e7f78f`, with `godelclaw/iter` [`cd7db8c`](https://github.com/godelclaw/iter/commit/cd7db8cef510ecbc151bee41c57359c234d1d66c) (clean once after a restart) applied to `iter.py`; Python curses TUI files (`log.py`, `tools/ui.py`) vendored as non-core only |
+| Iter | [patham9/iter at d207c43](https://github.com/patham9/iter/tree/d207c43eed3b41888cb9ad48d1bb057b2f2a9a4c) and the [file manifest](iter/upstream-manifest.json) |
 | Omega | `singnet/Omega` `94d7b9a2e1ef6b5873aee764ca1ef16de8dcd943` |
 | Canonical call schema | `modes/protocol/ToolCalls.module`; exact digest recorded in each runtime adapter ledger |
 | Omega reference evaluator | PeTTa v1.0.4 `7037f4c2ad378c52fc328004fe216d5118b674f0` |
-| Current CeTTa runtime | [CETTA_REF](../CETTA_REF), published on [cetta-ours](https://github.com/godelclaw/CeTTa/tree/cetta-ours); the installer builds this engine and its services together |
+| Current CeTTa runtime | [CETTA_REF](../CETTA_REF) selects the engine, grammar and services together. |
 | Original CeTTa core qualification | `godelclaw/CeTTa` [`9a535530`](https://github.com/godelclaw/CeTTa/commit/9a5355309c57d94e99e5a279e088b69cbe4486d8), branch `qualify/upstream-core-tests-20260930`, with `src/library_proc.c` text-boundary support |
-| Lean models | `godelclaw/MeTTapedia` [`214423a38f`](https://github.com/godelclaw/MeTTapedia/commit/214423a38f062b746907e2652883f0887a2bc39e), `lean/pettaclaw/` on `main`; upstream `main` is merged there while `goertzel/proofs` remains separate |
+| Historical Lean models | `godelclaw/MeTTapedia` [`214423a38f`](https://github.com/godelclaw/MeTTapedia/commit/214423a38f062b746907e2652883f0887a2bc39e), `lean/pettaclaw/` on `main`; upstream `main` is merged there while `goertzel/proofs` remains separate |
 | Offline core implementation | `modes/iter/`, `modes/omega/` and `modes/conformance/` in this repository |
-| Production mode integration | Runtime `main` |
+| Native integration | [Iter core](iter/core.metta), [mode host](runtime_host_cetta.metta) and [framework loop](../src/loop.metta) |
 
-The per-mode `upstream-manifest.json` lists **every tracked upstream file**, its
-classification, whether it is vendored, and its digest or exclusion reason.
-The vendored bytes are unchanged. Upstream's Python files are no longer vendored
-here; the manifest keeps their digests, and they remain at tag
-`omega-port-2026-12-09`. MIT and Apache licenses remain beside the respective
-upstream copies.
+Each upstream manifest records the file digests and which files ship with
+the native adapter. Iter keeps the upstream license and prompt texts. Its
+terminal UI, Python modules and optional extension installer remain upstream.
 
 ## Differential qualification against upstream
 
-The offline qualification runs these modes beside upstream's own Python and the
-PeTTa reference evaluator. It needs upstream's Python, the vendored copies and
-the Python fixtures, which left `main` after tag `omega-port-2026-12-09`; check
-out that tag to run it. On `main` the modes are checked by their native tests
-and the release gate. At the tag, using the pinned reference and the
-corresponding CeTTa and Lean branches above, set the paths for your own
-checkouts and interpreter:
+For the **current** Iter pin, use [the controller checks](#checking-and-changing-the-rules)
+above. The archived full-loop comparison below used Iter
+[`774f805`](https://github.com/patham9/iter/tree/774f805dd88f64f1b2ddbd55854319f6f1e7f78f)
+with the [restart cleanup patch](https://github.com/godelclaw/iter/commit/cd7db8cef510ecbc151bee41c57359c234d1d66c).
+Its 50-step fixtures describe that earlier version.
+
+Check out the tag `omega-port-2026-12-09` to reproduce the archived Python
+and PeTTa comparison. At that tag, with paths to the corresponding reference
+checkouts and interpreter, run
 
 ```sh
 python3 modes/conformance/qualify.py \
@@ -371,7 +531,20 @@ an empty response by current upstream. Context is assembled before receiving
 input; the signed loop counter decrements even while idle; wake comparison is
 strict.
 
-## Divergence and add-on ledger
+## Native Iter adapter and archival comparisons
+
+The current native controller keeps the mode checkpoint, ledger, tool
+workers and channel protocol. Its in-memory component snapshot owns both
+the schema and the revision used to run a call. Transformations can change
+the advertised request without installing code. Native skills are indexed
+from their descriptions. The transcript projection keeps incoming text at
+its original role. Dynamic component calls use `DYNAMIC_TIMEOUT`, which
+defaults to 180 seconds.
+
+### Archived comparison adapters
+
+These rows describe the historical releases used for the frozen reference
+matrix. The current native controller and reference checks are described above.
 
 | Boundary | Treatment and evidence |
 |---|---|
@@ -395,7 +568,7 @@ strict.
 | Unadapted legacy probes | `runtime-repros/typed-predicate-test.metta` and `empty-string-replace.metta` retain the native incompatibility reproductions. The loader adapters preserve the required pinned behavior; this work does not claim that CeTTa generally implements the old dialect without them. |
 | Other upstream material | Complete file-by-file manifest marks deployment, provider/channel, plugin, theory and ancillary material outside this isolated core. No agent add-ons are merged into either pinned source. |
 
-## Lean boundary and source references
+## Archived Lean boundary and source references
 
 `IterArchitecture.lean` reuses the transformation/snapshot/restart proofs and
 adds selected properties for `nop` anywhere in a batch, budget continuation and
@@ -420,7 +593,7 @@ arbitrary tool bodies or OS/filesystem behavior.
 
 ## Verification scope
 
-The recorded qualification command exited zero. Reproducing it creates a
+The archived qualification command exited zero. Reproducing it creates a
 `qualification.json` with each stage's result, the evaluator digest and the
 toolchain. Keep that receipt with the tested source revisions. The claims apply
 to the listed adapters and scenarios, with the host assumptions stated above.

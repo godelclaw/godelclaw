@@ -338,7 +338,7 @@ output. Those counts do not measure an account's remaining plan allowance.
 |---|---|
 | `godelclaw` | The framework loop: event-armed activity, persistent lifecycle state and renewal through Iter-inspired transformations. |
 | `coding` | The framework loop with a coding-oriented, high-reasoning preset. |
-| `iter` | A MeTTa port of the pinned [Iter](https://github.com/patham9/iter) core, with native tool calls, transformations and autonomous renewal. |
+| `iter` | The [executable Iter controller](modes/README.md#executable-iter-controller), with native tool calls, ordered transformations and autonomous renewal. |
 | `omega` | The pinned [Omega](https://github.com/BGI-Foundry/Omega) core, with command-text dispatch and explicit adapters for its evaluator and services. |
 
 Use `/modes` and `/mode iter`, `/mode omega` or `/mode godelclaw` through the
@@ -1406,12 +1406,11 @@ for unit in loop_controls mode_channel_boundary public_tree_audit; do
 done
 ```
 
-The [offline qualification command](modes/README.md#exact-offline-verification-command)
-compares pinned upstream references with CeTTa execution, checks deliberate
-semantic mutants, runs relevant upstream tests and replays observations against
-Lean models. It requires the pinned evaluator and formalization checkouts.
-Those models prove selected control properties with explicit host assumptions;
-they do not establish correctness of every provider, tool or operating system.
+The [controller checks](modes/README.md#checking-and-changing-the-rules)
+compare native Iter decisions with pinned upstream code and the executable
+Lean model. The [archived comparison](modes/README.md#differential-qualification-against-upstream)
+includes both modes and their historical evaluators. These checks cover
+specific transitions and scenarios under documented host assumptions.
 
 To contribute, keep changes focused and include the relevant fixture or test
 command. Changes to a vendored core should update its source pin, manifest and
