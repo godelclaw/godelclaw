@@ -1,6 +1,7 @@
 ; One transition of Iter.module. Only closed control tags enter Transform.
 ; Keep model text, tool arguments, handles and file paths with their owners.
 !(import! &self (library tcalc))
+!(import! &self (library math))
 !(import! &self ./iteration_rules.metta)
 
 (= (iteration:bit $b) (if $b ("On") ("Off")))
@@ -42,8 +43,21 @@
 ; stays with its owner as an integer, even for very large allowances. The
 ; owner commits the remainder to the same account under its existing lock.
 (= (iteration:debit $kind $admitted $available)
-   (let $one (if (> $available 0) ("Credit" $kind ("None")) ("None"))
+   (let* (($whole (if (== (get-type $available) Number)
+                   (and (>= $available 1) (== (math:floor $available) $available)) False))
+          ($one (if $whole ("Credit" $kind ("None")) ("None"))))
      (case (iteration:issue $kind $admitted $one ("Nil"))
        (((Transition ("Issued" $kind) ("None") ("Sent" $kind ("Nil"))) (Spent (- $available 1)))
         (Refused Refused)
         ($bad (Error iteration:debit invalid-receipt))))))
+
+; A notice has a local owner. Project the observation about this exact
+; occurrence, keeping the opaque id with the caller. The history selects
+; the action. Only a settled observation can carry a recovery grant.
+(= (iteration:delivery $source $settled)
+   (let* (($record (case $settled
+                    ((True ("Settled" $source ("Nil")))
+                     (False ("Open" $source ("Nil")))
+                     ($fault ("Unknown" $source ("Nil"))))))
+          ($grant (if (== $settled True) ("Ack" $source ("Refuse")) ("Refuse"))))
+     (iteration:step ("Inspect" $source) $grant ("None") $record)))

@@ -59,6 +59,24 @@
                  "!(assert (== (jobs:ack) 1))"
                  "!(assert (not (jobs:pending?)))"
                  "!(println! JOBS_OK)" "")))))
+         ; An earlier job arrives while the current turn still holds the later one.
+         ($_ (nt:require the-notice-and-acknowledgement-name-the-same-occurrence
+               (nj:guest $repo $home (nj:dir $home "late") (str:join "\n" (
+                 "(= (ended $id $time) (let* (($path (jobs:log $id)) ($_ (fs:write $path \"same\"))"
+                 "      ($row (jobs:new $id \"fixture\" $path $time)))"
+                 "  (jobs:save (jobs:set (jobs:set $row \"state\" (JsonString \"exited\")) \"notified\" (JsonBool False)))))"
+                 "!(ended \"newer\" 2)"
+                 "!(jobs:receive)"
+                 "!(assert (== (input-scope:ids) (\"job:newer\")))"
+                 "!(ended \"older\" 1)"
+                 "!(jobs:receive)"
+                 "!(assert (== (input-scope:ids) (\"job:newer\")))"
+                 "!(assert (== (jobs:ack) 1))"
+                 "!(jobs:receive)"
+                 "!(assert (== (input-scope:ids) (\"job:older\")))"
+                 "!(assert (== (jobs:ack) 1))"
+                 "!(assert (not (jobs:pending?)))"
+                 "!(println! JOBS_OK)" "")))))
          ; A job does not inherit the service manager's socket, which the engine keeps.
          ($scrub (nj:dir $home "scrub"))
          ($_ (nt:require a-job-sees-no-service-variables
@@ -177,5 +195,5 @@
          ($_ (nt:require it-ran-once-and-its-record-is-whole
                (and (== (fs:read-text $marker) "one\n")
                     (let $kept (nj:records $full) (and (== (size-atom $kept) 1) (let $record (car-atom $kept) (and (== (json:get $record "exit") 0) (== (json:get $record "notified") True))))))))
-         ($_ (nt:all-ran 17)))
+         ($_ (nt:all-ran 18)))
    (println! UNIT_NATIVE_JOBS_OK))

@@ -180,6 +180,8 @@
               ($dropped False))))))
       ($other False))))
 
+(= (channel:listen $seconds $enabled $resume)
+   (tg:listen $seconds $enabled $resume))
 (= (channel:sleep-until-message $seconds $enabled)
    (tg:sleep-until-message $seconds $enabled))
 

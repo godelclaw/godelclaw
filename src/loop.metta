@@ -744,7 +744,7 @@
        ((((ParkTurn $enabled $retry $retryWait $wait))
          (let $resume (|-> ($wake) (processResume $next (catch (finishWait $p $enabled $wake))))
            (if $retry (runtime-support:wait-for-retry $retryWait $resume)
-             (tg:listen $wait $enabled $resume))))
+             (channel:listen $wait $enabled $resume))))
         (($failure) (processResume $next $failure))
         ($none (processResume $next (Error wait "no wait plan")))))))
 (= (processResume $next $trial)

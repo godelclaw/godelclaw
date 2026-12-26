@@ -3,6 +3,7 @@
 !(import! &self (library json))
 !(import! &self (library str))
 !(import! &self ./ledger_client.metta)
+!(import! &self ./iteration.metta)
 (: InputSettlementUnavailableV1 (-> Atom %Undefined%))
 (: input-scope:forget (-> %Undefined% %Undefined%))
 (: input-scope:prepare (-> %Undefined% %Undefined%))
@@ -69,3 +70,14 @@
          (case (catch (ledger-client:call $socket "committed" (($id))))
            ((True True) (true True) (False False) (false False)
             ($fault (InputSettlementUnavailableV1 $fault))))))))
+
+; The same decision serves the wake check and the receive. A successful
+; settlement can outlive a process that died before acknowledging. Only
+; the source adapter can retire the original notice, after its own recheck.
+(= (input-scope:inspect $source $identity $id $ack)
+   (case (iteration:delivery $source (input-scope:settled $identity))
+     (((Transition ("Offer" $source) ("None") ("Offered" $source ("Nil")))
+       (InputOfferV1 $identity))
+      ((Transition ("Retire" $source) ("None") ("Settled" $source ("Nil")))
+       (if (== ($ack ($id)) 1) InputRetiredV1 InputAckFailedV1))
+      ($unknown InputHeldV1))))

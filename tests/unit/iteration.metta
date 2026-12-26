@@ -62,5 +62,29 @@
         ($bad (iter:channel (JsonObject ((JsonPair "message" "bad") (JsonPair "user_task" "false"))))))
    (nt:require invalid-input-is-only-temporary
      (case $bad (((IterInput () False ($error)) True) ($other False)))))
-!(nt:all-ran 16)
+; Independent histories permit different actions on the very same
+; notice. Neither an unrelated receipt nor an unrelated grant suffices.
+!(let* (($source ("Job"))
+        ($read ("Inspect" $source)) ($key ("Ack" $source ("Refuse")))
+        ($budget ("Credit" ("Model") ("None"))) ($settled ("Settled" $source ("Nil")))
+        ($_ (nt:require pending-is-presented
+              (== (iteration:delivery $source False)
+                  (Transition ("Offer" $source) ("None") ("Offered" $source ("Nil"))))))
+        ($_ (nt:require no-evidence-means-no-disposition
+              (== (iteration:delivery $source Unavailable)
+                  (Transition ("Defer" $source) ("None") ("Unknown" $source ("Nil"))))))
+        ($_ (nt:require recovering-ack-costs-no-additional-call
+              (== (iteration:step $read $key $budget $settled)
+                  (Transition ("Retire" $source) $budget $settled))))
+        ($_ (nt:require settlement-does-not-give-the-key
+              (== (iteration:step $read ("Refuse") $budget $settled) Refused))))
+   (nt:require one-mail-receipt-cannot-retire-a-job
+     (== (iteration:step $read $key $budget ("Settled" ("Mail") ("Nil"))) Refused)))
+!(nt:require fractional-balance-cannot-buy-a-whole-action
+   (and (== (iteration:debit ("Model") True 0.1) Refused)
+        (== (iteration:debit ("Model") True 1.1) Refused)))
+!(nt:require an-ack-grant-is-independent-of-spending-authority
+   (== (iteration:step ("Issue" ("Tool")) ("Ack" ("Job") ("Refuse"))
+                       ("Credit" ("Tool") ("None")) ("Nil")) Refused))
+!(nt:all-ran 23)
 !(println! UNIT_ITERATION_OK)

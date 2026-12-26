@@ -4,7 +4,7 @@ Module Iter {
   Theory Controller() {
     Types {
       Signal; Bit; Phase; Direction; Clock; Speed; Call; Answer;
-      Instruction; Operation; Visit; Provider;
+      Instruction; Operation; Visit; Provider; Source;
     }
     Terms {
       User . |- "task" : Signal;
@@ -32,7 +32,8 @@ Module Iter {
       Recover . |- "recover" : Answer;
       Model . |- "model" : Operation;
       Tool . |- "tool" : Operation;
-      Job . |- "job" : Operation;
+      Job . |- "job" : Source;
+      Mail . |- "mail" : Source;
       Turn . |- "turn" : Operation;
       Ordinary . |- "ordinary" : Visit;
       Maintenance . |- "maintenance" : Visit;
@@ -53,6 +54,10 @@ Module Iter {
       Complete . v:Visit, provider:Provider, fresh:Bit |- "complete" v provider fresh : Instruction;
       Publish . report:Bit, tally:Bit |- "publish" report tally : Instruction;
       Replay . |- "replay" : Instruction;
+      Inspect . b:Source |- "inspect" b : Instruction;
+      Offer . b:Source |- "offer" b : Instruction;
+      Retire . b:Source |- "retire" b : Instruction;
+      Defer . b:Source |- "defer" b : Instruction;
     }
     Rewrites {
       -- A result can wake the loop without starting a new user task.
@@ -82,6 +87,12 @@ Module Iter {
       OrdinaryB . |- complete ordinary other yes ~> publish yes no;
       ServiceA . |- complete maintenance anthropic yes ~> publish no yes;
       ServiceB . |- complete maintenance other yes ~> publish no no;
+
+      -- One occurrence, projected from its owner's durable record. The
+      -- history layer selects one of these actions. No action spends fuel.
+      Present . b:Source |- inspect b ~> offer b;
+      RecoverAck . b:Source |- inspect b ~> retire b;
+      Hold . b:Source |- inspect b ~> defer b;
     }
   }
 
@@ -90,10 +101,12 @@ Module Iter {
     Types { Grant; }
     Terms {
       Refuse . |- "denied" : Grant;
+      Ack . b:Source, tail:Grant |- "ack" b tail : Grant;
       Allow . op:Operation, tail:Grant |- "allow" op tail : Grant;
     }
     Layer Permit . i:Instruction, g:Grant |- i "under" g : PermittedStep {
       Submit . |- allow o g ~> allow o g;
+      RecoverAck . |- ack b g ~> ack b g;
     }
   }
   Theory Funded() {
@@ -112,11 +125,18 @@ Module Iter {
     Types { History; }
     Terms {
       Nil . |- "nil" : History;
+      Open . b:Source, past:History |- "open" b past : History;
+      Offered . b:Source, past:History |- "offered" b past : History;
+      Settled . b:Source, past:History |- "settled" b past : History;
+      Unknown . b:Source, past:History |- "unknown" b past : History;
       Sent . op:Operation, past:History |- "sent" op past : History;
       Booked . v:Visit, provider:Provider, past:History |- "booked" v provider past : History;
       Edited . ok:Bit, past:History |- "edited" ok past : History;
     }
     Layer Log . i:PaidStep, h:History |- i "since" h : Receipt {
+      Present . |- open b h ~> offered b h;
+      RecoverAck . |- settled b h ~> settled b h;
+      Hold . |- unknown b h ~> unknown b h;
       Submit . |- h ~> sent o h;
       OrdinaryA . |- h ~> booked ordinary anthropic h;
       OrdinaryB . |- h ~> booked ordinary other h;
