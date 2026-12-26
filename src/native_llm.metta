@@ -286,18 +286,17 @@
       ($other (llm:v1:failed $epoch $correlation invalid-decode-result response-received)))))
 
 (: llm:continue (-> Atom Atom %Undefined%))
-(= (llm:continue $plan $state)
-   (case $state
-     (((llm:v1:pending $epoch $correlation $protocol $id) (llm:await $plan $state))
-      ($terminal (llm:deliver $plan $terminal)))))
+(= (llm:continue $plan $state) (llm:after-owned $plan $state))
 
 (: llm:deliver (-> Atom Atom %Undefined%))
 (= (llm:deliver $plan $state)
-   (let* (($closed (stream:close (call:correlation $plan)))
-          ($answer (llm:deliver-final $plan $state))
-          ($observed (observer:end (call:correlation $plan)))
-          ($released (call:release $plan)))
-     $answer))
+   (if (not (call:take-delivery $plan))
+     (host-native:completion-duplicate (call:host $plan))
+     (let* (($closed (stream:close (call:correlation $plan)))
+            ($answer (catch (llm:deliver-final $plan $state)))
+            ($observed (observer:end (call:correlation $plan)))
+            ($released (call:release $plan)))
+       $answer)))
 
 (: llm:deliver-final (-> Atom Atom %Undefined%))
 (= (llm:deliver-final $plan $state)

@@ -43,6 +43,8 @@
           ($_ (call:release $refused))
           ($_ (nt:require released-phase-removed
                 (nt:equal (collapse (match &self (NativeCallPhaseV1 "c2" $phase) $phase)) ())))
+          ($_ (nt:require spent-not-ready (not (call:ready? $refused))))
+          ($_ (nt:require spent-no-progress (nt:equal (call:progress-due $refused) (False 0))))
           ($_ (nt:require spent-never-claims (not (call:begin-claim $refused))))
           ($_ (nt:require spent-owns-nothing (not (call:owns? $refused "e1" "c2" ())))))
      (println! UNIT_NATIVE_CALL_OK)))
@@ -94,8 +96,10 @@
         ($_ (nt:require another-call-unaffected (nt:equal ((call:cause $other) (call:stated $other)) (none (CallStated "" "")))))
         ($_ (call:release $owner))
         ($_ (nt:require release-forgets-cause
-              (nt:equal (collapse (match &self (NativeCallCauseV1 "f1" $c) $c)) ())))
+              (nt:equal (call:cause $owner) none)))
         ($_ (nt:require release-forgets-statement
-              (nt:equal (collapse (match &self (NativeCallStatedV1 "f1" $c $m) $c)) ())))
+              (nt:equal (call:stated $owner) (CallStated "" ""))))
+        ($_ (nt:require release-empties-owner-space
+              (let $slot (call:slot $owner) (nt:equal (collapse (get-atoms $slot)) ()))))
         ($_ (call:release $other)))
    (println! UNIT_NATIVE_CALL_CAUSE_OK))

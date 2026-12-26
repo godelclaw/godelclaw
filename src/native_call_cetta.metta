@@ -4,11 +4,11 @@
 ; remaining host observers (display, turn health) take; no
 ; decision reads its fields.
 ;
-; Phase: ready -> claiming -> claimed -> submitted, or -> refused, kept as one
-; NativeCallPhaseV1 atom per live call, keyed by its correlation. Delivery
-; releases it; a released owner is spent: it never begins again and a replay
-; answers duplicate, never a second request. Publication is marked ready at
-; most once.
+; A live correlation points to its own space. The owner carries the same
+; space, so even a late callback after reuse cannot affect the new call.
+; Changes of phase are transactions on that small space. No transaction
+; contains a network submission, an external effect or a provider wait.
+!(import! &self (library lib_transform))
 !(import! &self (library json))
 !(import! &self (library system))
 !(import! &self ./llm_policy_cetta.metta)
@@ -23,34 +23,34 @@
 ; bound before a record is built.
 (= (call:owner $host $facts $seal)
    (let* (($id (lp:field $facts "correlation" ""))
-          ($forgotten (call:forget $id))
-          ($added (add-atom &self (NativeCallPhaseV1 $id (CallPhaseV1 ready () () () () JsonNull none)))))
-     (NativeCallOwnerV1 $host $facts $seal)))
-; Rebuild each atom from its matched field: an atom taken whole from a
-; collapsed match is not found again by remove-atom in this engine.
-(= (call:forget $id)
-   (let* (($causes (collapse (match &self (NativeCallCauseV1 $id $cause) (remove-atom &self (NativeCallCauseV1 $id $cause)))))
-          ($stated (collapse (match &self (NativeCallStatedV1 $id $code $message)
-                                (remove-atom &self (NativeCallStatedV1 $id $code $message))))))
-     (collapse (match &self (NativeCallPhaseV1 $id $phase) (remove-atom &self (NativeCallPhaseV1 $id $phase))))))
-(= (call:release $owner) (call:forget (call:correlation $owner)))
-; A live call: its phase exists from its binding until its release.
+          ($slot (new-space))
+          ($_ (add-atom $slot (Current (CallPhaseV1 ready () () () () JsonNull none))))
+          ($admitted (collapse (transform &self (absent (NativeCallPhaseV1 $id $_))
+                                  (NativeCallPhaseV1 $id $slot) &self))))
+     (if (== $admitted (1)) (NativeCallOwnerV1 $host $facts (CallLease $seal $slot))
+       (Error call:owner duplicate-correlation))))
+(= (call:slot (NativeCallOwnerV1 $_ $_ (CallLease $_ $slot))) $slot)
+(= (call:release $owner)
+   (let* (($id (call:correlation $owner)) ($slot (call:slot $owner))
+          ($_ (transaction (collapse (transform $slot (take $row) gone)))))
+     (remove-atom &self (NativeCallPhaseV1 $id $slot))))
 (= (call:live? $id)
-   (not (== (collapse (match &self (NativeCallPhaseV1 $id $phase) True)) ())))
+   (not (== (collapse (match &self (NativeCallPhaseV1 $id $_) True)) ())))
 
 (= (call:native? $owner) (case $owner (((NativeCallOwnerV1 $h $f $s) True) ($other False))))
 ; The handle host observers take: an owner's, or a refused preparation's own.
 (= (call:host $owner) (case $owner (((NativeCallOwnerV1 $host $f $s) $host) ($legacy $legacy))))
 (= (call:fact (NativeCallOwnerV1 $host $facts $seal) $key $default) (lp:field $facts $key $default))
 (= (call:phase $owner)
-   (let* (($id (call:correlation $owner))
-          ($found (collapse (match &self (NativeCallPhaseV1 $id $phase) $phase))))
-     (if (== $found ()) (CallPhaseV1 spent () () () () JsonNull published) (car-atom $found))))
+   (let $slot (call:slot $owner)
+     (case (collapse (match $slot (Current $phase) $phase))
+       ((($one) $one)
+        ($gone (CallPhaseV1 spent () () () () JsonNull published))))))
 (= (call:set-phase $owner $value)
-   (let* (($id (call:correlation $owner)) ($forgotten (call:forget $id)))
-     (add-atom &self (NativeCallPhaseV1 $id $value))))
+   (let $slot (call:slot $owner)
+     (transform $slot (once (take (Current $prior))) (Current $value) $slot)))
 
-(= (call:seal-matches? (NativeCallOwnerV1 $host $facts $seal) $candidate) (== $seal $candidate))
+(= (call:seal-matches? (NativeCallOwnerV1 $host $facts (CallLease $seal $_)) $candidate) (== $seal $candidate))
 (= (call:correlation $owner) (call:fact $owner "correlation" ""))
 (= (call:protocol $owner) (call:fact $owner "protocol" ""))
 (= (call:compaction? $owner) (== (call:fact $owner "purpose" "turn") "compaction"))
@@ -66,25 +66,29 @@
           ($cap (call:fact $owner "cap" 0)))
      ($stream $cap)))
 
-; Not refused: the host's ready flag before this owner existed.
+; Ready and in flight both keep the original admission flag.
 (= (call:ready? $owner)
    (let (CallPhaseV1 $status $t $s $r $soft $retry $publication) (call:phase $owner)
-     (not (== $status refused))))
+     (and (!= $status refused) (!= $status spent))))
 (= (call:startable? $owner)
    (let (CallPhaseV1 $status $t $s $r $soft $retry $publication) (call:phase $owner) (== $status ready)))
 ; One claim: the first begin moves ready to claiming; any other begin refuses.
-(= (call:begin-claim $owner)
+(= (call:begin-claim $owner) (transaction (call:begin-claim-in $owner)))
+(= (call:begin-claim-in $owner)
    (let (CallPhaseV1 $status $t $s $r $soft $retry $publication) (call:phase $owner)
      (if (== $status ready)
        (let $_ (call:set-phase $owner (CallPhaseV1 claiming $t $s $r $soft $retry $publication)) True)
        False)))
-(= (call:claimed $owner)
+(= (call:claimed $owner) (transaction (call:claimed-in $owner)))
+(= (call:claimed-in $owner)
    (let (CallPhaseV1 $status $t $s $r $soft $retry $publication) (call:phase $owner)
      (call:set-phase $owner (CallPhaseV1 claimed $t $s $r $soft $retry $publication))))
-(= (call:refused $owner)
+(= (call:refused $owner) (transaction (call:refused-in $owner)))
+(= (call:refused-in $owner)
    (let (CallPhaseV1 $status $t $s $r $soft $retry $publication) (call:phase $owner)
      (call:set-phase $owner (CallPhaseV1 refused $t $s $r $soft $retry $publication))))
-(= (call:submitted $owner $transport)
+(= (call:submitted $owner $transport) (transaction (call:submitted-in $owner $transport)))
+(= (call:submitted-in $owner $transport)
    (let* (((CallPhaseV1 $status $t $s $r $soft $retry $publication) (call:phase $owner))
           ($now (system:monotonic-ns)))
      (call:set-phase $owner (CallPhaseV1 submitted $transport $now $r $soft $retry $publication))))
@@ -100,7 +104,8 @@
      (if (== $t ()) False
        (and (== (lp:text $epoch) (call:fact $owner "epoch" ""))
             (and (== (lp:text $correlation) (call:correlation $owner)) (== $transport $t))))))
-(= (call:retry-after $owner $seconds)
+(= (call:retry-after $owner $seconds) (transaction (call:retry-after-in $owner $seconds)))
+(= (call:retry-after-in $owner $seconds)
    (let* (((CallPhaseV1 $status $t $s $r $soft $retry $publication) (call:phase $owner))
           ($value (if (>= $seconds 0) $seconds JsonNull)))
      (call:set-phase $owner (CallPhaseV1 $status $t $s $r $soft $value $publication))))
@@ -113,24 +118,23 @@
 ; any other failure, by the error class it stands for. A later observation
 ; replaces an earlier one; a fallback is noted only when there is none.
 (= (call:note-cause $owner $cause)
-   (let* (($id (call:correlation $owner))
-          ($removed (collapse (match &self (NativeCallCauseV1 $id $old) (remove-atom &self (NativeCallCauseV1 $id $old))))))
-     (add-atom &self (NativeCallCauseV1 $id $cause))))
+   (let $slot (call:slot $owner)
+     (transaction (let $_ (collapse (transform $slot (take (Cause $old)) gone))
+       (transform $slot (read (Current $phase)) (Cause $cause) $slot)))))
 (= (call:note-fallback-cause $owner $cause)
-   (if (== (call:cause $owner) none) (call:note-cause $owner $cause) True))
+   (let $slot (call:slot $owner)
+     (collapse (transform $slot (, (read (Current $phase)) (absent (Cause $_))) (Cause $cause) $slot))))
 (= (call:cause $owner)
-   (let $id (call:correlation $owner)
-     (case (collapse (match &self (NativeCallCauseV1 $id $cause) $cause)) ((() none) ($causes (car-atom $causes))))))
-; The provider's own code and message for a request it rejected, sanitized
-; where they were read (native_llm_host.stated_error).
+   (let $slot (call:slot $owner)
+     (case (collapse (match $slot (Cause $cause) $cause)) ((($one) $one) ($other none)))))
 (= (call:note-stated $owner ($code $message))
-   (let* (($id (call:correlation $owner))
-          ($removed (collapse (match &self (NativeCallStatedV1 $id $c $m) (remove-atom &self (NativeCallStatedV1 $id $c $m))))))
-     (add-atom &self (NativeCallStatedV1 $id $code $message))))
+   (let $slot (call:slot $owner)
+     (transaction (let $_ (collapse (transform $slot (take (CallStated $_ $_)) gone))
+       (transform $slot (read (Current $phase)) (CallStated $code $message) $slot)))))
 (= (call:stated $owner)
-   (let $id (call:correlation $owner)
-     (case (collapse (match &self (NativeCallStatedV1 $id $code $message) (CallStated $code $message)))
-       ((() (CallStated "" "")) ($stated (car-atom $stated))))))
+   (let $slot (call:slot $owner)
+     (case (collapse (match $slot (CallStated $code $message) (CallStated $code $message)))
+       ((($one) $one) ($other (CallStated "" ""))))))
 
 ; The call context of a completion's usage line: id, provider, model, purpose.
 (= (call:context $owner)
@@ -146,16 +150,26 @@
        (if (>= (- $now $submitted) (* (call:fact $owner "soft" 0) 1000000)) 1 0))))
 ; A progress record is due every two seconds, or at once when the soft state
 ; changes. Answers (due soft) and records the due observation.
-(= (call:progress-due $owner)
+(= (call:progress-due $owner) (transaction (call:progress-due-in $owner)))
+(= (call:progress-due-in $owner)
    (let* (($now (system:monotonic-ns)) ($soft (call:soft-elapsed $owner $now))
           ((CallPhaseV1 $status $t $s $last $last-soft $retry $publication) (call:phase $owner)))
-     (if (if (== $last ()) False (and (< (- $now $last) 2000000000) (== $soft $last-soft)))
+     (if (or (== $status spent)
+             (if (== $last ()) False (and (< (- $now $last) 2000000000) (== $soft $last-soft))))
        (False $soft)
        (let $_ (call:set-phase $owner (CallPhaseV1 $status $t $s $now $soft $retry $publication))
          (True $soft)))))
 
+; A terminal callback owns stream cleanup and local settlement together.
+; It can still retry the local ledger write inside this one delivery.
+(= (call:take-delivery $owner)
+   (let $slot (call:slot $owner)
+     (== (collapse (transform $slot (, (read (Current $phase)) (absent Delivering))
+                              Delivering $slot)) (1))))
+
 ; The committed completion is published once; a repeated commit is refused.
-(= (call:publication-ready $owner)
+(= (call:publication-ready $owner) (transaction (call:publication-ready-in $owner)))
+(= (call:publication-ready-in $owner)
    (let (CallPhaseV1 $status $t $s $r $soft $retry $publication) (call:phase $owner)
      (if (== $publication none)
        (let $_ (call:set-phase $owner (CallPhaseV1 $status $t $s $r $soft $retry ready)) True)
