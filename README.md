@@ -41,9 +41,14 @@ ln -s "$PWD/run.sh" "$HOME/.local/bin/godelclaw"
 export PATH="$HOME/.local/bin:$PATH"
 cd /path/to/your/project
 godelclaw --chat --model deepseek:deepseek-flash
+godelclaw --mode iter --chat --model deepseek:deepseek-flash
 godelclaw --task instructions.md --until 'make test'
 godelclaw --mode iter --model deepseek:deepseek-flash --task instructions.md --until 'make test'
 ```
+
+`--chat` waits for input before the first model call. In Iter it also
+waits for the next message after a successful `nop`. For autonomous Iter
+leave off `--chat`.
 
 The current directory is the project. `--repo DIR` selects another one.
 Shell commands, relative file names and the check run there. Each project

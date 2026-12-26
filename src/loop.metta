@@ -805,4 +805,7 @@
      (initMemory)
      (initChannels)
      (println! (ga:kernel-pass))
-     (processLoop (initLoop))))
+     (let $initial (initLoop)
+       (if (system:env-nonempty? "GODELCLAW_CHAT")
+         (channel:listen (heartbeatInterval) True (|-> ($wake) (processLoop $initial)))
+         (processLoop $initial)))))

@@ -174,6 +174,7 @@
 ; A task enters through the normal channel. Its id commits with the
 ; message, so a restart never appends the same instructions a second time.
 !(bind! &ih-task (new-state ""))
+(= (ih:chat?) (system:env-nonempty? "GODELCLAW_CHAT"))
 (= (ih:terminal)
    (let $run (system:getenv-or-default "GODELCLAW_RUN_DIR" "")
      (if (== $run "") (mode-host:receive)

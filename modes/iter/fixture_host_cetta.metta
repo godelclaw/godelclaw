@@ -292,6 +292,7 @@
 (= (ih:attach $item $receipt) $item)
 (= (ih:wire $item) (ih:json $item))
 (= (ih:checked?) False)
+(= (ih:chat?) False)
 (= (ih:after-batch $rest) True)
 (= (ih:pending $history) True)
 (= (ih:receive)

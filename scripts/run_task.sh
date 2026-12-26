@@ -9,6 +9,8 @@ usage() {
     exit 2
 }
 task="" chat="" until="" model="" effort="" context="" requested_state="" calls="" seconds="" protocol="" mode=default
+# A terminal started by another agent owns its own input and budget.
+unset GODELCLAW_CHAT GODELCLAW_RUN_DIR GODELCLAW_TASK_FILE GODELCLAW_UNTIL GODELCLAW_SUBMISSION_ID
 repo=$PWD
 args=()
 while [ "$#" -gt 0 ]; do
@@ -63,6 +65,7 @@ if [ "$mode" = default ]; then
 fi
 export METTACLAW_PROJECT_ROOT="$repo"
 mkdir -p -- "$state"
+if [ -n "$chat" ]; then export GODELCLAW_CHAT=1; fi
 if [ "$mode" = iter ]; then
     # A named provider uses the same configured key as the other loop.
     # A bare LLM_MODEL continues to use Iter's own BASE_URL and AI_API_KEY.
@@ -73,10 +76,7 @@ if [ "$mode" = iter ]; then
     if [ -n "$model" ]; then launch+=(--model "$model"); fi
     if [ -n "$effort" ]; then launch+=(--effort "$effort"); fi
     if [ -n "$context" ]; then launch+=(--context "$context"); fi
-    if [ -z "$task" ]; then
-        if [ -n "$chat" ]; then export GODELCLAW_CHAT=1; fi
-        exec "${launch[@]}"
-    fi
+    if [ -z "$task" ]; then exec "${launch[@]}"; fi
 fi
 # The task's end stops the agent even in the middle of a model call, and what
 # its launcher is only starting at that moment: they are one process group.
