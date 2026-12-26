@@ -138,7 +138,7 @@
 (= (ih:cfg-return-value-preserve) (max 0 (component:env-int "RETURN_VALUE_PRESERVE" (+ 100 (ih:cfg-max-tool-output-chars)))))
 (= (ih:cfg-return-value-preserve-messages) (max 0 (component:env-int "RETURN_VALUE_PRESERVE_MESSAGES" 10)))
 (= (ih:cfg-default-delay) (max 0 (component:env-num "DEFAULT_DELAY" 0)))
-(= (ih:cfg-init-wait) (max 0 (component:env-num "INIT_WAIT" 10)))
+(= (ih:cfg-init-wait) (max 0 (component:env-num "INIT_WAIT" (if (mode-host:standalone?) 0 10))))
 (= (ih:cfg-max-skills) (max 0 (component:env-int "MAX_SKILLS" 30)))
 (= (ih:cfg-max-context-transformations) (max 0 (component:env-int "MAX_CONTEXT_TRANSFORMATIONS" 30)))
 (= (ih:cfg-max-tokens)
@@ -169,8 +169,18 @@
          (let* (((ModeInputV1 $_ $_ $task $text) $row)
                 ($input (JsonObject ((JsonPair "message" $text) (JsonPair "user_task" $task)))))
            (iter:join $batch (iter:channel $input)))))))
+; A task enters through the normal channel. Its id commits with the
+; message, so a restart never appends the same instructions a second time.
+!(bind! &ih-task (new-state ""))
+(= (ih:terminal)
+   (let $run (system:getenv-or-default "GODELCLAW_RUN_DIR" "")
+     (if (== $run "") (mode-host:receive)
+       (if (== (get-state &ih-task) $run) ""
+         (let* (($text (fs:read-text (system:getenv-or-default "GODELCLAW_TASK_FILE" "")))
+                ($_ (change-state! &ih-task $run)))
+           $text)))))
 (= (ih:incoming)
-   (let* (($arrivals (ih:input (mode-host:receive)))
+   (let* (($arrivals (ih:input (ih:terminal)))
           ($notes (collapse (transform &iter-notices (take (NoticeV1 $note)) $note))))
      (foldl-atom $notes $arrivals $batch $next (iter:join $batch (iter:channel $next)))))
 (= (ih:park $seconds $resume)
@@ -209,7 +219,8 @@
    (let* (($json (if $matches (sf:get $record "iter_loop_state" NoSavedControl) NoSavedControl))
           ($control (iter:control-of $json)))
      (if (turn:failed? $control) (mode-host:stop-uncommitted $control)
-       (change-state! &iter-control $control))))
+       (let $_ (change-state! &ih-task (if $matches (sf:get $record "task_run" "") ""))
+         (change-state! &iter-control $control)))))
 ; A mode that cannot boot or read its experience says why and stops, as Omega
 ; does; it never starts a loop over an error value.
 (= (ih:initialize)
@@ -501,6 +512,7 @@
 (= (ih:checkpoint-json $json $numbers $issuing)
    (let $written (mode-host:checkpoint-with (path:join (mode-host:root) "experience.json") (turn:json $json)
                    ((JsonPair "iter_loop_state" (iter:control-json)) (JsonPair "issuing" $issuing)
+                    (JsonPair "task_run" (get-state &ih-task))
                     (JsonPair "iter_recent" (JsonArray (get-state &ih-recent)))
                     (JsonPair "mirror_sequences" (JsonArray $numbers)) (JsonPair "mirror_frontier" (get-state &ih-frontier))
                     (JsonPair "mirror_lineage" (get-state &ih-lineage))
@@ -586,6 +598,19 @@
           ($_ (ih:capture $experience $numbers))
           ($_ (ih:checkpoint $experience $numbers))
           ($_ (ih:place))) True))
+; Verification runs after saving all outcomes, independently of the model.
+(= (ih:checked?) (system:env-nonempty? "GODELCLAW_UNTIL"))
+(= (ih:after-batch $rest)
+   (if (not (system:env-nonempty? "GODELCLAW_RUN_DIR")) True
+     (let $check (system:getenv-or-default "GODELCLAW_UNTIL" "")
+       (if (== $check "")
+         (if $rest (ih:end-task "Task at rest (no completion check)") True)
+         (case (proc:run ("bash" "-c" $check) (mode-tool:cwd) inherit 0 65536)
+           (((proc:exited 0 $_ $_) (ih:end-task "Task verified"))
+            ((proc:exited $_ $_ $_) True)
+            ($bad (mode-host:stop-uncommitted (Error iter:check $bad)))))))))
+(= (ih:end-task $line)
+   (progn (system:write stdout (str:concat $line "\n")) (mode-host:stop-ledger) (system:exit 0)))
 (= (ih:strip-reasoning $message)
    (let* (($_ (ih:remove $message "reasoning"))
           ($_ (ih:remove $message "reasoning_details"))
@@ -643,7 +668,9 @@
 (= (ih:request-plan-full $experience $temporary $loaded $transforms-box $skills-surface $surface)
    (let* (($prompt (str:trim (fs:read-text "prompt.txt")))
           ($transforms (ih:get $transforms-box "snapshot"))
-          ($system (str:join "" ("prompt.txt:\n" $prompt "\n\n./channels/:\n"
+          ($project (system:getenv-or-default "METTACLAW_PROJECT_ROOT" ""))
+          ($where (if (== $project "") "" (str:join "" ("Project directory for shell and Python: " $project "\n"))))
+          ($system (str:join "" ($where "prompt.txt:\n" $prompt "\n\n./channels/:\n"
                                   (if (mode-host:standalone?) "terminal" "telegram")
                                   "\n\n./transformations/:\n"
                                   (component:descriptions $transforms) "\n\n" $surface "\n\n" $skills-surface)))

@@ -198,16 +198,25 @@
        (iter:dispatch-all $history $tools $calls (+ $i 1)
                           (or $nop (iter:returned-nop? $name $receipt)) $left))))
 
+; When the operator owns completion, nop still requests a pause.
+; Commit the Limit successor before running the check. Even a crash in
+; the check leaves Focus and the original task intact.
+(= (iter:boundary $nop $full $checked)
+   (if (and $checked $nop)
+     (iteration:finish False True)
+     (iteration:finish $nop $full)))
+
 (= (iter:acted $history $message $tools $clock $post $steps $bucket)
    (let* (($_ (if (iter:true (ih:cfg-keep-reasoning)) True (ih:strip-reasoning $message)))
           ($_ (ih:append $history $message))
           ($nop (iter:dispatch-all $history $tools (ih:get $message "tool_calls") 0 False (ih:cfg-max-tool-calls)))
           ($used (if (== $clock ("Reset")) 0 (+ $steps 1)))
-          (("Boundary" $pace $fresh $zero) (iteration:finish $nop (>= $used (ih:cfg-max-fast-steps))))
+          (("Boundary" $pace $fresh $zero) (iter:boundary $nop (>= $used (ih:cfg-max-fast-steps)) (ih:checked?)))
           ($new (== $fresh ("On"))) ($next (if (== $zero ("On")) 0 $used))
           ($_ (change-state! &iter-control ($post $next $new (IterInput () False ()))))
           ($_ (change-state! &iter-checkpoint (ih:size $history)))
-          ($_ (ih:save $history)))
+          ($_ (ih:save $history))
+          ($_ (ih:after-batch $nop)))
      (iter:next $history $bucket $pace)))
 
 (= (iter:cycle $history $post $steps $new $pending $bucket)

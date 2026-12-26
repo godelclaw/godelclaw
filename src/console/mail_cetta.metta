@@ -14,7 +14,7 @@
    (let $_ (fs:make-directories (path:dirname $path) 448)
      (sf:replace $path (sf:python-json $record) 384 True)))
 (= (cm:prepare $settings $text)
-   (let* (($id (system:uuid4-hex))
+   (let* (($id (system:getenv-or-default "GODELCLAW_SUBMISSION_ID" (system:uuid4-hex)))
           ($record (JsonObject ((JsonPair "id" $id) (JsonPair "recipient" (sf:get $settings "agent" ""))
             (JsonPair "sender" (sf:get $settings "sender" "")) (JsonPair "text" $text))))
           ($saved (cm:store (cm:path $settings "pending" $id) $record)))

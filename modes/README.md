@@ -94,13 +94,24 @@ a separate one-million-character window and drops orphaned tool results.
 Reaching the fast-step limit preserves the task. GödelClaw starts a new
 burst if any retained `nop` returns successfully.
 
-The native host keeps its configured provider routes and terminal or
-supervised channel. Set `LLM_MODEL`, `BASE_URL` and `AI_API_KEY` explicitly
-for a standalone Responses endpoint. Existing standalone endpoint defaults
-remain in [the launcher](launch_native.sh). Changing the upstream pin does
-not redirect a configured provider. In supervised mode the instance's
-selected model applies. On a fresh Iter setup, the prompt names CeTTa and
-`reprogramming-native.txt`. Existing prompts and tool definitions stay in place.
+From a project directory you can give Iter a file and an independent check.
+
+```sh
+godelclaw --mode iter --model kimi:k3.1-pro --task instructions.md --until 'make test'
+```
+
+The [terminal launcher](../README.md#start) also accepts `--repo`,
+`--state-dir`, `--max-calls` and `--timeout`. Iter records the task with its
+first saved input. With a completion check, a successful `nop` uses the
+existing pause transition. The checkpoint keeps the task in focus until
+the command returns zero. The check runs after saving the batch, so
+restarting during the check preserves the results.
+
+For a custom endpoint set `LLM_MODEL`, `BASE_URL` and `AI_API_KEY`, then
+choose `--protocol responses` (the default) or `--protocol chat-completions`.
+Named providers keep their existing routes. Standalone Iter begins when
+the ledger is ready. Set `INIT_WAIT` for an additional delay in seconds.
+In supervised mode the instance's selected model applies.
 
 For a **local** standalone endpoint, put a menu entry in
 `standalone-state/iter/model-menu.json`. This example assumes a running
@@ -558,9 +569,12 @@ qualification receipts stay outside the published source tree.
 
 ## Entrypoints and host contracts
 
-Iter's entrypoint is `(iter:start)` in `iter/core.metta`. The host selects an
-isolated working directory containing `prompt.txt`, `tools/`, `channels/`,
-`memory/`, `transformations/` and `experience.json`. MeTTa owns control flow,
+Iter's entrypoint is `(iter:start)` in `iter/core.metta`. The host keeps
+`prompt.txt`, `tools/`, `channels/`, `memory/`, `transformations/` and
+`experience.json` in the session's `iter/` directory. Shell and Python
+tools work in the project. See the [native extension guide](iter/reprogramming-native.txt)
+for a minimal tool, a request transformation, and the difference between
+task input and an observation. MeTTa owns control flow,
 retry selection, dispatch policy, cleanup boundaries, checkpointing and pacing.
 `host_cetta.metta` owns JSON and filesystem adapters. Tool workers execute
 through `lib/proc`. The retired Python host and the offline reference fixtures

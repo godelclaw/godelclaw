@@ -314,7 +314,10 @@
    (let $ready (mode-host:gate)
      (if (!= $ready True) $ready
        (if (mode-host:standalone?)
-         (case (system:read-line 0) ((() "") (end_of_file "") ($line (str:trim (turn:text $line)))))
+         (case (system:read-line 0)
+           ((() "") (end_of_file (if (system:env-nonempty? "GODELCLAW_CHAT")
+                                (progn (mode-host:stop-ledger) (system:exit 0)) ""))
+            ($line (str:trim (turn:text $line)))))
          (let* (($recovered (mode-host:recover))
                 ($pending (if (!= $recovered True) $recovered (mode-host:pending "" 128))))
            (if (turn:failed? $pending) $pending

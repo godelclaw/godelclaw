@@ -6,13 +6,15 @@ if [ "${1:-}" = "--shadow-eval" ]; then
     shift
     exec bash "$ROOT/scripts/shadow_eval.sh" "$@"
 fi
-if [ "${1:-}" = "--task" ] || [ "${1:-}" = "--chat" ]; then
-    exec bash "$ROOT/scripts/run_task.sh" "$@"
-fi
-# Terminal modes do not initialize an agent identity or load instance secrets.
-if [ "${1:-}" = "--mode" ]; then
-    exec bash "$ROOT/modes/launch_native.sh" --profile standalone "$@"
-fi
+# Terminal launches may come through a godelclaw symlink on PATH.
+case "${1:-}" in
+    --chat|--task|--mode|--model|--repo|--state-dir|--protocol|--max-calls|--timeout|--prompt|--until|--effort|--context)
+        app=$(dirname -- "$(realpath -- "$0")")
+        if [ "$1" = --mode ] && [ "${2:-}" != iter ]; then
+            exec bash "$app/modes/launch_native.sh" --profile standalone "$@"
+        fi
+        exec bash "$app/scripts/run_task.sh" "$@" ;;
+esac
 CETTA_ROOT="${CETTA_ROOT:-$ROOT/.runtime/cetta}"
 STATE_HOME="${XDG_STATE_HOME:-${HOME:-}/.local/state}"
 INSTANCE="${METTACLAW_INSTANCE:-$(basename "$ROOT")}"

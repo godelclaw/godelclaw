@@ -70,6 +70,8 @@
    (request:paragraphs
      ((identity:prompt (getPrompt) $model)
       (loop:how-to-act)
+      (let $path (system:getenv-or-default "METTACLAW_PROJECT_ROOT" "")
+        (if (== $path "") "" (str:concat "Project directory for files, shell and jobs: " $path)))
       (identity:metadata-text (gk:has-roots?)))))
 (= (loop:how-to-act)
    (str:concat (if (tools:on?) (loop:acting-by-tools) (loop:acting-in-text)) (loop:the-conversation)))

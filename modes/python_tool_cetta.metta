@@ -35,7 +35,7 @@
           ($program (sf:replace $script $preamble 384 False)))
      (if (or (!= $saved True) (!= $program True)) (Error python-tool (Fault staging-failed))
        (let* (($binary (system:getenv-or-default "METTACLAW_PYTHON_TOOL_BIN" "python3"))
-              ($cwd (system:getcwd))
+              ($cwd (mode-tool:cwd))
               ($argv ("/usr/bin/env" $binary $script))
               ($timeout (component:dynamic-timeout-ms))
               ($child (catch (io:submit (proc:request $argv $cwd inherit $timeout $stdout $stderr))))

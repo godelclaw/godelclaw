@@ -1,50 +1,177 @@
 #!/usr/bin/env bash
-# An agent in this terminal, without any service to set up:
-#   run.sh --chat      talk with it; it stops when you leave, and remembers.
-#                      One that is at work on a task goes on with it.
-#   run.sh --task FILE [--until COMMAND]      one task, with nobody looking on
-#   both take [--model NAME] [--effort LEVEL] [--context TOKENS]
-# FILE holds the instructions, the agent's first message. COMMAND decides the
-# end: the run stops when it exits 0. If the agent comes to rest before that,
-# it is reminded to go on. Without --until, the run ends when the agent rests.
-# The provider's key comes from config/secrets.env or from the environment
-# (KIMI_API_KEY, ...). Memory and state stay in this checkout and in
-# $XDG_STATE_HOME.
+# A terminal session in the caller's project. The installed service has
+# its own launcher and is never started or switched by this command.
 set -euo pipefail
-root=$(cd -- "$(dirname -- "$0")/.." && pwd)
-task="" chat="" until="" model="" effort="" context=""
-while [ $# -gt 0 ]; do
+app=$(cd -- "$(dirname -- "$0")/.." && pwd -P)
+. "$app/scripts/project.sh"
+usage() {
+    echo 'usage: run.sh --chat | --task FILE [--until COMMAND] [--mode iter] [--model NAME] [--repo DIR] [--state-dir DIR] [--max-calls N] [--timeout SECONDS]' >&2
+    exit 2
+}
+task="" chat="" until="" model="" effort="" context="" state="" calls="" seconds="" protocol="" mode=default
+repo=$PWD
+args=()
+while [ "$#" -gt 0 ]; do
+    if [ "$1" = --chat ]; then chat=1; shift; continue; fi
+    [ "$#" -gt 1 ] && [ -n "$2" ] || usage
     case "$1" in
-        --chat) chat=1; shift ;;
-        --task) task=${2:-}; shift; [ $# = 0 ] || shift ;;
-        --until) until=$2; shift 2 ;;
-        --model) model=$2; shift 2 ;;
-        --effort) effort=$2; shift 2 ;;
-        --context) context=$2; shift 2 ;;
-        *) chat="" task=""; break ;;
+        --mode) mode=$2 ;;
+        --task) task=$2 ;;
+        --until) until=$2 ;;
+        --repo) repo=$2 ;;
+        --state-dir) state=$2 ;;
+        --model) model=$2 ;;
+        --effort) effort=$2 ;;
+        --context) context=$2 ;;
+        --protocol) protocol=$2 ;;
+        --max-calls) calls=$2 ;;
+        --timeout) seconds=$2 ;;
+        --prompt|--engine) args+=("$1" "$2") ;;
+        *) usage ;;
     esac
+    shift 2
 done
-[ -n "$chat" ] || [ -s "$task" ] || { echo "usage: run.sh --chat | --task FILE [--until COMMAND]   [--model NAME] [--effort LEVEL] [--context TOKENS]" >&2; exit 2; }
-[ -z "$task" ] || task=$(realpath -- "$task")
+case "$mode" in default|iter) ;; *) usage ;; esac
+case "$protocol" in responses|chat-completions) export OPENAI_PROTOCOL=$protocol ;; "") ;; *) usage ;; esac
+[ -d "$repo" ] || { echo "not a project directory: $repo" >&2; exit 2; }
+repo=$(cd -- "$repo" && pwd -P)
+if [ -n "$task" ]; then
+    [ -z "$chat" ] || usage
+    case "$task" in /*) ;; *) task="$repo/$task" ;; esac
+    [ -s "$task" ] && [ -f "$task" ] || usage
+    task=$(realpath -- "$task")
+else
+    [ -z "$until$calls$seconds" ] || usage
+    [ -n "$chat" ] || [ "$mode" = iter ] || usage
+fi
+[[ -z $calls || $calls =~ ^(0|[1-9][0-9]*)$ ]] || usage
+[[ -z $seconds || $seconds =~ ^[1-9][0-9]*$ ]] || usage
+root=$app
+if [ "$mode" = default ] && [ "$repo" = "$app" ] && [ -z "$state" ]; then
+    # Retain this checkout's own identity, including an attached chat.
+    export METTACLAW_INSTANCE=${METTACLAW_INSTANCE:-$(basename "$app")}
+    state=${XDG_STATE_HOME:-$HOME/.local/state}/$METTACLAW_INSTANCE
+else
+    state=$(realpath -m -- "${state:-$(project_state "$repo")}")
+    if [ "$mode" = default ]; then
+        root="$state/agent"
+        project_home "$app" "$root"
+        XDG_STATE_HOME=$(dirname "$state")
+        METTACLAW_INSTANCE=$(basename "$state")
+        export XDG_STATE_HOME METTACLAW_INSTANCE
+        if [ -f "$app/config/model-menu.json" ]; then export METTACLAW_MODEL_MENU_PATH="$app/config/model-menu.json"; fi
+    fi
+fi
+export METTACLAW_PROJECT_ROOT="$repo"
+mkdir -p -- "$state"
+if [ "$mode" = iter ]; then
+    # A named provider uses the same configured key as the other loop.
+    # A bare LLM_MODEL continues to use Iter's own BASE_URL and AI_API_KEY.
+    if [ -n "$model" ] && [ -f "$app/config/secrets.env" ]; then
+        set -a; . "$app/config/secrets.env"; set +a
+    fi
+    launch=(bash "$app/modes/launch_native.sh" --profile standalone --mode iter --repo "$repo" --state-dir "$state" "${args[@]}")
+    if [ -n "$model" ]; then launch+=(--model "$model"); fi
+    if [ -n "$effort" ]; then launch+=(--effort "$effort"); fi
+    if [ -n "$context" ]; then launch+=(--context "$context"); fi
+    if [ -z "$task" ]; then
+        if [ -n "$chat" ]; then export GODELCLAW_CHAT=1; fi
+        exec "${launch[@]}"
+    fi
+fi
+# The task's end stops the agent even in the middle of a model call, and what
+# its launcher is only starting at that moment: they are one process group.
+agent="" timer="" checker=""
+stop() {
+    trap - EXIT
+    local all=()
+    mapfile -t all < <(jobs -p)
+    if [ -n "$agent" ]; then all+=("-$agent"); fi
+    if [ -n "$checker" ]; then all+=("-$checker"); fi
+    if [ -n "$timer" ]; then all+=("-$timer"); fi
+    if [ "${#all[@]}" = 0 ]; then return; fi
+    kill -- "${all[@]}" 2>/dev/null || true
+    for _ in $(seq 50); do kill -0 -- "${all[@]}" 2>/dev/null || break; sleep 0.1; done
+    kill -KILL -- "${all[@]}" 2>/dev/null || true
+}
+trap stop EXIT
+trap 'echo "Task cancelled" >&2; exit 143' TERM HUP
+trap 'echo "Task cancelled" >&2; exit 130' INT
+trap 'echo "Task deadline reached" >&2; exit 124' USR1
+logs=$state/logs
+mkdir -p "$logs"
+if [ -n "$task" ]; then
+    # The same instructions and check resume one run in this session.
+    digest=$({ printf '%s\0' "$mode" "$repo" "$task" "$until"; cat "$task"; } | sha256sum)
+    task_id=${digest:0:32}
+    run=$state/runs/$task_id
+    mkdir -p -- "$run"
+    exec 8>>"$run/lock"
+    flock -n 8 || { echo 'An agent is already at work in this checkout on this task.' >&2; exit 1; }
+    export GODELCLAW_RUN_DIR=$run GODELCLAW_TASK_FILE=$task GODELCLAW_UNTIL=$until
+    if [ -n "$calls" ] && [ ! -e "$run/submission-limit.json" ]; then
+        printf '{"remaining":%s}\n' "$calls" > "$run/submission-limit.json"
+    fi
+    if [ -n "$seconds" ] && [ ! -e "$run/deadline" ]; then
+        echo "$(( $(date +%s) + seconds ))" > "$run/deadline"
+    fi
+    if [ -f "$run/deadline" ]; then
+        left=$(( $(<"$run/deadline") - $(date +%s) ))
+        if [ "$left" -le 0 ]; then echo "Task deadline reached" >&2; exit 124; fi
+        setsid bash -c 'sleep "$1"; kill -USR1 "$2"' timer "$left" "$$" 8>&- & timer=$!
+    fi
+fi
+finished() {
+    [ -n "$until" ] || return 1
+    setsid bash -c 'cd -- "$1" && exec bash -c "$2"' check "$repo" "$until" > "$logs/check.log" 2>&1 8>&- 9>&- &
+    checker=$!
+    local result=0
+    wait "$checker" || result=$?
+    checker=""
+    return "$result"
+}
+allowance() {
+    if [ -f "$run/exhausted" ]; then
+        echo "Task model-call allowance exhausted" >&2; exit 3
+    fi
+}
+if [ "$mode" = iter ]; then
+    if finished; then echo 'Task verified'; exit 0; fi
+    allowance
+    setsid "${launch[@]}" </dev/null 8>&- & agent=$!
+    while kill -0 "$agent" 2>/dev/null; do allowance; sleep 0.2; done
+    result=0
+    wait "$agent" || result=$?
+    allowance
+    if [ "$result" != 0 ]; then echo "Iter stopped (exit $result)" >&2; fi
+    exit "$result"
+fi
+
 cd "$root"
 
 export USER=${USER:-$(id -un)}
-export METTACLAW_INSTANCE=${METTACLAW_INSTANCE:-$(basename "$root")}
-state=${XDG_STATE_HOME:-$HOME/.local/state}/$METTACLAW_INSTANCE
-cetta=${CETTA_BIN:-${CETTA_ROOT:-$root/.runtime/cetta}/cetta}
+cetta=${CETTA_BIN:-${CETTA_ROOT:-$app/.runtime/cetta}/cetta}
 [ -x "$cetta" ] || { echo "no engine at $cetta; build it with ./scripts/build_cetta.sh, or name one in CETTA_BIN" >&2; exit 1; }
 engine=$(dirname -- "$(realpath -- "$cetta")")
-logs=$state/logs
 mkdir -p "$state/mail" "$state/ledger" "$state/display" "$logs"
 
+export CETTA_BIN="$cetta"
 ./initialize.sh > "$logs/initialize.log" 2>&1
-set -a; . ./.env; [ ! -f config/secrets.env ] || . config/secrets.env; set +a
+set -a; . ./.env; [ ! -f "$app/config/secrets.env" ] || . "$app/config/secrets.env"; set +a
 export METTACLAW_SKIP_INITIALIZE=1 METTACLAW_SKIP_CONFIG=1 CETTA_ROOT=$engine CETTA_BIN=$cetta
 export METTACLAW_NATIVE_LEDGER=1 METTACLAW_OBSERVED_STRATEGY=1
 export METTACLAW_ENGINE_STATE_PATH=$state/engine METTACLAW_LIFECYCLE_PATH=$state/lifecycle.json
 export METTACLAW_COGNITIVE_HEALTH_PATH=$state/cognitive-health.json
-export METTACLAW_INPUT_LEDGER_SOCKET=$state/ledger/ledger.sock
-export METTACLAW_MAIL_SOCKET=$state/mail.sock METTACLAW_MAIL_NAME=$METTACLAW_INSTANCE METTACLAW_MAIL_SPACE=agent-mail
+export METTACLAW_RECYCLE_REQUEST_PATH=$state/recycle.requested
+# Keep Unix socket names short even with deeply nested project states.
+sockets=$state
+if [ "${#state}" -gt 84 ]; then
+    short=$(printf %s "$state" | sha256sum)
+    sockets="${XDG_RUNTIME_DIR:-/tmp}/gc-$UID-${short:0:24}"
+    (umask 077; mkdir -p -- "$sockets/ledger")
+fi
+export METTACLAW_INPUT_LEDGER_SOCKET=$sockets/ledger/ledger.sock
+export METTACLAW_MAIL_SOCKET=$sockets/mail.sock METTACLAW_MAIL_NAME=$METTACLAW_INSTANCE METTACLAW_MAIL_SPACE=agent-mail
 export CETTA_SHARED_MAIL_SOCKET=$METTACLAW_MAIL_SOCKET METTACLAW_STREAM_DIR=$state/display
 console() {
     "$cetta" --no-results --lang petta --profile extended --import-mode ancestor-walk \
@@ -86,18 +213,6 @@ fi
 # stand-in keeps track of them.
 systemctl --user show-environment > /dev/null 2>&1 || export PATH="$root/scripts/without-systemd:$PATH"
 
-# The task's end stops the agent even in the middle of a model call, and what
-# its launcher is only starting at that moment: they are one process group.
-agent=""
-stop() {
-    trap - EXIT
-    local all; all="${agent:+-$agent} $(jobs -p)"
-    kill -- $all 2>/dev/null || true
-    for _ in $(seq 50); do kill -0 -- $all 2>/dev/null || break; sleep 0.1; done
-    kill -KILL -- $all 2>/dev/null || true
-}
-trap stop EXIT
-trap 'exit 143' TERM; trap 'exit 130' INT
 CETTA_DB_SOURCE=$state/ledger/store CETTA_DB_SOCKET=$METTACLAW_INPUT_LEDGER_SOCKET \
     "$engine/cetta-value-worker" --value-bytes 268435456 --serve --lang petta \
     "$root/src/input_ledger_server.metta" db-server:configuration > "$logs/ledger.log" 2>&1 &
@@ -107,13 +222,16 @@ for _ in $(seq 300); do ready && break; sleep 0.1; done
 ready || { echo "the ledger or the mailbox did not start; see $logs" >&2; exit 1; }
 
 printf '{"schema": 1, "state": "running"}' > "$METTACLAW_LIFECYCLE_PATH"
-start() { setsid ./run.sh run.metta >> "$logs/agent.log" 2>&1 9>&- & agent=$!; started=$SECONDS; }
+start() { setsid ./run.sh run.metta >> "$logs/agent.log" 2>&1 8>&- 9>&- & agent=$!; started=$SECONDS; }
 if [ -n "$chat" ]; then start; console --chat; exit; fi
-console --json --submit-file "$task" >> "$logs/submit.log" 2>&1
-start
 echo "The agent is at work with ${SYNTHETIC_MODEL}; what it does is in $logs/agent.log"
-
-finished() { [ -n "$until" ] && bash -c "$until" > /dev/null 2>&1; }
+if finished; then echo 'Task verified'; exit 0; fi
+allowance
+if [ ! -f "$run/submitted" ]; then
+    GODELCLAW_SUBMISSION_ID="$task_id" console --json --submit-file "$task" >> "$logs/submit.log" 2>&1
+    touch "$run/submitted"
+fi
+start
 # At rest until input, or out of steps. A rest with a time of its own is a choice, and is left alone.
 working=${METTACLAW_WORKING_SET_PATH:-$root/memory/working_set.json}
 resting() {
@@ -122,15 +240,25 @@ resting() {
     [ "${until:-0}" -le "$(date +%s)" ] && grep -qE '"rest_await_input": *true|"loops": *0[,}]' "$working" 2> /dev/null
 }
 printf 'The task is not finished yet. Keep working toward its goal; read the instructions again if you need them.\n' > "$state/continue.txt"
-while ! finished; do
-    # A crash is not the end of the task. One that comes within a minute would only come again.
+while :; do
     if ! kill -0 "$agent" 2>/dev/null; then
-        [ $((SECONDS - started)) -ge 60 ] || { echo "the agent stops as soon as it starts; see $logs/agent.log" >&2; exit 1; }
+        allowance
+        [ $((SECONDS - started)) -ge 60 ] || { echo "The agent stopped; see $logs/agent.log" >&2; exit 1; }
         start
     fi
-    for _ in $(seq 15); do sleep 2; if finished; then exit 0; fi; done
+    for _ in $(seq 15); do
+        sleep 2
+        if finished; then
+            # A tool can create the expected file before its turn commits.
+            # Give that turn a chance to settle its input before leaving.
+            touch "$METTACLAW_RECYCLE_REQUEST_PATH"
+            for _ in $(seq 50); do kill -0 "$agent" 2>/dev/null || break; sleep 0.1; done
+            echo 'Task verified'; exit 0
+        fi
+        allowance
+    done
     if resting; then
-        [ -n "$until" ] || exit 0
+        [ -n "$until" ] || { echo 'Task at rest (no completion check)'; exit 0; }
         console --json --submit-file "$state/continue.txt" >> "$logs/submit.log" 2>&1
     fi
 done

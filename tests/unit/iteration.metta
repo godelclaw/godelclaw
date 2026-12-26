@@ -164,5 +164,11 @@
 !(nt:require a-later-return-counts-even-if-its-text-sounds-like-an-error
    (== (it:batch (("nop" "{") ("nop" "{\"kind\":\"text\"}")) 2)
        (True (none ("returned" 1)))))
-!(nt:all-ran 35)
+!(nt:require a-checked-nop-rests-with-the-task-still-open
+   (and (== (iter:boundary True False True) ("Boundary" ("Rest") ("Off") ("On")))
+        (== (iter:boundary True True True) ("Boundary" ("Rest") ("Off") ("On")))))
+!(nt:require unchecked-batches-keep-their-original-pace
+   (and (== (iter:boundary True False False) (iteration:finish True False))
+        (== (iter:boundary False False True) (iteration:finish False False))))
+!(nt:all-ran 37)
 !(println! UNIT_ITERATION_OK)

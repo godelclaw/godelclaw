@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 runtime_root="$(cd -- "$(dirname -- "$0")/.." && pwd)"
-repo="$runtime_root"
+repo=""
+model="" effort="" context=""
 mode=""
 profile="auto"
 state=""
@@ -11,6 +12,9 @@ while [ "$#" -gt 0 ]; do
         --mode) mode="${2:?missing mode}"; shift 2 ;;
         --profile) profile="${2:?missing profile}"; shift 2 ;;
         --state-dir) state="${2:?missing state directory}"; shift 2 ;;
+        --model) model="${2:?missing model}"; shift 2 ;;
+        --effort) effort="${2:?missing effort}"; shift 2 ;;
+        --context) context="${2:?missing context}"; shift 2 ;;
         --repo) repo="${2:?missing repository}"; shift 2 ;;
         --prompt) prompt="${2:?missing prompt}"; shift 2 ;;
         --engine) [ "${2:-}" = cetta ] || { echo 'modes require CeTTa' >&2; exit 2; }; shift 2 ;;
@@ -19,10 +23,14 @@ while [ "$#" -gt 0 ]; do
 done
 case "$mode" in iter|omega) ;; *) echo 'choose --mode iter or omega' >&2; exit 2 ;; esac
 case "$profile" in auto|standalone|supervised) ;; *) echo 'unknown mode profile' >&2; exit 2 ;; esac
-repo="$(realpath -m -- "$repo")"
 if [ "$profile" = auto ]; then
     if [ -n "${METTACLAW_TELEGRAM_SERVICE_SOCKET:-}" ]; then profile=supervised; else profile=standalone; fi
 fi
+if [ "$profile" = standalone ] && [ "$mode" = iter ]; then
+    repo=${repo:-$PWD}
+    [ -d "$repo" ] || { echo "not a project directory: $repo" >&2; exit 2; }
+fi
+repo="$(realpath -m -- "${repo:-$runtime_root}")"
 if [ "$profile" = supervised ] && [ -z "${METTACLAW_TELEGRAM_SERVICE_SOCKET:-}" ]; then
     echo 'supervised mode requires its independent channel service' >&2; exit 2
 fi
@@ -48,7 +56,10 @@ if [ "$profile" = standalone ]; then
     export CETTA_VALUE_WORKER_BIN="$sdk/cetta-value-worker"
 fi
 if [ -z "$state" ]; then
-    if [ "$profile" = standalone ]; then
+    if [ "$profile" = standalone ] && [ "$mode" = iter ]; then
+        . "$runtime_root/scripts/project.sh"
+        state=$(project_state "$repo")
+    elif [ "$profile" = standalone ]; then
         state="${XDG_STATE_HOME:-$HOME/.local/state}/mettaclaw/$(basename "$repo")/standalone"
     elif [ -n "${METTACLAW_MODE_STATE_ROOT:-}" ]; then
         state="$METTACLAW_MODE_STATE_ROOT"
@@ -78,16 +89,21 @@ if [ "$profile" = standalone ]; then
         case "$name" in METTACLAW_*|CETTA_IO_AUTH_*) unset "$name" ;; esac
     done < <(compgen -e)
     if [ "$mode" = iter ]; then
-        # A local selection stays on the loopback route in this mode's
-        # own menu, including when it is the explicit backup.
+        export METTACLAW_PROJECT_ROOT="$repo"
         export METTACLAW_MODEL_MENU_PATH="$runtime/model-menu.json"
-        if [[ "${LLM_MODEL:-}" == local:* ]]; then
-            export SYNTHETIC_MODEL="$LLM_MODEL"
-        else
-            export SYNTHETIC_MODEL="openai:${LLM_MODEL:-mlx-community/gemma-4-26b-a4b-it-4bit}"
-            export OPENAI_BASE_URL="${BASE_URL:-http://192.168.64.1:2277/v1}"
-            export OPENAI_API_KEY="${AI_API_KEY:-dummy}"
+        if [ ! -f "$METTACLAW_MODEL_MENU_PATH" ] && [ -r "$runtime_root/config/model-menu.json" ]; then
+            export METTACLAW_MODEL_MENU_PATH="$runtime_root/config/model-menu.json"
         fi
+        if [ -n "$effort" ]; then export METTACLAW_REASONING_EFFORT="$effort"; fi
+        if [ -n "$context" ]; then export METTACLAW_CONTEXT_WINDOW_TOKENS="$context"; fi
+        if [ -n "$model" ]; then export LLM_MODEL="$model"; fi
+        case "${LLM_MODEL:-}" in
+            local:*|kimi:*|deepseek:*|chatgpt:*|claude-*|openai:*) export SYNTHETIC_MODEL="$LLM_MODEL" ;;
+            *) # Upstream Iter's bare model and custom endpoint.
+                export SYNTHETIC_MODEL="openai:${LLM_MODEL:-mlx-community/gemma-4-26b-a4b-it-4bit}"
+                export OPENAI_BASE_URL="${BASE_URL:-http://192.168.64.1:2277/v1}"
+                export OPENAI_API_KEY="${AI_API_KEY:-dummy}" ;;
+        esac
     elif [ "$program" = omega/native_main.metta ]; then
         case "${OMEGA_provider:-Anthropic}" in
             OpenAIAPI)

@@ -307,6 +307,7 @@
     ("tests/unit/turn_additions_shape.metta" "UNIT_TURN_ADDITIONS_SHAPE_OK")
     ("tests/unit/initialize_concurrent.metta" "UNIT_INITIALIZE_CONCURRENT_OK")
     ("tests/unit/first_start.metta" "UNIT_FIRST_START_OK")
+    ("tests/unit/project_task.metta" "UNIT_PROJECT_TASK_OK" (("NATIVE_CORE_PEER_HTTP" "{run}/native-http-peer")))
     ("tests/unit/recycle_request.metta" "UNIT_RECYCLE_REQUEST_OK")
     ("tests/unit/git_import_arguments.metta" "UNIT_GIT_IMPORT_ARGUMENTS_OK")
     ("tests/unit/service_cycles.metta" "UNIT_SERVICE_CYCLES_OK")

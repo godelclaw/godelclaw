@@ -80,7 +80,8 @@
      (ProviderRouteV1 "kimi" "responses" (str:char-slice $selected 5 (str:char-length $selected))
        "KIMI_BASE_URL" "https://api.kimi.ai/coding/v1" "KIMI_API_KEY")
      (if (str:starts-with $selected "openai:")
-       (ProviderRouteV1 "openai" "responses" (str:char-slice $selected 7 (str:char-length $selected))
+       (ProviderRouteV1 "openai" (system:getenv-or-default "OPENAI_PROTOCOL" "responses")
+         (str:char-slice $selected 7 (str:char-length $selected))
          "OPENAI_BASE_URL" "https://api.openai.com/v1" "OPENAI_API_KEY")
        (if (str:starts-with $selected "deepseek:")
          (ProviderRouteV1 "deepseek" "chat-completions" (str:char-slice $selected 9 (str:char-length $selected))
@@ -342,7 +343,7 @@
            (if (and (!= $purpose "") (!= $purpose (host-native:field $plan "purpose" "turn"))) True
              (case (iteration:debit ("Model") True $remaining)
                (((Spent $left)
-                 (== (sf:replace $limit (sf:python-json (sf:put $setting "remaining" $left)) 384 False) True))
+                 (== (sf:replace $limit (sf:python-json (sf:put $setting "remaining" $left)) 384 True) True))
                 ($denied False)))))))
       ($other (host-native:limit-absent? $other)))))
 ; A count is a whole number, neither negative nor unbounded.

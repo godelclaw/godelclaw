@@ -32,17 +32,34 @@ export DEEPSEEK_API_KEY=...         # or KIMI_API_KEY, ANTHROPIC_API_KEY, OPENAI
 ./run.sh --chat --model deepseek:deepseek-flash
 ```
 
-Ctrl-D ends the conversation. The agent remembers it: `./run.sh --chat` goes on
-from there, with the model you used last.
-
-Or write a task into a file and walk away. The agent works until the command
-after `--until` succeeds:
+Ctrl-D ends the conversation. To use the same installation from another
+directory, put a link on your PATH, then run either loop in a project.
 
 ```sh
-./run.sh --task task.md --until "test -e done.txt"
+mkdir -p "$HOME/.local/bin"
+ln -s "$PWD/run.sh" "$HOME/.local/bin/godelclaw"
+export PATH="$HOME/.local/bin:$PATH"
+cd /path/to/your/project
+godelclaw --chat --model deepseek:deepseek-flash
+godelclaw --task instructions.md --until 'make test'
+godelclaw --mode iter --model deepseek:deepseek-flash --task instructions.md --until 'make test'
 ```
 
-`./run.sh --chat` in a second terminal talks with it while it works.
+The current directory is the project. `--repo DIR` selects another one.
+Shell commands, relative file names and the check run there. Each project
+gets its own session under the user state directory. Two paths ending in
+the same folder name stay separate. Use `--state-dir DIR` to choose a
+session explicitly. A new directory starts fresh. The default loop run
+inside its own installation keeps that installation's memory. A second
+`--chat` can join a running default task in the same session.
+
+`--until` succeeds when the command exits zero. Without it, a rest ends
+an unattended run without verifying the result. Add `--max-calls 60` or
+`--timeout 1200` to bound submissions or elapsed seconds. Retries count.
+The same task file, contents, check, project and loop resume the same
+allowance and deadline in that session. For a new budget choose a fresh
+`--state-dir`. Exit 3 means the call allowance ran out, 124 means the
+deadline passed, and 130 or 143 means interruption.
 
 ## Run upstream Iter as a GSLT
 
@@ -245,8 +262,11 @@ engine. [Install its packages](#get-started) first. Provider calls, mode state,
 memory and tool coordination are native. Telegram and a service installation are optional. An explicitly
 requested Python coding tool still runs Python as an external program.
 
-For Iter, set `LLM_MODEL`, `BASE_URL` and `AI_API_KEY` for your Responses
-endpoint first, or configure a [local model](modes/README.md#iter-settings-and-local-models).
+Iter mode runs the [executable GSLT controller](modes/README.md#executable-iter-controller).
+Choose a named provider with `--model`, configure a [local model](modes/README.md#iter-settings-and-local-models),
+or set `LLM_MODEL`, `BASE_URL` and `AI_API_KEY` for your endpoint. Use
+`--protocol chat-completions` for a Chat Completions endpoint. The default
+for a bare model name is `responses`.
 
 ```sh
 git clone https://github.com/godelclaw/godelclaw.git
@@ -276,9 +296,11 @@ with its Python functions in MeTTa ([the port](modes/omega/port/README.md)).
 
 The default Omega provider and model remain those of the pinned source.
 No framework identity or instance configuration is loaded by these commands.
-State persists under `$XDG_STATE_HOME/mettaclaw/<checkout-name>/standalone`
-(or the usual user state directory). `--state-dir ./my-state` selects another
-location; `--prompt ./my-prompt.txt` adds instructions when creating new state.
+Iter derives the session directory from the canonical project path. Omega
+keeps `$XDG_STATE_HOME/mettaclaw/<checkout-name>/standalone`. Pass
+`--state-dir ./my-state` to select an existing session, including one made
+by an earlier release. `--prompt ./my-prompt.txt` adds instructions when
+creating new mode state.
 Ctrl-C stops the foreground launch. See [mode details](modes/README.md#standalone-terminal-launches)
 for scope, supported providers and verification.
 

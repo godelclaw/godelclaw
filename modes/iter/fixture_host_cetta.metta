@@ -291,6 +291,8 @@
 (= (ih:close $pending $receipt $verdict) JsonNull)
 (= (ih:attach $item $receipt) $item)
 (= (ih:wire $item) (ih:json $item))
+(= (ih:checked?) False)
+(= (ih:after-batch $rest) True)
 (= (ih:pending $history) True)
 (= (ih:receive)
    (let* (($idx (get-state &fix-receive))

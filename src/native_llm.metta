@@ -160,8 +160,11 @@
 ; purpose, when it names none) takes one of its remaining, and a call that
 ; finds none left fails before it is sent. Without the file nothing is counted.
 (= (llm:submission-allowed $plan)
-   (let $health (system:getenv-or-default "METTACLAW_COGNITIVE_HEALTH_PATH" "")
-     (if (== $health "") True (llm:submission-allowed-in $plan (path:dirname $health)))))
+   (let* (($health (system:getenv-or-default "METTACLAW_COGNITIVE_HEALTH_PATH" ""))
+          ($run (system:getenv-or-default "GODELCLAW_RUN_DIR" "")))
+     (if (and (!= $health "") (not (llm:submission-allowed-in $plan (path:dirname $health)))) False
+       (if (or (== $run "") (llm:submission-allowed-in $plan $run)) True
+         (let $_ (fs:write (path:join $run "exhausted") "") False)))))
 ; Only a limit known to be absent lets the call go uncounted; a lookup that
 ; fails is a limit that cannot be read.
 (= (llm:submission-allowed-in $plan $directory)

@@ -5,8 +5,10 @@
 ; every read and before the writer checks the target's file authority.
 ; Bare relative paths keep their working directory, including ./~/name.
 (= (file-io:path $path)
-   (if (and (== (get-type $path) String) (str:starts-with $path "~"))
-     (system:expanduser $path) $path))
+   (if (!= (get-type $path) String) $path
+     (let* (($file (if (str:starts-with $path "~") (system:expanduser $path) $path))
+            ($root (system:getenv-or-default "METTACLAW_PROJECT_ROOT" "")))
+       (if (or (== $root "") (path:is-absolute $file)) $file (path:join $root $file)))))
 (= (file-io:read $path $max-bytes)
    (fs:read-text-result (file-io:path $path) $max-bytes "replace"))
 (= (file-io:join $parts) (str:join "" $parts))
