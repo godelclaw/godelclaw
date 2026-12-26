@@ -154,10 +154,16 @@
                 (core-boot:reply ((core-boot:call "t8" "shell" (json:stringify-python (JsonObject ((JsonPair "cmd" ":")))))))))
           ($limit (nq:path $world "submission-limit.json"))
           ($_ (fs:write $limit "{\"remaining\": 1, \"purpose\": \"coding\"}"))
-          ($limited (core-boot:run-until-posts $root $world $command $environment (+ $posts 2) 3000))
+          ; The first POST precedes decoding, tool execution and the durable
+          ; checkpoint. Wait for the next attempt to fail in this fresh
+          ; health record, then keep the original observation window.
+          ($limited (core-boot:run-until-text $root $command $environment $health "\"last_failed_at\"" 3000))
           ($_ (fs:write (nq:path $world "control-limited.log") $limited))
           ($spent (sf:get (sf:native-object $limit) "remaining" -1))
           ($_ (fs:remove $limit))
+          ($record (sf:native-object $health))
+          ($_ (nt:require limit-follows-one-completed-call
+                (== ((sf:get $record "completed_count" 0) (sf:get $record "last_outcome" "")) (1 "failed"))))
           ($_ (nt:require limited-submission-sent-once (== (core-boot:posts $world) (+ $posts 2))))
           ($_ (nt:require limit-spent (== $spent 0)))
           ($_ (nt:require limit-refusal-reported (nt:contains $limited "failed request: submission-limit"))))
