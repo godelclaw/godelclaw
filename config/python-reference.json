@@ -42,6 +42,13 @@
    ],
    "used_by": 6
   },
+  "modes/conformance/check_iter.py": {
+   "fate": "port-test",
+   "phase": 4,
+   "native": [
+    "modes/conformance/iter_boundaries.metta"
+   ]
+  },
   "modes/tool_protocol.py": {
    "fate": "port-tool",
    "phase": 6,

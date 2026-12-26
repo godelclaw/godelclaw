@@ -26,14 +26,14 @@ def reference(repo):
     source = subprocess.check_output(["git", "-C", repo, "show", f"{pin}:iter.py"])
     if hashlib.sha256(source).hexdigest() != expected:
         raise ValueError("the upstream source differs from the recorded pin")
-    # Execute just the decision on user_task and the final pace update.
-    # Require the pinned loop structure. Exclude all I/O and setup.
+    # Execute the direction, call cap, tool refusal and final pace branches.
+    # The fixture has no installed tools, provider, persistence or UI.
     module = ast.parse(source)
     defaults = {
         node.targets[0].id: int(node.value.args[0].args[1].value)
         for node in module.body if isinstance(node, ast.Assign)
         and isinstance(node.targets[0], ast.Name)
-        and node.targets[0].id in {"MAX_FAST_STEPS", "MAX_TOOL_CALLS"}
+        and node.targets[0].id in {"MAX_FAST_STEPS", "MAX_TOOL_CALLS", "MAX_TOOL_OUTPUT_CHARS"}
     }
     loop = module.body[-1]
     if not isinstance(loop, ast.While) or not isinstance(loop.body[-1], ast.Try):
@@ -43,8 +43,10 @@ def reference(repo):
                   and isinstance(node.test, ast.Name) and node.test.id == "user_task"]
     cap, = [node for node in ast.walk(loop) if isinstance(node, ast.Assign)
             and ast.unparse(node.targets[0]) == "message.tool_calls"]
-    statements = [direction, cap, *body[-4:-1]]
-    if [node.lineno for node in statements] != [343, 396, 436, 437, 438]:
+    dispatch, = [node for node in body if isinstance(node, ast.For)
+                 and ast.unparse(node.target) == "tool_call"]
+    statements = [direction, cap, dispatch, *body[-4:-1]]
+    if [node.lineno for node in statements] != [343, 396, 405, 436, 437, 438]:
         raise ValueError("review the changed decision boundaries")
     cleanup = loop.body[:-1]
     if (cleanup[0].lineno, cleanup[-1].lineno) != (302, 329):
@@ -54,21 +56,70 @@ def reference(repo):
     return program, defaults, trim
 
 
-def expected(program, defaults, event, burst, post, steps, names):
-    waits = []
-    calls = [SimpleNamespace(function=SimpleNamespace(name=name)) for name in names]
+def expected(program, defaults, event, burst, post, steps, names, arguments="{}"):
+    waits, errors = [], []
+    calls = [SimpleNamespace(id=str(i), function=SimpleNamespace(name=name, arguments=arguments))
+             for i, name in enumerate(names)]
+
+    def report(name, args, text, failed):
+        if not failed:
+            raise AssertionError(f"uninstalled tool ran: {name}")
+        errors.append(text)
+
     context = dict(
         user_task=bool(event) and event["user_task"], new_burst=burst,
         post_task_mode=post, autonomous_steps=steps, **defaults,
         message=SimpleNamespace(tool_calls=calls), get_current_time=lambda: "time",
-        tui=SimpleNamespace(status=lambda *_: None), experience=[], channel_errors=[],
+        tui=SimpleNamespace(status=lambda *_: None, tool_call=report),
+        experience=[], channel_errors=[], INOPS={}, json=json,
         slow_wait_for_input=lambda *_: waits.append(True) or ([], False),
-        __builtins__={"any": any},
+        __builtins__=dict(any=any, len=len, str=str),
     )
     exec(program, context)
+    reason = "Unknown tool:" if arguments == "{}" else "Invalid tool arguments from model:"
+    if len(errors) != len(context["message"].tool_calls) or not all(
+            text.startswith(reason) for text in errors):
+        raise AssertionError((names, arguments, errors))
     return [context["base_temporary_message"], context["post_task_mode"],
             context["autonomous_steps"], context["new_burst"], bool(waits),
             [call.function.name for call in context["message"].tool_calls]]
+
+
+def same_json(a, b):
+    # Python equates True with 1 and False with 0. Keep tags and counters distinct.
+    return json.dumps(a, sort_keys=True) == json.dumps(b, sort_keys=True)
+
+
+def direction(messages):
+    """Classify the observed upstream prompt without repeating its branch conditions."""
+    if not messages:
+        return "Direct"
+    message, = messages
+    for prefix, label in [("TASK COMPLETED.", "Select"),
+                          ("NO NEW USER INPUT.", "Explore"),
+                          ("NO ADDITIONAL USER INPUT.", "Continue")]:
+        if message["content"].startswith("Step time: [" + prefix):
+            return label
+    raise ValueError(f"unrecognized Iter prompt: {message!r}")
+
+
+def compare_lean(project, defaults, cases, wanted):
+    samples = [dict(userTask=None if event is None else event["user_task"],
+                    burst=burst, post=post, count=steps, names=names)
+               for event, burst, post, steps, names in cases]
+    batch = dict(limit=defaults["MAX_FAST_STEPS"], cap=defaults["MAX_TOOL_CALLS"],
+                 samples=samples)
+    result = subprocess.run(["lean", "--run", str(HERE / "IterCycles.lean")],
+                            cwd=project, input=json.dumps(batch) + "\n",
+                            text=True, stdout=subprocess.PIPE)
+    if result.returncode:
+        raise RuntimeError(result.stdout)
+    observed = [json.loads(line) for line in result.stdout.splitlines()]
+    for case, (messages, *fields), actual in zip(cases, wanted, observed, strict=True):
+        prediction = [direction(messages), *fields]
+        if not same_json(actual, prediction):
+            raise AssertionError((case, prediction, actual))
+    print(f"{len(observed)} matching Iter cycles in Lean")
 
 
 def example_message(rng):
@@ -126,7 +177,7 @@ def compare(cetta, label, cases, wanted, settings):
             if len(got) != len(wanted):
                 raise AssertionError((len(wanted), len(got), result.stderr))
             for case, before, after in zip(cases, wanted, got):
-                if before != after:
+                if not same_json(before, after):
                     raise AssertionError((case, before, after))
             print(f"{len(got)} matching {label} on {workers} worker(s)")
 
@@ -135,6 +186,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--upstream", required=True, help="local Git checkout of patham9/iter")
     parser.add_argument("--cetta", required=True, type=Path)
+    parser.add_argument("--lean-project", type=Path,
+                        help="also replay in Lean using this project's toolchain and LEAN_PATH")
     args = parser.parse_args()
     program, defaults, trim = reference(args.upstream)
     events = [None, {"message": "same", "user_task": True},
@@ -146,6 +199,15 @@ def main():
     cases = list(itertools.product(events, [True, False], [True, False],
                                    [0, 1, 18, 19, 20, 91], calls))
     wanted = [expected(program, defaults, *case) for case in cases]
+    # Invalid arguments and an unknown tool take different failure paths.
+    # Either rejected nop still requests a new burst on a focused turn.
+    for name, fresh in [("nop", True), ("other", False)]:
+        for arguments in ("{}", "!"):
+            result = expected(program, defaults, None, False, False, 0, [name], arguments)
+            if result[3] is not fresh:
+                raise AssertionError((name, arguments, result))
+    if args.lean_project:
+        compare_lean(args.lean_project, defaults, cases, wanted)
     compare(args.cetta, "Iter cycles", cases, wanted, {})
     for label, inputs, outputs, settings in cleanups(trim):
         compare(args.cetta, label, inputs, outputs, settings)
