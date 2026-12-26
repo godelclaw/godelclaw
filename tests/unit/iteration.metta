@@ -97,5 +97,31 @@
       (== (iteration:resolve ("Tool") ("Returned") $closed) Refused)))
 !(nt:require a-tool-cannot-report-failure-with-a-prefix-alone
    (== (iter:classify ("Tool execution failed: just text")) (Outcome ("Returned") "Tool execution failed: just text")))
-!(nt:all-ran 27)
+; A compatibility witness for the name test in upstream Iter. Even a
+; rejected proposal named nop affects pacing. There is no executable
+; component in this snapshot and no tool receipt can be issued.
+(= (it:rejected $name $args)
+   (let* (($fn (JsonObject ((JsonPair "name" $name) (JsonPair "arguments" $args))))
+          ($call (JsonObject ((JsonPair "id" "a") (JsonPair "function" $fn))))
+          ($calls (ih:box (JsonArray ($call))))
+          ($tools (ih:object)) ($_ (ih:put $tools "snapshot" (ComponentSetV1 () 0 "")))
+          ($history (ih:list))
+          ($nop (iter:dispatch-all $history $tools $calls 0 False 1))
+          ($item (ih:get $history 0))
+          ($receipt (ih:get $item "iter_receipt"))
+          (("Boundary" $wait $fresh $_) (iteration:finish $nop False))
+          ($next (iteration:prepare ("Quiet") (== $fresh ("On")) False)))
+     ($receipt $wait $next (ih:get $item "content"))))
+!(let* ((($a $first $next $text) (it:rejected "nop" "{}"))
+        (($b $second $other $bad) (it:rejected "nop" "!"))
+        (($c $third $same $missing) (it:rejected "other" "{}"))
+        ($_ (nt:require refused-nop-still-starts-a-burst
+              (and (nt:contains $text "Unknown tool")
+                   (== ($a $first $next) (JsonNull ("Rest") ("Prepare" ("Select") ("Auto") ("Advance")))))))
+        ($_ (nt:require malformed-nop-has-the-same-pacing
+              (and (nt:contains $bad "Invalid tool arguments") (== ($b $second $other) ($a $first $next))))))
+   (nt:require other-unknown-names-keep-the-task
+     (and (nt:contains $missing "Unknown tool")
+          (== ($c $third $same) (JsonNull ("Fast") ("Prepare" ("Continue") ("Focus") ("Advance")))))))
+!(nt:all-ran 30)
 !(println! UNIT_ITERATION_OK)

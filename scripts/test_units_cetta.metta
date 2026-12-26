@@ -312,6 +312,7 @@
     ("tests/unit/service_cycles.metta" "UNIT_SERVICE_CYCLES_OK")
     ("tests/unit/event_turns.metta" "UNIT_EVENT_TURNS_OK")
     ("tests/unit/iteration.metta" "UNIT_ITERATION_OK")
+    ("tests/unit/iteration_module.metta" "UNIT_ITERATION_MODULE_OK")
     ("tests/unit/iteration_channel.metta" "UNIT_ITERATION_CHANNEL_OK")
     ("tests/unit/iteration_history.metta" "UNIT_ITERATION_HISTORY_OK")
     ("tests/unit/iteration_resume.metta" "UNIT_ITERATION_RESUME_OK")

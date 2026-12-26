@@ -1,0 +1,41 @@
+; One upstream Iter turn, with the channel and model observations supplied.
+; Compile the source directly. This example imports only CeTTa libraries.
+!(import! &self (library tcalc_gslt_transform))
+!(import! &self (library system))
+!(import! &self (library str))
+!(import! &self (library path))
+
+(= (example:fail $why)
+   (let $_ (println! (IterExampleFailed $why)) (system:exit 1)))
+(= (example:show $term)
+   (let $parts (map-atom (cdr-atom $term) $arg (car-atom $arg))
+     (str:join " " (cons-atom (car-atom $term) $parts))))
+(= (example:step $program $term)
+   (case (tcalc:step $program "step=one" ($term))
+     ((($_ (successor $answer) (stepped (successors 1) (finished true)))
+       (let $_ (system:write stdout (str:join "" ((example:show $term) " -> " (example:show $answer) "\n")))
+         $answer))
+      ($bad (example:fail ($term $bad))))))
+; A user task is in progress. A status notice arrives just before the
+; twentieth autonomous step. After the rest the channel is quiet.
+(= (example:turn $program $nop)
+   (let* ((("Prepare" $_ $phase $_) (example:step $program ("Poll" ("Notice") ("Off") ("Focus"))))
+          ($_ (example:step $program ("Fold" ("On"))))
+          ($_ (example:step $program ("Response" ("Calls"))))
+          (("Boundary" $_ $fresh $_) (example:step $program ("Finish" $nop ("On"))))
+          ($_ (example:step $program ("Poll" ("Quiet") $fresh $phase))))
+     True))
+(= (example:run $nop)
+   (let $source (path:join (system:entry-directory) "Iter.module")
+     (case (gslt:compile-transform $source "Upstream" LNil)
+       (((Compiled $rules $_ $program)
+         (let $_ (println! (Upstream $rules rules)) (example:turn $program $nop)))
+        ($bad (example:fail $bad))))))
+
+(= (example:main $args)
+   (case $args
+     ((() (example:run ("Off")))
+      ((nop) (example:run ("On")))
+      ($bad (example:fail "Pass nop or leave the argument empty.")))))
+!(case (collapse (catch (example:main (system:args))))
+   (((True) True) ($bad (example:fail $bad))))

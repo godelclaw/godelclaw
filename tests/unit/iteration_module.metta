@@ -1,0 +1,31 @@
+; The public example needs only the two source files and a CeTTa bundle.
+; Verify a real edit so a baked-in trace cannot satisfy this test.
+!(import! &self ../native_test_support.metta)
+!(import! &self (library list))
+
+(= (demo:run $dir $args)
+   (let* (($argv (list:append ((system:executable) "--lang" "petta" "--no-results" "demo.metta") $args))
+          ($run (proc:run $argv $dir (nt:environment $dir) 60000 65536)))
+     (nt:exit-ok $run)))
+(= (demo:expected $end)
+   (str:concat
+     "(Upstream 16 rules)\nPoll Notice Off Focus -> Prepare Continue Focus Advance\nFold On -> Install\nResponse Calls -> Handle Dispatch\n"
+     $end))
+!(let* (($source (nt:join (nt:required-env "TEST_REPOSITORY") "modes/iter"))
+        ($here (nt:join (nt:required-env "HOME") (str:concat "iter-example-" (repr (system:pid)))))
+        ($_ (fs:make-directories $here 448))
+        ($file (nt:join $here "Iter.module"))
+        ($original (fs:read-text (nt:join $source "Iter.module")))
+        ($_ (fs:write $file $original))
+        ($_ (fs:write (nt:join $here "demo.metta") (fs:read-text (nt:join $source "demo.metta"))))
+        ($pause (demo:expected "Finish Off On -> Boundary Rest Off On\nPoll Quiet Off Focus -> Prepare Continue Focus Advance\n"))
+        ($new (demo:expected "Finish On On -> Boundary Rest On On\nPoll Quiet On Focus -> Prepare Select Auto Advance\n"))
+        ($_ (nt:require the-pace-limit-keeps-the-current-task (== (demo:run $here ()) $pause)))
+        ($_ (nt:require nop-wins-even-at-the-limit (== (demo:run $here ("nop")) $new)))
+        ($split (str:split "boundary rest yes yes" $original))
+        ($_ (nt:require one-nop-rule (== (size-atom $split) 2)))
+        ($_ (fs:write $file (str:join "boundary rest no yes" $split)))
+        ($edited (demo:expected "Finish On On -> Boundary Rest Off On\nPoll Quiet Off Focus -> Prepare Continue Focus Advance\n")))
+   (nt:require editing-the-module-changes-the-next-decision (== (demo:run $here ("nop")) $edited)))
+!(nt:all-ran 4)
+!(println! UNIT_ITERATION_MODULE_OK)

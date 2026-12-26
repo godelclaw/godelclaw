@@ -1,10 +1,12 @@
 -- Iter control at the host boundary. Messages, capabilities and results stay
 -- with their owner. A decision mentions only the observations it needs.
 Module Iter {
-  Theory Controller() {
+  -- The control decisions of patham9/iter d207c43. This theory can
+  -- run alone. The driver supplies channel, edit and response observations.
+  Theory Upstream() {
     Types {
       Signal; Bit; Phase; Direction; Clock; Speed; Call; Answer;
-      Instruction; Operation; Visit; Provider; Source; Verdict;
+      Instruction;
     }
     Terms {
       User . |- "task" : Signal;
@@ -30,19 +32,6 @@ Module Iter {
       Retry . |- "retry" : Answer;
       Shorter . |- "shorter" : Answer;
       Recover . |- "recover" : Answer;
-      Model . |- "model" : Operation;
-      Tool . |- "tool" : Operation;
-      Job . |- "job" : Source;
-      Mail . |- "mail" : Source;
-      Turn . |- "turn" : Operation;
-      Returned . |- "returned" : Verdict;
-      Fault . |- "fault" : Verdict;
-      Uncertain . |- "uncertain" : Verdict;
-      Ordinary . |- "ordinary" : Visit;
-      Maintenance . |- "maintenance" : Visit;
-      Anthropic . |- "anthropic" : Provider;
-      Other . |- "other" : Provider;
-
       Poll . s:Signal, n:Bit, p:Phase |- "poll" s n p : Instruction;
       Prepare . d:Direction, p:Phase, c:Clock |- "prepare" d p c : Instruction;
       Fold . ok:Bit |- "fold" ok : Instruction;
@@ -52,17 +41,6 @@ Module Iter {
       Handle . a:Answer |- "handle" a : Instruction;
       Finish . nop:Bit, full:Bit |- "finish" nop full : Instruction;
       Boundary . pace:Speed, fresh:Bit, zero:Bit |- "boundary" pace fresh zero : Instruction;
-      Issue . o:Operation |- "issue" o : Instruction;
-      Issued . o:Operation |- "issued" o : Instruction;
-      Report . o:Operation, v:Verdict |- "report" o v : Instruction;
-      Closed . o:Operation, v:Verdict |- "closed" o v : Instruction;
-      Complete . v:Visit, provider:Provider, fresh:Bit |- "complete" v provider fresh : Instruction;
-      Publish . report:Bit, tally:Bit |- "publish" report tally : Instruction;
-      Replay . |- "replay" : Instruction;
-      Inspect . b:Source |- "inspect" b : Instruction;
-      Offer . b:Source |- "offer" b : Instruction;
-      Retire . b:Source |- "retire" b : Instruction;
-      Defer . b:Source |- "defer" b : Instruction;
     }
     Rewrites {
       -- A result can wake the loop without starting a new user task.
@@ -85,6 +63,40 @@ Module Iter {
       Nop . full:Bit |- finish yes full ~> boundary rest yes yes;
       Limit . |- finish no yes ~> boundary rest no yes;
       More . |- finish no no ~> boundary fast no no;
+    }
+  }
+
+  -- The host extends the same upstream decisions with effects and notices.
+  Theory Controller() {
+    Upstream()
+    Types { Operation; Visit; Provider; Source; Verdict; }
+    Terms {
+      Model . |- "model" : Operation;
+      Tool . |- "tool" : Operation;
+      Job . |- "job" : Source;
+      Mail . |- "mail" : Source;
+      Turn . |- "turn" : Operation;
+      Returned . |- "returned" : Verdict;
+      Fault . |- "fault" : Verdict;
+      Uncertain . |- "uncertain" : Verdict;
+      Ordinary . |- "ordinary" : Visit;
+      Maintenance . |- "maintenance" : Visit;
+      Anthropic . |- "anthropic" : Provider;
+      Other . |- "other" : Provider;
+
+      Issue . o:Operation |- "issue" o : Instruction;
+      Issued . o:Operation |- "issued" o : Instruction;
+      Report . o:Operation, v:Verdict |- "report" o v : Instruction;
+      Closed . o:Operation, v:Verdict |- "closed" o v : Instruction;
+      Complete . v:Visit, provider:Provider, fresh:Bit |- "complete" v provider fresh : Instruction;
+      Publish . report:Bit, tally:Bit |- "publish" report tally : Instruction;
+      Replay . |- "replay" : Instruction;
+      Inspect . b:Source |- "inspect" b : Instruction;
+      Offer . b:Source |- "offer" b : Instruction;
+      Retire . b:Source |- "retire" b : Instruction;
+      Defer . b:Source |- "defer" b : Instruction;
+    }
+    Rewrites {
       Submit . o:Operation |- issue o ~> issued o;
       Resolve . o:Operation, v:Verdict |- report o v ~> closed o v;
       -- Only the first committed publication produces usage projections.
