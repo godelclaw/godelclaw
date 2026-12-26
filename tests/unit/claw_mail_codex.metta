@@ -94,16 +94,20 @@
          ($_ (fs:remove (cmt:at "seen"))) ($id (cmt:id))
          ; The home is relative, since the name of a socket has at most 107 characters.
          ($run (cmt:call ("review-42" "codex" "-s" "x  y" "resume" $id)
-                 (("CODEX_HOME" "codex-home") ("TEST_STATES" "active systemError"))))
+                 (("CODEX_HOME" "codex-home") ("TEST_STATES" "notLoaded notLoaded notLoaded refuse active idle idle systemError"))))
          ($_ (nt:require with-an-id-codex-ends-as-usual (cmt:ended? $run 0 "")))
-         ; It went on after another waiter had taken over, let the running turn end, gave
-         ; the letter once, and began the turn again that had failed.
+         ; The first start is refused after the letter was accepted. The retry
+         ; waits for an active turn. Later the started turn itself fails.
          ($_ (nt:require one-letter-and-a-second-try
-               (== (cmt:seen) (str:join "" ("codex [-s] [x  y] [resume] [" $id "]\nits turn ends\n"
-                 "letter: Ack: claw-mail ack review-42 d-1 /  / Hello\nturn with input []\nturn with input []\n")))))
+               (== (cmt:seen) (str:join "" ("codex [-s] [x  y] [resume] [" $id "]\n"
+                 "letter: Ack: claw-mail ack review-42 d-1 /  / Hello\nturn refused\nits turn ends\nturn with input []\nturn with input []\n")))))
          ($log (fs:read-text (cmt:state "review-42.log")))
          ($_ (nt:require the-log-tells
                (and (nt:contains $log "superseded") (and (nt:contains $log "delivered d-1 from ada")
                  (nt:contains $log "began again on d-1")))))
+         ($_ (nt:require warns-once-when-not-loaded
+               (== (size-atom (str:split "waiting for Codex to load" $log)) 2)))
+         ($_ (nt:require warns-once-when-unacknowledged
+               (== (size-atom (str:split "waiting for acknowledgement of d-1" $log)) 2)))
          ($_ (nt:require the-listener-ends-with-codex (not (fs:exists (cmt:state "review-42.pid"))))))
-   (let $_ (nt:all-ran 19) (println! UNIT_CLAW_MAIL_CODEX_OK)))
+   (let $_ (nt:all-ran 21) (println! UNIT_CLAW_MAIL_CODEX_OK)))

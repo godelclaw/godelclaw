@@ -282,12 +282,24 @@ def listen(name: str, thread: str, sock_path: str | None, parent: int | None) ->
     alive = lambda: parent is None or os.path.exists(f"/proc/{parent}")
 
     sock = sock_path or find_socket(parent)
+    warn_at = None
+
+    def waiting_for_codex():
+        nonlocal warn_at
+        if warn_at is None:
+            warn_at = time.monotonic() + min(PAUSE, 10)
+        elif time.monotonic() >= warn_at:
+            log(f"waiting for Codex to load {thread} on {sock}; check the shared daemon and resume ID")
+            warn_at = float("inf")
+
     while alive() and (not sock or not os.path.exists(sock)):
+        waiting_for_codex()
         time.sleep(0.2)
     if not alive():
         return 0
 
-    sent_id: str | None = None
+    injected_id = sent_id = None
+    warned_ack = False
     pause, again = PAUSE, 0.0
     while alive():
         if sent_id is None:
@@ -333,7 +345,7 @@ def listen(name: str, thread: str, sock_path: str | None, parent: int | None) ->
             time.sleep(2)
             continue
         if data.get("status") != "delivery":
-            sent_id = None
+            injected_id = sent_id = None
             continue
         repeat = data.get("id") == sent_id
         if repeat and time.monotonic() < again:
@@ -346,9 +358,14 @@ def listen(name: str, thread: str, sock_path: str | None, parent: int | None) ->
                 if parent is None:
                     log("conversation closed; stopping")
                     return 0
+                waiting_for_codex()
                 time.sleep(2)
                 continue
+            warn_at = None
             if repeat and st != "systemError":
+                if st == "idle" and not warned_ack:
+                    log(f"waiting for acknowledgement of {sent_id}; later letters will wait")
+                    warned_ack = True
                 again = time.monotonic() + PAUSE  # being dealt with, or not acknowledged yet
                 continue
             deadline = time.monotonic() + 60.0
@@ -366,16 +383,22 @@ def listen(name: str, thread: str, sock_path: str | None, parent: int | None) ->
             if not alive() or rpc.status not in READY_STATES:
                 time.sleep(2)
                 continue
-            if not repeat:
+            # Once Codex has the letter, a refused start only needs another start.
+            if data["id"] != injected_id:
                 pause = PAUSE
                 rpc.call("thread/inject_items", {"threadId": thread, "items": [envelope(name, data)]}, timeout=30.0)
+                injected_id = data["id"]
+                warned_ack = False
             rpc.call("turn/start", {"threadId": thread, "input": [], "turnTrigger": "claw-mail"}, timeout=30.0)
             sent_id = data["id"]
             # A turn that fails, as without credits, is begun again after 1, 2, 4 ... 60 minutes.
             again, pause = time.monotonic() + pause, min(2 * pause, 3600)
             log(f"{'began again on' if repeat else 'delivered'} {sent_id} from {data.get('from', '?')}")
         except Exception as exc:
-            log(f"delivery retry: {exc}")
+            if rpc.status == "unknown":
+                waiting_for_codex()
+            else:
+                log(f"delivery retry: {exc}")
             time.sleep(2)
         finally:
             rpc.close()
