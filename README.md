@@ -18,6 +18,8 @@ what it will see next.
 
 ## Start
 
+To try the decision rules without a model key, [run upstream Iter as a GSLT](#run-upstream-iter-as-a-gslt).
+
 On Ubuntu 24.04 or newer:
 
 ```sh
@@ -42,11 +44,39 @@ after `--until` succeeds:
 
 `./run.sh --chat` in a second terminal talks with it while it works.
 
+## Run upstream Iter as a GSLT
+
+What happens to an unfinished task when Iter pauses? Try the same turn
+twice, changing only whether the model requested `nop`. From this checkout,
+install the [build dependencies](#get-started) and run
+
+```sh
+./scripts/build_cetta.sh   # once
+./.runtime/cetta/cetta --lang petta --no-results modes/iter/demo.metta
+./.runtime/cetta/cetta --lang petta --no-results modes/iter/demo.metta nop
+```
+
+The demo tells Iter it has reached the default 20-step limit. Both runs
+choose `Rest`. The last line shows what happens on the next quiet poll.
+
+| Retained calls | Last line | Next action |
+|---|---|---|
+| No `nop` | `Poll Quiet Off Focus -> Prepare Continue Focus Advance` | Continue the user task |
+| Include `nop` | `Poll Quiet On Focus -> Prepare Select Auto Advance` | Pick an autonomous task |
+
+[The demo](modes/iter/demo.metta) supplies the observations and compiles the
+16 rules of `Upstream` straight from [Iter.module](modes/iter/Iter.module).
+It makes no model calls, runs no tools and saves no agent state. With the
+built CeTTa bundle you can copy just those two files together, edit a rule
+and rerun the demo. GödelClaw imports the same theory into its
+[controller](modes/README.md#executable-iter-controller). To run a full
+loop against a model, use [terminal mode](#run-iter-or-omega-at-a-terminal).
+
 ## What it is made of
 
 `main` is the tested, shareable runtime. The matching CeTTa source is pinned
-in [CETTA_REF](CETTA_REF) and published on
-[godelclaw/CeTTa, branch experimental](https://github.com/godelclaw/CeTTa/tree/experimental).
+in [CETTA_REF](CETTA_REF) and published in
+[godelclaw/CeTTa](https://github.com/godelclaw/CeTTa).
 The installer and container build read that same pin.
 
 The integrated engine includes Prime's weighted evaluation, cost observations
@@ -211,6 +241,9 @@ engine. [Install its packages](#get-started) first. Provider calls, mode state,
 memory and tool coordination are native. Telegram and a service installation are optional. An explicitly
 requested Python coding tool still runs Python as an external program.
 
+For Iter, set `LLM_MODEL`, `BASE_URL` and `AI_API_KEY` for your Responses
+endpoint first, or configure a [local model](modes/README.md#iter-settings-and-local-models).
+
 ```sh
 git clone https://github.com/godelclaw/godelclaw.git
 cd godelclaw
@@ -219,10 +252,9 @@ export CETTA_BIN="$PWD/.runtime/cetta/cetta"
 ./run.sh --mode iter
 ```
 
-ITER uses upstream's `LLM_MODEL`, `BASE_URL`, and `AI_API_KEY` variables and
-their pinned defaults. Set them to your model endpoint before starting. It
-keeps upstream's prompt, tools, transformations and context policy. Input and
-replies use the terminal; worker sends are forwarded to the foreground.
+Iter runs its controller with native tools, transformations and context
+management. Input and replies use the terminal. The foreground loop
+forwards worker sends.
 
 Omega's standalone **core** retains the pinned loop, NAL and PLN, `OMEGA_*`
 configuration, terminal I/O, history and local text recall. This profile
@@ -991,8 +1023,9 @@ CeTTa's shared `llm`, `llm:command`, `llm:compat` and `llm:io` libraries
 construct requests and decode Chat Completions, Anthropic Messages or OpenAI
 Responses. This requires the versioned `llm:v1:` API and owner-selected
 `io:wait`, progress observations and independent HTTP timeout settings in the
-chosen CeTTa build. The supervised Iter and Omega modes use the same call; a
-standalone terminal launch of a mode keeps that mode's own provider SDK.
+chosen CeTTa build. Supervised Iter and Omega use the same call.
+Their standalone terminal launches use native adapters with each mode's
+own provider settings.
 Python still supplies provider configuration and credential scope. The native
 call path owns policy admission, call leases, cooldowns and usage writes in
 MeTTa, as transactions of the agent's native ledger store; this is not yet a

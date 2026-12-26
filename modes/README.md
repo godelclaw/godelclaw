@@ -153,8 +153,19 @@ across modes. See the
 
 ## Executable Iter controller
 
-[Iter.module](iter/Iter.module) defines the decisions in a graph-structured
-lambda theory (GSLT). The running loop applies its generated Transform
+[Run the two-file example](../README.md#run-upstream-iter-as-a-gslt) to see
+the decision rules without a model or a running agent.
+
+[Iter.module](iter/Iter.module) defines the controller as a graph-structured
+lambda theory (GSLT). Its `Upstream` theory captures 16 rules from
+[Iter at d207c43](https://github.com/patham9/iter/blob/d207c43eed3b41888cb9ad48d1bb057b2f2a9a4c/iter.py#L343-L444).
+`Poll` chooses the next task direction, `Fold` accepts or rejects an edit,
+`Response` chooses how to handle a model reply and `Finish` decides when
+to pause. In `Finish On Off`, for example, the first bit says the retained
+calls include `nop` and the second says the pace limit is still ahead.
+
+`Controller` imports `Upstream` and adds 10 rules for work, results,
+publication and delivery. The running loop applies the generated Transform
 rules through [iteration:step](../src/iteration.metta). A decorated step requires one
 complete successor. Zero successors means refusal. Incomplete searches and
 ambiguous decisions raise errors.
@@ -233,6 +244,38 @@ one in-place sleep per request.
   --import-mode ancestor-walk --no-results examples/parked_turns.metta
 ```
 
+### What the rules guarantee
+
+The [Lean model of Iter behavior](https://github.com/godelclaw/MeTTapedia/blob/333b76a8d89ee177be83fa1201f7e5760c03bc4d/lean/mettapedia/Mettapedia/Machines/IterBehavior.lean)
+separates the evidence the host supplies from the decision Iter makes.
+
+* Each of the 22 possible inputs to `Upstream` has exactly one answer.
+  With the same observations, the three layers preserve that answer and
+  spend no credits. Only `Fold` adds a history entry.
+* New user input takes priority. A status notice has the same effect on
+  task selection as a quiet poll, even though its contents can affect the
+  model's response.
+* `focus_since_task` covers any finite run of completed cycles starting
+  with the latest user task. The next quiet poll continues that task if
+  and only if no retained call in those cycles was named `nop`. This
+  includes the tool calls in the very first reply to the user.
+* Starting at zero, at most 19 completed cycles without new user input can
+  pass without a pause at the default limit. A new task resets the count.
+  The bound says nothing about wall time or the number of provider calls.
+
+One subtlety matters for task tracking. The pinned loop tests for the
+**name** `nop` among the first 10 calls by default. Even an unknown `nop`
+or one with invalid arguments can start a new burst. A `nop` in position
+11 has no effect at that limit. The [regression test](../tests/unit/iteration.metta)
+exercises rejected calls. A new burst alone cannot establish that the tool
+ran or the user task succeeded.
+
+The host controls how often a model can retry. Upstream can ask again
+indefinitely when replies lack tool calls. [The native loop](iter/core.metta)
+sends the third such reply in a step to failure recovery. A suspended
+request carries its own attempt number. Failure on one step leaves the
+next step's allowance intact.
+
 ### Checking and changing the rules
 
 Use the engine selected by [CETTA_REF](../CETTA_REF). The compiler and its
@@ -244,37 +287,51 @@ the source. Set `WRITE_ITER_RULES=1` during regeneration and review both files.
   --no-results scripts/generate_iteration.metta
 ```
 
-The [Lean controller](https://github.com/godelclaw/MeTTapedia/blob/4863a0cc8345e4984f9a0ffd4c91dfb4fbc5dc42/lean/mettapedia/Mettapedia/Machines/IterController.lean)
+The [Lean controller](https://github.com/godelclaw/MeTTapedia/blob/333b76a8d89ee177be83fa1201f7e5760c03bc4d/lean/mettapedia/Mettapedia/Machines/IterController.lean)
 proves that each allowed step has a base transition and that debits and
 recorded charges agree over successful finite runs. Disjoint accounts commute. Two
 reports on the same pending occurrence can compete, and the first one closes
-it. The recovery laws use the existing inbox model. [Selective readiness](https://github.com/godelclaw/MeTTapedia/blob/4863a0cc8345e4984f9a0ffd4c91dfb4fbc5dc42/lean/mettapedia/Mettapedia/Machines/SelectiveReadiness.lean)
+it. The recovery laws use the existing inbox model. [Selective readiness](https://github.com/godelclaw/MeTTapedia/blob/333b76a8d89ee177be83fa1201f7e5760c03bc4d/lean/mettapedia/Mettapedia/Machines/SelectiveReadiness.lean)
 models the first arrival on either side of registration. Its queue bound
 assumes available capacity, finite service slots and a cost bound per slot.
 A timeout already observed can change the outcome.
 
-Use a checkout of that MeTTapedia revision for `METTAPEDIA`. Set `WORK`
-to a writable absolute path and `ITER_REPO` to a Git checkout containing
-the Iter pin. Run from this repository's root.
+Use [this MeTTapedia revision](https://github.com/godelclaw/MeTTapedia/tree/333b76a8d89ee177be83fa1201f7e5760c03bc4d)
+for `METTAPEDIA`. Set `WORK` to a writable absolute path and `ITER_REPO`
+to a Git checkout containing the Iter pin. Run from this repository's root.
+The controller and behavior proofs need only the Lean toolchain specified
+in MeTTapedia's `lean-toolchain` file.
 
 ```sh
 (
-  cd "$METTAPEDIA/lean/mettapedia" &&
-  lake build Mettapedia.Machines.IterController &&
-  lake env lean --run Mettapedia/Machines/IterControllerOracle.lean > "$WORK/iter.jsonl"
+  set -e
+  cd "$METTAPEDIA/lean/mettapedia"
+  export LEAN_PATH="$WORK/olean"
+  mkdir -p "$LEAN_PATH/Mettapedia/Tools" "$LEAN_PATH/Mettapedia/Machines"
+  for module in Tools/ExposedRepr Machines/AsyncWait Machines/AdmissionFrontier \
+                Machines/CooperativeQueue Machines/EventPump Machines/IterController \
+                Machines/IterBehavior
+  do
+    lean -R . -o "$LEAN_PATH/Mettapedia/$module.olean" "Mettapedia/$module.lean"
+  done
+  lean -R . --run Mettapedia/Machines/IterControllerOracle.lean > "$WORK/iter.jsonl"
 )
 "$CETTA_BIN" --lang petta --profile extended --import-mode ancestor-walk \
   --no-results scripts/check_iteration.metta "$WORK/iter.jsonl"
-python3 modes/conformance/check_iter.py --upstream "$ITER_REPO" --cetta "$CETTA_BIN"
+LEAN_PATH="$WORK/olean" python3 modes/conformance/check_iter.py \
+  --upstream "$ITER_REPO" --cetta "$CETTA_BIN" --lean-project "$METTAPEDIA/lean/mettapedia"
 ```
 
-The first comparison checks the full bag of plain successors and the decorated result
-for 1,416 distinct inputs. The second runs the pinned Python decision branches
-and the native cycle on 576 combinations of input, phase, clock and tool list.
+The first comparison checks all 22 standalone inputs, plus the full bag of
+plain successors and the decorated result for 1,416 distinct controller inputs.
+The second compares the pinned Python decision branches, the native cycle
+and [Lean's predictions](conformance/IterCycles.lean) on 576 combinations of
+input, phase, clock and proposed tool list. Each computes which calls to retain.
 The test supplies a fixed clock, channel events and provider calls. Its empty
 tool snapshot prevents external dispatch. Another 120 cases compare history
-cleanup with Unicode text, images, tool results and different budgets.
-The Python comparison is a reference test only. Both checks are finite.
+cleanup between Python and CeTTa with Unicode text, images, tool results
+and different budgets. Omit `--lean-project` for the Python and CeTTa comparison
+alone. The Python comparison is a reference test only. Both checks are finite.
 The C engine, external effects and operating-system scheduling remain outside
 the proofs.
 
