@@ -97,9 +97,8 @@
       (== (iteration:resolve ("Tool") ("Returned") $closed) Refused)))
 !(nt:require a-tool-cannot-report-failure-with-a-prefix-alone
    (== (iter:classify ("Tool execution failed: just text")) (Outcome ("Returned") "Tool execution failed: just text")))
-; A compatibility witness for the name test in upstream Iter. Even a
-; rejected proposal named nop affects pacing. There is no executable
-; component in this snapshot and no tool receipt can be issued.
+; A rejected proposal has no tool receipt. The next quiet poll must
+; continue the task, even if the request happened to be named nop.
 (= (it:rejected $name $args)
    (let* (($fn (JsonObject ((JsonPair "name" $name) (JsonPair "arguments" $args))))
           ($call (JsonObject ((JsonPair "id" "a") (JsonPair "function" $fn))))
@@ -115,13 +114,55 @@
 !(let* ((($a $first $next $text) (it:rejected "nop" "{}"))
         (($b $second $other $bad) (it:rejected "nop" "!"))
         (($c $third $same $missing) (it:rejected "other" "{}"))
-        ($_ (nt:require refused-nop-still-starts-a-burst
+        ($_ (nt:require refused-nop-keeps-the-task
               (and (nt:contains $text "Unknown tool")
-                   (== ($a $first $next) (JsonNull ("Rest") ("Prepare" ("Select") ("Auto") ("Advance")))))))
+                   (== ($a $first $next) (JsonNull ("Fast") ("Prepare" ("Continue") ("Focus") ("Advance")))))))
         ($_ (nt:require malformed-nop-has-the-same-pacing
               (and (nt:contains $bad "Invalid tool arguments") (== ($b $second $other) ($a $first $next))))))
    (nt:require other-unknown-names-keep-the-task
      (and (nt:contains $missing "Unknown tool")
           (== ($c $third $same) (JsonNull ("Fast") ("Prepare" ("Continue") ("Focus") ("Advance")))))))
-!(nt:all-ran 30)
+; Only persistence and the exceptional tool responses are fixtures.
+; Reserve, classify, close and attach each occurrence through the native host.
+!(match &self (= (ih:issuing $h $i $c $r) $body)
+   (remove-atom &self (= (ih:issuing $h $i $c $r) $body)))
+(= (ih:issuing $h $i $c $r) True)
+!(match &self (= (iter:dynamic $tools $name $args) $body)
+   (remove-atom &self (= (iter:dynamic $tools $name $args) $body)))
+(= (iter:dynamic $tools $name $args)
+   (case (ih:get $args "kind")
+     (("fault" (Error tool (Fault "tests still failing")))
+      ("uncertain" (Error tool (Incomplete "worker interrupted")))
+      ("text" "Tool execution failed: just text")
+      ($normal (ih:invoke $tools $name $args)))))
+(= (it:call ($name $json))
+   (JsonObject ((JsonPair "id" $name)
+     (JsonPair "function" (JsonObject ((JsonPair "name" $name) (JsonPair "arguments" $json)))))))
+(= (it:result $item)
+   (let $mark (ih:get $item "iter_receipt")
+     (if (== $mark JsonNull) none ((ih:get $mark "outcome") (ih:get $mark "remaining")))))
+(= (it:batch $specs $balance)
+   (let* (($tools (ih:object))
+          ($refs (map-atom ("nop" "other") $name
+                   (NativeComponentV1 $name "" () (ComponentBuiltinV1 "nop") "fixture")))
+          ($_ (ih:put $tools "snapshot" (ComponentSetV1 $refs 0 "")))
+          ($_ (ih:put $tools "provider_call_id" "turn"))
+          ($calls (ih:box (JsonArray (map-atom $specs $spec (it:call $spec)))))
+          ($history (ih:list))
+          ($done (iter:dispatch-all $history $tools $calls 0 False $balance)))
+     ($done (map-atom (ih:values $history) $item (it:result $item)))))
+!(nt:require nonobject-nop-cannot-start-a-burst
+   (== (it:batch (("nop" "[]")) 1) (False (none))))
+!(nt:require unfunded-nop-cannot-borrow-another-result
+   (== (it:batch (("other" "{}") ("nop" "{}")) 1) (False (("returned" 0) none))))
+!(nt:require failed-and-uncertain-nops-remain-charged
+   (== (it:batch (("nop" "{\"kind\":\"fault\"}") ("nop" "{\"kind\":\"uncertain\"}")) 2)
+       (False (("fault" 1) ("uncertain" 0)))))
+!(nt:require later-error-does-not-erase-success
+   (== (it:batch (("nop" "{}") ("nop" "{\"kind\":\"fault\"}")) 2)
+       (True (("returned" 1) ("fault" 0)))))
+!(nt:require a-later-return-counts-even-if-its-text-sounds-like-an-error
+   (== (it:batch (("nop" "{") ("nop" "{\"kind\":\"text\"}")) 2)
+       (True (none ("returned" 1)))))
+!(nt:all-ran 35)
 !(println! UNIT_ITERATION_OK)

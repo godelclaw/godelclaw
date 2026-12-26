@@ -184,6 +184,10 @@
                                  (if $valid "Tool call outside the captured allowance" "Tool arguments must be a JSON object"))
                        (ToolReply $balance $why JsonNull)))
             ($other (Error iter:dispatch unauthorized-step))))))))
+; A tool name is a proposal. Only the closed receipt for that same call
+; can start a new burst. The tool's output text has no control meaning.
+(= (iter:returned-nop? $name $receipt)
+   (and (== $name "nop") (== (sf:get $receipt "outcome" "") "returned")))
 (= (iter:dispatch-all $history $tools $calls $i $nop $balance)
    (if (>= $i (ih:size $calls)) $nop
      (let* (($call (ih:get $calls $i))
@@ -191,7 +195,8 @@
             ((ToolReply $left $text $receipt) (iter:dispatch $history $tools $call $i $balance))
             ($item (ih:tool-receipt $tools $call (ih:stringify $text)))
             ($_ (ih:append $history (ih:attach $item $receipt))))
-       (iter:dispatch-all $history $tools $calls (+ $i 1) (or $nop (iter:true (ih:equal $name "nop"))) $left))))
+       (iter:dispatch-all $history $tools $calls (+ $i 1)
+                          (or $nop (iter:returned-nop? $name $receipt)) $left))))
 
 (= (iter:acted $history $message $tools $clock $post $steps $bucket)
    (let* (($_ (if (iter:true (ih:cfg-keep-reasoning)) True (ih:strip-reasoning $message)))

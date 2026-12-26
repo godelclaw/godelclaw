@@ -59,7 +59,7 @@ Module Iter {
       NoCalls . |- response empty ~> handle retry;
       Exhausted . |- response length ~> handle shorter;
       Failure . |- response failed ~> handle recover;
-      -- A nop starts a new burst. Hitting the pace boundary only sleeps.
+      -- The host supplies the nop signal. The pace limit alone just pauses.
       Nop . full:Bit |- finish yes full ~> boundary rest yes yes;
       Limit . |- finish no yes ~> boundary rest no yes;
       More . |- finish no no ~> boundary fast no no;
