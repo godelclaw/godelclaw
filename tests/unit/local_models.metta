@@ -101,4 +101,21 @@
      (nt:equal $conflicts ("conflicting-local-reasoning" "conflicting-local-reasoning"
                            "conflicting-local-reasoning" "conflicting-local-reasoning"))))
 
+
+; A structured call reserves exactly the output it can ask for. The
+; route, its effort and its limit are captured from one menu entry.
+(= (lm:maximum $wanted)
+   (let* (($request (JsonObject ((JsonPair "max_tokens" $wanted)
+             (JsonPair "messages" (JsonArray ((JsonObject ((JsonPair "role" "user")
+                                                          (JsonPair "content" "test")))))))))
+          ((PreparedProviderCallV1 $owner $transport)
+            (llm:structured-plan-for-model "local:fixture" $request "coding"))
+          ((PreparedProviderTransportV1 $_ $_ $_ $_ $_ $wire $_ $_ $_ $_ $_) $transport)
+          ($advertised (sf:get (json:parse $wire) "max_tokens" 0))
+          ($reserved (call:fact $owner "maximum" 0))
+          ($_ (call:release $owner)))
+     ($advertised $reserved)))
+!(let* (($_ (lm:valid)) ($large (lm:maximum 20000)) ($small (lm:maximum 512)) ($_ (lm:configure "{}")))
+   (nt:require the-local-limit-and-a-smaller-request-are-both-respected
+      (== ($large $small) ((4096 4096) (512 512)))))
 !(println! UNIT_LOCAL_MODELS_OK)

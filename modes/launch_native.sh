@@ -78,9 +78,16 @@ if [ "$profile" = standalone ]; then
         case "$name" in METTACLAW_*|CETTA_IO_AUTH_*) unset "$name" ;; esac
     done < <(compgen -e)
     if [ "$mode" = iter ]; then
-        export SYNTHETIC_MODEL="openai:${LLM_MODEL:-mlx-community/gemma-4-26b-a4b-it-4bit}"
-        export OPENAI_BASE_URL="${BASE_URL:-http://192.168.64.1:2277/v1}"
-        export OPENAI_API_KEY="${AI_API_KEY:-dummy}"
+        # A local selection stays on the loopback route in this mode's
+        # own menu, including when it is the explicit backup.
+        export METTACLAW_MODEL_MENU_PATH="$runtime/model-menu.json"
+        if [[ "${LLM_MODEL:-}" == local:* ]]; then
+            export SYNTHETIC_MODEL="$LLM_MODEL"
+        else
+            export SYNTHETIC_MODEL="openai:${LLM_MODEL:-mlx-community/gemma-4-26b-a4b-it-4bit}"
+            export OPENAI_BASE_URL="${BASE_URL:-http://192.168.64.1:2277/v1}"
+            export OPENAI_API_KEY="${AI_API_KEY:-dummy}"
+        fi
     elif [ "$program" = omega/native_main.metta ]; then
         case "${OMEGA_provider:-Anthropic}" in
             OpenAIAPI)

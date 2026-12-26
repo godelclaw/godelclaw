@@ -189,7 +189,12 @@
           ($facts (preq:parse $text)))
      (if (not (preq:truthy (preq:field $facts "ready"))) (pcall:seed-refused $plan $facts)
        (let* (($protocol (pcall:fact $facts "protocol")) ($model (pcall:fact $facts "wire_model"))
-              ($held (preq:effort-ceiling $request (pcall:fact $facts "provider") $model)))
+              ; Keep the wire, the reservation and the captured local row in agreement.
+              ($maximum (pcall:fact $facts "maximum"))
+              ($limited (if (and (== (pcall:fact $facts "provider") "local")
+                                (> (pcall:offered-tokens $request) $maximum))
+                          (preq:put $request "max_tokens" (preq:field $facts "maximum")) $request))
+              ($held (preq:effort-ceiling $limited (pcall:fact $facts "provider") $model)))
          (pcall:structured-prepared $plan $facts (preq:prepare-structured $protocol $model $held))))))
 (= (pcall:structured-prepared $plan $facts $prepared)
    (case $prepared

@@ -64,8 +64,8 @@
        (if (< $hard $soft) (Error host-native:settings hard-before-soft)
          (ModelWaitV1 $soft $hard $connect $first $idle)))))
 (= (host-native:route $selected)
-   (let (RouteProfileV1 $route $_) (host-native:route-profile $selected) $route))
-; Capture the port and its opt-in effort from the same menu row. A later
+   (let (RouteProfileV1 $route $_ $_) (host-native:route-profile $selected) $route))
+; Capture the port, output limit and effort from the same menu row. A later
 ; menu edit must not change the policy of an already selected endpoint.
 (= (host-native:route-profile $selected)
    (if (model:local? $selected)
@@ -73,8 +73,8 @@
             ($url (if (== $row JsonNull) ""
                     (str:join "" ("http://127.0.0.1:" (repr (model:positive $row "port")) "/v1"))))
             ($route (ProviderRouteV1 "local" "chat-completions" (str:char-slice $selected 6 (str:char-length $selected)) "" $url "")))
-       (RouteProfileV1 $route (sf:get $row "reasoning_effort" "default")))
-     (RouteProfileV1 (host-native:remote-route $selected) "default")))
+       (RouteProfileV1 $route (sf:get $row "reasoning_effort" "default") (model:positive $row "output")))
+     (RouteProfileV1 (host-native:remote-route $selected) "default" 0)))
 (= (host-native:remote-route $selected)
    (if (str:starts-with $selected "kimi:")
      (ProviderRouteV1 "kimi" "responses" (str:char-slice $selected 5 (str:char-length $selected))
@@ -137,7 +137,7 @@
 ; byte only when it is whole, and a long one outlasts the first-byte wait.
 (= (host-native:streams) (== (system:getenv-or-default "METTACLAW_LLM_STREAM" "0") "1"))
 (= (host-native:native-call-seed $selected $tokens $kind $purpose)
-   (let* (((RouteProfileV1 (ProviderRouteV1 $provider $protocol $wire $base-env $default $credential-env) $local-effort)
+   (let* (((RouteProfileV1 (ProviderRouteV1 $provider $protocol $wire $base-env $default $credential-env) $local-effort $output)
             (host-native:route-profile $selected))
           ($waits (host-native:wait-settings)) ($valid (host-native:purpose? $kind $purpose)))
      (if (or (not $valid) (turn:failed? $waits))
@@ -152,7 +152,9 @@
            ; Any bound from 1 KiB to the engine's largest string is accepted.
            (if (not (host-native:bounded-number? $cap 1024 2147483647))
              (host-native:refused-seed $kind $purpose $provider "ValueError")
-             (let* (($facts (host-native:base-facts $selected $tokens $kind $purpose $provider $protocol $wire $stream $cap
+             (let* (($maximum (if (and (== $provider "local") (== $kind "structured"))
+                              (min $tokens $output) $tokens))
+                    ($facts (host-native:base-facts $selected $maximum $kind $purpose $provider $protocol $wire $stream $cap
                              (get-state &provider-session-epoch) (system:uuid4-hex) $waits))
                     ($credentials (if (== $provider "local") ()
                         ((JsonArray ("http:credential" (host-native:credential-alias $provider))))))

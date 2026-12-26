@@ -610,14 +610,13 @@
 ; among others. The contract carries thinking as a reasoning effort: the
 ; agent's own, or medium as Omega uses.
 (= (ih:request-body $model $messages $tools)
-   (JsonObject ((JsonPair "model" $model) (JsonPair "messages" $messages)
-     (JsonPair "tools" $tools) (JsonPair "tool_choice" (ih:cfg-tool-choice))
-     (JsonPair "max_tokens" (ih:cfg-max-tokens)) (JsonPair "reasoning" (JsonObject ((JsonPair "effort" (ih:reasoning-effort))))))))
+   (ih:with-model (JsonObject ((JsonPair "messages" $messages) (JsonPair "tools" $tools)
+                    (JsonPair "tool_choice" (ih:cfg-tool-choice)) (JsonPair "max_tokens" (ih:cfg-max-tokens)))) $model))
 (= (ih:reasoning-effort)
    (let $effort (system:getenv-or-default "METTACLAW_REASONING_EFFORT" "")
      (if (or (== $effort "") (== $effort "default")) "medium" $effort)))
 (= (ih:has-provider-prefix? $model)
-   (or (str:starts-with $model "openai:")
+   (or (or (model:local? $model) (str:starts-with $model "openai:"))
        (or (str:starts-with $model "kimi:")
          (or (str:starts-with $model "deepseek:")
            (or (str:starts-with $model "chatgpt:")
@@ -631,9 +630,14 @@
                                  (and (str:starts-with $primary "openai:") (not (ih:has-provider-prefix? $raw))))
                           (str:concat "openai:" $raw) $raw)
          (if (== $normalized $primary) "" $normalized)))))
-(= (ih:with-model (JsonObject $pairs) $model)
-   (JsonObject (map-atom $pairs $pair
-     (case $pair (((JsonPair "model" $_) (JsonPair "model" $model)) ($other $other))))))
+; A local row has its own effort preference. Only an explicit caller
+; ceiling can lower it. Reconsider this for a separately selected backup.
+(= (ih:with-model $request $model)
+   (let* (($body (sf:put $request "model" $model))
+          ($effort (system:getenv-or-default "METTACLAW_REASONING_EFFORT" "")))
+     (if (and (model:local? $model) (is-alpha-member $effort ("" "default")))
+       (sf:drop $body "reasoning")
+       (sf:put $body "reasoning" (JsonObject ((JsonPair "effort" (ih:reasoning-effort))))))))
 ; Exact match to upstream utils.py:is_refusal.
 (= (ih:reply-refusal? $boxed)
    (case $boxed
@@ -673,7 +677,7 @@
    (let* (($request (JsonObject $pairs))
           ($route (if (== $backup "") (NoFallback $key)
                     (Backup $key $selected $backup $request))))
-     (ih:begin (llm:structured-plan $request "coding") $route)))
+     (ih:begin (llm:structured-plan-for-model $selected $request "coding") $route)))
 (= (ih:begin $plan $route)
    (case (collapse (once (catch (llm:begin $plan))))
      ((((llm:v1:pending $epoch $correlation $protocol $id))
