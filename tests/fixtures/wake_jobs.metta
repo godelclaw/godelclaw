@@ -20,7 +20,12 @@
           ($_ (wake:check order (== (get-type (str:find $command $stage)) Number)))
           ($_ (wake:check still-pending (jobs:pending?)))
           ($_ (add-atom &events (saw $stage $id)))
-          ($_ (wake:check acknowledged (== (jobs:ack) 1))))
+          ($_ (wake:check acknowledged (== (jobs:ack) 1)))
+          ; A callback that observed the terminal process before another
+          ; worker committed it can arrive after this acknowledgement.
+          ((($handle $old)) (collapse (match &events (running $id $h $o) ($h $o))))
+          ($_ (jobs:finish $old $handle "exited" 0))
+          ($_ (wake:check still-acknowledged (not (jobs:pending?)))))
      (if (== $stage "second")
        (let $_ (wake:release "first") (wake:listen "first"))
        (let* (($ids (collapse (match &events (saw $_ $name) $name)))
@@ -30,6 +35,7 @@
 
 !(background "while [ ! -f \"$HOME/first\" ]; do sleep 0.02; done; printf same" 12)
 !(background "while [ ! -f \"$HOME/second\" ]; do sleep 0.02; done; printf same" 12)
+!(match &self (job:live $id $handle $running) (add-atom &events (running $id $handle $running)))
 !(whenever (transform &events (take tick) (wake:release "second")))
 !(let* (($_ (wake:listen "second"))
         ($_ (reactor:after 20 (|-> ($reply) (add-atom &events tick)))))
