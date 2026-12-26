@@ -786,7 +786,7 @@
      (par (processPark $next))))
 
 (= (processPark $next)
-   (if (system:env-nonempty? "GODELCLAW_RUN_DIR")
+   (if (and (system:env-nonempty? "GODELCLAW_RUN_DIR") (== (lifecycle:enabled) 1))
      (project:after-check (|-> ($status) (processUnchecked $next $status)) processChecked)
      (processWait $next)))
 

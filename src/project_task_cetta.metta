@@ -30,7 +30,10 @@
    (if (not (project:checked?)) ($again Unchecked)
      (let* (($cwd (system:getenv-or-default "METTACLAW_PROJECT_ROOT" (system:getcwd)))
             ($cmd (system:getenv-or-default "GODELCLAW_UNTIL" ""))
-            ($log (system:getenv-or-default "GODELCLAW_CHECK_LOG" ""))
+            ($selected (system:getenv-or-default "GODELCLAW_CHECK_LOG" ""))
+            ($log (if (== $selected "")
+                    (path:join (system:getenv-or-default "GODELCLAW_RUN_DIR" $cwd) "check.log")
+                    $selected))
             ($request (proc:request ("bash" "-c" $cmd) $cwd inherit 0 $log $log)))
        (reactor:submit $request (|-> ($reply)
          (case $reply
