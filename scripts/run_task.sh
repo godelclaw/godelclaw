@@ -4,16 +4,25 @@
 set -euo pipefail
 app=$(cd -- "$(dirname -- "$0")/.." && pwd -P)
 . "$app/scripts/project.sh"
-usage() {
-    echo 'usage: run.sh --chat | --task FILE [--until COMMAND] [--mode iter] [--model NAME] [--repo DIR] [--state-dir DIR] [--max-calls N] [--timeout SECONDS]' >&2
-    exit 2
+show_usage() {
+    cat <<'HELP'
+godelclaw --chat [options]
+godelclaw --task FILE [--until COMMAND] [--max-calls N] [--timeout SECONDS] [options]
+godelclaw --mode iter [options]
+
+Options include --mode default|iter, --model NAME, --effort LEVEL,
+--context TOKENS, --protocol responses|chat-completions, --repo DIR
+and --state-dir DIR. The current directory is the project by default.
+HELP
 }
+usage() { echo 'usage: run.sh --chat | --task FILE [options] (see --help)' >&2; exit 2; }
 task="" chat="" until="" model="" effort="" context="" requested_state="" calls="" seconds="" protocol="" mode=default
 # A terminal started by another agent owns its own input and budget.
 unset GODELCLAW_CHAT GODELCLAW_RUN_DIR GODELCLAW_TASK_FILE GODELCLAW_UNTIL GODELCLAW_CHECK_LOG GODELCLAW_SUBMISSION_ID
 repo=$PWD
 args=()
 while [ "$#" -gt 0 ]; do
+    if [ "$1" = --help ] || [ "$1" = -h ]; then show_usage; exit; fi
     if [ "$1" = --chat ]; then chat=1; shift; continue; fi
     [ "$#" -gt 1 ] && [ -n "$2" ] || usage
     case "$1" in

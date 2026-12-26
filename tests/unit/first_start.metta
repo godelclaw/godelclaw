@@ -25,6 +25,9 @@
         ($_ (fs1:shell "mkdir -p \"$2\" && tar -C \"$1\" --exclude=./.git --exclude=./.runtime --exclude=./.build --exclude=./tests --exclude=./memory --exclude=./.env --exclude=./config/local.toml --exclude=./config/secrets.env -cf - . | tar -C \"$2\" -xf -" ($repository $root)))
         ($_ (fs:write (path:join $root "task.md") "Say hello.\n"))
         ($_ (nt:require without-a-task-the-usage-is-shown (fs1:says? (fs1:run ("--task") ()) 2 "usage: run.sh --chat | --task FILE")))
+        ($_ (nt:require help-needs-neither-an-engine-nor-a-model
+              (and (case (fs1:run ("--help") ()) (((0 $usage "") (nt:contains $usage "--until")) ($error False)))
+                   (case (fs1:run ("--mode" "default" "--help") ()) (((0 $modes "") (nt:contains $modes "--task")) ($bad False))))))
         ($_ (nt:require without-an-engine-it-says-how-to-build-one (fs1:says? (fs1:run ("--chat") ()) 1 "build it with ./scripts/build_cetta.sh")))
         ($_ (fs1:shell "mkdir -p \"$2/.runtime\" && ln -s \"$1\" \"$2/.runtime/cetta\"" ($engine $root)))
         ($_ (nt:require without-a-key-it-names-the-key
@@ -51,5 +54,5 @@
         ($_ (fs1:run ("--task" "task.md" "--until" "sleep 3") (("DEEPSEEK_API_KEY" "none") ("DEEPSEEK_BASE_URL" "http://127.0.0.1:9"))))
         ($started (nt:leaked-processes-under $root))
         ($_ (nt:require what-the-agent-started-ends-with-it (if (== $started ()) True (let $_ (println! (STILL_RUNNING $started)) False))))
-        ($_ (nt:all-ran 9)))
+        ($_ (nt:all-ran 10)))
    (println! UNIT_FIRST_START_OK))

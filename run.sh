@@ -8,9 +8,9 @@ if [ "${1:-}" = "--shadow-eval" ]; then
 fi
 # Terminal launches may come through a godelclaw symlink on PATH.
 case "${1:-}" in
-    --chat|--task|--mode|--model|--repo|--state-dir|--protocol|--max-calls|--timeout|--prompt|--until|--effort|--context)
+    -h|--help|--chat|--task|--mode|--model|--repo|--state-dir|--protocol|--max-calls|--timeout|--prompt|--until|--effort|--context)
         app=$(dirname -- "$(realpath -- "$0")")
-        if [ "$1" = --mode ] && [ "${2:-}" != iter ]; then
+        if [ "$1" = --mode ] && [ "${2:-}" = omega ]; then
             exec bash "$app/modes/launch_native.sh" --profile standalone "$@"
         fi
         exec bash "$app/scripts/run_task.sh" "$@" ;;
