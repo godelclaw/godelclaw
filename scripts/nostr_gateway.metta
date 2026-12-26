@@ -875,11 +875,39 @@
      (if (== $cutoff ()) $paged
        (JsonObject (append (gw:pairs $paged) ((JsonPair "since" $cutoff)))))))
 
+; The next full read is a real deadline on a healthy live link, not merely a
+; choice made on the next reconnect.
+(= (gw:refresh-deadline $name)
+   (let $at (gw:get (full-at $name))
+     (if (nostr:is-integer $at) (+ $at (* (gw:get full-refresh-every) 1000)) 0)))
+
 ; Only a successfully completed full read refreshes the full-read timestamp.
 (= (gw:mark-full-read $name)
-   (if (== (gw:get (read-since $name)) ())
-     (gw:set (full-at $name) (gw:now))
-     ()))
+   (let* (($marked (if (== (gw:get (read-since $name)) ())
+                     (gw:set (full-at $name) (gw:now))
+                     ()))
+          ($scheduled (gw:set-deadline $name (gw:refresh-deadline $name))))
+     $marked))
+
+; Refresh is not a relay failure: close this link and start the same inbound
+; role again without inventing a retry delay or losing the read position.
+(= (gw:refresh-inbound $name $role $conn)
+   (let* (($closed (if (> $conn 0) (gw:close-conn $name $conn) ()))
+          ($cleared (gw:clear-link $name)))
+     (case $role
+       (((inbound $key $recipient $url) (gw:start-inbound $key $url))
+        ($other ())))))
+
+(= (gw:expire-link $name)
+   (case (gw:link $name)
+     (((GwLink $n $role $conn $phase $deadline)
+        (case $phase
+          (((live $sub)
+             (if (gw:full-needed? $name)
+               (gw:refresh-inbound $name $role $conn)
+               (gw:link-failed $name (gw:failed timeout "the relay did not answer in time"))))
+           ($other (gw:link-failed $name (gw:failed timeout "the relay did not answer in time"))))))
+      ($none ()))))
 
 ; The mail and receipts addressed to the key, paged backwards to the relay's
 ; end on connect: stored ones oldest first, then live ones in arrival order.
@@ -944,8 +972,8 @@
 (= (gw:page-next-until $url $prev-until $oldest $newer $fresh)
    (if (== $oldest ()) ()
      (if $newer
-       (let $logged (gw:log (gw:cat ("relay " (gw:text $url) " sent events newer than until " (repr $prev-until) "; reading no further")))
-         ())
+       (let $logged (gw:log (gw:cat ("relay " (gw:text $url) " sent events newer than until " (repr $prev-until) "; walk incomplete")))
+         GwPageIncomplete)
        (let $cand (if (not $fresh)
                     (if (== $prev-until ()) -1 (- $prev-until 1))
                     (if (== $prev-until ()) $oldest
@@ -961,24 +989,26 @@
        (((GwPageScan $fresh-events $oldest $newer $fresh)
          (let* (($accum (gw:set-stored $name (gw:append (gw:stored-of $name) $fresh-events)))
                 ($next-until (gw:page-next-until $url $prev-until $oldest $newer $fresh)))
-           (if (not (== $next-until ()))
-             (let* (($key (case $role (((inbound $k $r $u) $k) ($other (gw:inbound-key $name)))))
-                    ($next-sub (crypto:random-hex 8))
-                    ($filter (gw:page-filter $name $key $next-until)))
-               (case (gw:send $name $conn ("REQ" $next-sub $filter))
-                 (((GwPending $s)
-                   (let $cleared (gw:set-page $name ())
-                     (gw:put-link $name $role $conn (paging $live-sub $next-sub $next-until) 0)))
-                  ($failure (gw:link-failed $name $failure)))))
-             (let* (($sorted (gw:sort-events (gw:stored-of $name)))
-                    ($live-events (gw:reverse (gw:live-buf-of $name)))
-                    ($c1 (gw:set-stored $name ()))
-                    ($c2 (gw:set-page $name ()))
-                    ($c3 (gw:clear-page-seen $name))
-                    ($c4 (gw:set-live-buf $name ()))
-                    ($put (gw:put-link $name $role $conn (live $live-sub) 0))
-                    ($queued (gw:enqueue $name (gw:append $sorted (cons-atom GwEndOfStored $live-events)))))
-               (gw:pump $name)))))))))
+           (if (== $next-until GwPageIncomplete)
+             (gw:link-failed $name (gw:failed runtime "relay returned events newer than until; full walk incomplete"))
+             (if (not (== $next-until ()))
+               (let* (($key (case $role (((inbound $k $r $u) $k) ($other (gw:inbound-key $name)))))
+                      ($next-sub (crypto:random-hex 8))
+                      ($filter (gw:page-filter $name $key $next-until)))
+                 (case (gw:send $name $conn ("REQ" $next-sub $filter))
+                   (((GwPending $s)
+                     (let $cleared (gw:set-page $name ())
+                       (gw:put-link $name $role $conn (paging $live-sub $next-sub $next-until) 0)))
+                    ($failure (gw:link-failed $name $failure)))))
+               (let* (($sorted (gw:sort-events (gw:stored-of $name)))
+                      ($live-events (gw:reverse (gw:live-buf-of $name)))
+                      ($c1 (gw:set-stored $name ()))
+                      ($c2 (gw:set-page $name ()))
+                      ($c3 (gw:clear-page-seen $name))
+                      ($c4 (gw:set-live-buf $name ()))
+                      ($put (gw:put-link $name $role $conn (live $live-sub) 0))
+                      ($queued (gw:enqueue $name (gw:append $sorted (cons-atom GwEndOfStored $live-events)))))
+                 (gw:pump $name))))))))))
 
 (= (gw:subscription-message $name $role $conn $phase $sub $verb $key $items)
    (if (and (== $verb "EVENT") (and (== $key $sub) (== (size-atom $items) 3)))
@@ -1126,7 +1156,7 @@
 ; refusal moves on to the author's next relay.
 (= (gw:receipt-answered $name $receipt-id $event $accepted $reason)
    (let* (($gone (gw:remove-all (collapse (match &self (GwAwait $name $r0 $e0) (GwAwait $name $r0 $e0)))))
-          ($cleared (gw:set-deadline $name 0))
+          ($cleared (gw:set-deadline $name (gw:refresh-deadline $name)))
           ($left (collapse (match &self (GwAwaitRoutes $name $r $routes $u) (GwAwaitRoutes $name $r $routes $u))))
           ($dropped (gw:remove-all $left))
           ($temp (gw:temporary-refusal $reason)))
@@ -1259,8 +1289,7 @@
 (= (gw:expire-links $names)
    (if (== $names ()) ()
      (let* (($name (car-atom $names))
-            ($failed (if (== $name GwKeep) ()
-                       (gw:link-failed $name (gw:failed timeout "the relay did not answer in time")))))
+            ($expired (if (== $name GwKeep) () (gw:expire-link $name))))
        (gw:expire-links (cdr-atom $names)))))
 
 ; ── outbound ────────────────────────────────────────────────────────────────

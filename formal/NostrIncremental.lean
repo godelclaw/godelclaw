@@ -92,4 +92,56 @@ theorem failed_then_restart_success (c : Cursor) (e : Ev) :
     recordDelivery (recordDelivery c e false) e true = recordDelivery c e true := by
   simp [recordDelivery]
 
+/-- A refresh policy: the saved full-read time is monotonic milliseconds, while
+sender-time overlap and positions are seconds. This models the scheduling
+predicate only; the native tests must demonstrate that a live link acts on it. -/
+structure RefreshPolicy where
+  overlapSeconds : Nat
+  fullEveryMs : Nat
+  lastFullMs : Option Nat
+
+/-- Startup and elapsed intervals require a full backward read. -/
+def fullDue (p : RefreshPolicy) (nowMs : Nat) : Bool :=
+  p.lastFullMs.all (fun timestamp => nowMs ≥ timestamp + p.fullEveryMs)
+
+/-- The cutoff used by an incremental run; full refresh has no cutoff. -/
+def refreshCutoff (p : RefreshPolicy) (nowMs position : Nat) : Option Nat :=
+  if fullDue p nowMs then none else some (max 0 (position - p.overlapSeconds))
+
+/-- No previous full read means the first read is full. -/
+theorem initial_full_due (p : RefreshPolicy) (nowMs : Nat) :
+    fullDue { p with lastFullMs := none } nowMs = true := by
+  simp [fullDue]
+
+/-- An expired full-read interval selects no cutoff. -/
+theorem due_selects_full (p : RefreshPolicy) (nowMs position : Nat)
+    (h : fullDue p nowMs = true) : refreshCutoff p nowMs position = none := by
+  simp [refreshCutoff, h]
+
+/-- While the interval is fresh, the same position/overlap bounds the run. -/
+theorem fresh_selects_overlap (p : RefreshPolicy) (nowMs position : Nat)
+    (h : fullDue p nowMs = false) :
+    refreshCutoff p nowMs position = some (max 0 (position - p.overlapSeconds)) := by
+  simp [refreshCutoff, h]
+
+/-- Completion of a walk is distinct from exhaustion or an abnormal page. -/
+inductive WalkResult where
+  | complete
+  | incomplete
+deriving DecidableEq
+
+/-- Only actual completion marks a full read; abnormality leaves it due. -/
+def markFull (previous : Option Nat) (result : WalkResult) (nowMs : Nat) : Option Nat :=
+  if result == .complete then some nowMs else previous
+
+/-- An abnormal walk cannot create a full-read timestamp. -/
+theorem incomplete_preserves_previous (previous : Option Nat) (nowMs : Nat) :
+    markFull previous .incomplete nowMs = previous := by
+  simp [markFull]
+
+/-- Completion records exactly the completion time. -/
+theorem complete_records_now (previous : Option Nat) (nowMs : Nat) :
+    markFull previous .complete nowMs = some nowMs := by
+  simp [markFull]
+
 end Mettapedia.Protocols.Nostr.Incremental

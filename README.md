@@ -785,9 +785,12 @@ Incremental reads use `fetch-overlap` (default 86400 seconds) below the saved
 per-key, per-relay position. The initial subscription and every backward page
 of one run share that cutoff. Startup and after `full-refresh-every` seconds
 (default 86400) instead use a full backward read, so delayed events with older
-sender clocks are still recovered. Only a successfully completed full read
+sender clocks are still recovered. A healthy live link schedules this refresh
+without requiring a forced reconnect, and answering a receipt restores the
+same deadline rather than clearing it. Only a successfully completed full read
 updates the refresh timestamp; process startup deliberately starts full again.
-A new `--once` process therefore performs a full read.
+A relay response newer than `until` is an incomplete walk, never a completed
+full refresh. A new `--once` process therefore performs a full read.
 
 The pinned core is qualified for these PeTTa entrypoints. The generated
 Prime entrypoint is experimental. The Prime mail suite currently reports

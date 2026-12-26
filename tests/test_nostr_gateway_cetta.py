@@ -238,13 +238,10 @@ class NativeGatewayTests(unittest.TestCase):
         s.eventually(lambda: late["id"] in [d["id"] for d in s.bus("godel")])
         self.assertNotIn(ancient["id"], [d["id"] for d in s.bus("godel")])
 
-        # Once the full-refresh interval has elapsed, a full backward walk
+        # Once the full-refresh interval has elapsed, the live deadline itself
         # recovers the older delayed event and carries no since on any page.
-        time.sleep(8.2)
-        s.relay.shut_out(s.pub["godel"])
         start = len(s.relay.requests)
-        s.relay.let_in(s.pub["godel"])
-        s.eventually(lambda: len(s.relay.requests) > start, timeout=40)
+        time.sleep(8.2)
         s.eventually(lambda: ancient["id"] in [d["id"] for d in s.bus("godel")], timeout=40)
         full = s.relay.requests[start:]
         self.assertTrue(full)
@@ -258,6 +255,99 @@ class NativeGatewayTests(unittest.TestCase):
         bounded_again = s.relay.requests[start:]
         self.assertTrue(all(q.get("since") == expected for _, queries in bounded_again for q in queries))
         self.assertEqual(len(s.bus("godel")), 5)
+        stop()
+
+    def test_full_refresh_is_scheduled_without_forced_reconnect(self):
+        """A healthy long-lived link must refresh on its own deadline."""
+        s = self.s
+        s.config.write_text("fetch-page = 3\nfull-refresh-every = 5\n" + s.config.read_text())
+        now = int(time.time())
+        def post(stamp, label):
+            event = nm.seal(s.secret["alice"], s.pub["godel"], label, "synthetic", created_at=stamp, ack=False)
+            s.publish("alice", event)
+            return event["id"]
+        first = post(now - 1, "new")
+        process, stop = s.serve()
+        s.eventually(lambda: first in [d["id"] for d in s.bus("godel")])
+        time.sleep(.2)
+        s.relay.shut_out(s.pub["godel"])
+        old = post(now - 90000, "delayed")
+        start = len(s.relay.requests)
+        s.relay.let_in(s.pub["godel"])
+        s.eventually(lambda: len(s.relay.requests) > start and s.relay.subscribers(s.pub["godel"]) == 1)
+        bounded = s.relay.requests[start:]
+        self.assertTrue(all(q.get("since") == now - 1 - 86400 for _, queries in bounded for q in queries))
+        # No further reconnect is forced: the live link itself must schedule the full read.
+        start = len(s.relay.requests)
+        time.sleep(6.5)
+        current = post(now, "current")
+        s.eventually(lambda: old in [d["id"] for d in s.bus("godel")], timeout=40)
+        s.eventually(lambda: current in [d["id"] for d in s.bus("godel")])
+        self.assertGreater(len(s.relay.requests), start)
+        full = s.relay.requests[start:]
+        self.assertTrue(all("since" not in q for _, queries in full for q in queries))
+        self.assertEqual(len(s.bus("godel")), 3)
+        stop()
+
+    def test_receipt_answer_restores_refresh_deadline(self):
+        """A receipt's own timeout must not cancel the full-refresh deadline."""
+        s = self.s
+        s.config.write_text("fetch-page = 3\nfull-refresh-every = 5\n" + s.config.read_text())
+        now = int(time.time())
+        def post(stamp, label, ack=False):
+            event = nm.seal(s.secret["alice"], s.pub["godel"], label, "synthetic", created_at=stamp, ack=ack)
+            s.publish("alice", event)
+            return event["id"]
+        first = post(now - 1, "new")
+        process, stop = s.serve()
+        s.eventually(lambda: first in [d["id"] for d in s.bus("godel")])
+        time.sleep(.2)
+        s.relay.shut_out(s.pub["godel"])
+        old = post(now - 90000, "delayed")
+        start = len(s.relay.requests)
+        s.relay.let_in(s.pub["godel"])
+        s.eventually(lambda: len(s.relay.requests) > start and s.relay.subscribers(s.pub["godel"]) == 1)
+        bounded = s.relay.requests[start:]
+        self.assertTrue(all(q.get("since") == now - 1 - 86400 for _, queries in bounded for q in queries))
+        needs = post(now - 4, "live-with-receipt", ack=True)
+        s.eventually(lambda: needs in s.state()["receipted"])
+        start = len(s.relay.requests)
+        time.sleep(6.5)
+        current = post(now, "current")
+        s.eventually(lambda: old in [d["id"] for d in s.bus("godel")], timeout=40)
+        s.eventually(lambda: current in [d["id"] for d in s.bus("godel")])
+        self.assertGreater(len(s.relay.requests), start)
+        self.assertEqual(len(s.bus("godel")), 4)
+        stop()
+
+    def test_abnormal_until_page_does_not_complete_full_refresh(self):
+        """Events newer than until are an incomplete walk, not exhaustion."""
+        s = self.s
+        s.config.write_text("fetch-page = 2\nfull-refresh-every = 180\n" + s.config.read_text())
+        now = int(time.time())
+        def post(stamp, label):
+            event = nm.seal(s.secret["alice"], s.pub["godel"], label, "synthetic", created_at=stamp, ack=False)
+            s.publish("alice", event)
+            return event["id"]
+        first = post(now - 1, "new")
+        second = post(now - 40, "another")
+        old = post(now - 95000, "old")
+        normal = s.relay._req
+        async def omit_until(client, sub, queries):
+            return await normal(client, sub, [{k: v for k, v in q.items() if k != "until"} for q in queries])
+        s.relay._req = omit_until
+        process, stop = s.serve()
+        s.eventually(lambda: len(s.relay.requests) >= 2)
+        s.relay._req = normal
+        # A fresh process and every retry must stay full until the walk really ends.
+        s.relay.shut_out(s.pub["godel"])
+        start = len(s.relay.requests)
+        s.relay.let_in(s.pub["godel"])
+        s.eventually(lambda: old in [d["id"] for d in s.bus("godel")], timeout=40)
+        self.assertEqual([d["id"] for d in s.bus("godel")].count(first), 1)
+        self.assertEqual([d["id"] for d in s.bus("godel")].count(second), 1)
+        self.assertEqual([d["id"] for d in s.bus("godel")].count(old), 1)
+        self.assertTrue(all("since" not in q for _, queries in s.relay.requests[start:] for q in queries))
         stop()
 
     def test_only_registered_signers_whose_mail_opens_are_kept(self):
