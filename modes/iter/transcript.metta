@@ -39,7 +39,7 @@
              (if (== (get-type $body) String) (ih:put $item "iter_sent" $body) $item)))
           ($other $item)))
        $item)))
-(= (ih:wire $item) (sf:drop (sf:drop $item "iter_notice") "iter_sent"))
+(= (ih:wire $item) (sf:drop (sf:drop (sf:drop $item "iter_notice") "iter_sent") "iter_receipt"))
 (= (ih:earlier $experience)
    (let* (($limit (component:env-int "TRANSCRIPT_APPEND_NUM_LINES" 10))
           ($recent (ih:last-n (get-state &ih-recent) $limit)))

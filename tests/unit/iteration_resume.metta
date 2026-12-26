@@ -17,7 +17,30 @@
 !(nt:require interruption-is-real (case (ir:run "begin") (((proc:exited 23 $_ $_) True) ($bad False))))
 !(let $path (nt:join (nt:required-env "HOME") "experience.json")
    (nt:require partial-group-was-not-published (== (fs:read-text $path) "[]")))
+; A marker at the wrong position or a prefix for different calls is
+; insufficient to finish the batch. Neither can rerun an effect.
+(= (ir:reject $path $original $bad)
+   (let* (($_ (fs:write $path (json:stringify-python $bad)))
+          ($result (ir:run "recover"))
+          ($_ (fs:write $path $original)))
+     (case $result
+       (((proc:exited 75 $_ $err)
+         (and (nt:contains $err "invalid-issued-position")
+              (== (fs:read-text (nt:join (nt:required-env "HOME") "physical")) "ab")))
+        ($bad-result (let $_ (println! (NOT_REJECTED $bad-result)) False))))))
+!(let* (($path (nt:join (nt:required-env "HOME") "native-checkpoint-v1.json"))
+        ($original (fs:read-text $path)) ($record (json:parse $original))
+        ($issued (sf:get $record "issuing" JsonNull))
+        ($receipt (sf:get $issued "receipt" JsonNull))
+        ($moved (sf:put $issued "receipt" (sf:put $receipt "position" 0)))
+        ($_ (nt:require refuses-the-wrong-reservation
+              (ir:reject $path $original (sf:put $record "issuing" $moved))))
+        ((JsonArray ($prompt $item)) (sf:get $issued "prefix" JsonNull))
+        ($wrong (sf:put $item "tool_call_id" "different"))
+        ($broken (sf:put $issued "prefix" (JsonArray ($prompt $wrong)))))
+   (nt:require refuses-a-prefix-from-another-batch
+     (ir:reject $path $original (sf:put $record "issuing" $broken))))
 !(nt:require exact-position-remains-uncertain (ir:report (ir:run "recover")))
 !(nt:require a-second-restart-adds-no-receipts (ir:report (ir:run "recover")))
-!(nt:all-ran 4)
+!(nt:all-ran 6)
 !(println! UNIT_ITERATION_RESUME_OK)

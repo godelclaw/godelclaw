@@ -4,7 +4,7 @@ Module Iter {
   Theory Controller() {
     Types {
       Signal; Bit; Phase; Direction; Clock; Speed; Call; Answer;
-      Instruction; Operation; Visit; Provider; Source;
+      Instruction; Operation; Visit; Provider; Source; Verdict;
     }
     Terms {
       User . |- "task" : Signal;
@@ -35,6 +35,9 @@ Module Iter {
       Job . |- "job" : Source;
       Mail . |- "mail" : Source;
       Turn . |- "turn" : Operation;
+      Returned . |- "returned" : Verdict;
+      Fault . |- "fault" : Verdict;
+      Uncertain . |- "uncertain" : Verdict;
       Ordinary . |- "ordinary" : Visit;
       Maintenance . |- "maintenance" : Visit;
       Anthropic . |- "anthropic" : Provider;
@@ -51,6 +54,8 @@ Module Iter {
       Boundary . pace:Speed, fresh:Bit, zero:Bit |- "boundary" pace fresh zero : Instruction;
       Issue . o:Operation |- "issue" o : Instruction;
       Issued . o:Operation |- "issued" o : Instruction;
+      Report . o:Operation, v:Verdict |- "report" o v : Instruction;
+      Closed . o:Operation, v:Verdict |- "closed" o v : Instruction;
       Complete . v:Visit, provider:Provider, fresh:Bit |- "complete" v provider fresh : Instruction;
       Publish . report:Bit, tally:Bit |- "publish" report tally : Instruction;
       Replay . |- "replay" : Instruction;
@@ -81,6 +86,7 @@ Module Iter {
       Limit . |- finish no yes ~> boundary rest no yes;
       More . |- finish no no ~> boundary fast no no;
       Submit . o:Operation |- issue o ~> issued o;
+      Resolve . o:Operation, v:Verdict |- report o v ~> closed o v;
       -- Only the first committed publication produces usage projections.
       Already . v:Visit, provider:Provider |- complete v provider no ~> replay;
       OrdinaryA . |- complete ordinary anthropic yes ~> publish yes yes;
@@ -130,6 +136,7 @@ Module Iter {
       Settled . b:Source, past:History |- "settled" b past : History;
       Unknown . b:Source, past:History |- "unknown" b past : History;
       Sent . op:Operation, past:History |- "sent" op past : History;
+      Result . op:Operation, v:Verdict, past:History |- "result" op v past : History;
       Booked . v:Visit, provider:Provider, past:History |- "booked" v provider past : History;
       Edited . ok:Bit, past:History |- "edited" ok past : History;
     }
@@ -138,6 +145,8 @@ Module Iter {
       RecoverAck . |- settled b h ~> settled b h;
       Hold . |- unknown b h ~> unknown b h;
       Submit . |- h ~> sent o h;
+      -- A result refines its pending reservation exactly once.
+      Resolve . |- sent o h ~> result o v h;
       OrdinaryA . |- h ~> booked ordinary anthropic h;
       OrdinaryB . |- h ~> booked ordinary other h;
       ServiceA . |- h ~> booked maintenance anthropic h;

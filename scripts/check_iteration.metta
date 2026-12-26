@@ -43,7 +43,7 @@
           ($lines (str:split "\n" (str:trim (fs:read-text $path))))
           ($keys (map-atom $lines $line (oracle:check $program $line)))
           ($count (size-atom $keys)))
-     (if (and (== $count 1164) (== (size-atom (unique-atom $keys)) $count))
+     (if (and (== $count 1416) (== (size-atom (unique-atom $keys)) $count))
        (println! (ITER_CONTROLLER_AGREES $count))
        (oracle:fail (missing-or-duplicate $count)))))
 !(case (cli:strings (system:args))

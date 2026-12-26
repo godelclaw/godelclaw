@@ -42,14 +42,21 @@
 ; Expose only the head of the account to a one-step rewrite. The rest
 ; stays with its owner as an integer, even for very large allowances. The
 ; owner commits the remainder to the same account under its existing lock.
-(= (iteration:debit $kind $admitted $available)
+(= (iteration:reserve $kind $admitted $available)
    (let* (($whole (if (== (get-type $available) Number)
                    (and (>= $available 1) (== (math:floor $available) $available)) False))
           ($one (if $whole ("Credit" $kind ("None")) ("None"))))
      (case (iteration:issue $kind $admitted $one ("Nil"))
-       (((Transition ("Issued" $kind) ("None") ("Sent" $kind ("Nil"))) (Spent (- $available 1)))
+       (((Transition ("Issued" $kind) ("None") ("Sent" $kind ("Nil")))
+         (Reserved (- $available 1) ("Sent" $kind ("Nil"))))
         (Refused Refused)
-        ($bad (Error iteration:debit invalid-receipt))))))
+        ($bad (Error iteration:reserve invalid-receipt))))))
+
+(= (iteration:debit $kind $admitted $available)
+   (case (iteration:reserve $kind $admitted $available)
+     (((Reserved $left $_) (Spent $left)) ($other $other))))
+(= (iteration:resolve $kind $verdict $pending)
+   (iteration:step ("Report" $kind $verdict) ("Refuse") ("None") $pending))
 
 ; A notice has a local owner. Project the observation about this exact
 ; occurrence, keeping the opaque id with the caller. The history selects

@@ -86,5 +86,16 @@
 !(nt:require an-ack-grant-is-independent-of-spending-authority
    (== (iteration:step ("Issue" ("Tool")) ("Ack" ("Job") ("Refuse"))
                        ("Credit" ("Tool") ("None")) ("Nil")) Refused))
-!(nt:all-ran 23)
+!(let* (((Reserved $left $open) (iteration:reserve ("Tool") True 1))
+        ((Transition $answer ("None") $closed) (iteration:resolve ("Tool") ("Uncertain") $open))
+        ($_ (nt:require an-uncertain-call-keeps-its-debit
+              (== ($left $answer $closed)
+                  (0 ("Closed" ("Tool") ("Uncertain")) ("Result" ("Tool") ("Uncertain") ("Nil"))))))
+        ($_ (nt:require mismatched-result-refused
+              (== (iteration:resolve ("Model") ("Returned") $open) Refused))))
+   (nt:require a-second-result-cannot-replace-the-first
+      (== (iteration:resolve ("Tool") ("Returned") $closed) Refused)))
+!(nt:require a-tool-cannot-report-failure-with-a-prefix-alone
+   (== (iter:classify ("Tool execution failed: just text")) (Outcome ("Returned") "Tool execution failed: just text")))
+!(nt:all-ran 27)
 !(println! UNIT_ITERATION_OK)

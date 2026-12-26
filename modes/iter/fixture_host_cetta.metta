@@ -2,7 +2,7 @@
 ; Offline conformance fixture host for modes/iter/core.metta on native CeTTa.
 ; Implements the ih:* boundary against ITER_FIXTURE_ROOT/scenario.json and
 ; records ITER_FIXTURE_ROOT/trace.jsonl for differential comparison against
-; modes/iter/upstream/iter.py, without importing production runtime services.
+; an external Iter reference, without importing production runtime services.
 !(import! &self (library fs))
 !(import! &self (library str))
 !(import! &self (library re))
@@ -123,7 +123,7 @@
 (= (ih:step $text)
    (str:concat "Step 2026-01-01 00:00:00: " (ih:stringify $text)))
 (= (ih:concat $left $right) (str:concat (ih:stringify $left) (ih:stringify $right)))
-; ---- Environment-configurable upstream parameters (matching upstream 774f805) ----
+; ---- Environment-configurable upstream parameters (upstream control pin d207c43) ----
 (= (fix:env-num $name $default)
    (let $raw (str:trim (system:getenv-or-default $name ""))
      (if (== $raw "") $default
@@ -286,7 +286,11 @@
 (= (ih:incoming) (iter:channel (ih:receive)))
 (= (ih:park $seconds $resume) (let $_ (ih:sleep $seconds) ($resume ())))
 (= (ih:rest $resume) (let $_ (ih:sleep 1) ($resume (ih:incoming))))
-(= (ih:issuing $history $index $call) True)
+; The historical text fixture does not own a native provider ledger.
+(= (ih:reserve $history $index $call $tools $left) JsonNull)
+(= (ih:close $pending $receipt $verdict) JsonNull)
+(= (ih:attach $item $receipt) $item)
+(= (ih:wire $item) $item)
 (= (ih:pending $history) True)
 (= (ih:receive)
    (let* (($idx (get-state &fix-receive))

@@ -5,7 +5,13 @@
    (remove-atom &self (= (iter:again $h $b $p) $body)))
 (= (iter:again $history $bucket $pending)
    (let* (($last (ih:get $history (- (ih:size $history) 1)))
-          ($_ (mode-host:stop-ledger)))
+          ($mark (ih:get $last "iter_receipt"))
+          ($kept (ih:get $mark "component_sha256"))
+          ($next (component:find (ih:get (ih:tools) "snapshot") "nop"))
+          ((NativeComponentV1 "nop" "new definition" $_ $_ $new) $next)
+          ($_ (mode-host:stop-ledger))
+          ($_ (if (and (!= $kept $new) (== (sf:get (ih:wire (ih:json $last)) "iter_receipt" none) none))
+                True (system:exit 3))))
      (println! (RESUMED (ih:get $last "tool_call_id") (str:ends-with (ih:get $last "content") "SUCCESS")))))
 
 ; The peer cannot send its answer until this sibling rule has run. It is
@@ -13,5 +19,7 @@
 !(bind! &peer (new-space))
 !(let* (((io:pending $id) (io:submit (fs:changed (system:getcwd) ("request-1.body")) &peer)))
    (await (transform &peer (take (io:event $id (fs:changed $_ $_ $_)))
-            (let $_ (fs:write "release-1" "ready") (println! RELEASED)))))
+            (let* (($_ (fs:write "tools/nop.metta" "(ComponentDeclarationV1 \"new definition\" ())\n"))
+                   ($_ (fs:write "release-1" "ready")))
+              (println! RELEASED)))))
 !(iter:start)

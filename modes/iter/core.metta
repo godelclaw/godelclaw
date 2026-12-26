@@ -33,7 +33,7 @@
        (iter:skip-tools $history (+ $i 1)) $i)))
 (= (iter:trim $history)
    (let* (($sizes (map-atom (ih:values $history) $item
-                    (str:char-length (json:stringify-python-with (ih:json $item) ((ensure-ascii False))))))
+                    (str:char-length (json:stringify-python-with (ih:wire (ih:json $item)) ((ensure-ascii False))))))
           ($total (foldl-atom $sizes 0 $sum $size (+ $sum $size)))
           ($omit (iter:skip $sizes (- $total (ih:cfg-max-experience-chars)) 0))
           ($drop (iter:skip-tools $history $omit)))
@@ -115,6 +115,7 @@
      (if (== $decision ("Dispatch"))
          (progn (change-state! &iter-wordy 0)
                 (ih:put $message "tool_calls" (ih:take $calls (ih:cfg-max-tool-calls)))
+                (ih:put $tools "provider_call_id" (ih:get $response "call_id"))
                 (iter:response $message $tools))
          (if (>= (+ (get-state &iter-wordy) 1) 3)
              (progn (change-state! &iter-wordy 0) (Error iter:answer (NoToolCall "three answers in a row without a tool call")))
@@ -133,21 +134,24 @@
 
 (= (iter:dynamic $tools $name $arguments)
    (ih:invoke $tools $name $arguments))
-; As upstream Iter (iter.py:306-316): a tool's failure, raised or returned,
-; is its output, and its output is the text of what it returned; the step
-; goes on either way. A failure whose effect may have happened (Incomplete,
-; such as a worker that died) is said to be uncertain, not failed, so that it
-; is not simply done again. An ordinary value is its text, whatever it says.
+; Preserve the actual outcome separately from its text. A worker
+; interruption leaves the effect uncertain. Ordinary text with the same
+; wording remains an ordinary return.
 (= (iter:tool-run $tools $name $arguments)
    (iter:tool-outcome (collapse (catch (iter:dynamic $tools $name $arguments)))))
 (= (iter:tool-outcome $answers)
+   (let (Outcome $_ $text) (iter:classify $answers) $text))
+(= (iter:classify $answers)
    (case $answers
-     ((() "Tool execution failed: no result")
+     ((() (Outcome ("Fault") "Tool execution failed: no result"))
       (((Error $where (Incomplete $why)))
-        (str:concat "Tool outcome uncertain: " (diagnostic:text (Error $where (Incomplete $why)) 600)))
-      (((Error $where $why)) (str:concat "Tool execution failed: " (diagnostic:text (Error $where $why) 600)))
-      (($result) (if (== (get-type $result) String) $result (repr $result)))
-      ($results (repr $results)))))
+       (let $text (str:concat "Tool outcome uncertain: " (diagnostic:text (Error $where (Incomplete $why)) 600))
+         (Outcome ("Uncertain") $text)))
+      (((Error $where $why))
+       (let $text (str:concat "Tool execution failed: " (diagnostic:text (Error $where $why) 600))
+         (Outcome ("Fault") $text)))
+      (($result) (let $text (if (== (get-type $result) String) $result (repr $result)) (Outcome ("Returned") $text)))
+      ($results (let $text (repr $results) (Outcome ("Returned") $text))))))
 ; Consecutive failed steps: upstream waits one second and tries again, which
 ; repeats a deterministic failure, and its provider call, without end. After
 ; three in a row each wait doubles from 15 seconds up to ten minutes. The wait
@@ -160,33 +164,38 @@
 ; The captured call list supplies one position per proposed action.
 ; Authority is read from the captured executable snapshot. A tool advertised
 ; by a transformation alone cannot consume a position as an issued call.
-(= (iter:dispatch $history $tools $call $i)
+(= (iter:dispatch $history $tools $call $i $balance)
    (let* (($function (ih:get $call "function"))
           ($name (ih:get $function "name"))
           ($decoded (ih:decode (ih:get $function "arguments"))))
-     (if (not (iter:true (ih:flag $decoded "ok"))) (ih:get $decoded "error")
+     (if (not (iter:true (ih:flag $decoded "ok")))
+       (let $why (ih:get $decoded "error") (ToolReply $balance $why JsonNull))
        (let* (($known (iter:true (ih:has-tool $tools $name)))
-              ($valid (iter:true (ih:flag $decoded "object")))
-              ($available (- (ih:cfg-max-tool-calls) $i)))
-         (case (iteration:debit ("Tool") (and $known $valid) $available)
-           (((Spent $remaining)
-             (let $_ (ih:issuing $history $i $call)
-               (iter:tool-run $tools $name (ih:get $decoded "value"))))
-            (Refused (if (not $known) (ih:unknown $name)
-                       (if $valid "Tool call outside the captured allowance" "Tool arguments must be a JSON object")))
+              ($valid (iter:true (ih:flag $decoded "object"))))
+         (case (iteration:reserve ("Tool") (and $known $valid) $balance)
+           (((Reserved $left $pending)
+             (let* (($receipt (ih:reserve $history $i $call $tools $left))
+                    ($answers (collapse (catch (iter:dynamic $tools $name (ih:get $decoded "value")))))
+                    ((Outcome $verdict $text) (iter:classify $answers))
+                    ($closed (ih:close $pending $receipt $verdict)))
+               (ToolReply $left $text $closed)))
+            (Refused (let $why (if (not $known) (ih:unknown $name)
+                                 (if $valid "Tool call outside the captured allowance" "Tool arguments must be a JSON object"))
+                       (ToolReply $balance $why JsonNull)))
             ($other (Error iter:dispatch unauthorized-step))))))))
-(= (iter:dispatch-all $history $tools $calls $i $nop)
+(= (iter:dispatch-all $history $tools $calls $i $nop $balance)
    (if (>= $i (ih:size $calls)) $nop
      (let* (($call (ih:get $calls $i))
             ($name (ih:get (ih:get $call "function") "name"))
-            ($answer (ih:stringify (iter:dispatch $history $tools $call $i)))
-            ($_ (ih:append $history (ih:tool-receipt $tools $call $answer))))
-       (iter:dispatch-all $history $tools $calls (+ $i 1) (or $nop (iter:true (ih:equal $name "nop")))))))
+            ((ToolReply $left $text $receipt) (iter:dispatch $history $tools $call $i $balance))
+            ($item (ih:tool-receipt $tools $call (ih:stringify $text)))
+            ($_ (ih:append $history (ih:attach $item $receipt))))
+       (iter:dispatch-all $history $tools $calls (+ $i 1) (or $nop (iter:true (ih:equal $name "nop"))) $left))))
 
 (= (iter:acted $history $message $tools $clock $post $steps $bucket)
    (let* (($_ (if (iter:true (ih:cfg-keep-reasoning)) True (ih:strip-reasoning $message)))
           ($_ (ih:append $history $message))
-          ($nop (iter:dispatch-all $history $tools (ih:get $message "tool_calls") 0 False))
+          ($nop (iter:dispatch-all $history $tools (ih:get $message "tool_calls") 0 False (ih:cfg-max-tool-calls)))
           ($used (if (== $clock ("Reset")) 0 (+ $steps 1)))
           (("Boundary" $pace $fresh $zero) (iteration:finish $nop (>= $used (ih:cfg-max-fast-steps))))
           ($new (== $fresh ("On"))) ($next (if (== $zero ("On")) 0 $used))
