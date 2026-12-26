@@ -781,16 +781,42 @@ uses the allowlist and space-service socket named in its configuration. Use
 `cetta-space-service --socket PATH --data DIRECTORY` from the same
 installation to serve that store.
 
-Incremental reads use `fetch-overlap` (default 86400 seconds) below the saved
-per-key, per-relay position. The initial subscription and every backward page
-of one run share that cutoff. Startup and after `full-refresh-every` seconds
-(default 86400) instead use a full backward read, so delayed events with older
-sender clocks are still recovered. A healthy live link schedules this refresh
-without requiring a forced reconnect, and answering a receipt restores the
-same deadline rather than clearing it. Only a successfully completed full read
-updates the refresh timestamp; process startup deliberately starts full again.
-A relay response newer than `until` is an incomplete walk, never a completed
-full refresh. A new `--once` process therefore performs a full read.
+The native gateway starts with a full read. On a reconnect it normally asks
+for events since that key's last position on that relay, minus `fetch-overlap`
+(default 86400 seconds). A repeated event can advance another relay's position
+without delivering the message again. The gateway also starts a fresh full
+read every `full-refresh-every` seconds (default 86400). Only completion renews
+that deadline. A new `--once` process starts with a full read.
+
+#### History pages
+
+The gateway and relay implement a small optional extension for busy mailboxes.
+The initial filter is unchanged. For subscription IDs starting with
+`gc-page1-`, the native relay replies with `["EOSE",sub,"until_id"]`.
+The gateway then gives each older page the last event's `until` timestamp
+and `until_id` (64 lowercase hexadecimal digits). Within that second only
+larger IDs qualify. All earlier seconds remain eligible. The relay applies
+these conditions before the limit, after visibility and the ordinary filters.
+Pages keep the original lower time bound. A repeated or out-of-order page
+leaves the walk incomplete. Ordinary clients receive the usual two-field EOSE.
+
+With an ordinary EOSE the gateway uses inclusive time pages. At a full
+second it tries separate letter and receipt filters for that second with
+a limit of 5000 per kind. This fallback assumes the relay honors limits up
+to 5000. If either kind still fills the limit, the client logs incomplete
+history and retries instead of stepping past that second. A one-shot run
+reports that condition with exit status 1. A peer that silently imposes
+a smaller limit can still hide events. Use the paired extension for a
+completeness guarantee on a fixed snapshot.
+
+[The Lean model](formal/NostrCursor.lean) proves exact enumeration for
+a positive page size with arbitrary timestamp ties. It assumes a stable
+ordered snapshot. [The refresh model](formal/NostrIncremental.lean)
+describes the cutoff and scheduling policy. Both use the MeTTapedia paging
+library. Run the gateway and relay tests with
+`python3 -m unittest tests.test_nostr_gateway_cetta tests.test_nostr_relay_cetta`
+with `CETTA_BIN` and `CETTA_SPACE_SERVICE` set. Set `NOSTR_TEST_RELAY=native`
+to run the end-to-end cases on the MeTTa relay.
 
 The pinned core is qualified for these PeTTa entrypoints. The generated
 Prime entrypoint is experimental. The Prime mail suite currently reports

@@ -29,6 +29,8 @@ def accepts(event, query):
         return False
     if "until" in query and event["created_at"] > query["until"]:
         return False
+    if "until_id" in query and event["created_at"] == query.get("until") and event["id"] <= query["until_id"]:
+        return False
     return all(set(nm.tag_values(event, key[1])) & set(values)
                for key, values in query.items() if key.startswith("#") and len(key) == 2)
 
@@ -45,6 +47,7 @@ class GatedRelay:
         self.auth_window, self.reject_future, self.max_limit = auth_window, reject_future, max_limit
         self.events, self.clients, self.url = {}, [], None
         self.requests = []
+        self.cursor = True
         self.refused = set()
         self.loop = asyncio.new_event_loop()
         self.thread = threading.Thread(target=self.loop.run_forever, daemon=True)
@@ -166,7 +169,8 @@ class GatedRelay:
                 if event["id"] not in sent:
                     sent.add(event["id"])
                     await self._send(client, ["EVENT", sub, event])
-        await self._send(client, ["EOSE", sub])
+        extra = ["until_id"] if self.cursor and sub.startswith("gc-page1-") else []
+        await self._send(client, ["EOSE", sub, *extra])
 
     async def _broadcast(self, event):
         for client in list(self.clients):

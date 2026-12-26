@@ -98,7 +98,8 @@ class NativeRelay:
         self.process = subprocess.Popen(
             [str(self.binary), "--lang", "petta", "--quiet", str(RELAY), "--config", str(self.directory / "relay.toml")],
             stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
-        threading.Thread(target=self._follow_log, daemon=True).start()
+        self.log_reader = threading.Thread(target=self._follow_log, daemon=True)
+        self.log_reader.start()
         line = self.process.stdout.readline()
         if not line.startswith("(RelayListening "):
             self.process.kill()
@@ -114,6 +115,12 @@ class NativeRelay:
                 except subprocess.TimeoutExpired:
                     process.kill()
                     process.wait()
+            if process:
+                if process is self.process and hasattr(self, "log_reader"):
+                    self.log_reader.join(timeout=3)
+                for stream in (process.stdout, process.stderr):
+                    if stream:
+                        stream.close()
 
     def __enter__(self):
         try:

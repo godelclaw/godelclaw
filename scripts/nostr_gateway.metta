@@ -1,5 +1,5 @@
 ; Bring Nostr agent mail into claw-mail, and send claw-mail out over Nostr:
-; scripts/nostr_gateway.py natively on CeTTa, decision for decision.
+; native CeTTa implementation with optional event-ID history pagination.
 ;
 ; Inbound: for each local agent's key, the gateway reads the mail addressed to
 ; it on the relay. A message that is well formed, signed by a registered key
@@ -273,7 +273,17 @@
 (= (gw:set-since $key $stamp)
    (let $gone (gw:remove-all (collapse (match &self (GwSince $key $old) (GwSince $key $old))))
      (add-atom &self (GwSince $key $stamp))))
-(= (gw:recent-has $id) (not (== (collapse (match &self (GwRecent $id $stamp) $stamp)) ())))
+; A previous delivery suppresses another copy. This relay still saw it.
+; Reuse the recorded timestamp. End-of-stored saves the advanced positions.
+(= (gw:already-handled $name $id)
+   (case (collapse (match &self (GwRecent $id $stamp) $stamp))
+     ((() false)
+      ($times
+        (if (gw:get single) true
+          (let* (($key (gw:inbound-key $name)) ($url (gw:inbound-url $name))
+                 ($stamp (car-atom $times))
+                 ($_ (if (> $stamp (gw:position $key $url)) (gw:advance $key $url $stamp) ())))
+            true))))))
 (= (gw:set-recent $id $stamp)
    (let $gone (gw:remove-all (collapse (match &self (GwRecent $id $old) (GwRecent $id $old))))
      (add-atom &self (GwRecent $id $stamp))))
@@ -865,15 +875,23 @@
      (gw:max 0 (- (gw:position $key $url) (gw:get fetch-overlap)))))
 
 ; One cutoff covers the initial subscription and every backward page of the run.
-(= (gw:page-filter $name $key $until)
-   (let* (($base (JsonObject ((JsonPair "kinds" (JsonArray (3838 7)))
+(= (gw:page-filter $name $key $bound)
+   (let* (($until (gw:until $bound))
+          ($base (JsonObject ((JsonPair "kinds" (JsonArray (3838 7)))
                               (JsonPair "#p" (JsonArray ((crypto:xonly-public-key (gw:secret $key)))))
                               (JsonPair "limit" (gw:get fetch-page)))))
           ($paged (if (== $until ()) $base
                     (JsonObject (append (gw:pairs $base) ((JsonPair "until" $until))))))
+          ($after (case $bound
+                    (((GwCursor $t $id) (JsonObject (cons-atom (JsonPair "until_id" $id) (gw:pairs $paged))))
+                     ($other $paged))))
           ($cutoff (gw:get (read-since $name))))
-     (if (== $cutoff ()) $paged
-       (JsonObject (append (gw:pairs $paged) ((JsonPair "since" $cutoff)))))))
+     (if (== $cutoff ()) $after
+       (JsonObject (append (gw:pairs $after) ((JsonPair "since" $cutoff)))))))
+
+(= (gw:until $bound)
+   (case $bound (((GwCursor $t $id) $t) ((GwTie $t) $t) ($t $t))))
+(= (gw:page-sub) (gw:cat ("gc-page1-" (crypto:random-hex 8))))
 
 ; The next full read is a real deadline on a healthy live link, not merely a
 ; choice made on the next reconnect.
@@ -912,7 +930,7 @@
 ; The mail and receipts addressed to the key, paged backwards to the relay's
 ; end on connect: stored ones oldest first, then live ones in arrival order.
 (= (gw:subscribe $name $role $conn $key $url)
-   (let* (($sub (crypto:random-hex 8))
+   (let* (($sub (gw:page-sub))
           ($cutoff (gw:read-cutoff $name $key $url))
           ($saved-cutoff (gw:set (read-since $name) $cutoff))
           ($filter (gw:page-filter $name $key ())))
@@ -939,7 +957,8 @@
      (if (and (== $verb "EVENT") (== (size-atom $items) 3))
        (gw:set-page $name (cons-atom (car-atom (cdr-atom (cdr-atom $items))) (gw:page-of $name)))
        (if (== $verb "EOSE")
-         (gw:on-page-eose $name $role $conn $live-sub $page-sub $prev-until)
+         (gw:on-page-eose $name $role $conn $live-sub $page-sub $prev-until
+           (== (cdr-atom (cdr-atom $items)) ("until_id")))
          (if (== $verb "CLOSED")
            (let $reason (if (> (size-atom $items) 2) (gw:text (car-atom (cdr-atom (cdr-atom $items)))) "")
              (gw:link-failed $name (gw:failed permission (gw:cat ("relay closed the subscription: " $reason)))))
@@ -953,52 +972,83 @@
            ()))
        (if (== $verb "OK") (gw:receipt-ok $name $items) ()))))
 
-(= (gw:consume-page-events $name $events $prev-until $added $oldest $newer $fresh)
-   (if (== $events ())
-     (GwPageScan (gw:reverse $added) $oldest $newer $fresh)
-     (let* (($ev (car-atom $events))
-            ($obj (gw:is-object $ev))
-            ($created (if $obj (nostr:field $ev "created_at") ()))
-            ($has-ts (nostr:is-integer $created))
-            ($oldest2 (if $has-ts (if (== $oldest ()) $created (gw:min $oldest $created)) $oldest))
-            ($newer2 (if $newer true (if $has-ts (if (== $prev-until ()) false (> $created $prev-until)) false)))
-            ($id (if $obj (nostr:field $ev "id") ())))
-       (if (nostr:is-text $id)
-         (if (gw:mark-page-seen $name $id)
-           (gw:consume-page-events $name (cdr-atom $events) $prev-until (cons-atom $ev $added) $oldest2 $newer2 true)
-           (gw:consume-page-events $name (cdr-atom $events) $prev-until $added $oldest2 $newer2 $fresh))
-         (gw:consume-page-events $name (cdr-atom $events) $prev-until (cons-atom $ev $added) $oldest2 $newer2 $fresh)))))
+; A cursor page must be strictly ordered, including across requests.
+; For time-only peers the rows in a page need not arrive in order.
+(= (gw:after $last $time $id)
+   (case $last
+     ((() true)
+      ((GwCursor $t $prior) (if (== $time $t) (> (str:compare $id $prior) 0) (< $time $t)))
+      ((GwTie $t) (== $time $t))
+      ($t (<= $time $t)))))
 
-(= (gw:page-next-until $url $prev-until $oldest $newer $fresh)
-   (if (== $oldest ()) ()
-     (if $newer
-       (let $logged (gw:log (gw:cat ("relay " (gw:text $url) " sent events newer than until " (repr $prev-until) "; walk incomplete")))
-         GwPageIncomplete)
-       (let $cand (if (not $fresh)
-                    (if (== $prev-until ()) -1 (- $prev-until 1))
-                    (if (== $prev-until ()) $oldest
-                      (if (>= $oldest $prev-until) (- $prev-until 1) $oldest)))
-         (if (>= $cand 0) $cand ())))))
+(= (gw:scan $name $page $bound $cursor $added $last)
+   (if (== $page ()) (GwPageScan (gw:reverse $added) $last)
+     (let* (($ev (car-atom $page))
+            ($at (nostr:field $ev "created_at"))
+            ($id (nostr:field $ev "id")))
+       (if (not (and (nostr:is-integer $at) (nostr:is-hex $id 64))) GwPageIncomplete
+         (if (not (gw:after $bound $at $id)) GwPageIncomplete
+           (let* (($more (if (gw:mark-page-seen $name $id) (cons-atom $ev $added) $added))
+                  ($next (if $cursor (GwCursor $at $id) (if (== $last ()) $at (gw:min $at $last)))))
+             (gw:scan $name (cdr-atom $page) (if $cursor $next $bound) $cursor $more $next)))))))
 
-(= (gw:on-page-eose $name $role $conn $live-sub $page-sub $prev-until)
+; A time-only peer can sometimes resolve a saturated second with ordinary
+; filters. Ask separately for letters and receipts, at the peer's full limit.
+(= (gw:tie-filter $key $stamp $kind)
+   (JsonObject ((JsonPair "kinds" (JsonArray ($kind)))
+                (JsonPair "#p" (JsonArray ((crypto:xonly-public-key (gw:secret $key)))))
+                (JsonPair "since" $stamp) (JsonPair "until" $stamp) (JsonPair "limit" 5000))))
+(= (gw:page-request $name $sub $key $bound)
+   (case $bound
+     (((GwTie $t) ("REQ" $sub (gw:tie-filter $key $t 3838) (gw:tie-filter $key $t 7)))
+      ($other ("REQ" $sub (gw:page-filter $name $key $bound))))))
+
+(= (gw:tie-complete $page $t $letters $receipts)
+   (if (or (>= $letters 5000) (>= $receipts 5000)) false
+     (if (== $page ()) true
+       (let $ev (car-atom $page)
+         (if (!= (nostr:field $ev "created_at") $t) false
+           (case (nostr:field $ev "kind")
+             ((3838 (gw:tie-complete (cdr-atom $page) $t (+ $letters 1) $receipts))
+              (7 (gw:tie-complete (cdr-atom $page) $t $letters (+ $receipts 1)))
+              ($other false))))))))
+
+(= (gw:previous-second $t) (if (> $t 0) (- $t 1) ()))
+
+(= (gw:next-page $bound $page $last $cursor)
+   (case $bound
+     (((GwTie $t)
+       (if (gw:tie-complete $page $t 0 0) (gw:previous-second $t) GwPageIncomplete))
+      ((GwCursor $t $id) (if $cursor $last GwPageIncomplete))
+      ($until
+        (if (or $cursor (== $last ())) $last
+          (if (!= $until $last) $last
+            (if (>= (size-atom $page) (gw:min 5000 (gw:get fetch-page)))
+              (GwTie $last) (gw:previous-second $last))))))))
+
+(= (gw:incomplete $name)
+   (let $_ (if (gw:once) (gw:set incomplete true) ())
+     (gw:link-failed $name (gw:failed runtime "incomplete history: invalid page or time-only relay saturated within one second"))))
+
+(= (gw:on-page-eose $name $role $conn $live-sub $page-sub $bound $cursor)
    (let* (($closed (if (== $page-sub $live-sub) ()
                      (case (gw:send $name $conn ("CLOSE" $page-sub)) (((GwPending $cs) ()) ($cf ())))))
-          ($page (gw:reverse (gw:page-of $name)))
-          ($url (gw:role-url $role)))
-     (case (gw:consume-page-events $name $page $prev-until () () false false)
-       (((GwPageScan $fresh-events $oldest $newer $fresh)
-         (let* (($accum (gw:set-stored $name (gw:append (gw:stored-of $name) $fresh-events)))
-                ($next-until (gw:page-next-until $url $prev-until $oldest $newer $fresh)))
-           (if (== $next-until GwPageIncomplete)
-             (gw:link-failed $name (gw:failed runtime "relay returned events newer than until; full walk incomplete"))
-             (if (not (== $next-until ()))
-               (let* (($key (case $role (((inbound $k $r $u) $k) ($other (gw:inbound-key $name)))))
-                      ($next-sub (crypto:random-hex 8))
-                      ($filter (gw:page-filter $name $key $next-until)))
-                 (case (gw:send $name $conn ("REQ" $next-sub $filter))
+          ($page (gw:reverse (gw:page-of $name))))
+     (case (gw:scan $name $page $bound $cursor () ())
+       ((GwPageIncomplete (gw:incomplete $name))
+        ((GwPageScan $fresh-events $last)
+         (let* (($accum (gw:set-stored $name (gw:append $fresh-events (gw:stored-of $name))))
+                ($next (gw:next-page $bound $page $last $cursor)))
+           (if (== $next GwPageIncomplete)
+             (gw:incomplete $name)
+             (if (not (== $next ()))
+               (let* (($key (gw:inbound-key $name))
+                      ($next-sub (gw:page-sub))
+                      ($request (gw:page-request $name $next-sub $key $next)))
+                 (case (gw:send $name $conn $request)
                    (((GwPending $s)
                      (let $cleared (gw:set-page $name ())
-                       (gw:put-link $name $role $conn (paging $live-sub $next-sub $next-until) 0)))
+                       (gw:put-link $name $role $conn (paging $live-sub $next-sub $next) 0)))
                     ($failure (gw:link-failed $name $failure)))))
                (let* (($sorted (gw:sort-events (gw:stored-of $name)))
                       ($live-events (gw:reverse (gw:live-buf-of $name)))
@@ -1046,7 +1096,7 @@
    (if (not (gw:is-object $event)) GwSkipped
      (let $id (nostr:field $event "id")
        (if (not (nostr:is-text $id)) GwSkipped
-         (if (gw:recent-has $id) GwSkipped
+         (if (gw:already-handled $name $id) GwSkipped
            (if (== (nostr:field $event "kind") 7)
              (case (gw:note-receipt $event)
                (((gw:failed $k $d) (gw:failed $k $d))
@@ -1748,7 +1798,7 @@
        (case (gw:start $once $config)
          (((gw:failed $kind $detail)
            (let $logged (gw:log (gw:failure-text (gw:failed $kind $detail))) (system:exit 1)))
-          ($started (let $finished (gw:loop) (system:exit 0))))))
+          ($started (let $finished (gw:loop) (system:exit (if (== (gw:get incomplete) true) 1 0)))))))
       ((GwUsage $why)
        (let $logged (gw:log (gw:cat ("usage: nostr_gateway.metta [--once] [--config PATH]: " $why))) (system:exit 2))))))
 

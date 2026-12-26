@@ -209,7 +209,8 @@ class ParityTests(unittest.TestCase):
         b.send(["CLOSE", "live"])
         # A relay reads a connection's messages in order: once this answer
         # arrives, the CLOSE before it has been read.
-        note("sync", b.query("sync", [{"limit": 0}]))
+        # The barrier itself may still be live when the other connection publishes.
+        note("sync", b.query("sync", [{"kinds": [9999], "limit": 0}]))
         note("publish after-close", a.publish(e["after-close"]))
         note("publish marker", a.publish(e["marker"]))
         note("marker arrives", self.named([b.live("marks")]))

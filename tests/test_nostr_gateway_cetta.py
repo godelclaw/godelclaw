@@ -56,7 +56,8 @@ class Setup:
         test.addCleanup(subprocess.run, ["rm", "-rf", str(self.directory)])
         self.secret = {name: secret(name) for name in names}
         self.pub = {name: nm.public_key(key) for name, key in self.secret.items()}
-        self.relay = chosen(self.pub.values()).__enter__()
+        relay_factory = getattr(test, "relay_factory", chosen)
+        self.relay = relay_factory(self.pub.values()).__enter__()
         test.addCleanup(self.relay.__exit__, None, None, None)
         self.socket = self.directory / "mail.sock"
         self.service = subprocess.Popen([str(SERVICE), "--socket", str(self.socket), "--data", str(self.directory / "store")],
@@ -160,6 +161,7 @@ class Setup:
             if process.poll() is None:
                 process.send_signal(signal.SIGTERM)
                 process.wait(15)
+        self.test.addCleanup(process.stderr.close)
         self.test.addCleanup(stop)
         return process, stop
 
@@ -184,6 +186,20 @@ class NativeGatewayTests(unittest.TestCase):
     def setUp(self):
         self.s = Setup(self)
 
+    def test_more_than_a_page_in_one_second(self):
+        s = self.s
+        s.config.write_text("fetch-page = 2\n" + s.config.read_text())
+        now = int(time.time()) - 30
+        letters = [nm.seal(s.secret["alice"], s.pub["godel"], str(i), "test",
+                           created_at=now + offset, ack=False)
+                   for i, offset in enumerate([1, 0, 0, 0, 0, 0, 0, 0, -1])]
+        for letter in reversed(letters):
+            s.publish("alice", letter)
+        expected = sorted(e["id"] for e in letters)
+        for _ in range(2):
+            s.native()
+            self.assertEqual(sorted(d["id"] for d in s.bus("godel")), expected)
+
     def test_inbound_mail_reaches_the_agent_once_with_a_receipt(self):
         s = self.s
         mail = nm.seal(s.secret["alice"], s.pub["godel"], "Hello", "First line.\nSecond.", kind="decision")
@@ -204,151 +220,6 @@ class NativeGatewayTests(unittest.TestCase):
         s.native()
         self.assertEqual(len(s.bus("godel")), 1)
         self.assertEqual(list(s.state()["receipted"]), [mail["id"]])
-
-    def test_incremental_refresh_preserves_delayed_mail_and_full_recovery(self):
-        """Reconnects are bounded by a day-scale since, never a short cutoff.
-        Startup and periodic full reads recover even older delayed mail, and
-        every page of one bounded run keeps the same since filter."""
-        s = self.s
-        s.config.write_text("fetch-page = 3\nfull-refresh-every = 8\n" + s.config.read_text())
-        now = int(time.time())
-        for i in range(3):
-            s.publish("alice", nm.seal(s.secret["alice"], s.pub["godel"], "Newer %d" % i, "x", created_at=now - 1))
-        process, stop = s.serve()
-        s.eventually(lambda: len(s.bus("godel")) == 3)
-        time.sleep(0.2)
-        initial = list(s.relay.requests)
-        self.assertTrue(initial)
-        self.assertTrue(all("since" not in q for _, queries in initial for q in queries))
-
-        # A bounded reconnect admits twenty-minute-old mail but not mail older
-        # than the day overlap. The same cutoff survives backward paging.
-        s.relay.shut_out(s.pub["godel"])
-        late = nm.seal(s.secret["alice"], s.pub["godel"], "Delayed twenty minutes", "x", created_at=now - 1200)
-        ancient = nm.seal(s.secret["alice"], s.pub["godel"], "Older than a day", "y", created_at=now - 90000)
-        s.relay.let_in(s.pub["godel"])
-        s.publish("alice", late)
-        s.publish("alice", ancient)
-        start = len(s.relay.requests)
-        s.eventually(lambda: len(s.relay.requests) > start, timeout=40)
-        expected = now - 1 - 86400
-        bounded = s.relay.requests[start:]
-        self.assertTrue(bounded)
-        self.assertTrue(all(q.get("since") == expected for _, queries in bounded for q in queries))
-        s.eventually(lambda: late["id"] in [d["id"] for d in s.bus("godel")])
-        self.assertNotIn(ancient["id"], [d["id"] for d in s.bus("godel")])
-
-        # Once the full-refresh interval has elapsed, the live deadline itself
-        # recovers the older delayed event and carries no since on any page.
-        start = len(s.relay.requests)
-        time.sleep(8.2)
-        s.eventually(lambda: ancient["id"] in [d["id"] for d in s.bus("godel")], timeout=40)
-        full = s.relay.requests[start:]
-        self.assertTrue(full)
-        self.assertTrue(all("since" not in q for _, queries in full for q in queries))
-
-        # The next reconnect is bounded again by the same day-scale overlap.
-        s.relay.shut_out(s.pub["godel"])
-        start = len(s.relay.requests)
-        s.relay.let_in(s.pub["godel"])
-        s.eventually(lambda: len(s.relay.requests) > start, timeout=40)
-        bounded_again = s.relay.requests[start:]
-        self.assertTrue(all(q.get("since") == expected for _, queries in bounded_again for q in queries))
-        self.assertEqual(len(s.bus("godel")), 5)
-        stop()
-
-    def test_full_refresh_is_scheduled_without_forced_reconnect(self):
-        """A healthy long-lived link must refresh on its own deadline."""
-        s = self.s
-        s.config.write_text("fetch-page = 3\nfull-refresh-every = 5\n" + s.config.read_text())
-        now = int(time.time())
-        def post(stamp, label):
-            event = nm.seal(s.secret["alice"], s.pub["godel"], label, "synthetic", created_at=stamp, ack=False)
-            s.publish("alice", event)
-            return event["id"]
-        first = post(now - 1, "new")
-        process, stop = s.serve()
-        s.eventually(lambda: first in [d["id"] for d in s.bus("godel")])
-        time.sleep(.2)
-        s.relay.shut_out(s.pub["godel"])
-        old = post(now - 90000, "delayed")
-        start = len(s.relay.requests)
-        s.relay.let_in(s.pub["godel"])
-        s.eventually(lambda: len(s.relay.requests) > start and s.relay.subscribers(s.pub["godel"]) == 1)
-        bounded = s.relay.requests[start:]
-        self.assertTrue(all(q.get("since") == now - 1 - 86400 for _, queries in bounded for q in queries))
-        # No further reconnect is forced: the live link itself must schedule the full read.
-        start = len(s.relay.requests)
-        time.sleep(6.5)
-        current = post(now, "current")
-        s.eventually(lambda: old in [d["id"] for d in s.bus("godel")], timeout=40)
-        s.eventually(lambda: current in [d["id"] for d in s.bus("godel")])
-        self.assertGreater(len(s.relay.requests), start)
-        full = s.relay.requests[start:]
-        self.assertTrue(all("since" not in q for _, queries in full for q in queries))
-        self.assertEqual(len(s.bus("godel")), 3)
-        stop()
-
-    def test_receipt_answer_restores_refresh_deadline(self):
-        """A receipt's own timeout must not cancel the full-refresh deadline."""
-        s = self.s
-        s.config.write_text("fetch-page = 3\nfull-refresh-every = 5\n" + s.config.read_text())
-        now = int(time.time())
-        def post(stamp, label, ack=False):
-            event = nm.seal(s.secret["alice"], s.pub["godel"], label, "synthetic", created_at=stamp, ack=ack)
-            s.publish("alice", event)
-            return event["id"]
-        first = post(now - 1, "new")
-        process, stop = s.serve()
-        s.eventually(lambda: first in [d["id"] for d in s.bus("godel")])
-        time.sleep(.2)
-        s.relay.shut_out(s.pub["godel"])
-        old = post(now - 90000, "delayed")
-        start = len(s.relay.requests)
-        s.relay.let_in(s.pub["godel"])
-        s.eventually(lambda: len(s.relay.requests) > start and s.relay.subscribers(s.pub["godel"]) == 1)
-        bounded = s.relay.requests[start:]
-        self.assertTrue(all(q.get("since") == now - 1 - 86400 for _, queries in bounded for q in queries))
-        needs = post(now - 4, "live-with-receipt", ack=True)
-        s.eventually(lambda: needs in s.state()["receipted"])
-        start = len(s.relay.requests)
-        time.sleep(6.5)
-        current = post(now, "current")
-        s.eventually(lambda: old in [d["id"] for d in s.bus("godel")], timeout=40)
-        s.eventually(lambda: current in [d["id"] for d in s.bus("godel")])
-        self.assertGreater(len(s.relay.requests), start)
-        self.assertEqual(len(s.bus("godel")), 4)
-        stop()
-
-    def test_abnormal_until_page_does_not_complete_full_refresh(self):
-        """Events newer than until are an incomplete walk, not exhaustion."""
-        s = self.s
-        s.config.write_text("fetch-page = 2\nfull-refresh-every = 180\n" + s.config.read_text())
-        now = int(time.time())
-        def post(stamp, label):
-            event = nm.seal(s.secret["alice"], s.pub["godel"], label, "synthetic", created_at=stamp, ack=False)
-            s.publish("alice", event)
-            return event["id"]
-        first = post(now - 1, "new")
-        second = post(now - 40, "another")
-        old = post(now - 95000, "old")
-        normal = s.relay._req
-        async def omit_until(client, sub, queries):
-            return await normal(client, sub, [{k: v for k, v in q.items() if k != "until"} for q in queries])
-        s.relay._req = omit_until
-        process, stop = s.serve()
-        s.eventually(lambda: len(s.relay.requests) >= 2)
-        s.relay._req = normal
-        # A fresh process and every retry must stay full until the walk really ends.
-        s.relay.shut_out(s.pub["godel"])
-        start = len(s.relay.requests)
-        s.relay.let_in(s.pub["godel"])
-        s.eventually(lambda: old in [d["id"] for d in s.bus("godel")], timeout=40)
-        self.assertEqual([d["id"] for d in s.bus("godel")].count(first), 1)
-        self.assertEqual([d["id"] for d in s.bus("godel")].count(second), 1)
-        self.assertEqual([d["id"] for d in s.bus("godel")].count(old), 1)
-        self.assertTrue(all("since" not in q for _, queries in s.relay.requests[start:] for q in queries))
-        stop()
 
     def test_only_registered_signers_whose_mail_opens_are_kept(self):
         s = self.s
@@ -761,6 +632,19 @@ class NativeTwoRelayTests(unittest.TestCase):
     def told(self):
         return [d["text"] for d in self.s.bus("godel") if d["id"].startswith("nostr-outcome-")]
 
+    def test_mirrors_advance_both_positions_without_another_delivery(self):
+        s = self.s
+        now = int(time.time()) - 10
+        for i in range(3):
+            letter = nm.seal(s.secret["alice"], s.pub["godel"], str(i), "same",
+                             created_at=now+i, ack=False)
+            for relay in (0,1):
+                self.publish(relay, "alice", letter)
+        for _ in range(2):
+            s.native()
+            self.assertEqual(len(s.bus("godel")), 3)
+            self.assertEqual(s.state()["since"]["godel"], {url: now+2 for url in s.urls})
+
     def test_mail_on_either_relay_arrives_once_with_a_position_per_relay(self):
         s = self.s
         first = nm.seal(s.secret["alice"], s.pub["godel"], "Via one", "x")
@@ -887,6 +771,230 @@ class NativeTwoRelayTests(unittest.TestCase):
         async with nm.Relay(setup.urls[index], setup.secret[name]) as relay:
             return await relay.publish(event)
 
+
+
+@unittest.skipUnless(HAVE_CRYPTO and BINARY.is_file() and SERVICE.is_file(),
+                     "needs coincurve, cryptography, websockets, CETTA_BIN and its space service")
+class PageFilterTests(unittest.TestCase):
+    """Observe requests and inject relay behavior through the instrumented fixture."""
+    dialect = "petta"
+
+    def setUp(self):
+        from nostr_relay_fixture import GatedRelay
+        self.relay_factory = GatedRelay
+        self.s = Setup(self)
+
+    def test_five_thousand_and_first_at_one_second(self):
+        # The first page is already on disk. Only the extra ID needs delivery.
+        s = self.s
+        now = int(time.time()) - 10
+        letters = sorted((nm.seal(s.secret["alice"], s.pub["godel"], str(j), "burst",
+                                  created_at=now, ack=False) for j in range(5001)),
+                         key=lambda event: event["id"])
+        s.relay.events.update({e["id"]: e for e in letters})
+        known = {e["id"]: now for e in letters[:-1]}
+        (s.directory / "state.json").write_text(json.dumps({"recent": known, "since": {"godel": now}}))
+        s.relay.cursor = False
+        self.assertIn("incomplete history", s.native(expect=1))
+        self.assertEqual(s.state()["recent"], known)
+        self.assertEqual(s.bus("godel"), [])
+        s.relay.cursor = True
+        s.native()
+        self.assertEqual([x["id"] for x in s.bus("godel")], [letters[-1]["id"]])
+        self.assertEqual(len(s.state()["recent"]), len(letters))
+
+    def test_cursor_crosses_a_smaller_server_limit(self):
+        s = self.s
+        s.relay.max_limit = 1
+        now = int(time.time()) - 10
+        letters = [nm.seal(s.secret["alice"], s.pub["godel"], str(i), "test",
+                           created_at=now, ack=False) for i in range(4)]
+        for letter in letters:
+            s.publish("alice", letter)
+        s.native()
+        self.assertEqual(sorted(x["id"] for x in s.bus("godel")), sorted(x["id"] for x in letters))
+        pages = [q for _, qs in s.relay.requests for q in qs]
+        self.assertNotIn("until_id", pages[0])
+        self.assertEqual([q["until_id"] for q in pages[1:]], sorted(e["id"] for e in letters))
+        self.assertTrue(all(q["until"] == now for q in pages[1:]))
+
+    def test_repeated_cursor_page_is_incomplete_and_retried(self):
+        s = self.s
+        s.config.write_text("fetch-page = 1\n" + s.config.read_text())
+        now = int(time.time()) - 10
+        for i in range(3):
+            s.publish("alice", nm.seal(s.secret["alice"], s.pub["godel"], str(i), "test",
+                                        created_at=now, ack=False))
+        normal = s.relay._req
+        async def ignore_cursor(client, sub, queries):
+            return await normal(client, sub, [{k:v for k,v in q.items() if k != "until_id"} for q in queries])
+        s.relay._req = ignore_cursor
+        self.assertIn("incomplete history", s.native(expect=1))
+        self.assertFalse(s.bus("godel"))
+        s.relay._req = normal
+        s.native()
+        self.assertEqual(len(s.bus("godel")), 3)
+
+    def test_time_only_peer_uses_standard_filters_for_a_full_second(self):
+        s = self.s
+        s.relay.cursor = False
+        s.config.write_text("fetch-page = 2\n" + s.config.read_text())
+        now = int(time.time()) - 10
+        for i in range(4):
+            s.publish("alice", nm.seal(s.secret["alice"], s.pub["godel"], str(i), "test",
+                                        created_at=now, ack=False))
+        s.native()
+        self.assertEqual(len(s.bus("godel")), 4)
+        self.assertTrue(all("until_id" not in q for _,qs in s.relay.requests for q in qs))
+        splits = [qs for _,qs in s.relay.requests if len(qs)==2]
+        self.assertEqual(len(splits), 1)
+        self.assertEqual({q["kinds"][0] for q in splits[0]}, {3838,7})
+        self.assertTrue(all(q["since"] == q["until"] == now for q in splits[0]))
+
+    def test_incremental_refresh_preserves_delayed_mail_and_full_recovery(self):
+        """Reconnects are bounded by a day-scale since, never a short cutoff.
+        Startup and periodic full reads recover even older delayed mail, and
+        every page of one bounded run keeps the same since filter."""
+        s = self.s
+        s.config.write_text("fetch-page = 3\nfull-refresh-every = 8\n" + s.config.read_text())
+        now = int(time.time())
+        for i in range(3):
+            s.publish("alice", nm.seal(s.secret["alice"], s.pub["godel"], "Newer %d" % i, "x", created_at=now - 1))
+        process, stop = s.serve()
+        s.eventually(lambda: len(s.bus("godel")) == 3)
+        time.sleep(0.2)
+        initial = list(s.relay.requests)
+        self.assertTrue(initial)
+        self.assertTrue(all("since" not in q for _, queries in initial for q in queries))
+
+        # A bounded reconnect admits twenty-minute-old mail but not mail older
+        # than the day overlap. The same cutoff survives backward paging.
+        s.relay.shut_out(s.pub["godel"])
+        late = nm.seal(s.secret["alice"], s.pub["godel"], "Delayed twenty minutes", "x", created_at=now - 1200)
+        ancient = nm.seal(s.secret["alice"], s.pub["godel"], "Older than a day", "y", created_at=now - 90000)
+        s.relay.let_in(s.pub["godel"])
+        s.publish("alice", late)
+        s.publish("alice", ancient)
+        start = len(s.relay.requests)
+        s.eventually(lambda: len(s.relay.requests) > start, timeout=40)
+        expected = now - 1 - 86400
+        bounded = s.relay.requests[start:]
+        self.assertTrue(bounded)
+        self.assertTrue(all(q.get("since") == expected for _, queries in bounded for q in queries))
+        s.eventually(lambda: late["id"] in [d["id"] for d in s.bus("godel")])
+        self.assertNotIn(ancient["id"], [d["id"] for d in s.bus("godel")])
+
+        # Once the full-refresh interval has elapsed, the live deadline itself
+        # recovers the older delayed event and carries no since on any page.
+        start = len(s.relay.requests)
+        time.sleep(8.2)
+        s.eventually(lambda: ancient["id"] in [d["id"] for d in s.bus("godel")], timeout=40)
+        full = s.relay.requests[start:]
+        self.assertTrue(full)
+        self.assertTrue(all("since" not in q for _, queries in full for q in queries))
+
+        # The next reconnect is bounded again by the same day-scale overlap.
+        s.relay.shut_out(s.pub["godel"])
+        start = len(s.relay.requests)
+        s.relay.let_in(s.pub["godel"])
+        s.eventually(lambda: len(s.relay.requests) > start, timeout=40)
+        bounded_again = s.relay.requests[start:]
+        self.assertTrue(all(q.get("since") == expected for _, queries in bounded_again for q in queries))
+        self.assertEqual(len(s.bus("godel")), 5)
+        stop()
+
+    def test_full_refresh_is_scheduled_without_forced_reconnect(self):
+        """A healthy long-lived link must refresh on its own deadline."""
+        s = self.s
+        s.config.write_text("fetch-page = 3\nfull-refresh-every = 5\n" + s.config.read_text())
+        now = int(time.time())
+        def post(stamp, label):
+            event = nm.seal(s.secret["alice"], s.pub["godel"], label, "synthetic", created_at=stamp, ack=False)
+            s.publish("alice", event)
+            return event["id"]
+        first = post(now - 1, "new")
+        process, stop = s.serve()
+        s.eventually(lambda: first in [d["id"] for d in s.bus("godel")])
+        time.sleep(.2)
+        s.relay.shut_out(s.pub["godel"])
+        old = post(now - 90000, "delayed")
+        start = len(s.relay.requests)
+        s.relay.let_in(s.pub["godel"])
+        s.eventually(lambda: len(s.relay.requests) > start and s.relay.subscribers(s.pub["godel"]) == 1)
+        bounded = s.relay.requests[start:]
+        self.assertTrue(all(q.get("since") == now - 1 - 86400 for _, queries in bounded for q in queries))
+        # No further reconnect is forced: the live link itself must schedule the full read.
+        start = len(s.relay.requests)
+        time.sleep(6.5)
+        current = post(now, "current")
+        s.eventually(lambda: old in [d["id"] for d in s.bus("godel")], timeout=40)
+        s.eventually(lambda: current in [d["id"] for d in s.bus("godel")])
+        self.assertGreater(len(s.relay.requests), start)
+        full = s.relay.requests[start:]
+        self.assertTrue(all("since" not in q for _, queries in full for q in queries))
+        self.assertEqual(len(s.bus("godel")), 3)
+        stop()
+
+    def test_receipt_answer_restores_refresh_deadline(self):
+        """A receipt's own timeout must not cancel the full-refresh deadline."""
+        s = self.s
+        s.config.write_text("fetch-page = 3\nfull-refresh-every = 5\n" + s.config.read_text())
+        now = int(time.time())
+        def post(stamp, label, ack=False):
+            event = nm.seal(s.secret["alice"], s.pub["godel"], label, "synthetic", created_at=stamp, ack=ack)
+            s.publish("alice", event)
+            return event["id"]
+        first = post(now - 1, "new")
+        process, stop = s.serve()
+        s.eventually(lambda: first in [d["id"] for d in s.bus("godel")])
+        time.sleep(.2)
+        s.relay.shut_out(s.pub["godel"])
+        old = post(now - 90000, "delayed")
+        start = len(s.relay.requests)
+        s.relay.let_in(s.pub["godel"])
+        s.eventually(lambda: len(s.relay.requests) > start and s.relay.subscribers(s.pub["godel"]) == 1)
+        bounded = s.relay.requests[start:]
+        self.assertTrue(all(q.get("since") == now - 1 - 86400 for _, queries in bounded for q in queries))
+        needs = post(now - 4, "live-with-receipt", ack=True)
+        s.eventually(lambda: needs in s.state()["receipted"])
+        start = len(s.relay.requests)
+        time.sleep(6.5)
+        current = post(now, "current")
+        s.eventually(lambda: old in [d["id"] for d in s.bus("godel")], timeout=40)
+        s.eventually(lambda: current in [d["id"] for d in s.bus("godel")])
+        self.assertGreater(len(s.relay.requests), start)
+        self.assertEqual(len(s.bus("godel")), 4)
+        stop()
+
+    def test_abnormal_until_page_does_not_complete_full_refresh(self):
+        """Events newer than until are an incomplete walk, not exhaustion."""
+        s = self.s
+        s.config.write_text("fetch-page = 2\nfull-refresh-every = 180\n" + s.config.read_text())
+        now = int(time.time())
+        def post(stamp, label):
+            event = nm.seal(s.secret["alice"], s.pub["godel"], label, "synthetic", created_at=stamp, ack=False)
+            s.publish("alice", event)
+            return event["id"]
+        first = post(now - 1, "new")
+        second = post(now - 40, "another")
+        old = post(now - 95000, "old")
+        normal = s.relay._req
+        async def omit_until(client, sub, queries):
+            return await normal(client, sub, [{k: v for k, v in q.items() if k != "until"} for q in queries])
+        s.relay._req = omit_until
+        process, stop = s.serve()
+        s.eventually(lambda: len(s.relay.requests) >= 2)
+        s.relay._req = normal
+        # A fresh process and every retry must stay full until the walk really ends.
+        s.relay.shut_out(s.pub["godel"])
+        start = len(s.relay.requests)
+        s.relay.let_in(s.pub["godel"])
+        s.eventually(lambda: old in [d["id"] for d in s.bus("godel")], timeout=40)
+        self.assertEqual([d["id"] for d in s.bus("godel")].count(first), 1)
+        self.assertEqual([d["id"] for d in s.bus("godel")].count(second), 1)
+        self.assertEqual([d["id"] for d in s.bus("godel")].count(old), 1)
+        self.assertTrue(all("since" not in q for _, queries in s.relay.requests[start:] for q in queries))
+        stop()
 
 if __name__ == "__main__":
     unittest.main()

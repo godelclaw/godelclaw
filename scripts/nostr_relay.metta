@@ -293,6 +293,12 @@
              (((JsonArray $items) (if (rl:all-text $items) (rl:tag-fields-valid (cdr-atom $pairs)) false))
               ($other false)))
            (rl:tag-fields-valid (cdr-atom $pairs))))))))
+; An optional exclusive continuation within the inclusive last second.
+(= (rl:cursor-ok $filter)
+   (case (nostr:field $filter "until_id")
+     ((nostr:missing true)
+      ($id (and (nostr:is-hex $id 64) (nostr:is-integer (nostr:field $filter "until")))))))
+
 (= (rl:valid-filter $filter)
    (if (not (rl:is-object $filter)) false
      (if (not (rl:texts-field $filter "ids")) false
@@ -301,7 +307,7 @@
            (if (not (rl:integer-field $filter "since")) false
              (if (not (rl:integer-field $filter "until")) false
                (if (not (rl:integer-field $filter "limit")) false
-                 (rl:tag-fields-valid (rl:pairs $filter))))))))))
+                 (and (rl:cursor-ok $filter) (rl:tag-fields-valid (rl:pairs $filter)))))))))))
 
 (= (rl:valid-filters $filters)
    (if (== $filters ()) true (if (rl:valid-filter (car-atom $filters)) (rl:valid-filters (cdr-atom $filters)) false)))
@@ -311,8 +317,13 @@
      (if (== $values nostr:missing) true (nostr:member $value (nostr:items $values)))))
 (= (rl:since-ok $filter $created)
    (let $since (nostr:field $filter "since") (if (== $since nostr:missing) true (>= $created $since))))
-(= (rl:until-ok $filter $created)
-   (let $until (nostr:field $filter "until") (if (== $until nostr:missing) true (<= $created $until))))
+(= (rl:until-ok $filter $created $id)
+   (let $until (nostr:field $filter "until")
+     (if (== $until nostr:missing) true
+       (if (== $created $until)
+         (case (nostr:field $filter "until_id")
+           ((nostr:missing true) ($cursor (> (str:compare $id $cursor) 0))))
+         (< $created $until)))))
 (= (rl:tags-match $event $filter $pairs)
    (if (== $pairs ()) true
      (case (car-atom $pairs)
@@ -330,7 +341,7 @@
        (if (not (rl:within $filter "authors" (nostr:field $event "pubkey"))) false
          (if (not (rl:within $filter "kinds" (nostr:field $event "kind"))) false
            (if (not (rl:since-ok $filter $created)) false
-             (if (not (rl:until-ok $filter $created)) false
+             (if (not (rl:until-ok $filter $created (nostr:field $event "id"))) false
                (rl:tags-match $event $filter (rl:pairs $filter)))))))))
 (= (rl:accepts-any $event $filters)
    (if (== $filters ()) false
@@ -574,7 +585,9 @@
                      (let* (($dropped (rl:drop-sub $conn $sub))
                             ($added (add-atom &self (RlSub $conn $sub $filters)))
                             ($sent (rl:send-rows $conn $sub $rows))
-                            ($ended (rl:send $conn (JsonArray ("EOSE" $sub)))))
+                            ($ended (rl:send $conn (if (str:starts-with $sub "gc-page1-")
+                                      (JsonArray ("EOSE" $sub "until_id"))
+                                      (JsonArray ("EOSE" $sub))))))
                        (rl:tell-subscriptions $me)))))))))))))
 (= (rl:send-rows $conn $sub $rows)
    (if (== $rows ()) ()

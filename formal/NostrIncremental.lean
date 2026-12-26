@@ -62,7 +62,7 @@ theorem full_refresh_recovers_delayed :
   apply walk_complete (by decide) (by decide) ?_
   intro t
   by_cases h1 : 99999 = t <;> by_cases h2 : 98799 = t <;>
-    simp [atSecond, delayedStore, h1, h2] <;> omega
+    simp [atSecond, delayedStore, h1, h2]; omega
 
 /-- A read cursor: sender-time position and the IDs already delivered. -/
 structure Cursor where
