@@ -1,4 +1,5 @@
 !(import! &self ./events.metta)
+!(import! &self ./transcript.metta)
 ; Native mutable JSON values. Lists use occurrence indices, so append is constant work.
 !(import! &self ../runtime_host_cetta.metta)
 !(import! &self ../python_tool_cetta.metta)
@@ -260,6 +261,7 @@
                                              (!= (sf:get $record "mirror_lineage" "") "")))
                        ($other-2 False))))
           ($_ (ih:resume-control $record $matches))
+          ($_ (change-state! &ih-recent (if $matches (mode-host:array $record "iter_recent") ())))
           ($numbers (if $matches (map-atom $saved $n (ih:integer $n)) (ih:count-up 1 (size-atom $values) ())))
           ($lineage (if $matches (sf:get $record "mirror_lineage" "") (system:uuid4-hex)))
           ($file (if $matches
@@ -306,6 +308,7 @@
 (= (ih:capture $experience $numbers)
    (let* (($top (get-state &ih-queued-top))
           ($pairs (filter-atom (ih:zip (ih:values $experience) $numbers) $pair (> (index-atom $pair 1) $top)))
+          ($_ (ih:remember-lines $pairs))
           ($text (ih:history-text (map-atom $pairs $pair (index-atom $pair 0))))
           ($last (foldl-atom $pairs $top $m $pair (max $m (index-atom $pair 1))))
           ($_ (change-state! &ih-queued (str:concat (get-state &ih-queued) $text))))
@@ -424,14 +427,16 @@
                     (ModeIntentAbandonedV1 (ih:requeue $record))
                     ($pending True)))))
               ($unplaced True))))))))
+(= (ih:notice? $item) (== (ih:get $item "iter_notice") True))
 (= (ih:history-text $messages)
    (if (== $messages ()) ""
      (let* (($message (car-atom $messages)) ($role (ih:get $message "role")))
        (if (== $role "user")
          (let* (($content (ih:stringify (ih:get $message "content")))
+                ($label (if (ih:notice? $message) "CHANNEL_RESULT: " "HUMAN_MESSAGE: "))
                 ($rest (ih:history-text (cdr-atom $messages))))
            (if (str:starts-with $content "[AGENT HISTORY:") $rest
-             (str:concat (repr ((mode-history:stamp) "\n" "HUMAN_MESSAGE: " $content "\n")) (str:concat "\n" $rest))))
+             (str:concat (repr ((mode-history:stamp) "\n" $label $content "\n")) (str:concat "\n" $rest))))
          (if (== $role "assistant")
            (let* (($tools (ih:tool-results (cdr-atom $messages)))
                   ($after (list:drop (size-atom $tools) (cdr-atom $messages)))
@@ -463,6 +468,7 @@
 (= (ih:checkpoint $experience $numbers $issuing)
    (let $written (mode-host:checkpoint-with (path:join (mode-host:root) "experience.json") (turn:json (ih:json $experience))
                    ((JsonPair "iter_loop_state" (iter:control-json)) (JsonPair "issuing" $issuing)
+                    (JsonPair "iter_recent" (JsonArray (get-state &ih-recent)))
                     (JsonPair "mirror_sequences" (JsonArray $numbers)) (JsonPair "mirror_frontier" (get-state &ih-frontier))
                     (JsonPair "mirror_lineage" (get-state &ih-lineage))
                     (JsonPair "mirror_device" (ih:file-part 0)) (JsonPair "mirror_inode" (ih:file-part 1))
@@ -570,7 +576,9 @@
                                   (if (mode-host:standalone?) "terminal" "telegram")
                                   "\n\n./transformations/:\n"
                                   (component:descriptions $transforms) "\n\n" $surface "\n\n" $skills-surface)))
-          ((JsonArray $history-items) (ih:json $experience))
+          ((JsonArray $captured) (ih:json $experience))
+          ($current (map-atom $captured $item (ih:wire $item)))
+          ($history-items (list:append (ih:earlier $experience) $current))
           ((JsonArray $temporary-items) (ih:json $temporary))
           ($tail (list:append $history-items $temporary-items))
           ($items (cons-atom (JsonObject ((JsonPair "role" "system") (JsonPair "content" $system))) $tail))

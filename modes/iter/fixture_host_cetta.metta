@@ -586,6 +586,7 @@
      (if (== (sf:get $res "ok" False) True)
        (ih:stringify (sf:get $res "result" JsonNull))
        (str:concat "Tool execution failed: " (sf:get $res "error" "error")))))
+(= (ih:tool-receipt $tools $call $answer) (ih:tool-message $call (ih:clip $answer)))
 (= (ih:tool-message $call $output)
    (ih:box (JsonObject ((JsonPair "role" "tool") (JsonPair "tool_call_id" (ih:get $call "id"))
                        (JsonPair "content" (ih:step $output))))))

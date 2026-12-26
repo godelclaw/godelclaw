@@ -179,8 +179,8 @@
    (if (>= $i (ih:size $calls)) $nop
      (let* (($call (ih:get $calls $i))
             ($name (ih:get (ih:get $call "function") "name"))
-            ($output (ih:clip (ih:stringify (iter:dispatch $history $tools $call $i))))
-            ($_ (ih:append $history (ih:tool-message $call $output))))
+            ($answer (ih:stringify (iter:dispatch $history $tools $call $i)))
+            ($_ (ih:append $history (ih:tool-receipt $tools $call $answer))))
        (iter:dispatch-all $history $tools $calls (+ $i 1) (or $nop (iter:true (ih:equal $name "nop")))))))
 
 (= (iter:acted $history $message $tools $clock $post $steps $bucket)

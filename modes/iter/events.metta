@@ -24,7 +24,10 @@
        (if (or (== $event "") (== $event JsonNull)) (iter:quiet)
          (let $message (if (== (get-type $event) String)
                          (JsonObject ((JsonPair "role" "user") (JsonPair "content" $event))) $event)
-           (if (iter:message? $message) (IterInput ($message) $task ()) (iter:channel-error)))))))
+           (if (iter:message? $message)
+             (let $marked (if $task (sf:drop $message "iter_notice") (sf:put $message "iter_notice" True))
+               (IterInput ($marked) $task ()))
+             (iter:channel-error)))))))
 (= (iter:join (IterInput $earlier $before $old) (IterInput $later $after $new))
    (let* (($events (list:append $earlier $later)) ($task (or $before $after))
           ($errors (list:append $old $new)))
@@ -35,8 +38,9 @@
 (= (iter:incoming $pending)
    (let (IterInput $_ $task $_) $pending
      (if $task $pending (iter:join $pending (ih:incoming)))))
-(= (iter:prefix $prefix $item)
-   (let $body (sf:get $item "content" "")
+(= (iter:prefix $stamp $item)
+   (let* (($prefix (if (== (sf:get $item "iter_notice" False) True) (str:concat $stamp "[channel result] ") $stamp))
+          ($body (sf:get $item "content" "")))
      (case $body
        (((JsonArray $parts)
          (let* (($part (JsonObject ((JsonPair "type" "text") (JsonPair "text" $prefix))))
