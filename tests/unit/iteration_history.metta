@@ -49,5 +49,19 @@
         ((JsonArray ($prefix $placeholder)) (ih:json (ih:get $boxed "content"))))
    (nt:require structured-text-survives-image-retirement
      (and (== (sf:get $prefix "text" "") "Step: ") (== (sf:get $placeholder "text" "") "[IMAGE TRUNCATED]"))))
-!(nt:all-ran 7)
+; Equal content does not identify a message. Reordering two objects
+; must keep each one's earlier number, and an append gets a fresh number.
+!(let* (($a (ih:message "user" "same")) ($b (ih:message "user" "same"))
+        ($c (ih:message "user" "same"))
+        (($i $j) (ih:number-values ($a $b)))
+        ($_ (nt:require equal-payloads-are-two-occurrences (!= $i $j)))
+        ($_ (nt:require append-retains-prefix (== (ih:number-values ($a $b $c)) ($i $j (+ 1 $j))))))
+   (nt:require reorder-preserves-identity (== (ih:number-values ($b $a)) ($j $i))))
+!(let* (($part (JsonObject ((JsonPair "iter_sent" "nested data"))))
+        ($plain (JsonObject ((JsonPair "role" "user") (JsonPair "content" (JsonArray ($part))))))
+        ($tagged (sf:put-all $plain ((JsonPair "iter_sent" "local") (JsonPair "iter_notice" True)
+                                     (JsonPair "iter_receipt" $part)))))
+   (nt:require only-top-level-bookkeeping-is-private
+     (and (== (ih:wire $tagged) $plain) (== (ih:wire (ih:box $tagged)) $plain))))
+!(nt:all-ran 11)
 !(println! UNIT_ITERATION_HISTORY_OK)

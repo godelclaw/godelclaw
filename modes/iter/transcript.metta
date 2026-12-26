@@ -39,7 +39,17 @@
              (if (== (get-type $body) String) (ih:put $item "iter_sent" $body) $item)))
           ($other $item)))
        $item)))
-(= (ih:wire $item) (sf:drop (sf:drop (sf:drop $item "iter_notice") "iter_sent") "iter_receipt"))
+; Drop only the host's top-level fields. Skip the receipt before walking
+; its contents. Size checks and provider requests use this same projection.
+(= (ih:private? $key) (is-alpha-member $key ("iter_notice" "iter_sent" "iter_receipt")))
+(= (ih:wire $item)
+   (case $item
+     (((IterObjectV1 $space)
+        (JsonObject (collapse (match $space (IterFieldV1 $key $value)
+          (if (ih:private? $key) (empty) (JsonPair $key (ih:json-seen $value ($space))))))))
+      ((JsonObject $pairs)
+        (JsonObject (filter-atom $pairs $pair (not (ih:private? (index-atom $pair 1))))))
+      ($other (ih:json $other)))))
 (= (ih:earlier $experience)
    (let* (($limit (component:env-int "TRANSCRIPT_APPEND_NUM_LINES" 10))
           ($recent (ih:last-n (get-state &ih-recent) $limit)))

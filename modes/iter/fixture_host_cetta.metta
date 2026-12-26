@@ -290,7 +290,7 @@
 (= (ih:reserve $history $index $call $tools $left) JsonNull)
 (= (ih:close $pending $receipt $verdict) JsonNull)
 (= (ih:attach $item $receipt) $item)
-(= (ih:wire $item) $item)
+(= (ih:wire $item) (ih:json $item))
 (= (ih:pending $history) True)
 (= (ih:receive)
    (let* (($idx (get-state &fix-receive))

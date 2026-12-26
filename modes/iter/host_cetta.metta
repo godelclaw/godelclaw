@@ -268,11 +268,18 @@
          (ih:number-all (cdr-atom $values) $known (+ $next 1) (cons-atom ($message $next) $out))
          (ih:number-all (cdr-atom $values) $known $next (cons-atom ($message $number) $out))))))
 ; The experience's numbers, in order; a message seen first now takes the next.
-(= (ih:numbers $experience)
-   (let (IterNumbersV1 $pairs $next)
-        (ih:number-all (ih:values $experience) (get-state &ih-numbers) (get-state &ih-next-number) ())
-     (let* (($_ (change-state! &ih-numbers $pairs)) ($_ (change-state! &ih-next-number $next)))
-       (map-atom $pairs $pair (index-atom $pair 1)))))
+(= (ih:numbers $experience) (ih:number-values (ih:values $experience)))
+; Usually the entire previous experience survives as a prefix. Reuse
+; its numbers by object identity. A cut or reorder falls back to lookup.
+(= (ih:number-values $values)
+   (let* (($known (get-state &ih-numbers))
+          ($count (size-atom $known))
+          ($same (== (list:take $count $values) (map-atom $known $pair (index-atom $pair 0))))
+          ($tail (if $same (list:drop $count $values) $values))
+          ($start (if $same (list:reverse $known) ()))
+          ((IterNumbersV1 $pairs $next) (ih:number-all $tail $known (get-state &ih-next-number) $start))
+          ($_ (change-state! &ih-numbers $pairs)) ($_ (change-state! &ih-next-number $next)))
+     (map-atom $pairs $pair (index-atom $pair 1))))
 ; At a start: the numbers, lineage, frontier and queue the checkpoint saved
 ; with this very experience; the frontier holds only for the file it was saved
 ; for. An experience saved without them is in the history, numbered anew,
@@ -490,9 +497,9 @@
 (= (ih:observe $experience $post $steps $burst $pending $bucket)
    (let* (($_ (health:settle)) ($_ (mode-host:record "boundary" ()))) (mode-host:gate)))
 (= (ih:checkpoint $experience $numbers)
-   (ih:checkpoint $experience $numbers JsonNull))
-(= (ih:checkpoint $experience $numbers $issuing)
-   (let $written (mode-host:checkpoint-with (path:join (mode-host:root) "experience.json") (turn:json (ih:json $experience))
+   (ih:checkpoint-json (ih:json $experience) $numbers JsonNull))
+(= (ih:checkpoint-json $json $numbers $issuing)
+   (let $written (mode-host:checkpoint-with (path:join (mode-host:root) "experience.json") (turn:json $json)
                    ((JsonPair "iter_loop_state" (iter:control-json)) (JsonPair "issuing" $issuing)
                     (JsonPair "iter_recent" (JsonArray (get-state &ih-recent)))
                     (JsonPair "mirror_sequences" (JsonArray $numbers)) (JsonPair "mirror_frontier" (get-state &ih-frontier))
@@ -501,7 +508,7 @@
                     (JsonPair "mirror_queued" (get-state &ih-queued)) (JsonPair "mirror_queued_from" (get-state &ih-queued-from))
                     (JsonPair "mirror_queued_top" (get-state &ih-queued-top)) (JsonPair "mirror_requeued" (get-state &ih-requeued))))
      (if (!= $written True) (mode-host:stop-uncommitted $written)
-       (mode-host:record "checkpoint" ((JsonPair "messages" (ih:size $experience)))))))
+       (mode-host:record "checkpoint" ((JsonPair "messages" (size-atom $numbers)))))))
 (= (ih:pending $history) (ih:checkpoint $history (ih:numbers $history)))
 ; The provider receipt and position identify this occurrence, including
 ; equal calls. The revision is the digest of the already captured component.
@@ -529,9 +536,10 @@
    (let* (($id (ih:get $call "id"))
           ($count (+ $index 1))
           ($start (- (ih:size $history) $count))
-          ($complete (ih:take $history $start))
-          ($prefix (ih:json (ih:range $history $start $count))))
-     (ih:checkpoint $complete (ih:numbers $complete)
+          ($complete (ih:values-at $history 0 $start ()))
+          ($issued (ih:values-at $history $start (+ $start $count) ()))
+          ($prefix (JsonArray (map-atom $issued $item (ih:json $item)))))
+     (ih:checkpoint-json (JsonArray (map-atom $complete $item (ih:json $item))) (ih:number-values $complete)
        (JsonObject ((JsonPair "index" $index) (JsonPair "id" $id) (JsonPair "receipt" $receipt) (JsonPair "prefix" $prefix))))))
 (= (ih:resume-batch $history $text)
    (let* (($record (mode-host:record-read)) ($entry (sf:get $record "issuing" JsonNull)))
@@ -639,8 +647,7 @@
                                   (if (mode-host:standalone?) "terminal" "telegram")
                                   "\n\n./transformations/:\n"
                                   (component:descriptions $transforms) "\n\n" $surface "\n\n" $skills-surface)))
-          ((JsonArray $captured) (ih:json $experience))
-          ($current (map-atom $captured $item (ih:wire $item)))
+          ($current (map-atom (ih:values $experience) $item (ih:wire $item)))
           ($history-items (list:append (ih:earlier $experience) $current))
           ((JsonArray $temporary-items) (ih:json $temporary))
           ($tail (list:append $history-items $temporary-items))

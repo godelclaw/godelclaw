@@ -33,7 +33,7 @@
        (iter:skip-tools $history (+ $i 1)) $i)))
 (= (iter:trim $history)
    (let* (($sizes (map-atom (ih:values $history) $item
-                    (str:char-length (json:stringify-python-with (ih:wire (ih:json $item)) ((ensure-ascii False))))))
+                    (str:char-length (json:stringify-python-with (ih:wire $item) ((ensure-ascii False))))))
           ($total (foldl-atom $sizes 0 $sum $size (+ $sum $size)))
           ($omit (iter:skip $sizes (- $total (ih:cfg-max-experience-chars)) 0))
           ($drop (iter:skip-tools $history $omit)))
