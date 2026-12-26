@@ -91,9 +91,14 @@
                   (ih:append $temporary (ih:message "user" (ih:memory-overflow $length))) True))
           ($surface (ih:memory-surface $memory (<= $length $max-memory)))
           ($response (iter:structured $history $temporary $tools $transforms (ih:get $skills "surface") $surface)))
-     (if (turn:failed? $response)
-       (case (iteration:response ("Failed")) ((("Handle" ("Recover")) $response)))
-       (iter:answer $history $base $response $tools))))
+     (iter:requested $history $base $tools $response)))
+(= (iter:requested $history $base $tools $response)
+   (case $response
+     (((IterWait $id $owner) (iter:blocked $id $owner $base $tools))
+      ($ready
+       (if (turn:failed? $ready)
+         (case (iteration:response ("Failed")) ((("Handle" ("Recover")) $ready)))
+         (iter:answer $history $base $ready $tools))))))
 ; A reply without a tool call is asked again, as upstream asks, but not without
 ; end: each time costs a whole answer. The third in a row fails the step, and
 ; the steps after it wait as after any other failure (iter:failure-wait).
@@ -200,9 +205,18 @@
           ($base (iter:temporary $direction $errors))
           ($_ (iter:accept $history $messages))
           ($_ (change-state! &iter-checkpoint (ih:size $history))))
-     (case (iter:request $history $base "")
-       (((iter:response $message $tools) (iter:acted $history $message $tools $clock $post-next $steps-next $bucket))
-        ($failed $failed)))))
+     (iter:advance $history $clock $post-next $steps-next $bucket (iter:request $history $base ""))))
+(= (iter:advance $history $clock $post $steps $bucket $response)
+   (case $response
+     (((iter:response $message $tools) (iter:acted $history $message $tools $clock $post $steps $bucket))
+      ((iter:blocked $id $owner $base $tools)
+        (iter:waiting $id $owner $base $tools $clock $post $steps))
+      ($failed $failed))))
+; A deadline samples display progress. Only the owned HTTP result can
+; finish the call, and only the original tool snapshot can act on it.
+(= (iter:progress $history $bucket $owner $base $tools $clock $post $steps)
+   (let $answer (iter:requested $history $base $tools (ih:poll $owner))
+     (iter:advance $history $clock $post $steps $bucket $answer)))
 
 ; Yield between steps. A wait keeps the continuation in a space. If it
 ; was interrupted by input, save that input with the new pacing state before
@@ -230,8 +244,16 @@
        (iter:later $wait (|-> ($tick) (iter:again $saved $bucket $pending)))
        (iter:slow $saved $bucket $wait $pending))))
 (= (iter:run $clean $post $steps $new $pending $bucket)
-   (case (collapse (once (catch (iter:cycle $clean $post $steps $new $pending $bucket))))
-     ((((iter:next $history $next-bucket $pace))
+   (iter:drive $clean $bucket
+     (collapse (once (catch (iter:cycle $clean $post $steps $new $pending $bucket))))))
+(= (iter:drive $clean $bucket $outcomes)
+   (case $outcomes
+     ((((iter:waiting $id $owner $base $tools $clock $post $steps))
+       (reactor:park (io:ids $id) 250
+         (|-> ($notice)
+           (iter:drive $clean $bucket
+             (collapse (once (catch (iter:progress $clean $bucket $owner $base $tools $clock $post $steps))))))))
+      (((iter:next $history $next-bucket $pace))
        (let $_ (change-state! &iter-failures 0)
          (if (== $pace ("Rest"))
            (iter:slow $history $next-bucket (ih:cfg-slow-step-delay) (iter:quiet))

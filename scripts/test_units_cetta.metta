@@ -313,6 +313,7 @@
     ("tests/unit/event_turns.metta" "UNIT_EVENT_TURNS_OK")
     ("tests/unit/iteration.metta" "UNIT_ITERATION_OK")
     ("tests/unit/iteration_resume.metta" "UNIT_ITERATION_RESUME_OK")
+    ("tests/unit/iteration_progress.metta" "UNIT_ITERATION_PROGRESS_OK" (("NATIVE_CORE_PEER_HTTP" "{run}/native-http-peer")))
     ("tests/unit/streaming_process.metta" "UNIT_STREAMING_PROCESS_OK")
     ("tests/unit/iter_process.metta" "UNIT_ITER_PROCESS_OK")
     ("tests/unit/energy_settings.metta" "UNIT_ENERGY_SETTINGS_OK")
