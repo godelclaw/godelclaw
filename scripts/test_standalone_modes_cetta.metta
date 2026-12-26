@@ -204,6 +204,11 @@
           ($saved (fs:read-text $history))
           ($prompt-path (standalone-test:prompt $runtime $mode))
           ($saved-prompt (fs:read-text $prompt-path))
+          ($_ (if (== $mode "iter")
+                (nt:require native-prompt-names-its-actual-guide
+                  (and (nt:contains $saved-prompt "running on CeTTa.")
+                       (and (nt:contains $saved-prompt "reprogramming-native.txt")
+                            (fs:is-file (path:join $runtime "reprogramming-native.txt"))))) True))
           ($_ (fs:write $prompt "A replacement argument must not reseed the prompt"))
           ($settings (path:join $runtime "repos/Omega/config/config.yaml"))
           ($_ (if (standalone-test:upstream? $mode) (fs:write $settings (str:concat (fs:read-text $settings) "\n# changed by its user\n")) True))

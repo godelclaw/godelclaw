@@ -25,11 +25,20 @@
        (claw-text:prompt
          (if (fs:is-file $path) (fs:read-text $path)
            (if (fs:is-file $fallback) (fs:read-text $fallback) ""))))))
+; Adapt only the upstream seed's two host references. A user addition,
+; existing prompt or another mode's prompt passes through untouched.
+(= (mode-prepare:base-prompt $source)
+   (let $text (fs:read-text $source)
+     (if (!= $source (path:join (mode-tool:app-root) "modes/iter/upstream/prompt.txt")) $text
+       (let $native (str:join "You are an Iter agent running on CeTTa."
+                      (str:split "You are an Iter agent ran by iter.py." $text))
+         (str:join "To add tools and context transformations, see reprogramming-native.txt."
+           (str:split "To add ./tools/, ./channels/, and context ./transformations/ to yourself, please see reprogramming.txt." $native))))))
 (= (mode-prepare:prompt $source $destination)
    (mode-prepare:prompt $source $destination ""))
 (= (mode-prepare:prompt $source $destination $channel-note)
    (if (fs:exists $destination) True
-     (let* (($base (fs:read-text $source)) ($identity (mode-prepare:identity))
+     (let* (($base (mode-prepare:base-prompt $source)) ($identity (mode-prepare:identity))
             ($text (str:concat $base (if (== $identity "") ""
                      (str:join "" ("\n\nAgent identity and standing instructions:\n" $identity $channel-note))))))
        (sf:replace $destination $text 432 True))))

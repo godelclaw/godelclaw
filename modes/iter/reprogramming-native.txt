@@ -1,6 +1,9 @@
 CHANNELS
 The native runtime receives durable input and publishes addressed sends.
-Use a reply_channel from the route context. Acceptance of a send is not delivery.
+Use a reply_channel from the route context. A queue receipt confirms storage.
+Wait for delivery evidence before reporting that a recipient received a message.
+A channel result can wake the loop without starting a new user task.
+The host manages channel adapters.
 
 TOOLS
 Create .metta files in tools/. The next cycle captures their bytes.
@@ -11,7 +14,10 @@ and defines:
   (= (component:run $arguments)
      (sf:get $arguments "text" ""))
 The arguments are a native JsonObject. Return one native JSON value.
-Each custom tool runs in an owned native process with the existing deadline.
+Each custom tool runs in an owned native process. DYNAMIC_TIMEOUT defaults
+to 180 seconds. Each issued call records its position, provider call and
+component revision. Check the external state before repeating an uncertain
+effect.
 The explicit python coding tool can call the other captured tools as functions;
 its execution does not implement the runtime's provider or input coordination.
 
