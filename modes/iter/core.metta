@@ -114,13 +114,18 @@
 (= (iter:tool-run $tools $name $arguments)
    (iter:tool-outcome (collapse (catch (iter:dynamic $tools $name $arguments)))))
 (= (iter:tool-outcome $answers)
+   (let (Outcome $_ $text) (iter:classify $answers) $text))
+(= (iter:classify $answers)
    (case $answers
-     ((() "Tool execution failed: no result")
+     ((() (Outcome ("Fault") "Tool execution failed: no result"))
       (((Error $where (Incomplete $why)))
-        (str:concat "Tool outcome uncertain: " (diagnostic:text (Error $where (Incomplete $why)) 600)))
-      (((Error $where $why)) (str:concat "Tool execution failed: " (diagnostic:text (Error $where $why) 600)))
-      (($result) (if (== (get-type $result) String) $result (repr $result)))
-      ($results (repr $results)))))
+       (let $text (str:concat "Tool outcome uncertain: " (diagnostic:text (Error $where (Incomplete $why)) 600))
+         (Outcome ("Uncertain") $text)))
+      (((Error $where $why))
+       (let $text (str:concat "Tool execution failed: " (diagnostic:text (Error $where $why) 600))
+         (Outcome ("Fault") $text)))
+      (($result) (let $text (if (== (get-type $result) String) $result (repr $result)) (Outcome ("Returned") $text)))
+      ($results (let $text (repr $results) (Outcome ("Returned") $text))))))
 ; Consecutive failed steps: upstream waits one second and tries again, which
 ; repeats a deterministic failure, and its provider call, without end. After
 ; three in a row each wait doubles from 15 seconds up to ten minutes. The wait
@@ -137,17 +142,21 @@
      (if (iter:true (ih:flag $decoded "ok"))
          (if (iter:true (ih:has-tool $tools $name))
              (if (iter:true (ih:flag $decoded "object"))
-                 (iter:tool-run $tools $name (ih:get $decoded "value"))
-                 "Tool arguments must be a JSON object")
-             (ih:unknown $name))
-         (ih:get $decoded "error"))))
+                 (iter:classify (collapse (catch (iter:dynamic $tools $name (ih:get $decoded "value")))))
+                 (Outcome ("Refused") "Tool arguments must be a JSON object"))
+             (Outcome ("Refused") (ih:unknown $name)))
+         (Outcome ("Refused") (ih:get $decoded "error")))))
+; A failed nop still produces a tool message. Only a normal return
+; from that same call can begin another burst.
 (= (iter:dispatch-all $history $tools $calls $i $nop)
    (if (>= $i (ih:size $calls)) $nop
        (let* (($call (ih:get $calls $i))
               ($name (ih:get (ih:get $call "function") "name"))
-              ($output (ih:clip (ih:stringify (iter:dispatch $tools $call))))
+              ((Outcome $verdict $text) (iter:dispatch $tools $call))
+              ($output (ih:clip (ih:stringify $text)))
               ($_ (ih:append $history (ih:tool-message $call $output))))
-         (iter:dispatch-all $history $tools $calls (+ $i 1) (or $nop (iter:true (ih:equal $name "nop")))))))
+         (iter:dispatch-all $history $tools $calls (+ $i 1)
+           (or $nop (and (== $name "nop") (== $verdict ("Returned"))))))))
 
 ; A failed provider call is the step's failure (iter:loop).
 (= (iter:act $history $base $event $post $steps $bucket)

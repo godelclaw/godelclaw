@@ -360,8 +360,9 @@ Iter uses OpenAI-style chat messages, `tool_choice="required"`, native tool-call
 IDs, reasoning fields and finish reasons. Plain text is marked undelivered;
 no-call replies trigger temporary retries. Calls are capped before dispatch,
 and dispatch uses the loaded implementation snapshot, independently of schemas
-modified by transformations. Budget exhaustion continues the current task;
-`nop` anywhere in the batch starts a new burst after polling.
+modified by transformations. Budget exhaustion continues the current task.
+Any retained `nop` that returns successfully starts a new burst after
+polling. A rejected, failed or interrupted `nop` leaves task selection alone.
 
 Omega sends structured messages, schemas, token and reasoning limits and
 receives ID-bearing calls. The canonical module theory keeps provider JSON,
