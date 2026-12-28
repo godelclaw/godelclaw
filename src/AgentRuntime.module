@@ -1,0 +1,201 @@
+-- GödelClaw imports Iter's decisions and supplies the services around them.
+import "../modes/iter/Iter.module" as iter
+Module AgentRuntime {
+  Theory Controller {
+    iter.Loop()
+    Types { Operation; Visit; Provider; Source; }
+    Terms {
+      Operation ::= "Model" | "Tool" | "Turn";
+      Source ::= "Job" | "Mail";
+      Verdict ::= "Uncertain";
+      Visit ::= "Ordinary" | "Maintenance";
+      Provider ::= "Anthropic" | "Other";
+
+      Issue . Instruction ::= "issue" Operation;
+      Issued . Instruction ::= "issued" Operation;
+      Report . Instruction ::= "report" Operation Verdict;
+      Closed . Instruction ::= "closed" Operation Verdict;
+      Complete . Instruction ::= "complete" Visit Provider fresh:Bit;
+      Publish . Instruction ::= "publish" report:Bit tally:Bit;
+      Instruction ::= "Replay";
+      Inspect . Instruction ::= "inspect" Source;
+      Offer . Instruction ::= "offer" Source;
+      Retire . Instruction ::= "retire" Source;
+      Defer . Instruction ::= "defer" Source;
+    }
+    Rewrites {
+      Submit: (Issue o) ~> (Issued o);
+      Resolve: (Report o v) ~> (Closed o v);
+
+      -- Only the first committed publication produces usage projections.
+      Already: (Complete v provider Off) ~> Replay;
+      OrdinaryA: (Complete Ordinary Anthropic On) ~> (Publish On On);
+      OrdinaryB: (Complete Ordinary Other On) ~> (Publish On Off);
+      ServiceA: (Complete Maintenance Anthropic On) ~> (Publish Off On);
+      ServiceB: (Complete Maintenance Other On) ~> (Publish Off Off);
+
+      -- The history layer selects one of these actions for this occurrence.
+      Present: (Inspect b) ~> (Offer b);
+      RecoverAck: (Inspect b) ~> (Retire b);
+      Hold: (Inspect b) ~> (Defer b);
+    }
+  }
+
+  Theory SessionControl {
+    Controller
+    Types { Session; Key; }
+    Terms {
+      Enter . Instruction ::= "enter" chat:Bit;
+      WaitInput . Instruction ::= "wait-input" Instruction;
+      Batch . Instruction ::= "batch" nop:Bit full:Bit checked:Bit;
+      Ongoing . Session ::= "ongoing" chat:Bit;
+      Task . Session ::= "task-run" checked:Bit;
+      Saved . Instruction ::= "saved" Speed fresh:Bit Session;
+      Instruction ::= "Rested" | "Again";
+      Check . Instruction ::= "check" Instruction;
+      Pause . Instruction ::= "pause" inputOnly:Bit;
+      Wake . Instruction ::= "wake" heard:Bit elapsed:Bit inputOnly:Bit;
+      Listen . Instruction ::= "listen" Instruction;
+      Broken . Instruction ::= "broken" early:Bit pending:Bit;
+      Key ::= "Same" | "Different";
+      Connect . Instruction ::= "connect" Key Route;
+      Instruction ::= "WaitForChange";
+      Primary . Instruction ::= "primary" Route;
+    }
+    Rewrites {
+      Chat: (Enter On) ~> (WaitInput (Pause On));
+      StartLoop(k:Instruction): if StartCycle ~> k then (Enter Off) ~> k;
+      UnchangedRequest: (Connect Same path) ~> WaitForChange;
+      Start: (Connect Different path) ~> (Primary path);
+
+      -- Keep Iter's pace and clock. A checked task stays in focus until
+      -- the host verifies it, even when a nop asks for a pause.
+      Unchecked(k:Instruction): if (Finish n f) ~> k then (Batch n f Off) ~> k;
+      KeepTask: if (Finish n f) ~> (Boundary p fresh reset)
+        then (Batch n f On) ~> (Boundary p Off reset);
+
+      Go: (Saved Fast Off (Ongoing c)) ~> Again;
+      NextTask: (Saved Rest On (Ongoing c)) ~> (Pause c);
+      Budget: (Saved Rest Off (Ongoing c)) ~> (Pause Off);
+      AtRest: (Saved Rest On (Task Off)) ~> Rested;
+      MoreWork(k:Instruction): if (Saved p Off (Ongoing Off)) ~> k then (Saved p Off (Task Off)) ~> k;
+      Verify: if (Saved p Off (Ongoing Off)) ~> k then (Saved p Off (Task On)) ~> (Check k);
+
+      -- Input can end a long wait. Preserve an input already in hand.
+      Soon: (Broken On b) ~> (Delay Again);
+      Pending: (Broken Off On) ~> (Delay Again);
+      Backoff: (Broken Off Off) ~> (Pause Off);
+      Heard: (Wake On e c) ~> Again;
+      Elapsed: (Wake Off On Off) ~> Again;
+      StillWaiting: (Wake Off Off Off) ~> (Listen (Pause Off));
+      BetweenTasks: (Wake Off e On) ~> (Listen (Pause On));
+    }
+  }
+
+  -- Reserve before yielding an invocation. Its continuation consumes
+  -- the pending receipt and returns the verdict to Iter's Tally.
+  Theory Tools {
+    SessionControl
+    Types { Shape; }
+    Terms {
+      Shape ::= "Malformed" | "Scalar" | "Object";
+      Propose . Instruction ::= "propose" nop:Bit Shape prior:Bit;
+      Instruction ::= "BadJson" | "UnknownTool" | "BadShape";
+      Invoke . Instruction ::= "invoke" ^v:Verdict.Instruction;
+      ReturnedTo . Instruction ::= "returned-to" Instruction Verdict;
+    }
+    Rewrites {
+      InvalidJson: (Propose n Malformed p) ~> BadJson;
+      NoComponent: (Propose n Object p) ~> UnknownTool;
+      MissingFirst: (Propose n Scalar p) ~> UnknownTool;
+      NonObject: (Propose n Scalar p) ~> BadShape;
+      Admitted: if (Issue Tool) ~> (Issued Tool)
+        then (Propose n Object p) ~> (Invoke ^v.(Tally p n v));
+      Completed(k:Verdict -> Instruction, next:Instruction):
+        if (Report Tool v) ~> (Closed Tool v), ?k[v] ~> next
+        then (ReturnedTo (Invoke ^x.?k[x]) v) ~> next;
+    }
+  }
+
+  -- Only the reserved position can have run. The rest of the batch
+  -- needs replies too, but has no reservation to close.
+  Theory Recovery {
+    Tools
+    Types { Slots; }
+    Terms {
+      Slots ::= "End";
+      Slot . Slots ::= "slot" Slots;
+      Resume . Instruction ::= "resume" Slots;
+      Skip . Instruction ::= "skip" Slots;
+      InterruptedAt . Instruction ::= "interrupted" Instruction;
+      NotIssued . Instruction ::= "unissued" Instruction;
+      Instruction ::= "Commit";
+    }
+    Rewrites {
+      InterruptedCall: if (Report Tool Uncertain) ~> (Closed Tool Uncertain)
+        then (Resume (Slot tail)) ~> (InterruptedAt (Skip tail));
+      Unsent: (Skip (Slot tail)) ~> (NotIssued (Skip tail));
+      CompleteBatch: (Skip End) ~> Commit;
+    }
+  }
+
+  Theory Permitted {
+    Recovery
+    Types { Grant; }
+    Terms {
+      Grant ::= "Refuse";
+      Ack . Grant ::= "ack" Source Grant;
+      Allow . Grant ::= "allow" Operation Grant;
+    }
+    Judgments { canInvoke(Grant); }
+    Inferences { Captured: canInvoke((Allow Tool tail)); }
+    Layer Permit . PermittedStep ::= Instruction "under" g:Grant {
+      -- A missing tool takes precedence over a non-object argument.
+      NoComponent: if not canInvoke(g) then g ~> g;
+      MissingFirst: if not canInvoke(g) then g ~> g;
+      NonObject: allow Tool g ~> allow Tool g;
+      Submit: allow o g ~> allow o g;
+      RecoverAck: ack b g ~> ack b g;
+    }
+  }
+  Theory Funded {
+    Permitted
+    Types { Purse; }
+    Terms {
+      Purse ::= "None";
+      Credit . Purse ::= "credit" Operation Purse;
+    }
+    Layer Pay . PaidStep ::= PermittedStep "from" funds:Purse {
+      Submit: credit o funds ~> funds;
+    }
+  }
+  Theory Recorded {
+    Funded
+    Types { History; }
+    Terms {
+      History ::= "Nil";
+      Open . History ::= "open" Source History;
+      Offered . History ::= "offered" Source History;
+      Settled . History ::= "settled" Source History;
+      Unknown . History ::= "unknown" Source History;
+      Sent . History ::= "sent" Operation History;
+      Result . History ::= "result" Operation Verdict History;
+      Booked . History ::= "booked" Visit Provider History;
+      Edited . History ::= "edited" Bit History;
+    }
+    Layer Log . Receipt ::= PaidStep "since" h:History {
+      Present: open b h ~> offered b h;
+      RecoverAck: settled b h ~> settled b h;
+      Hold: unknown b h ~> unknown b h;
+      Submit: h ~> sent o h;
+      Resolve: sent o h ~> result o v h;
+      OrdinaryA: h ~> booked Ordinary Anthropic h;
+      OrdinaryB: h ~> booked Ordinary Other h;
+      ServiceA: h ~> booked Maintenance Anthropic h;
+      ServiceB: h ~> booked Maintenance Other h;
+      Changed: h ~> edited On h;
+      Unchanged: h ~> edited Off h;
+    }
+  }
+  theory Recorded()
+}

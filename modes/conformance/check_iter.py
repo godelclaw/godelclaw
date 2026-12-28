@@ -53,7 +53,33 @@ def reference(repo):
         raise ValueError("review the changed cleanup boundary")
     program = compile(ast.Module(body=statements, type_ignores=[]), pin, "exec")
     trim = compile(ast.Module(body=cleanup, type_ignores=[]), pin, "exec")
-    return program, defaults, trim
+    # Keep the pinned while, its break and the original retry text. Supply
+    # recorded replies in place of transport and observe each retry.
+    ask, = [node for node in body if isinstance(node, ast.While)]
+    if [node.lineno for node in ask.body[-4:]] != [392, 393, 395, 398]:
+        raise ValueError("review the changed request loop")
+    ask.body = (ast.parse("response = next(replies)").body + ask.body[-4:]
+                + ast.parse("hints.append(retry_message[0]['content'])").body)
+    replies = compile(ast.Module(body=[ask], type_ignores=[]), pin, "exec")
+    return program, defaults, trim, replies
+
+
+def compare_retries(cetta, program, defaults):
+    inputs, expected = [], []
+    for count in (0, 1, 3, 12):
+        answers = [dict(finish="length" if i % 4 == 2 else "stop",
+                        message=dict(content=["say 'hi'\nλ", None, "cut", 'a "quote"'][i % 4]))
+                   for i in range(count)]
+        answers.append(dict(finish="length", message=dict(content="", tool_calls=[dict(id="1")])))
+        choices = [SimpleNamespace(finish_reason=row["finish"], message=SimpleNamespace(
+            content=row["message"]["content"], tool_calls=row["message"].get("tool_calls")))
+            for row in answers]
+        hints = []
+        exec(program, dict(replies=(SimpleNamespace(choices=[x]) for x in choices),
+                           hints=hints, tui=SimpleNamespace(retry=lambda _: None), **defaults))
+        inputs.append([answers])
+        expected.append(hints)
+    compare(cetta, "request loops including exact retry hints", inputs, expected, {})
 
 
 def expected(program, defaults, event, burst, post, steps, names, arguments="{}", *, installed=False):
@@ -87,6 +113,17 @@ def expected(program, defaults, event, burst, post, steps, names, arguments="{}"
     return [context["base_temporary_message"], context["post_task_mode"],
             context["autonomous_steps"], context["new_burst"], bool(waits),
             [call.function.name for call in context["message"].tool_calls]]
+
+
+def compare_zero(cetta, program, defaults):
+    # A zero cap can discard even a successful nop. A zero pace limit
+    # pauses even on a new task, whose counter has just been reset.
+    cases = [({"message": "go", "user_task": True}, False, False, 7, [name])
+             for name in ("nop", "other")]
+    for key in ("MAX_FAST_STEPS", "MAX_TOOL_CALLS"):
+        settings = {key: 0, "ITER_FIXTURE_NOP": 1}
+        wanted = [expected(program, defaults | settings, *case, installed=True) for case in cases]
+        compare(cetta, key + "=0", cases, wanted, settings)
 
 
 def same_json(a, b):
@@ -145,7 +182,8 @@ def cleanups(program):
     rng = random.Random(3101)
     for size, keep, chars, keep_results, images, text in [
             (13, 5, 832, 2, 3, 44), (25, 10, 200000, 6, 1, 20),
-            (100, 30, 1000000, 10, 10, 100100), (50, 20, 0, 1, 0, 0)]:
+            (100, 30, 1000000, 10, 10, 100100), (50, 20, 0, 1, 0, 0),
+            (7, 0, 200000, 2, 1, 80)]:
         settings = dict(MAX_EXPERIENCE_SIZE=size, RETAIN_EXPERIENCE_SIZE=keep,
                         MAX_EXPERIENCE_CHARS=chars, RETURN_VALUE_PRESERVE_MESSAGES=keep_results,
                         IMAGE_PRESERVE_MESSAGES=images, RETURN_VALUE_PRESERVE=text)
@@ -193,7 +231,9 @@ def main():
     parser.add_argument("--lean-project", type=Path,
                         help="also replay in Lean using this project's toolchain and LEAN_PATH")
     args = parser.parse_args()
-    program, defaults, trim = reference(args.upstream)
+    program, defaults, trim, replies = reference(args.upstream)
+    compare_retries(args.cetta, replies, defaults)
+    compare_zero(args.cetta, program, defaults)
     events = [None, {"message": "same", "user_task": True},
               {"message": "same", "user_task": False}]
     calls = [["nop"], ["send"], ["nop", "shell"], ["send", "nop"], ["other", "tool"]]

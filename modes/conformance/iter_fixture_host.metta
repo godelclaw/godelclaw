@@ -1,4 +1,4 @@
-!(import! &self ./events.metta)
+!(import! &self ../../src/iter_session.metta)
 ; Offline conformance fixture host for modes/iter/core.metta on native CeTTa.
 ; Implements the ih:* boundary against ITER_FIXTURE_ROOT/scenario.json and
 ; records ITER_FIXTURE_ROOT/trace.jsonl for differential comparison against
@@ -21,7 +21,7 @@
 !(bind! &fix-reply (new-state 0))
 !(bind! &fix-script (new-state JsonNull))
 
-; ---- Boxed mutable JSON values (identical contract to host_cetta.metta) ----
+; ---- Boxed mutable JSON values (identical contract to src/iter_host_cetta.metta) ----
 
 (= (ih:list)
    (let* (($space (new-space)) ($length (new-space))
@@ -133,7 +133,7 @@
 
 (= (ih:cfg-max-memory-chars) (max 0 (fix:env-int "MAX_MEMORY_CHARS" 3000)))
 (= (ih:cfg-keep-reasoning) (== (system:getenv-or-default "KEEP_REASONING_IN_EPISODE" "True") "True"))
-(= (ih:cfg-max-tool-calls) (max 1 (fix:env-int "MAX_TOOL_CALLS" 10)))
+(= (ih:cfg-max-tool-calls) (max 0 (fix:env-int "MAX_TOOL_CALLS" 10)))
 (= (ih:cfg-max-tool-output-chars) (max 0 (fix:env-int "MAX_TOOL_OUTPUT_CHARS" 100000)))
 (= (ih:cfg-max-experience-size) (max 2 (fix:env-int "MAX_EXPERIENCE_SIZE" 100)))
 (= (ih:cfg-retain-experience-size)
@@ -142,7 +142,7 @@
      (if (< $retain $max-exp) $retain (- $max-exp 1))))
 (= (ih:cfg-max-experience-chars) (max 0 (fix:env-int "MAX_EXPERIENCE_CHARS" 1000000)))
 (= (ih:cfg-image-preserve-messages) (max 0 (fix:env-int "IMAGE_PRESERVE_MESSAGES" 10)))
-(= (ih:cfg-max-fast-steps) (max 1 (fix:env-int "MAX_FAST_STEPS" 20)))
+(= (ih:cfg-max-fast-steps) (max 0 (fix:env-int "MAX_FAST_STEPS" 20)))
 (= (ih:cfg-slow-step-delay) (max 0 (fix:env-int "SLOW_STEP_DELAY" 1)))
 (= (ih:cfg-error-recovery-time) (max 0 (fix:env-num "ERROR_RECOVERY_TIME" 1)))
 (= (ih:cfg-return-value-preserve) (max 0 (fix:env-int "RETURN_VALUE_PRESERVE" (+ 100 (ih:cfg-max-tool-output-chars)))))
@@ -189,22 +189,6 @@
 
 (= (fix:dir? $p)
    (case (fs:metadata $p no-follow) (((fs:info directory $_ $_) True) ($other False))))
-
-(= (fix:replace $s $old $new)
-   (str:join $new (str:split $old $s)))
-
-(= (fix:py-repr $value)
-   (if (== $value JsonNull) "None"
-     (let* (($s (ih:stringify $value))
-            ($esc1 (fix:replace $s "\\" "\\\\"))
-            ($esc2 (fix:replace $esc1 "\n" "\\n"))
-            ($esc3 (fix:replace $esc2 "\r" "\\r"))
-            ($esc4 (fix:replace $esc3 "\t" "\\t"))
-            ($has-sq (case (str:find $esc4 "'") (((TextNotFound $_) False) ($at True))))
-            ($has-dq (case (str:find $esc4 "\"") (((TextNotFound $_) False) ($at-2 True)))))
-       (if (and $has-sq (not $has-dq))
-         (str:join "" ("\"" $esc4 "\""))
-         (str:join "" ("'" (fix:replace $esc4 "'" "\\'") "'"))))))
 
 (= (fix:schema $name $description $parameters)
    (JsonObject ((JsonPair "type" "function") (JsonPair "function" (JsonObject
@@ -291,6 +275,7 @@
 (= (ih:close $receipt $status) JsonNull)
 (= (ih:attach $item $receipt) $item)
 (= (ih:wire $item) (ih:json $item))
+(= (ih:managed?) False)
 (= (ih:checked?) False)
 (= (ih:chat?) False)
 (= (ih:session) ("Ongoing" ("Off")))
@@ -530,9 +515,8 @@
               ($_ (ih:put $resp "finish" $fin)))
          $resp))))
 
-(= (ih:provider $experience $temporary $loaded $surface)
-   (let* (($transforms (ih:transformations))
-          ($skills (ih:skills)))
+(= (ih:provider $experience $temporary $loaded $transforms $surface)
+   (let $skills (ih:skills)
      (ih:provider-full $experience $temporary $loaded $transforms (ih:get $skills "surface") $surface)))
 
 (= (ih:provider-full $experience $temporary $loaded $transforms-box $skills-surface $surface)
@@ -563,7 +547,7 @@
          (fix:call-model $backup-raw $final-msgs $after-tools)))))
 
 (= (ih:retry-no-tool $content)
-   (str:join "" ("[YOUR PREVIOUS RESPONSE CONTAINED NO TOOL CALL AND WAS NOT DELIVERED. CALL AT LEAST ONE TOOL NOW. IF YOU INTENDED THIS CONTENT AS COMMUNICATION, USE send: " (fix:py-repr $content) "]")))
+   (str:join "" ("[YOUR PREVIOUS RESPONSE CONTAINED NO TOOL CALL AND WAS NOT DELIVERED. CALL AT LEAST ONE TOOL NOW. IF YOU INTENDED THIS CONTENT AS COMMUNICATION, USE send: " (if (== $content JsonNull) "None" (str:python-repr $content)) "]")))
 
 (= (fix:py-json-error $text)
    (let $ran (proc:run ((fix:python) "-c" "import json,sys\ntry: json.loads(sys.argv[1])\nexcept Exception as e: print(e, end='')\n" $text)
@@ -586,13 +570,13 @@
 (= (ih:has-tool $loaded $name)
    (!= (ih:optional (ih:get $loaded "snapshot") $name) JsonNull))
 (= (ih:unknown $name)
-   (str:concat "Unknown tool: " (fix:py-repr $name)))
+   (str:concat "Unknown tool: " (str:python-repr $name)))
 (= (ih:invoke $loaded $name $arguments)
    (let* (($rel (ih:get (ih:get $loaded "snapshot") $name))
           ($res (fix:invoke-dynamic $rel "run" () (ih:json $arguments))))
      (if (== (sf:get $res "ok" False) True)
        (ih:stringify (sf:get $res "result" JsonNull))
-       (str:concat "Tool execution failed: " (sf:get $res "error" "error")))))
+       (Error fixture-tool (Fault (sf:get $res "error" "error"))))))
 (= (ih:tool-receipt $tools $call $answer) (ih:tool-message $call (ih:clip $answer)))
 (= (ih:tool-message $call $output)
    (ih:box (JsonObject ((JsonPair "role" "tool") (JsonPair "tool_call_id" (ih:get $call "id"))

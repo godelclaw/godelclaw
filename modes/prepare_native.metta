@@ -72,7 +72,7 @@
           ($tools (map-atom ("shell" "send" "python" "nop") $name (mode-prepare:iter-tool $name)))
           ($shared (if (mode-host:standalone?) ()
                      (map-atom ("remember" "query" "episodes") $name
-                       (mode-prepare:seed (path:join (path:join $root "modes/iter/templates") (str:concat $name ".metta"))
+                       (mode-prepare:seed (path:join (path:join $root "modes/host_tools") (str:concat $name ".metta"))
                                           (path:join (path:join $runtime "tools") (str:concat $name ".metta"))))))
           ($prompt (mode-prepare:prompt (path:join $root "modes/iter/upstream/prompt.txt") (path:join $runtime "prompt.txt")
                      (if (mode-host:standalone?) ""

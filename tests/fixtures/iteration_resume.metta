@@ -1,6 +1,6 @@
 ; Stop after the second reservation. The first call has a stored result,
 ; the second has an external effect but no result, and the third has neither.
-!(import! &self ../../modes/iter/core.metta)
+!(import! &self ../../src/iter_host_cetta.metta)
 
 (= (ir:call $id)
    (JsonObject ((JsonPair "id" $id) (JsonPair "type" "function")
@@ -26,7 +26,7 @@
           ($tools (ih:object))
           ($_ (ih:put $tools "snapshot" (ComponentSetV1 ($ref) 0 "")))
           ($_ (ih:put $tools "provider_call_id" "provider-1"))
-          ($_ (iter:dispatch-all $history $tools (ih:get $message "tool_calls") 3)))
+          ($_ (ih:dispatch-all $history $tools (ih:get $message "tool_calls") 3)))
      (system:exit 9)))
 (= (ir:row $item)
    (let $mark (ih:get $item "iter_receipt")

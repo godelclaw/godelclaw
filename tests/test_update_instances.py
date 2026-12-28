@@ -22,7 +22,8 @@ class ReleasePermissionsTest(unittest.TestCase):
             "modes/launch_native.sh", "modes/prepare_native.metta",
             "modes/runtime_host_cetta.metta", "modes/tool_io_cetta.metta",
             "modes/components_cetta.metta", "modes/component_worker_cetta.metta",
-            "modes/iter/native_main.metta", "modes/iter/core.metta", "modes/iter/host_cetta.metta",
+            "modes/iter/Iter.module", "modes/iter/native_main.metta", "modes/iter/core.metta",
+            "src/AgentRuntime.module", "src/iter_session.metta", "src/iter_host_cetta.metta", "src/iter_transcript.metta",
             "modes/omega/native_main.metta", "modes/omega/native/bootstrap.metta",
             "modes/protocol/ToolCalls.module",
             "src/native_llm.metta", "src/boot_state_cetta.metta", "src/loop_modes_cetta.metta",
@@ -31,8 +32,10 @@ class ReleasePermissionsTest(unittest.TestCase):
             self.assertIn(required, selected)
         for retired in ("src/provider_stream.py", "src/commentary_stream.py"):
             self.assertNotIn(retired, selected)
-        # The native ports read these upstream files; the pinned Python tools
-        # and providers stay in the source tree for comparison only.
+        # The supervised memory tools belong to the host.
+        for name in ("remember", "query", "episodes"):
+            self.assertIn(f"modes/host_tools/{name}.metta", selected)
+            self.assertNotIn(f"modes/iter/templates/{name}.metta", selected)
         for required in ("modes/iter/upstream/prompt.txt", "modes/iter/upstream/LICENSE",
                          "modes/iter/templates/shell.metta", "modes/iter/templates/send.metta",
                          "modes/iter/templates/python.metta", "modes/iter/templates/nop.metta"):

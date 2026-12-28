@@ -1,7 +1,7 @@
 ; Exercise the native worker protocol. The observation can wake the
 ; controller before its next scheduled check. Nothing acknowledges an
 ; arrival until the checkpoint containing that particular input.
-!(import! &self ../../modes/iter/core.metta)
+!(import! &self ../../src/iter_host_cetta.metta)
 
 (= (ic:check $name $test)
    (if $test True (let $_ (println! (FAILED $name)) (system:exit 1))))

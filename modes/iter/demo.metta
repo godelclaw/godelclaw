@@ -1,4 +1,4 @@
-; Step a theory with channel, model and journal observations supplied.
+; Step a theory with channel and model observations supplied.
 ; Compile the source directly. This example imports only CeTTa libraries.
 !(import! &self (library tcalc_gslt_transform))
 !(import! &self (library system))
@@ -30,36 +30,19 @@
           (("Boundary" $_ $fresh $_) (example:step $program ("Finish" $nop ("On"))))
           ($_ (example:step $program ("Poll" ("Quiet") $fresh $phase))))
      True))
-; The same successful nop as above, this time with an independent check.
-; The check has failed and the timer expires before another input arrives.
+; The fourth answer contains a call. No attempt counter ends the turn.
 (= (example:loop $program)
-   (let* (($_ (example:step $program ("Enter" ("Off"))))
+   (let* (($_ (example:step $program ("StartCycle")))
           (("Prepare" $_ $phase $_) (example:step $program ("Poll" ("User") ("On") ("Auto"))))
           ($ask (example:step $program ("Request")))
-          (("AskAgain" ("Shorter") $retry) (example:step $program ("Received" $ask ("Length"))))
-          (("Execute") (example:step $program ("Received" $retry ("Calls"))))
-          (("Boundary" $pace $fresh $_) (example:step $program ("Batch" ("On") ("Off") ("On"))))
-          (("Check" ("Pause" $chat)) (example:step $program ("Saved" $pace $fresh ("Task" ("On")))))
-          ($_ (example:step $program ("Wake" ("Off") ("On") $chat)))
+          (("AskAgain" ("Shorter") $b) (example:step $program ("Received" $ask ("Length"))))
+          (("AskAgain" ("Retry") $c) (example:step $program ("Received" $b ("Empty"))))
+          (("AskAgain" ("Retry") $d) (example:step $program ("Received" $c ("Empty"))))
+          (("Execute") (example:step $program ("Received" $d ("Calls"))))
+          ; The attempted nop failed. Only the pace limit causes this rest.
+          (("Burst" $nop) (example:step $program ("Tally" ("Off") ("On") ("Fault"))))
+          (("Boundary" $_ $fresh $_) (example:step $program ("Finish" $nop ("On"))))
           ($_ (example:step $program ("Poll" ("Quiet") $fresh $phase))))
-     True))
-
-; Step the same layered program the running agent uses. A crash and a
-; normal return below are two possible futures of the same reservation.
-(= (example:protocol $program)
-   (let* (($none ("None")) ($no ("Refuse")) ($empty ("Nil"))
-          ($grant ("Allow" ("Tool") $no))
-          ($funds ("Credit" ("Tool") $none))
-          ($try ("Propose" ("On") ("Object") ("Off")))
-          (("Log" ("Pay" ("Permit" $call $grant) $none) $pending)
-            (example:step $program ("Log" ("Pay" ("Permit" $try $grant) $funds) $empty)))
-          ($_ (example:step $program ("Log" ("Pay" ("Permit" ("ReturnedTo" $call ("Returned")) $no) $none) $pending)))
-          ($resume ("Resume" ("Slot" ("Slot" ("End")))))
-          (("Log" ("Pay" ("Permit" ("InterruptedAt" $tail) $no) $none) $closed)
-            (example:step $program ("Log" ("Pay" ("Permit" $resume $no) $none) $pending)))
-          (("Log" ("Pay" ("Permit" ("NotIssued" $end) $no) $none) $closed)
-            (example:step $program ("Log" ("Pay" ("Permit" $tail $no) $none) $closed)))
-          ($_ (example:step $program ("Log" ("Pay" ("Permit" $end $no) $none) $closed))))
      True))
 
 (= (example:run $theory $demo)
@@ -75,7 +58,6 @@
      ((() (example:run "TurnDecisions" (|-> ($p) (example:turn $p ("Off")))))
       ((nop) (example:run "TurnDecisions" (|-> ($p) (example:turn $p ("On")))))
       ((loop) (example:run "Loop" example:loop))
-      ((protocol) (example:run "Recorded" example:protocol))
-      ($bad (example:fail "Pass nop, loop, protocol or no argument.")))))
+      ($bad (example:fail "Pass nop, loop or no argument.")))))
 !(case (collapse (catch (example:main (system:args))))
    (((True) True) ($bad (example:fail $bad))))

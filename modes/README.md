@@ -101,8 +101,8 @@ godelclaw --mode iter --model kimi:k3.1-pro --task instructions.md --until 'make
 ```
 
 The [terminal launcher](../README.md#start) also accepts `--repo`,
-`--state-dir`, `--max-calls` and `--timeout`. Iter records the task with its
-first saved input. With a completion check, a successful `nop` uses the
+`--state-dir`, `--max-calls` and `--timeout`. GödelClaw records the task
+with its first saved input. With a completion check, a successful `nop` uses the
 existing pause transition. The checkpoint keeps the task in focus until
 the command returns zero. The check runs after saving the batch, so
 restarting during the check preserves the results.
@@ -178,47 +178,58 @@ A user task takes precedence. The other three poll rules require
 `not taskHere(s)` for the supplied signal. This tests the captured input
 of one poll. A new task may arrive immediately afterwards.
 
-To follow a live turn, start at [`iter:start`](iter/core.metta#L9).
-`iter:loop` passes `Enter` to [`iteration:read`](../src/iteration.metta#L24).
-That calls `iteration:step`, where [`tcalc:step`](../src/iteration.metta#L16)
-executes the compiled `Recorded` theory. For example, the
-[`Begin` rule](iter/Iter.module#L105) takes `Enter Off` to
-`Clean (Delay ReadInput)`. Back in `core.metta`, [`iter:perform`](iter/core.metta#L258)
-cleans the history, waits for the configured delay and reads input.
+`Loop` extends `TurnDecisions`. Its `Begin` rule turns `StartCycle` into
+`Clean (Delay ReadInput)`. The request rules suspend with a function of
+the next reply. Here is the part that resumes it.
 
-From the repository root, ask the installed controller for its first
-command with chat off and on. This runs the same decision as `iter:loop`
-without starting a session or calling a model.
+```text
+AskModel: Request ~> (Ask ^r.(Response r));
+Answered(k:Call -> Instruction, next:Instruction):
+  if ?k[r] ~> (Handle a), (Follow a) ~> next
+  then (Received (Ask ^x.?k[x]) r) ~> next;
+```
+
+In [core.metta](iter/core.metta), `iter:ask` saves the function with the
+base prompt. `iter:answer` supplies the observed reply. The premise
+`?k[r]` applies that function to the reply. `Follow` chooses whether to
+run tools, ask again or report failure. Each waiting request keeps its
+own prompt and tool snapshot. The fallback rules follow
+[`utils.chat_completion`](https://github.com/patham9/iter/blob/d207c43eed3b41888cb9ad48d1bb057b2f2a9a4c/utils.py#L124-L143).
+A distinct backup can be tried once per request. `Tally` carries the
+previous burst signal through a batch. Only a successful `nop` sets it.
+GödelClaw extends the two Iter outcomes, `Returned` and `Fault`, with
+`Uncertain` for a call whose reply was lost.
+
+### How GödelClaw hosts Iter
+
+[AgentRuntime.module](../src/AgentRuntime.module) imports `iter.Loop()`.
+The two-file example runs without any GödelClaw services. If you used to
+compile `Recorded` from `Iter.module`, use `src/AgentRuntime.module`
+for that theory now. The host example replaces `demo.metta protocol`.
+
+The [native entrypoint](iter/native_main.metta) loads the
+[CeTTa host](../src/iter_host_cetta.metta) and calls [`ih:start`](../src/iter_session.metta).
+It asks for `Enter`. Without chat, that rule uses Iter's `StartCycle`.
+With chat, GödelClaw waits for input. [`iteration:read`](../src/iteration.metta)
+runs `tcalc:step` on the composed `Recorded` theory. `ih:perform` carries
+out the command. From the repository root you can compare the first
+commands without starting a session.
 
 ```sh
 ./.runtime/cetta/cetta --lang petta --import-mode ancestor-walk \
-  -e '!(import! &self ./modes/iter/core.metta)' \
+  -e '!(import! &self ./src/iteration.metta)' \
+  -e '!(iteration:read ("StartCycle"))' \
   -e '!(iteration:read ("Enter" ("Off")))' \
   -e '!(iteration:read ("Enter" ("On")))'
 ```
 
-The loop can also suspend a request and resume it with a reply.
-
-```text
-Three . |- Request ~> (Ask ^r.(Reply r (MoreTries (MoreTries LastTry))));
-Answered . k:Call -> Instruction, r:Call, next:Instruction | ?k[r] ~> next
-  |- (Received (Ask ^x.?k[x]) r) ~> next;
-```
-
-`Ask` carries a function of the next reply. `?k[r]` fills its bound slot
-with the actual reply. Each retry carries its own smaller allowance.
-Two suspended requests can therefore resume in either order. The
-[loop](iter/core.metta) keeps each prompt and tool snapshot with its
-own continuation.
-
-`ProviderRoute` selects the primary, the one available backup or a wait
-for a changed request. `Controller` defines issue, report, publication
-and delivery. `Tools` uses issue as a premise of a successful proposal
-and report as a premise of resumption. The three layers apply to those
-premises too. The tool verdict enters the continuation that reserved
-that call. `Recovery` walks the remaining positions after an interruption.
-The [host](iter/host_cetta.metta) owns JSON, transport, timers, storage
-and the actual invocation.
+`SessionControl` handles chat, checked tasks and provider admission.
+`Controller` handles issue, report, publication and delivery. `Tools`
+requires issue to invoke a tool and report to resume its continuation.
+`Recovery` walks the remaining positions after an interruption.
+The [host](../src/iter_host_cetta.metta) owns JSON, transport, timers,
+storage and the actual invocation. Run the [host example](../examples/iter_host.metta)
+to compare a return with an interrupted call.
 
 | Decision | Owner of the evidence | What the step can do |
 |---|---|---|
@@ -296,7 +307,8 @@ one in-place sleep per request.
 
 ### What the rules guarantee
 
-The [Lean model of Iter behavior](https://github.com/godelclaw/MeTTapedia/blob/2b63dc86452ef90f261efbf3a50a59dbf63f5174/lean/mettapedia/Mettapedia/Machines/IterBehavior.lean)
+For an ordinary cycle without a GödelClaw completion check, the
+[Lean model of Iter behavior](https://github.com/godelclaw/MeTTapedia/blob/8db39c27e29774cb9ff11f67717d4a3aecb6d4d0/lean/mettapedia/Mettapedia/Machines/IterBehavior.lean)
 separates the evidence the host supplies from the decision Iter makes.
 
 * Each of the 22 possible inputs to `TurnDecisions` has exactly one answer.
@@ -314,30 +326,35 @@ separates the evidence the host supplies from the decision Iter makes.
   The bound says nothing about wall time or the number of provider calls.
 
 The [pinned Python loop](https://github.com/patham9/iter/blob/d207c43eed3b41888cb9ad48d1bb057b2f2a9a4c/iter.py#L405-L444)
-checks the name alone. `SuccessfulNop.changes_iff` identifies the exact
-difference. When the retained batch includes `nop` but none of those calls
-returned successfully, GödelClaw preserves the task. A refused, failed or
-interrupted call still gets a tool message. The [regression test](../tests/unit/iteration.metta)
+checks the name alone. [Issue #35](https://github.com/patham9/iter/issues/35)
+and [PR #36](https://github.com/patham9/iter/pull/36) cover the exception.
+`SuccessfulNop.changes_iff` identifies the exact difference. When the
+retained batch includes `nop` but none of those calls returned successfully,
+GödelClaw preserves the task. `tally_eq_burst` proves that applying the
+continuation to one call at a time gives this same decision for every cap
+and batch. A refused, failed or interrupted call still gets a tool
+message. The [regression test](../tests/unit/iteration.metta)
 checks each outcome. The cap applies first, so a failed call cannot move
 call 11 into the first 10. A successful `nop` signals a scheduling decision.
 Verifying the underlying work still requires independent evidence.
 
-After a reply without a tool call, the `Reply` rules ask for a shorter
-answer if the provider hit its output limit. Otherwise they remind the
-model to call a tool. Three consecutive replies without calls trigger
-recovery. A valid tool call on the third attempt still runs. A provider
-failure goes straight to recovery. Each new step gets its own attempts.
+After a reply without calls, Iter asks for a shorter answer if the
+provider hit its output limit. Otherwise it reminds the model to call
+a tool. The [request loop](https://github.com/patham9/iter/blob/d207c43eed3b41888cb9ad48d1bb057b2f2a9a4c/iter.py#L361-L403)
+has no retry cap. GödelClaw counts every submission, including retries
+and backup attempts, against any operator budget.
 
 ### Checking and changing the rules
 
 The [generator](../scripts/generate_iteration.metta) calls
-`gslt:compile-transform` on the `Recorded` theory of
-[Iter.module](iter/Iter.module). It writes one [Transform program](../src/iteration_rules.metta).
+`gslt:compile-transform` on `Recorded` in [AgentRuntime.module](../src/AgentRuntime.module),
+including its import of [Iter.module](iter/Iter.module). It writes
+one [Transform program](../src/iteration_rules.metta).
 [The adapter](../src/iteration.metta) calls `tcalc:step` for every
 controller decision. One complete successor supplies the command. No
 successor means refusal. An open input, ambiguity or an incomplete
-search is an error. The demos compile directly from source, so edits
-are visible there before regeneration.
+search is an error. The two-file Iter demo compiles its source directly.
+The host example and live sessions use the generated program.
 
 Use the engine selected by [CETTA_REF](../CETTA_REF). To check the
 generated file, run the command below. After editing a module, prefix
@@ -368,22 +385,24 @@ CeTTa builds and runs the controller on its own. The separate Lean
 checks below cover the stated models and selected comparisons. They do
 not verify the host or generate any part of the controller.
 
-The [Lean controller](https://github.com/godelclaw/MeTTapedia/blob/2b63dc86452ef90f261efbf3a50a59dbf63f5174/lean/mettapedia/Mettapedia/Machines/IterController.lean)
+The [Lean controller](https://github.com/godelclaw/MeTTapedia/blob/8db39c27e29774cb9ff11f67717d4a3aecb6d4d0/lean/mettapedia/Mettapedia/Machines/IterController.lean)
 proves that each allowed step has a base transition and that debits and
 recorded charges agree over successful finite runs. Disjoint accounts commute. Two
 reports on the same pending occurrence can compete, and the first one closes
-it. The recovery laws use the existing inbox model. [Selective readiness](https://github.com/godelclaw/MeTTapedia/blob/2b63dc86452ef90f261efbf3a50a59dbf63f5174/lean/mettapedia/Mettapedia/Machines/SelectiveReadiness.lean)
+it. The recovery laws use the existing inbox model. [Selective readiness](https://github.com/godelclaw/MeTTapedia/blob/8db39c27e29774cb9ff11f67717d4a3aecb6d4d0/lean/mettapedia/Mettapedia/Machines/SelectiveReadiness.lean)
 models the first arrival on either side of registration. Its queue bound
 assumes available capacity, finite service slots and a cost bound per slot.
 A timeout already observed can change the outcome.
 
-The [checked-task model](https://github.com/godelclaw/MeTTapedia/blob/2b63dc86452ef90f261efbf3a50a59dbf63f5174/lean/mettapedia/Mettapedia/Machines/IterBehavior.lean#L311)
+The [checked-task model](https://github.com/godelclaw/MeTTapedia/blob/8db39c27e29774cb9ff11f67717d4a3aecb6d4d0/lean/mettapedia/Mettapedia/Machines/IterBehavior.lean#L340)
 proves that a pause keeps a checked task in focus across any number of
-completed batches. Its budget theorem assumes that the restarted owner
+completed batches. `after_finish` shows how the host keeps focus after
+Iter makes its decision, leaving the pause, clock and resources intact.
+The budget theorem assumes that the restarted owner
 restores the recorded model balance. The native tests separately exercise
 the launcher, checkpoint and provider.
 
-The [suspension model](https://github.com/godelclaw/MeTTapedia/blob/ab095486b81487be4acc6c389175f61028855152/lean/mettapedia/Mettapedia/Machines/IterBehavior.lean#L384)
+The [suspension model](https://github.com/godelclaw/MeTTapedia/blob/8db39c27e29774cb9ff11f67717d4a3aecb6d4d0/lean/mettapedia/Mettapedia/Machines/IterBehavior.lean#L425)
 asks what a handoff must preserve for every possible reply. The
 continuation must agree on every verdict, and the unspent funds and
 prior receipts must survive. The original issue grant can expire.
@@ -391,7 +410,7 @@ Keeping just the latest reservation passes this check exactly when
 the history was empty. These statements assume the owner identifies
 the right occurrence and reports its verdict faithfully.
 
-Use [this MeTTapedia revision](https://github.com/godelclaw/MeTTapedia/tree/ab095486b81487be4acc6c389175f61028855152)
+Use [this MeTTapedia revision](https://github.com/godelclaw/MeTTapedia/tree/8db39c27e29774cb9ff11f67717d4a3aecb6d4d0)
 for `METTAPEDIA`. Set `WORK` to a writable absolute path and `ITER_REPO`
 to a Git checkout containing the Iter pin. Run from this repository's root.
 The controller and behavior proofs need only the Lean toolchain specified
@@ -432,9 +451,10 @@ twice. With the built-in `nop` installed, the native loop must agree with
 the pin. With no tools installed, a failed `nop` must have the same pacing
 as another unavailable tool. The test compares the retained calls in both
 runs and checks [both policies in Lean](conformance/IterCycles.lean).
-Another 120 cases compare history
-cleanup between Python and CeTTa with Unicode text, images, tool results
-and different budgets. Omit `--lean-project` for the Python and CeTTa comparison
+The same comparison checks the exact retry messages for up to twelve
+consecutive replies without calls, zero call and pacing limits, and 156
+history cleanups with Unicode text, images, tool results and different
+retention settings. Omit `--lean-project` for the Python and CeTTa comparison
 alone. These are finite reference checks.
 The C engine, external effects and operating-system scheduling remain outside
 the proofs.
@@ -564,9 +584,12 @@ Iter uses native tool-call JSON through the configured HTTP transport and
 the configured provider/model. Anthropic messages translate native tool-use
 IDs, argument objects, grouped tool results and token-limit stop reasons at
 this boundary. The adapter uses the provider's reasoning effort field.
-A response without a tool triggers a temporary retry. Three successive
-replies without a call end that attempt. Repeated failures are paced and
-a deterministically refused request waits for a changed request. Omega uses the same canonical
+A response without a tool triggers another request. On provider failure,
+plain Iter waits `ERROR_RECOVERY_TIME` before the next cycle. In a
+supervised, chat or task session GödelClaw can lengthen the wait after
+repeated failures and hold a refused request until it changes.
+
+Omega uses the same canonical
 `ToolSpecV1`/`ToolCallV1`/`ToolResultV1` theory at the provider boundary. Each
 carrier is a MeTTa constructor around named `JsonObject`/`JsonPair` fields;
 provider JSON is only a wire projection. Omega retains its own loop, message
@@ -606,10 +629,14 @@ place, or a payload that fails its digest) holds no one: nothing is written
 from it, and its owner abandons it when it next runs. A new record always
 starts on a line of its own: after an abandoned append whose written part
 ends inside a line, the next record begins with a line break, so it reads as
-a record by itself, and the fragment stays where it was. Iter's `remember`, `query` and `episodes` tools use the
-agent's semantic memory and history, as Omega's do. Iter's experience and transformations stay its working
-state. Omega loads the pinned upstream NAL and PLN libraries. Standalone
-launches keep their own history and text recall.
+a record by itself, and the fragment stays where it was.
+
+The launcher seeds [Iter's four terminal tools](iter/templates/) in a
+new session. For supervised sessions GödelClaw also supplies
+[`remember`, `query` and `episodes`](host_tools/) from the agent's semantic
+memory and history. Existing tool files stay in place. Omega loads the
+pinned upstream NAL and PLN libraries. Standalone launches keep their own
+history and text recall.
 Optional plugins and upstream Chroma startup remain outside these native modes.
 
 The supervised process test uses scripted HTTP and CWP peers. Set the same
@@ -718,14 +745,16 @@ qualification receipts stay outside the published source tree.
 
 ## Entrypoints and host contracts
 
-Iter's entrypoint is `(iter:start)` in `iter/core.metta`. The host keeps
+[GödelClaw's Iter entrypoint](iter/native_main.metta) loads
+[the session adapter](../src/iter_session.metta). The host keeps
 `prompt.txt`, `tools/`, `channels/`, `memory/`, `transformations/` and
 `experience.json` in the session's `iter/` directory. Shell and Python
 tools work in the project. See the [native extension guide](iter/reprogramming-native.txt)
 for a minimal tool, a request transformation, and the difference between
-task input and an observation. MeTTa owns control flow,
-retry selection, dispatch policy, cleanup boundaries, checkpointing and pacing.
-`host_cetta.metta` owns JSON and filesystem adapters. Tool workers execute
+task input and an observation. [Iter's loop](iter/core.metta) manages
+prompt construction, history cleanup and request continuations.
+[The host](../src/iter_host_cetta.metta) supplies the JSON and filesystem
+operations and saves checkpoints. Tool workers execute
 through `lib/proc`. The retired Python host and the offline reference fixtures
 remain at tag `omega-port-2026-12-09`.
 
@@ -740,13 +769,14 @@ state roots. The fixture adapters remain isolated from production adapters.
 
 ## LLM boundary findings
 
-Iter uses OpenAI-style chat messages, `tool_choice="required"`, native tool-call
-IDs, reasoning fields and finish reasons. Plain text is marked undelivered;
-no-call replies trigger temporary retries. Calls are capped before dispatch,
+Iter uses OpenAI-style chat messages, native tool-call IDs, reasoning
+fields and finish reasons. See [settings](#iter-settings-and-local-models)
+for tool choice by route. Plain text is marked undelivered. Replies
+without calls trigger a new request. Calls are capped before dispatch,
 and dispatch uses the loaded implementation snapshot, independently of schemas
-modified by transformations. Budget exhaustion continues the current task.
-Any retained `nop` that returns successfully starts a new burst after
-polling. A rejected, failed or interrupted `nop` leaves task selection alone.
+modified by transformations. The fast-step limit preserves the current task.
+Outside a checked task, a retained `nop` that returns successfully starts
+a new burst. A rejected, failed or interrupted `nop` leaves task selection alone.
 
 Omega sends structured messages, schemas, token and reasoning limits and
 receives ID-bearing calls. The canonical module theory keeps provider JSON,

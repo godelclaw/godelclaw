@@ -96,42 +96,47 @@ choose `Rest`. The last line shows what happens on the next quiet poll.
 | Off | `Poll Quiet Off Focus -> Prepare Continue Focus Advance` | Continue the user task |
 | On | `Poll Quiet On Focus -> Prepare Select Auto Advance` | Pick an autonomous task |
 
-The demo supplies this signal directly. In the native loop, a retained
-`nop` must return successfully to turn it on. The [pinned Python loop](modes/README.md#what-the-rules-guarantee)
-also turns it on for a failed call.
+The demo supplies the signal directly. In the native loop only a retained
+`nop` that returns successfully sets it. The [pinned Python loop](modes/README.md#what-the-rules-guarantee)
+checks the name alone. This difference is tracked in
+[issue #35](https://github.com/patham9/iter/issues/35) and
+[PR #36](https://github.com/patham9/iter/pull/36).
 
-[The demo](modes/iter/demo.metta) compiles the rules directly from
-[Iter.module](modes/iter/Iter.module). You can copy these two files
-together, edit a rule and rerun the demo with CeTTa. The demo supplies
-the observations, so it needs no provider or saved agent state.
+### Follow an Iter request and its reply
 
-### Follow the loop through a retry and a restart
-
-Two more runs show what the [native controller](modes/README.md#executable-iter-controller)
-does with a checked task and an interrupted batch.
+Copy [Iter.module](modes/iter/Iter.module) and [demo.metta](modes/iter/demo.metta)
+together to experiment. CeTTa compiles the module directly. The demo supplies
+the observations, so the pair runs without a provider or saved agent state.
 
 ```sh
 ./.runtime/cetta/cetta --lang petta --no-results modes/iter/demo.metta loop
-./.runtime/cetta/cetta --lang petta --no-results modes/iter/demo.metta protocol
 ```
 
-* `loop` runs the `Loop` theory. Watch what happens to `Ask (r. …)`.
-  The first reply fills in `r` with `Length`. The resulting request asks
-  for a shorter answer and has one fewer retry. The next reply supplies
-  `Calls`, which selects `Execute`. A successful `nop` pauses for an
-  independent check. When that check fails, Iter continues the same task.
-* `protocol` runs the full `Recorded` theory. A proposed `nop` spends a tool
-  credit and yields `Invoke (v. …)`. The example follows two possible
-  futures of that reservation. A successful return starts a new burst.
-  A restart with no result marks the reserved call uncertain and the
-  next call unissued.
+Watch `Request` become `Ask (r. (Response r))`. The first reply fills
+`r` with `Length`, so Iter asks for a shorter answer. Two more replies
+lack tool calls. The fourth supplies `Calls` and the loop selects `Execute`.
+Iter keeps asking until it gets a call or the provider fails. In this
+example the call is a `nop` that fails. `Tally Off On Fault -> Burst Off`
+means the next quiet poll will continue the task.
 
-Both are views of [Iter.module](modes/iter/Iter.module). In the live agent,
-[`iter:loop`](modes/iter/core.metta#L15) asks for the first command with
-`iteration:read`. Follow that call to [`tcalc:step`](src/iteration.metta#L16),
-where CeTTa runs the [compiled rules](src/iteration_rules.metta) of
-`Recorded`. The MeTTa host sends requests, runs tools and persists receipts.
-To run against a model, use [terminal mode](#run-iter-or-omega-at-a-terminal).
+### What GödelClaw adds
+
+[AgentRuntime.module](src/AgentRuntime.module) imports Iter's `Loop`.
+GödelClaw supplies chat, task verification, credits and recovery.
+[This example](examples/iter_host.metta) follows a reserved `nop` through
+two outcomes. A returned call leads to an independent task check. A restart
+with no reply marks the reserved effect uncertain and the next call unissued.
+
+```sh
+./.runtime/cetta/cetta --lang petta --no-results examples/iter_host.metta
+```
+
+In a [live session](src/iter_session.metta), follow `iter:ask` and
+`iter:answer` in [core.metta](modes/iter/core.metta) to
+[`iteration:read`](src/iteration.metta). CeTTa runs the [compiled rules](src/iteration_rules.metta)
+with `tcalc:step`. MeTTa builds the prompt, sends the request and runs
+the selected tools. See the [walkthrough](modes/README.md#executable-iter-controller)
+or [run with a model](#run-iter-or-omega-at-a-terminal).
 
 ## Build a plan from possible outcomes
 

@@ -1,6 +1,6 @@
 ; Send before registration, after registration, and twice with equal
 ; data. Selection consumes a single occurrence and cancels its own timer.
-!(import! &self ../../modes/iter/core.metta)
+!(import! &self ../../src/iter_host_cetta.metta)
 !(bind! &audit (new-space))
 (= (record-notice $name $input)
    (case $input

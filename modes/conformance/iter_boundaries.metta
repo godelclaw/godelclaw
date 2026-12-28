@@ -1,7 +1,7 @@
 ; Replay control decisions through Iter's actual cycle. Only time,
 ; channel input, provider and persistence are supplied by the fixture.
 ; The snapshot either has no tools or only the built-in nop.
-!(import! &self ../iter/core.metta)
+!(import! &self ../../src/iter_host_cetta.metta)
 !(import! &self ../../src/cli_values_cetta.metta)
 !(bind! &calls (new-state ()))
 !(bind! &direction (new-state none))
@@ -26,6 +26,17 @@
    (JsonObject ((JsonPair "id" $name) (JsonPair "type" "function")
                 (JsonPair "function" (JsonObject ((JsonPair "name" $name) (JsonPair "arguments" "{}")))))))
 (= (iter:request $history $attempt $retry)
+   (case $history
+     (((Replies $hints $rest)
+       (let* (($_ (if (== $retry "") True (ih:append $hints $retry)))
+              ($response (ih:box (car-atom $rest))))
+         (iter:answer (Replies $hints (cdr-atom $rest)) $attempt $response (ih:object))))
+      ($ordinary (fixture:dispatch $history $attempt)))))
+(= (fixture:one (JsonArray ((JsonArray $replies))))
+   (let* (($hints (ih:list))
+          ((iter:response $_ $_) (iter:ask (Replies $hints $replies) (ih:list))))
+     (system:write stdout (str:concat (turn:json (ih:json $hints)) "\n"))))
+(= (fixture:dispatch $history $attempt)
    (let* (((IterAttempt $base ("Ask" $_)) $attempt)
           ($_ (change-state! &direction (ih:json $base)))
           ($calls (map-atom (get-state &calls) $name (fixture:call $name)))

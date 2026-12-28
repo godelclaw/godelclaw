@@ -1,5 +1,5 @@
 !(import! &self ../native_test_support.metta)
-!(import! &self ../../modes/iter/host_cetta.metta)
+!(import! &self ../../src/iter_host_cetta.metta)
 !(import! &self ../../src/action_window_cetta.metta)
 ; A record of Iter's own whose payload fails its digest is never written from,
 ; on the turn that finds it or after a restart: the occurrences it held are

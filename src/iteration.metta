@@ -1,4 +1,4 @@
-; One transition of Iter.module. Only closed terms enter Transform.
+; One transition of AgentRuntime.module, including its imported Iter loop. Only closed terms enter Transform.
 ; Keep model text, tool arguments, handles and file paths with their owners.
 !(import! &self (library tcalc))
 !(import! &self (library math))

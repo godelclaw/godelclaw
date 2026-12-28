@@ -1,5 +1,5 @@
 !(import! &self ../native_test_support.metta)
-!(import! &self ../../modes/iter/host_cetta.metta)
+!(import! &self ../../src/iter_host_cetta.metta)
 ; Iter's catch-up marks its cursor at the end it read, never past an append
 ; that is not whole: once that append is repaired and settled, the next
 ; catch-up brings it, and the prefix is not shown again. A torn append that

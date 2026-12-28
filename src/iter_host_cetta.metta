@@ -1,11 +1,12 @@
-!(import! &self ../../src/iteration.metta)
-!(import! &self ./events.metta)
-!(import! &self ../../src/project_task_cetta.metta)
-!(import! &self ./transcript.metta)
+; GödelClaw provides the Iter loop with native tools, provider transport,
+; task inputs, history and recovery. The journal is local to this host.
+!(import! &self ./iter_session.metta)
+!(import! &self ./project_task_cetta.metta)
+!(import! &self ./iter_transcript.metta)
 ; Native mutable JSON values. Lists use occurrence indices, so append is constant work.
-!(import! &self ../runtime_host_cetta.metta)
-!(import! &self ../python_tool_cetta.metta)
-!(import! &self ../history_cetta.metta)
+!(import! &self ../modes/runtime_host_cetta.metta)
+!(import! &self ../modes/python_tool_cetta.metta)
+!(import! &self ../modes/history_cetta.metta)
 ; Occurrence numbers of the experience's messages, by identity; the next
 ; number; and the frontier: every message numbered at or below it is in the
 ; agent's history.
@@ -125,7 +126,7 @@
 ; ---- Environment-configurable upstream parameters (upstream defaults) ----
 (= (ih:cfg-max-memory-chars) (max 0 (component:env-int "MAX_MEMORY_CHARS" 3000)))
 (= (ih:cfg-keep-reasoning) (== (system:getenv-or-default "KEEP_REASONING_IN_EPISODE" "True") "True"))
-(= (ih:cfg-max-tool-calls) (max 1 (component:env-int "MAX_TOOL_CALLS" 10)))
+(= (ih:cfg-max-tool-calls) (max 0 (component:env-int "MAX_TOOL_CALLS" 10)))
 (= (ih:cfg-max-tool-output-chars) (max 0 (component:env-int "MAX_TOOL_OUTPUT_CHARS" 100000)))
 (= (ih:cfg-max-experience-size) (max 2 (component:env-int "MAX_EXPERIENCE_SIZE" 100)))
 (= (ih:cfg-retain-experience-size)
@@ -134,7 +135,7 @@
      (if (< $retain $max-exp) $retain (- $max-exp 1))))
 (= (ih:cfg-max-experience-chars) (max 0 (component:env-int "MAX_EXPERIENCE_CHARS" 1000000)))
 (= (ih:cfg-image-preserve-messages) (max 0 (component:env-int "IMAGE_PRESERVE_MESSAGES" 10)))
-(= (ih:cfg-max-fast-steps) (max 1 (component:env-int "MAX_FAST_STEPS" 20)))
+(= (ih:cfg-max-fast-steps) (max 0 (component:env-int "MAX_FAST_STEPS" 20)))
 (= (ih:cfg-slow-step-delay) (max 0 (component:env-int "SLOW_STEP_DELAY" 1)))
 (= (ih:cfg-error-recovery-time) (max 0 (component:env-num "ERROR_RECOVERY_TIME" 1)))
 (= (ih:cfg-return-value-preserve) (max 0 (component:env-int "RETURN_VALUE_PRESERVE" (+ 100 (ih:cfg-max-tool-output-chars)))))
@@ -161,7 +162,7 @@
 (= (ih:sleep $seconds) (mode-host:sleep $seconds))
 ; A sibling may send a channel result while Iter is sleeping. The queue
 ; carries data only. The host remains the source of new user tasks.
-!(import! &self ../../src/reactor.metta)
+!(import! &self ./reactor.metta)
 !(bind! &iter-notices (new-space))
 (= (iter:inform $message)
    (let $item (JsonObject ((JsonPair "message" $message) (JsonPair "user_task" False)))
@@ -177,6 +178,8 @@
 ; message, so a restart never appends the same instructions a second time.
 !(bind! &ih-task (new-state ""))
 (= (ih:chat?) (system:env-nonempty? "GODELCLAW_CHAT"))
+(= (ih:managed?)
+   (or (not (mode-host:standalone?)) (or (ih:chat?) (system:env-nonempty? "GODELCLAW_RUN_DIR"))))
 (= (ih:terminal)
    (let $run (system:getenv-or-default "GODELCLAW_RUN_DIR" "")
      (if (== $run "") (mode-host:receive)
@@ -572,7 +575,7 @@
            (let* (($past (ih:prior-results $prefix $calls $index))
                   ($_ (ih:extend $history $prefix)))
              (ih:close-interrupted $history $calls $index $receipt
-                ("Resume" (iter:slots (- (ih:size $calls) $index))) ("Sent" ("Tool") $past)))
+                ("Resume" (ih:slots (- (ih:size $calls) $index))) ("Sent" ("Tool") $past)))
            (mode-host:stop-uncommitted (Error iter:resume invalid-issued-position)))))))
 ; Older checkpoints have no receipt. Their recorded position still
 ; prevents resubmission. Check every retained result against its call.
@@ -601,8 +604,8 @@
                 (($position "uncertain") ("Result" ("Tool") ("Uncertain") $past))
                 ($bad (mode-host:stop-uncommitted (Error iter:resume invalid-issued-position)))))))
          (mode-host:stop-uncommitted (Error iter:resume invalid-issued-position))))))
-(= (iter:slots $n)
-   (if (== $n 0) ("End") ("Slot" (iter:slots (- $n 1)))))
+(= (ih:slots $n)
+   (if (== $n 0) ("End") ("Slot" (ih:slots (- $n 1)))))
 (= (ih:close-interrupted $history $calls $i $receipt $cursor $log)
    (case (iteration:step $cursor ("Refuse") ("None") $log)
      (((Transition ("Commit") ("None") $log) (ih:save $history))
@@ -780,20 +783,20 @@
                        (not (or (ih:truth $content) (ih:truth $calls)))))))
             ($missing True)))))
       ($not-object True))))
-; A failed call ends the step, as upstream's exception does: the loop reports
-; it and waits before the next step (iter:loop). A request that the provider
-; or the request contract refused would be refused again unchanged, so it is
-; not sent again until it changes: new input, memory, tools or prompt.
+; A managed session can wait for an input change after a deterministic
+; provider rejection. Plain Iter sends the next request after its usual delay.
 !(bind! &iter-refused (new-state ""))
-(= (ih:provider $experience $temporary $tools $surface)
-   (let* (($transforms (ih:transformations))
-          ($skills (ih:skills)))
+(= (ih:provider $experience $temporary $tools $transforms $surface)
+   (let* (($skills (ih:skills))
+          ($omitted (ih:get $skills "omitted"))
+          ($_ (if (> $omitted 0)
+                 (ih:append $temporary (ih:message "user" (ih:skill-limit $omitted))) True)))
      (ih:provider-full $experience $temporary $tools $transforms (ih:get $skills "surface") $surface)))
 (= (ih:provider-full $experience $temporary $tools $transforms $skills-surface $surface)
    (case (collapse (catch (ih:request-plan-full $experience $temporary $tools $transforms $skills-surface $surface)))
      ((((IterRequestV1 (JsonObject $pairs) $key $selected $backup))
        (let* (($request (JsonObject $pairs))
-              ($identity (if (== $key (get-state &iter-refused)) ("Same") ("Different")))
+              ($identity (if (and (ih:managed?) (== $key (get-state &iter-refused))) ("Same") ("Different")))
               ($route (if (== $backup "") ("Last") ("Spare"))))
          (case (ih:decision ("Connect" $identity $route))
            ((("WaitForChange") (Error iter-provider (Unsolvable "the refused request is unchanged; it is not sent again")))
@@ -817,18 +820,23 @@
 (= (ih:received (Attempt $key $route $kept) $event $value)
    (case (ih:decision ("Receive" $route $event))
      ((("Deliver")
-       (let $_ (case $kept (((Used $note) (system:write stderr $note)) ($primary ()))) $value))
-      (("Raise") (ih:provider-failed $value $key))
+       (let $_ (case $kept (((Used $note $_) (system:write stderr $note)) ($primary ()))) $value))
+      ; utils.chat_completion rethrows the primary exception if both calls fail.
+      (("Raise")
+       (ih:provider-failed (case $kept (((Used $_ no-error) $value)
+                                        ((Used $_ $primary) $primary)
+                                        ($single $value))) $key))
       (("Backup" $next)
        (let* (((Spare $selected $backup $request) $kept)
+              ($first (if (== $event ("Declined")) no-error $value))
               ($why (if (== $event ("Declined")) "refused" "failed"))
               ($note (str:join "" ("BACKUP ! " $selected " " $why "; used LLM_BACKUP_MODEL " $backup "\n")))
               ($plan (llm:structured-plan-for-model $backup (ih:with-model $request $backup) "coding")))
-         (ih:begin $plan (Attempt $key $next (Used $note))))))))
+         (ih:begin $plan (Attempt $key $next (Used $note $first))))))))
 (= (ih:provider-failed $failure $key)
    (let $error (case $failure ((((Error $where $why)) (Error $where $why))
                                ($other (Error iter-provider (Fault (provider-result $other))))))
-     (if (ih:refusal? $error)
+     (if (and (ih:managed?) (ih:refusal? $error))
        (let $_ (change-state! &iter-refused $key)
          (Error iter-provider (Unsolvable (str:concat "the request was refused; it is not sent again unchanged: "
                                                       (diagnostic:text $error 400)))))
@@ -848,7 +856,7 @@
          False))
       ($other False))))
 (= (ih:retry-no-tool $content)
-   (str:join "" ("[YOUR PREVIOUS RESPONSE CONTAINED NO TOOL CALL AND WAS NOT DELIVERED. CALL AT LEAST ONE TOOL NOW. IF YOU INTENDED THIS CONTENT AS COMMUNICATION, USE send: " (repr (ih:json $content)) "]")))
+   (str:join "" ("[YOUR PREVIOUS RESPONSE CONTAINED NO TOOL CALL AND WAS NOT DELIVERED. CALL AT LEAST ONE TOOL NOW. IF YOU INTENDED THIS CONTENT AS COMMUNICATION, USE send: " (if (== $content JsonNull) "None" (str:python-repr $content)) "]")))
 (= (ih:decode $arguments)
    (case (catch (json:parse $arguments))
      (((Error $_ $_) (ih:box (JsonObject ((JsonPair "ok" False) (JsonPair "error" "Invalid tool arguments from model")))))
@@ -858,7 +866,7 @@
       ($value (ih:box (JsonObject ((JsonPair "ok" True) (JsonPair "value" $value)
                    (JsonPair "object" (case $value (((JsonObject $_) True) ($other False)))))))))))
 (= (ih:has-tool $loaded $name) (component:has? (ih:get $loaded "snapshot") $name))
-(= (ih:unknown $name) (str:concat "Unknown tool: " (repr $name)))
+(= (ih:unknown $name) (str:concat "Unknown tool: " (str:python-repr $name)))
 (= (ih:invoke $loaded $name $arguments)
    (component:invoke (ih:get $loaded "snapshot") $name (ih:json $arguments)))
 (= (ih:tool-message $call $output)

@@ -1,5 +1,5 @@
 !(import! &self ../native_test_support.metta)
-!(import! &self ../../modes/iter/core.metta)
+!(import! &self ../../src/iter_host_cetta.metta)
 !(import! &self ../../src/provider_request_cetta.metta)
 !(import! &self (library llm))
 ; Iter's provider request meets the native request contract that every
@@ -48,19 +48,19 @@
    (println! UNIT_ITER_REQUEST_OK))
 ; A tool that fails, by raising or by returning an Error, is the step's output.
 !(let* (($none (ih:object))
-        ((Outcome ("Fault") $failed) (iter:tool-run $none "query" (ih:object)))
+        ((Outcome ("Fault") $failed) (ih:tool-run $none "query" (ih:object)))
         ($_ (nt:require failing-tool-is-its-output (str:starts-with $failed "Tool execution failed: ")))
-        ((Outcome ("Fault") $fault) (iter:classify ((Error component-call (Fault "deliberate failure")))))
+        ((Outcome ("Fault") $fault) (ih:classify ((Error component-call (Fault "deliberate failure")))))
         ($_ (nt:require fault-is-a-failure (str:starts-with $fault "Tool execution failed: ")))
         ($_ (nt:require failure-is-bounded (<= (str:char-length $fault) 700)))
-        ((Outcome ("Uncertain") $uncertain) (iter:classify ((Error component-call (Incomplete (worker-result-unknown died))))))
+        ((Outcome ("Uncertain") $uncertain) (ih:classify ((Error component-call (Incomplete (worker-result-unknown died))))))
         ($_ (nt:require incomplete-is-uncertain (str:starts-with $uncertain "Tool outcome uncertain: ")))
-        ((Outcome ("Returned") $ordinary) (iter:classify ((MemoryUnavailable embedding endpoint-not-configured))))
+        ((Outcome ("Returned") $ordinary) (ih:classify ((MemoryUnavailable embedding endpoint-not-configured))))
         ($_ (nt:require ordinary-value-kept (== $ordinary "(MemoryUnavailable embedding endpoint-not-configured)")))
-        ($_ (nt:require text-kept (== (iter:classify ("SUCCESS")) (Outcome ("Returned") "SUCCESS"))))
-        ($_ (nt:require nothing-is-a-failure (== (iter:classify ()) (Outcome ("Fault") "Tool execution failed: no result"))))
+        ($_ (nt:require text-kept (== (ih:classify ("SUCCESS")) (Outcome ("Returned") "SUCCESS"))))
+        ($_ (nt:require nothing-is-a-failure (== (ih:classify ()) (Outcome ("Fault") "Tool execution failed: no result"))))
         ($_ (nt:require backoff-schedule
-              (== (map-atom (1 3 4 5 8 9 10 20) $n (iter:failure-wait $n)) (1 1 15 30 240 480 600 600)))))
+              (== (map-atom (1 3 4 5 8 9 10 20) $n (ih:failure-wait $n)) (1 1 15 30 240 480 600 600)))))
    (println! UNIT_ITER_TOOL_FAILURE_OK))
 
 ; A refusal is how the provider call reports a request that would be refused
@@ -80,6 +80,15 @@
         ($_ (nt:require denial-may-pass (not (ih:refusal? (iter-unit:reported (CallDenied "provider-cooldown" 5) admission-error)))))
         ($_ (nt:require submission-limit-may-pass (not (ih:refusal? (iter-unit:reported none submission-limit)))))
         ($_ (nt:require unavailable-session-may-pass (not (ih:refusal? (Error llm:structured-plan no-session)))))
+        ; When both calls fail, utils.chat_completion raises the primary error.
+        ; A refusal was a reply, so only the backup threw in the second case.
+        ($down ((Error provider (Fault "backup"))))
+        ($failed (Attempt "pair" ("Last") (Used "" ((Error provider (Fault "primary"))))))
+        ($declined (Attempt "pair" ("Last") (Used "" no-error)))
+        ($_ (nt:require both-failed-reports-primary
+              (== (ih:received $failed ("Unavailable") $down) (Error provider (Fault "primary")))))
+        ($_ (nt:require primary-refused-reports-backup-error
+              (== (ih:received $declined ("Unavailable") $down) (Error provider (Fault "backup")))))
         ; A failed call ends the step; only a refusal is kept, by its request's key.
         ($refused (ih:provider-failed ((Error provider (Fault "native provider rejected the request: HTTP 400"))) "key-1"))
         ($_ (nt:require refusal-ends-step (turn:failed? $refused)))
@@ -176,8 +185,11 @@
             ($probe (path:join $case-dir "probe.metta"))
             ($_ (fs:write $probe (str:join "" (
                   "!(import! &self \"" (path:join $root "tests/native_test_support.metta") "\")\n"
-                  "!(import! &self \"" (path:join $root "modes/iter/core.metta") "\")\n"
+                  "!(import! &self \"" (path:join $root "src/iter_host_cetta.metta") "\")\n"
                   "!(let* (($skills (ih:skills))\n"
+                  "        ($_ (nt:require plain-iter-keeps-constant-delay (== (ih:failure-wait 8) (ih:cfg-error-recovery-time))))\n"
+                  "        ($_ (ih:provider-failed ((Error provider (Fault \"native provider rejected the request: HTTP 400\"))) \"plain\"))\n"
+                  "        ($_ (nt:require plain-iter-can-send-again (== (get-state &iter-refused) \"\")))\n"
                   "        ($s-omitted (ih:get $skills \"omitted\"))\n"
                   "        ($s-surface (ih:get $skills \"surface\"))\n"
                   "        ($s-notice (ih:skill-limit $s-omitted))\n"
@@ -227,8 +239,7 @@
                                            $case-dir $env 30000 1048576)))
             ($_ (nt:require iter-skills-limit-child (nt:contains $output "CHILD_ITER_SKILLS_LIMIT_OK"))))
        (println! UNIT_ITER_SKILLS_LIMIT_OK))))
-; A model that only talks is asked three times a step, no more; one that calls a
-; tool after all goes on as ever.
+; The pinned loop retries every reply without calls and stops on provider failure.
 (= (iru:reply $calls)
    (let $message (if $calls (JsonObject ((JsonPair "content" "") (JsonPair "tool_calls" (JsonArray ((JsonObject ((JsonPair "id" "1"))))))))
                    (JsonObject ((JsonPair "content" "I am done."))))
@@ -248,29 +259,30 @@
    (let* (($_ (change-state! &iru-asked 0)) ($_ (change-state! &iru-calls-at $calls-at))
           ($result (iter:ask (ih:empty-list) (ih:empty-list))))
      ((get-state &iru-asked) (if (turn:failed? $result) failed answered))))
-; Resume two pending attempts in turn. Neither request uses the other's
-; allowance, even if the first fails while the second is waiting.
-(= (iru:start)
+; The request owns its base messages, also while another one advances.
+(= (iru:start $prompt)
    (let $history (ih:list)
-     (iter:advance $history ("Advance") False 0 0 (iter:ask $history (ih:list)))))
+     (iter:advance $history ("Advance") False 0 0
+       (iter:ask $history (ih:box (JsonArray ($prompt)))))))
 (= (iru:resume (iter:waiting $_ $route $attempt $tools $clock $post $steps))
    (iter:progress (ih:list) 0 $route ((ProviderReplyV1 (ih:json (iru:reply False))))
                   $attempt $tools $clock $post $steps))
-(= (iru:number (iter:waiting $_ $_ (IterAttempt $_ ("Ask" ($_ ("Reply" $_ $left)))) $_ $_ $_ $_))
-   (case $left ((("MoreTries" ("MoreTries" ("LastTry"))) 1) (("MoreTries" ("LastTry")) 2) (("LastTry") 3))))
-!(let* (($_ (nt:require a-model-that-only-talks-is-asked-three-times (== (iru:step 0) (3 failed))))
+(= (iru:prompt (iter:waiting $_ $_ (IterAttempt $base ("Ask" $_)) $_ $_ $_ $_))
+   (ih:get $base 0))
+!(let* (($_ (nt:require a-call-after-twelve-empty-replies-is-taken (== (iru:step 13) (13 answered))))
         ($_ (nt:require a-call-after-words-is-taken (== (iru:step 3) (3 answered))))
-        ($_ (nt:require the-count-starts-again-at-every-step (== (map-atom (2 2 0 1) $n (iru:step $n)) ((2 answered) (2 answered) (3 failed) (1 answered)))))
+        ($_ (nt:require consecutive-steps-keep-asking-until-a-call
+              (== (map-atom (2 2 4 1) $n (iru:step $n)) ((2 answered) (2 answered) (4 answered) (1 answered)))))
         ($_ (change-state! &iru-fault-at 2))
-        ($_ (nt:require second-attempt-interrupted (== (iru:step 0) (2 failed))))
+        ($_ (nt:require second-attempt-interrupted (== (iru:step 5) (2 failed))))
         ($_ (change-state! &iru-fault-at 0))
-        ($_ (nt:require interrupted-step-cannot-shorten-the-next-one (== (iru:step 3) (3 answered))))
+        ($_ (nt:require interrupted-step-cannot-shorten-the-next-one (== (iru:step 4) (4 answered))))
         ($_ (change-state! &iru-park True))
-        ($a (iru:start)) ($b (iru:start))
+        ($a (iru:start "a")) ($b (iru:start "b"))
         ($a2 (iru:resume $a)) ($b2 (iru:resume $b))
-        ($a3 (iru:resume $a2))
-        ($_ (nt:require third-empty-reply-ends-its-own-step (turn:failed? (iru:resume $a3))))
+        ($a3 (iru:resume $a2)) ($a4 (iru:resume $a3))
+        ($_ (nt:require third-empty-reply-resumes-the-same-step (== (iru:prompt $a4) "a")))
         ($b3 (iru:resume $b2))
-        ($_ (nt:require parked-steps-have-independent-attempts
-              (== (map-atom ($a $b $a2 $b2 $a3 $b3) $w (iru:number $w)) (1 1 2 2 3 3)))))
+        ($_ (nt:require parked-steps-have-independent-prompts
+              (== (map-atom ($a $b $a2 $b2 $a3 $b3) $w (iru:prompt $w)) ("a" "b" "a" "b" "a" "b")))))
    (println! UNIT_ITER_WORDS_OK))

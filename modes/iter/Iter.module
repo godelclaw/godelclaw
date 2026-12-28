@@ -1,351 +1,100 @@
--- Iter control at the host boundary. Messages, capabilities and results stay
--- with their owner. A decision mentions only the observations it needs.
+-- Iter at patham9/iter d207c43. Run on its own with demo.metta.
 Module Iter {
-  -- Choose a task, accept or reject a prompt edit, handle a reply and
-  -- decide when to pause. These decisions follow patham9/iter d207c43.
-  Theory TurnDecisions() {
+  Theory TurnDecisions {
     Types {
-      Signal; Bit; Phase; Direction; Clock; Speed; Call; Answer;
-      Instruction;
+      Signal; Bit; Phase; Direction; Clock; Speed; Call; Answer; Instruction;
     }
     Terms {
-      User . |- "task" : Signal;
-      Notice . |- "notice" : Signal;
-      Quiet . |- "quiet" : Signal;
-      On . |- "yes" : Bit;
-      Off . |- "no" : Bit;
-      Focus . |- "focus" : Phase;
-      Auto . |- "auto" : Phase;
-      Direct . |- "direct" : Direction;
-      Select . |- "select" : Direction;
-      Continue . |- "continue" : Direction;
-      Explore . |- "explore" : Direction;
-      Reset . |- "reset" : Clock;
-      Advance . |- "advance" : Clock;
-      Fast . |- "fast" : Speed;
-      Rest . |- "rest" : Speed;
-      Calls . |- "calls" : Call;
-      Empty . |- "empty" : Call;
-      Length . |- "length" : Call;
-      Failed . |- "failed" : Call;
-      Dispatch . |- "dispatch" : Answer;
-      Retry . |- "retry" : Answer;
-      Shorter . |- "shorter" : Answer;
-      Recover . |- "recover" : Answer;
-      Poll . s:Signal, n:Bit, p:Phase |- "poll" s n p : Instruction;
-      Prepare . d:Direction, p:Phase, c:Clock |- "prepare" d p c : Instruction;
-      Fold . ok:Bit |- "fold" ok : Instruction;
-      Keep . |- "keep" : Instruction;
-      Install . |- "install" : Instruction;
-      Response . r:Call |- "response" r : Instruction;
-      Handle . a:Answer |- "handle" a : Instruction;
-      Finish . nop:Bit, full:Bit |- "finish" nop full : Instruction;
-      Boundary . pace:Speed, fresh:Bit, zero:Bit |- "boundary" pace fresh zero : Instruction;
+      Signal ::= "User" | "Notice" | "Quiet";
+      Bit ::= "On" | "Off";
+      Phase ::= "Focus" | "Auto";
+      Direction ::= "Direct" | "Select" | "Continue" | "Explore";
+      Clock ::= "Reset" | "Advance";
+      Speed ::= "Fast" | "Rest";
+      Call ::= "Calls" | "Empty" | "Length" | "Failed";
+      Answer ::= "Dispatch" | "Retry" | "Shorter" | "Recover";
+
+      Poll . Instruction ::= "poll" Signal fresh:Bit Phase;
+      Prepare . Instruction ::= "prepare" Direction Phase Clock;
+      Fold . Instruction ::= "fold" valid:Bit;
+      Instruction ::= "Keep" | "Install";
+      Response . Instruction ::= "response" Call;
+      Handle . Instruction ::= "handle" Answer;
+      Finish . Instruction ::= "finish" nop:Bit full:Bit;
+      Boundary . Instruction ::= "boundary" Speed fresh:Bit zero:Bit;
     }
     Judgments { taskHere(Signal); }
-    Inferences { IsTask . |- taskHere((User)); }
+    Inferences { IsTask: taskHere((User)); }
     Rewrites {
-      -- A result can wake the loop without starting a new user task.
-      Human . n:Bit, p:Phase |- poll task n p ~> prepare direct focus reset;
-      SelectFallback . s:Signal, p:Phase | not taskHere(s) |- (Poll s On p) ~> (Prepare Select Auto Advance);
-      StayFocused . s:Signal | not taskHere(s) |- (Poll s Off Focus) ~> (Prepare Continue Focus Advance);
-      Free . s:Signal | not taskHere(s) |- (Poll s Off Auto) ~> (Prepare Explore Auto Advance);
-      -- A captured list is folded left to right. An unsuccessful edit leaves
-      -- the preceding request in place, including earlier successful edits.
-      Changed . |- fold yes ~> install;
-      Unchanged . |- fold no ~> keep;
-      GotCalls . |- response calls ~> handle dispatch;
-      NoCalls . |- response empty ~> handle retry;
-      Exhausted . |- response length ~> handle shorter;
-      Failure . |- response failed ~> handle recover;
-      -- The host supplies the nop signal. The pace limit alone just pauses.
-      Nop . full:Bit |- finish yes full ~> boundary rest yes yes;
-      Limit . |- finish no yes ~> boundary rest no yes;
-      More . |- finish no no ~> boundary fast no no;
+      -- A notice can wake the loop without starting a new user task.
+      Human: (Poll User n p) ~> (Prepare Direct Focus Reset);
+      SelectFallback: if not taskHere(s) then (Poll s On p) ~> (Prepare Select Auto Advance);
+      StayFocused: if not taskHere(s) then (Poll s Off Focus) ~> (Prepare Continue Focus Advance);
+      Free: if not taskHere(s) then (Poll s Off Auto) ~> (Prepare Explore Auto Advance);
+
+      -- Keep earlier successful edits when a later one fails.
+      Changed: (Fold On) ~> Install;
+      Unchanged: (Fold Off) ~> Keep;
+      GotCalls: (Response Calls) ~> (Handle Dispatch);
+      NoCalls: (Response Empty) ~> (Handle Retry);
+      Exhausted: (Response Length) ~> (Handle Shorter);
+      Failure: (Response Failed) ~> (Handle Recover);
+
+      -- The pace limit alone pauses without starting a new burst.
+      Nop: (Finish On full) ~> (Boundary Rest On On);
+      Limit: (Finish Off On) ~> (Boundary Rest Off On);
+      More: (Finish Off Off) ~> (Boundary Fast Off Off);
     }
   }
 
-  -- The loop yields the next command. Clean, Delay and Check carry
-  -- the rest of the program, including across a wait.
-  -- The host retains the corresponding history, request and tool snapshot.
-  Theory Loop() {
-    TurnDecisions()
-    Types { Session; Retries; }
+  Theory Loop {
+    TurnDecisions
+    Types { Route; ResponseKind; Verdict; }
     Terms {
-      Enter . chat:Bit |- "enter" chat : Instruction;
-      Clean . k:Instruction |- "clean" k : Instruction;
-      Delay . k:Instruction |- "delay" k : Instruction;
-      ReadInput . |- "read-input" : Instruction;
-      WaitInput . k:Instruction |- "wait-input" k : Instruction;
-      LastTry . |- "last-try" : Retries;
-      MoreTries . tail:Retries |- "retry-before" tail : Retries;
-      Request . |- "request" : Instruction;
-      Ask . ^r.k:[Call -> Instruction] |- "ask" k : Instruction;
-      Received . pending:Instruction, r:Call |- "received" pending r : Instruction;
-      Reply . r:Call, left:Retries |- "reply" r left : Instruction;
-      Follow . a:Answer, left:Retries |- "follow" a left : Instruction;
-      Execute . |- "execute" : Instruction;
-      AskAgain . a:Answer, k:Instruction |- "ask-again" a k : Instruction;
-      NoTool . |- "no-tool" : Instruction;
-      FailureStep . |- "failed-step" : Instruction;
-      Batch . nop:Bit, full:Bit, checked:Bit |- "batch" nop full checked : Instruction;
-      Ongoing . chat:Bit |- "ongoing" chat : Session;
-      Task . checked:Bit |- "task-run" checked : Session;
-      Saved . pace:Speed, fresh:Bit, mode:Session |- "saved" pace fresh mode : Instruction;
-      Rested . |- "rested" : Instruction;
-      Check . k:Instruction |- "check" k : Instruction;
-      Pause . inputOnly:Bit |- "pause" inputOnly : Instruction;
-      Again . |- "again" : Instruction;
-      Wake . heard:Bit, elapsed:Bit, inputOnly:Bit |- "wake" heard elapsed inputOnly : Instruction;
-      Listen . k:Instruction |- "listen" k : Instruction;
-      Broken . early:Bit, pending:Bit |- "broken" early pending : Instruction;
+      Instruction ::= "StartCycle" | "ReadInput" | "Request" | "Execute" | "FailureStep";
+      Clean . Instruction ::= "clean" Instruction;
+      Delay . Instruction ::= "delay" Instruction;
+      Ask . Instruction ::= "ask" ^r:Call.Instruction;
+      Received . Instruction ::= "received" Instruction Call;
+      Follow . Instruction ::= "follow" Answer;
+      AskAgain . Instruction ::= "ask-again" Answer Instruction;
+
+      Route ::= "Last" | "Spare";
+      ResponseKind ::= "AnsweredRequest" | "Declined" | "Unavailable";
+      Receive . Instruction ::= "receive" Route ResponseKind;
+      Backup . Instruction ::= "backup" Route;
+      Instruction ::= "Deliver" | "Raise";
+
+      Verdict ::= "Returned" | "Fault";
+      Tally . Instruction ::= "tally" prior:Bit nop:Bit Verdict;
+      Burst . Instruction ::= "burst" fresh:Bit;
     }
+    Judgments { successfulNop(Bit, Verdict); }
+    Inferences { Success: successfulNop((On), (Returned)); }
     Rewrites {
-      Chat . |- (Enter On) ~> (WaitInput (Pause On));
-      Begin . |- (Enter Off) ~> (Clean (Delay ReadInput));
+      Begin: StartCycle ~> (Clean (Delay ReadInput));
+      -- Rebuild the request until it receives calls or the provider fails.
+      AskModel: Request ~> (Ask ^r.(Response r));
+      Answered(k:Call -> Instruction, next:Instruction):
+        if ?k[r] ~> (Handle a), (Follow a) ~> next
+        then (Received (Ask ^x.?k[x]) r) ~> next;
+      RunCalls: (Follow Dispatch) ~> Execute;
+      Interrupted: (Follow Recover) ~> FailureStep;
+      Explain: if Request ~> k then (Follow Retry) ~> (AskAgain Retry k);
+      Condense: if Request ~> k then (Follow Shorter) ~> (AskAgain Shorter k);
 
-      -- The waiting request owns its remaining attempts. Plug in one
-      -- reply, even after a suspension. A final tool call still runs.
-      Three . |- Request ~> (Ask ^r.(Reply r (MoreTries (MoreTries LastTry))));
-      Answered . k:Call -> Instruction, r:Call, next:Instruction | ?k[r] ~> next
-        |- (Received (Ask ^x.?k[x]) r) ~> next;
-      ResultOf . r:Call, left:Retries, a:Answer, k:Instruction |
-        (Response r) ~> (Handle a), (Follow a left) ~> k
-        |- (Reply r left) ~> k;
-      RunCalls . left:Retries |- (Follow Dispatch left) ~> Execute;
-      Interrupted . left:Retries |- (Follow Recover left) ~> FailureStep;
-      Explain . tail:Retries |- (Follow Retry (MoreTries tail)) ~> (AskAgain Retry (Ask ^r.(Reply r tail)));
-      Condense . tail:Retries |- (Follow Shorter (MoreTries tail)) ~> (AskAgain Shorter (Ask ^r.(Reply r tail)));
-      NoCall . |- (Follow Retry LastTry) ~> NoTool;
-      TooLong . |- (Follow Shorter LastTry) ~> NoTool;
+      -- utils.chat_completion may try a distinct backup once per request.
+      Answer: (Receive path AnsweredRequest) ~> Deliver;
+      TryAnother: (Receive Spare Declined) ~> (Backup Last);
+      Down: (Receive Spare Unavailable) ~> (Backup Last);
+      FinalReply: (Receive Last Declined) ~> Deliver;
+      FinalError: (Receive Last Unavailable) ~> Raise;
 
-      -- With an independent completion check, a nop requests a pause
-      -- while the task stays open. Store this decision before checking.
-      Unchecked . n:Bit, f:Bit, p:Speed, b:Bit, z:Bit |
-        (Finish n f) ~> (Boundary p b z)
-        |- (Batch n f Off) ~> (Boundary p b z);
-      Working . f:Bit, p:Speed, b:Bit, z:Bit |
-        (Finish Off f) ~> (Boundary p b z)
-        |- (Batch Off f On) ~> (Boundary p b z);
-      KeepTask . f:Bit, p:Speed, b:Bit, z:Bit |
-        (Finish Off On) ~> (Boundary p b z)
-        |- (Batch On f On) ~> (Boundary p b z);
-      Go . c:Bit |- (Saved Fast Off (Ongoing c)) ~> Again;
-      NextTask . c:Bit |- (Saved Rest On (Ongoing c)) ~> (Pause c);
-      Budget . c:Bit |- (Saved Rest Off (Ongoing c)) ~> (Pause Off);
-      AtRest . |- (Saved Rest On (Task Off)) ~> Rested;
-      MoreWork . p:Speed, k:Instruction | (Saved p Off (Ongoing Off)) ~> k
-        |- (Saved p Off (Task Off)) ~> k;
-      Verify . p:Speed, k:Instruction | (Saved p Off (Ongoing Off)) ~> k
-        |- (Saved p Off (Task On)) ~> (Check k);
-
-      -- During backoff a new input can cut a long pause short. Never
-      -- poll a second time for an input that is already in hand.
-      Soon . b:Bit |- (Broken On b) ~> (Delay Again);
-      Pending . |- (Broken Off On) ~> (Delay Again);
-      Backoff . |- (Broken Off Off) ~> (Pause Off);
-      Heard . e:Bit, c:Bit |- (Wake On e c) ~> Again;
-      Elapsed . |- (Wake Off On Off) ~> Again;
-      StillWaiting . |- (Wake Off Off Off) ~> (Listen (Pause Off));
-      BetweenTasks . e:Bit |- (Wake Off e On) ~> (Listen (Pause On));
+      -- patham9/iter issue #35 and PR #36. Only a returned nop counts.
+      RestNow: if successfulNop(n, v) then (Tally p n v) ~> (Burst On);
+      Otherwise: if not successfulNop(n, v) then (Tally p n v) ~> (Burst p);
     }
   }
 
-  -- Each model request can use the configured alternative once.
-  Theory ProviderRoute() {
-    Loop()
-    Types { Key; Route; ResponseKind; }
-    Terms {
-      Same . |- "same" : Key;
-      Different . |- "different" : Key;
-      Last . |- "last" : Route;
-      Spare . |- "spare" : Route;
-      AnsweredRequest . |- "answer" : ResponseKind;
-      Declined . |- "declined" : ResponseKind;
-      Unavailable . |- "unavailable" : ResponseKind;
-      Connect . key:Key, path:Route |- "connect" key path : Instruction;
-      Receive . path:Route, v:ResponseKind |- "receive" path v : Instruction;
-      WaitForChange . |- "hold" : Instruction;
-      Primary . path:Route |- "primary" path : Instruction;
-      Backup . path:Route |- "backup" path : Instruction;
-      Deliver . |- "deliver" : Instruction;
-      Raise . |- "raise" : Instruction;
-    }
-    Rewrites {
-      UnchangedRequest . path:Route |- connect same path ~> hold;
-      Start . path:Route |- connect different path ~> primary path;
-      Success . path:Route |- receive path answer ~> deliver;
-      TryAnother . |- receive spare declined ~> backup last;
-      Down . |- receive spare unavailable ~> backup last;
-      FinalReply . |- receive last declined ~> deliver;
-      FinalError . |- receive last unavailable ~> raise;
-    }
-  }
-
-  Theory Controller() {
-    ProviderRoute()
-    Types { Operation; Visit; Provider; Source; Verdict; }
-    Terms {
-      Model . |- "model" : Operation;
-      Tool . |- "tool" : Operation;
-      Job . |- "job" : Source;
-      Mail . |- "mail" : Source;
-      Turn . |- "turn" : Operation;
-      Returned . |- "returned" : Verdict;
-      Fault . |- "fault" : Verdict;
-      Uncertain . |- "uncertain" : Verdict;
-      Ordinary . |- "ordinary" : Visit;
-      Maintenance . |- "maintenance" : Visit;
-      Anthropic . |- "anthropic" : Provider;
-      Other . |- "other" : Provider;
-
-      Issue . o:Operation |- "issue" o : Instruction;
-      Issued . o:Operation |- "issued" o : Instruction;
-      Report . o:Operation, v:Verdict |- "report" o v : Instruction;
-      Closed . o:Operation, v:Verdict |- "closed" o v : Instruction;
-      Complete . v:Visit, provider:Provider, fresh:Bit |- "complete" v provider fresh : Instruction;
-      Publish . report:Bit, tally:Bit |- "publish" report tally : Instruction;
-      Replay . |- "replay" : Instruction;
-      Inspect . b:Source |- "inspect" b : Instruction;
-      Offer . b:Source |- "offer" b : Instruction;
-      Retire . b:Source |- "retire" b : Instruction;
-      Defer . b:Source |- "defer" b : Instruction;
-    }
-    Rewrites {
-      Submit . o:Operation |- issue o ~> issued o;
-      Resolve . o:Operation, v:Verdict |- report o v ~> closed o v;
-      -- Only the first committed publication produces usage projections.
-      Already . v:Visit, provider:Provider |- complete v provider no ~> replay;
-      OrdinaryA . |- complete ordinary anthropic yes ~> publish yes yes;
-      OrdinaryB . |- complete ordinary other yes ~> publish yes no;
-      ServiceA . |- complete maintenance anthropic yes ~> publish no yes;
-      ServiceB . |- complete maintenance other yes ~> publish no no;
-
-      -- One occurrence, projected from its owner's durable record. The
-      -- history layer selects one of these actions. No action spends fuel.
-      Present . b:Source |- inspect b ~> offer b;
-      RecoverAck . b:Source |- inspect b ~> retire b;
-      Hold . b:Source |- inspect b ~> defer b;
-    }
-  }
-
-  -- Reserve before yielding an invocation. Its continuation consumes
-  -- the matching pending receipt. A refused call cannot start a burst.
-  Theory Tools() {
-    Controller()
-    Types { Shape; }
-    Terms {
-      Malformed . |- "malformed" : Shape;
-      Scalar . |- "nonobject" : Shape;
-      Object . |- "object" : Shape;
-      Propose . nop:Bit, args:Shape, prior:Bit |- "propose" nop args prior : Instruction;
-      BadJson . |- "bad-json" : Instruction;
-      UnknownTool . |- "unknown-tool" : Instruction;
-      BadShape . |- "bad-shape" : Instruction;
-      Invoke . ^v.k:[Verdict -> Instruction] |- "invoke" k : Instruction;
-      ReturnedTo . pending:Instruction, v:Verdict |- "returned-to" pending v : Instruction;
-      Tally . prior:Bit, nop:Bit, v:Verdict |- "tally" prior nop v : Instruction;
-      Burst . fresh:Bit |- "burst" fresh : Instruction;
-    }
-    Rewrites {
-      InvalidJson . n:Bit, p:Bit |- (Propose n Malformed p) ~> BadJson;
-      NoComponent . n:Bit, p:Bit |- (Propose n Object p) ~> UnknownTool;
-      MissingFirst . n:Bit, p:Bit |- (Propose n Scalar p) ~> UnknownTool;
-      NonObject . n:Bit, p:Bit |- (Propose n Scalar p) ~> BadShape;
-      Admitted . n:Bit, p:Bit | (Issue Tool) ~> (Issued Tool)
-        |- (Propose n Object p) ~> (Invoke ^v.(Tally p n v));
-      Completed . k:Verdict -> Instruction, v:Verdict, next:Instruction |
-        (Report Tool v) ~> (Closed Tool v), ?k[v] ~> next
-        |- (ReturnedTo (Invoke ^x.?k[x]) v) ~> next;
-      Kept . n:Bit, v:Verdict |- (Tally On n v) ~> (Burst On);
-      OrdinaryCall . v:Verdict |- (Tally Off Off v) ~> (Burst Off);
-      RestNow . |- (Tally Off On Returned) ~> (Burst On);
-      Faulted . |- (Tally Off On Fault) ~> (Burst Off);
-      Lost . |- (Tally Off On Uncertain) ~> (Burst Off);
-    }
-  }
-
-  -- Only the reserved position can have run. The rest of the batch
-  -- needs replies too, but has no reservation to close.
-  Theory Recovery() {
-    Tools()
-    Types { Slots; }
-    Terms {
-      End . |- "end" : Slots;
-      Slot . tail:Slots |- "slot" tail : Slots;
-      Resume . remaining:Slots |- "resume" remaining : Instruction;
-      Skip . remaining:Slots |- "skip" remaining : Instruction;
-      InterruptedAt . k:Instruction |- "interrupted" k : Instruction;
-      NotIssued . k:Instruction |- "unissued" k : Instruction;
-      Commit . |- "commit" : Instruction;
-    }
-    Rewrites {
-      InterruptedCall . tail:Slots | (Report Tool Uncertain) ~> (Closed Tool Uncertain)
-        |- (Resume (Slot tail)) ~> (InterruptedAt (Skip tail));
-      Unsent . tail:Slots |- (Skip (Slot tail)) ~> (NotIssued (Skip tail));
-      CompleteBatch . |- (Skip End) ~> Commit;
-    }
-  }
-
-  Theory Permitted() {
-    Recovery()
-    Types { Grant; }
-    Terms {
-      Refuse . |- "denied" : Grant;
-      Ack . b:Source, tail:Grant |- "ack" b tail : Grant;
-      Allow . op:Operation, tail:Grant |- "allow" op tail : Grant;
-    }
-    Judgments { canInvoke(Grant); }
-    Inferences { Captured . tail:Grant |- canInvoke((Allow Tool tail)); }
-    Layer Permit . PermittedStep ::= Instruction "under" g:Grant {
-      -- The captured tool set supplies this key. An absent tool is
-      -- reported before checking the shape of successfully decoded JSON.
-      NoComponent: if not canInvoke(g) then g ~> g;
-      MissingFirst: if not canInvoke(g) then g ~> g;
-      NonObject: allow tool g ~> allow tool g;
-      Submit: allow o g ~> allow o g;
-      RecoverAck: ack b g ~> ack b g;
-    }
-  }
-  Theory Funded() {
-    Permitted()
-    Types { Purse; }
-    Terms {
-      None . |- "none" : Purse;
-      Credit . op:Operation, tail:Purse |- "credit" op tail : Purse;
-    }
-    Layer Pay . PaidStep ::= PermittedStep "from" funds:Purse {
-      Submit: credit o funds ~> funds;
-    }
-  }
-  Theory Recorded() {
-    Funded()
-    Types { History; }
-    Terms {
-      Nil . |- "nil" : History;
-      Open . b:Source, past:History |- "open" b past : History;
-      Offered . b:Source, past:History |- "offered" b past : History;
-      Settled . b:Source, past:History |- "settled" b past : History;
-      Unknown . b:Source, past:History |- "unknown" b past : History;
-      Sent . op:Operation, past:History |- "sent" op past : History;
-      Result . op:Operation, v:Verdict, past:History |- "result" op v past : History;
-      Booked . v:Visit, provider:Provider, past:History |- "booked" v provider past : History;
-      Edited . ok:Bit, past:History |- "edited" ok past : History;
-    }
-    Layer Log . Receipt ::= PaidStep "since" h:History {
-      Present: open b h ~> offered b h;
-      RecoverAck: settled b h ~> settled b h;
-      Hold: unknown b h ~> unknown b h;
-      Submit: h ~> sent o h;
-      -- A result refines its pending reservation exactly once.
-      Resolve: sent o h ~> result o v h;
-      OrdinaryA: h ~> booked ordinary anthropic h;
-      OrdinaryB: h ~> booked ordinary other h;
-      ServiceA: h ~> booked maintenance anthropic h;
-      ServiceB: h ~> booked maintenance other h;
-      Changed: h ~> edited yes h;
-      Unchanged: h ~> edited no h;
-    }
-  }
-  theory Recorded()
+  theory Loop()
 }

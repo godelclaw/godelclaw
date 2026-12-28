@@ -1,5 +1,5 @@
 !(import! &self ../growth_support.metta)
-!(import! &self ../../modes/iter/host_cetta.metta)
+!(import! &self ../../src/iter_host_cetta.metta)
 (= (iter-growth:append $items $index $end)
    (if (>= $index $end) $items
      (let $_ (ih:append $items $index) (iter-growth:append $items (+ $index 1) $end))))

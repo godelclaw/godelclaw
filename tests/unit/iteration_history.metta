@@ -1,5 +1,5 @@
 !(import! &self ../native_test_support.metta)
-!(import! &self ../../modes/iter/core.metta)
+!(import! &self ../../src/iter_host_cetta.metta)
 
 (= (history-test:tools $implementation)
    (let* (($tools (ih:object))

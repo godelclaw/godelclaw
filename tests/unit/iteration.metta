@@ -1,7 +1,7 @@
 ; Exercise the generated Transform program through the same entry points
 ; used by the agent. Empty, ambiguous or incomplete answers fail the test.
 !(import! &self ../native_test_support.metta)
-!(import! &self ../../modes/iter/core.metta)
+!(import! &self ../../src/iter_host_cetta.metta)
 
 (= (it:check $signal $burst $post $purpose $phase $clock)
    (== (iteration:prepare $signal $burst $post) ("Prepare" $purpose $phase $clock)))
@@ -96,7 +96,7 @@
    (nt:require a-second-result-cannot-replace-the-first
       (== (iteration:resolve ("Tool") ("Returned") $closed) Refused)))
 !(nt:require a-tool-cannot-report-failure-with-a-prefix-alone
-   (== (iter:classify ("Tool execution failed: just text")) (Outcome ("Returned") "Tool execution failed: just text")))
+   (== (ih:classify ("Tool execution failed: just text")) (Outcome ("Returned") "Tool execution failed: just text")))
 ; A rejected proposal has no tool receipt. The next quiet poll must
 ; continue the task, even if the request happened to be named nop.
 (= (it:rejected $name $args)
@@ -105,7 +105,7 @@
           ($calls (ih:box (JsonArray ($call))))
           ($tools (ih:object)) ($_ (ih:put $tools "snapshot" (ComponentSetV1 () 0 "")))
           ($history (ih:list))
-          ($nop (iter:dispatch-all $history $tools $calls 1))
+          ($nop (ih:dispatch-all $history $tools $calls 1))
           ($item (ih:get $history 0))
           ($receipt (ih:get $item "iter_receipt"))
           (("Boundary" $wait $fresh $_) (iteration:finish $nop False))
@@ -149,7 +149,7 @@
           ($_ (ih:put $tools "provider_call_id" "turn"))
           ($calls (ih:box (JsonArray (map-atom $specs $spec (it:call $spec)))))
           ($history (ih:list))
-          ($done (iter:dispatch-all $history $tools $calls $balance)))
+          ($done (ih:dispatch-all $history $tools $calls $balance)))
      ($done (map-atom (ih:values $history) $item (it:result $item)))))
 !(nt:require nonobject-nop-cannot-start-a-burst
    (== (it:batch (("nop" "[]")) 1) (False (none))))
@@ -165,11 +165,11 @@
    (== (it:batch (("nop" "{") ("nop" "{\"kind\":\"text\"}")) 2)
        (True (none ("returned" 1)))))
 !(nt:require a-checked-nop-rests-with-the-task-still-open
-   (and (== (iter:boundary True False True) ("Boundary" ("Rest") ("Off") ("On")))
-        (== (iter:boundary True True True) ("Boundary" ("Rest") ("Off") ("On")))))
+   (and (== (iteration:read ("Batch" ("On") ("Off") ("On"))) ("Boundary" ("Rest") ("Off") ("On")))
+        (== (iteration:read ("Batch" ("On") ("On") ("On"))) ("Boundary" ("Rest") ("Off") ("On")))))
 !(nt:require unchecked-batches-keep-their-original-pace
-   (and (== (iter:boundary True False False) (iteration:finish True False))
-        (== (iter:boundary False False True) (iteration:finish False False))))
+   (and (== (ih:boundary True False) (iteration:finish True False))
+        (== (iteration:read ("Batch" ("Off") ("Off") ("On"))) (iteration:finish False False))))
 ; These are the commands the host executes, including their continuations.
 !(nt:require chat-listens-before-the-first-request
    (and (== (iteration:read ("Enter" ("On"))) ("WaitInput" ("Pause" ("On"))))
@@ -184,22 +184,21 @@
      (and (turn:failed? (catch (iteration:read $poll)))
           (case (catch (iteration:step $poll ("Refuse") ("None") ("Nil")))
             ((Refused True) ((Error iteration:step incomplete-or-ambiguous) True) ($other False))))))
-; Two live requests have independent continuations. Their attempt count
-; lives in the returned term and survives a round trip through the host.
+; Upstream keeps requesting a call. A shorter prompt is a hint for
+; one attempt, and no retry counter expires in the core.
 !(let* (($ask (iteration:read ("Request")))
         (("AskAgain" ("Shorter") $second) (iteration:read ("Received" $ask ("Length"))))
-        (("AskAgain" ("Retry") $last) (iteration:read ("Received" $second ("Empty"))))
-        ($_ (nt:require only-a-retryable-length-reply-asks-for-a-shorter-call
-             (and (== (iteration:read ("Received" $last ("Length"))) ("NoTool"))
+        (("AskAgain" ("Retry") $third) (iteration:read ("Received" $second ("Empty"))))
+        ($_ (nt:require length-requests-a-shorter-call-even-after-two-retries
+             (and (== (iteration:read ("Received" $third ("Length"))) ("AskAgain" ("Shorter") $ask))
                   (== (iteration:read ("Received" $ask ("Length"))) ("AskAgain" ("Shorter") $second))))))
-   (nt:require a-final-answer-can-still-run-tools
-     (== (iteration:read ("Received" $last ("Calls"))) ("Execute"))))
-; A model answer can only be substituted into its own kind of binder.
-; The occurrence under the binder need not have appeared at build time.
-!(let* (($body ("Ask" (z. ("Reply" z ("MoreTries" ("MoreTries" ("MoreTries" ("LastTry"))))))))
-        ($reply (iteration:read ("Received" $body ("Length")))))
-   (nt:require a-renamed-binder-can-carry-a-longer-retry-plan
-     (== $reply ("AskAgain" ("Shorter") (iteration:read ("Request"))))))
+   (nt:require a-late-answer-can-still-run-tools
+     (== (iteration:read ("Received" $third ("Calls"))) ("Execute"))))
+; Same reply, different continuations. Only the first uses its argument.
+!(nt:require the-suspended-binder-decides-how-to-use-the-reply
+   (and (== (iteration:read ("Received" ("Ask" (z. ("Response" z))) ("Length")))
+            ("AskAgain" ("Shorter") (iteration:read ("Request"))))
+        (== (iteration:read ("Received" ("Ask" (z. ("Response" ("Calls")))) ("Length"))) ("Execute"))))
 !(nt:require only-the-unchecked-task-exits-at-rest
    (== (map-atom (("Ongoing" ("Off")) ("Ongoing" ("On")) ("Task" ("Off"))) $mode
          (iteration:read ("Saved" ("Rest") ("On") $mode)))

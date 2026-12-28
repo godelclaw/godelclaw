@@ -1,5 +1,5 @@
 !(import! &self ../native_test_support.metta)
-!(import! &self ../../modes/iter/core.metta)
+!(import! &self ../../src/iter_host_cetta.metta)
 !(fs:write "prompt.txt" "Native structured request regression.")
 !(nt:require actual-request-preparation-is-one-value
    (== (size-atom (collapse (ih:request-plan (ih:list) (ih:list) (ih:tools) "memory"))) 1))

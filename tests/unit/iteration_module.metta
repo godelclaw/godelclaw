@@ -1,4 +1,4 @@
-; Each demo needs its one module and a CeTTa bundle.
+; Run Iter from its two standalone files, then use the installed host separately.
 ; Verify a real edit so a baked-in trace cannot satisfy this test.
 !(import! &self ../native_test_support.metta)
 !(import! &self (library list))
@@ -23,24 +23,32 @@
         ($_ (nt:require the-pace-limit-keeps-the-current-task (== (demo:run $here ()) $pause)))
         ($_ (nt:require nop-wins-even-at-the-limit (== (demo:run $here ("nop")) $new)))
         ($turn (demo:run $here ("loop")))
-        ($_ (nt:require the-loop-checks-and-continues-a-checked-task
-              (and (nt:contains $turn "Saved Rest Off (Task On) -> Check (Pause Off)")
+        ($_ (nt:require the-loop-excludes-a-failed-nop
+              (nt:contains $turn "Tally Off On Fault -> Burst Off")))
+        ($_ (nt:require the-loop-continues-a-paced-task
+              (and (nt:contains $turn "Finish Off On -> Boundary Rest Off On")
                    (nt:contains $turn "Poll Quiet Off Focus -> Prepare Continue Focus Advance"))))
         ($_ (nt:require the-answer-resumes-its-own-request
               (and (nt:contains $turn "Length -> AskAgain Shorter")
                    (nt:contains $turn "Calls -> Execute"))))
-        ($recovery (demo:run $here ("protocol")))
+        ($_ (nt:require fourth-reply-reaches-dispatch
+              (== (size-atom (str:split "Empty -> AskAgain Retry" $turn)) 3)))
+        ($example (nt:join (nt:required-env "TEST_REPOSITORY") "examples/iter_host.metta"))
+        ($recovery (nt:exit-ok (proc:run ((system:executable) "--lang" "petta" "--no-results" $example)
+                                 $here (nt:environment $here) 60000 65536)))
+        ($_ (nt:require host-attaches-the-independent-check
+              (nt:contains $recovery "(CheckedTask (\"Check\" (\"Pause\" (\"Off\"))))")))
         ($_ (nt:require a-successful-return-spends-the-actual-reservation
-              (and (nt:contains $recovery "(Sent Tool Nil)")
-                   (nt:contains $recovery "None) (Result Tool Returned Nil)"))))
+              (and (nt:contains $recovery "(\"Sent\" (\"Tool\") (\"Nil\"))")
+                   (nt:contains $recovery "(Returned (\"Result\" (\"Tool\") (\"Returned\") (\"Nil\")))"))))
         ($_ (nt:require a-restart-distinguishes-a-reservation-from-a-later-call
-              (and (nt:contains $recovery "(InterruptedAt (Skip (Slot End)))")
-                (and (nt:contains $recovery "(NotIssued (Skip End))")
-                     (nt:contains $recovery "(Permit Commit Refuse) None) (Result Tool Uncertain Nil)")))))
-        ($split (str:split "boundary rest yes yes" $original))
+              (and (nt:contains $recovery "(InterruptedAt (\"Skip\" (\"Slot\" (\"End\")))")
+                (and (nt:contains $recovery "(NotIssued (\"Skip\" (\"End\")))")
+                     (nt:contains $recovery "(Transition (\"Commit\") (\"None\") (\"Result\" (\"Tool\") (\"Uncertain\") (\"Nil\")))")))))
+        ($split (str:split "Boundary Rest On On" $original))
         ($_ (nt:require one-nop-rule (== (size-atom $split) 2)))
-        ($_ (fs:write $file (str:join "boundary rest no yes" $split)))
+        ($_ (fs:write $file (str:join "Boundary Rest Off On" $split)))
         ($edited (demo:expected "Finish On On -> Boundary Rest Off On\nPoll Quiet Off Focus -> Prepare Continue Focus Advance\n")))
    (nt:require editing-the-module-changes-the-next-decision (== (demo:run $here ("nop")) $edited)))
-!(nt:all-ran 8)
+!(nt:all-ran 11)
 !(println! UNIT_ITERATION_MODULE_OK)
