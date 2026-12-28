@@ -432,6 +432,31 @@ request and alternates successful and failed `nop` calls. It checks the
 remaining credit, the earlier receipt and which command follows the
 independent task check. It includes no provider or tool I/O.
 
+### Compare the two controllers
+
+`--mode iter` uses GSLT. The [plain MeTTa reference](conformance/iter_plain.metta)
+is a separate implementation of the decisions for comparison. Its
+[test adapter](conformance/iter_plain_host.metta) keeps the same GödelClaw
+host, tool admission, credits and receipts. To run the same benchmark
+with each controller and compare both against the pinned Python source,
+set `ITER_REPO` to an Iter checkout containing the pin. Use the compiled
+`loop.tcalc` from the [replay](#run-a-turn-in-transform) to include the
+standalone Transform run.
+
+```sh
+for host in src/iter_host_cetta.metta modes/conformance/iter_plain_host.metta
+do
+  time "$CETTA_BIN" --lang petta --profile extended --import-mode ancestor-walk \
+    --no-results "$host" scripts/benchmark_iteration.metta
+done
+python3 modes/conformance/check_iter.py --upstream "$ITER_REPO" \
+  --cetta "$CETTA_BIN" --trace "$work/loop.tcalc"
+```
+
+Several different calls can produce the same observations. The replay
+checks that these agree on direction, pace and the next burst, then
+runs each distinct stream once.
+
 ### Optional checks against the mathematical models
 
 CeTTa builds and runs the controller on its own. The separate Lean

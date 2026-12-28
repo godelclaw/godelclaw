@@ -1,4 +1,4 @@
-"""Compare the native cycle with the pinned upstream decision branches.
+"""Compare GSLT and plain MeTTa through one host against the pinned Iter branches.
 
 Only the reference check needs Python. The upstream module is never imported.
 """
@@ -144,6 +144,46 @@ def direction(messages):
     raise ValueError(f"unrecognized Iter prompt: {message!r}")
 
 
+def compare_trace(cetta, rules, defaults, cases, wanted, installed):
+    """Replay distinct observation streams without the MeTTa host."""
+    def bit(b):
+        return '("On")' if b else '("Off")'
+
+    def phase(post):
+        return '("Auto")' if post else '("Focus")'
+
+    streams = {}
+    for (event, burst, post, steps, calls), result in zip(cases, wanted, strict=True):
+        signal = "Quiet" if event is None else "User" if event["user_task"] else "Notice"
+        used = 0 if signal == "User" else steps + 1
+        tape = f'("LimitReached" {bit(used >= defaults["MAX_FAST_STEPS"])} ("End"))'
+        # This fixture can issue only installed nop calls. Rejected proposals
+        # consume their slot but supply no tool result to the controller.
+        for name in reversed(calls[:defaults["MAX_TOOL_CALLS"]]):
+            if installed and name == "nop":
+                tape = f'("Result" ("On") ("Returned") {tape})'
+        tape = f'("Reply" ("Length") ("Reply" ("Empty") ("Reply" ("Calls") {tape})))'
+        start = f'("Ready" {bit(burst)} {phase(post)} ("Input" ("{signal}") {tape}))'
+        prompt, after, _, fresh, rest, _ = result
+        pace = "Rest" if rest else "Fast"
+        expected = (f'(state ("Seen" ("Prompt" ("{direction(prompt)}") {phase(after)}',
+                    f'(state ("Saved" {phase(after)} ("Boundary" ("{pace}") {bit(fresh)} {bit(rest)}) ("End")))',
+                    f'(state ("Ready" {bit(fresh)} {phase(after)} ("End")))')
+        if streams.setdefault(start, expected) != expected:
+            raise AssertionError(("indistinguishable inputs require different decisions", start))
+    with tempfile.TemporaryDirectory() as work:
+        path = Path(work) / "turn.tcalc"
+        for start, (prompt, saved, ready) in streams.items():
+            path.write_text(f"{rules}\n{start}\n")
+            rows = subprocess.check_output(
+                [cetta.resolve(), "--lang", "tcalc", "--profile", "observe=run", path],
+                cwd=work, env={"PATH": "", "HOME": work}, text=True).splitlines()
+            if (not rows[2].startswith(prompt) or rows[-3:-1] != [saved, ready]
+                    or "(finished true) (cycle false)" not in rows[-1]):
+                raise AssertionError((start, prompt, saved, ready, rows))
+    print(f"tcalc matched {len(streams)} distinct streams from {len(cases)} cycles")
+
+
 def compare_lean(project, defaults, cases, pinned, corrected, installed):
     samples = [dict(userTask=None if event is None else event["user_task"],
                     burst=burst, post=post, count=steps, names=names)
@@ -209,25 +249,27 @@ def compare(cetta, label, cases, wanted, settings):
         path.write_text("".join(json.dumps(case) + "\n" for case in cases))
         env = {"HOME": work, "PATH": os.environ["PATH"], "LANG": "C.UTF-8"}
         env.update({key: str(value) for key, value in settings.items()})
-        for workers in (1, 4):
+        for kind, workers in itertools.product(("GSLT", "plain MeTTa"), (1, 4)):
+            reference = [str(HERE / "iter_plain_host.metta")] if kind == "plain MeTTa" else []
             argv = [str(cetta.resolve()), "--lang", "petta", "--profile", "extended",
                     "--import-mode", "ancestor-walk", "--num-threads", str(workers),
-                    "--no-results", str(HERE / "iter_boundaries.metta"), str(path)]
+                    "--no-results", *reference, str(HERE / "iter_boundaries.metta"), str(path)]
             result = subprocess.run(argv, cwd=work, capture_output=True, text=True, check=True,
                                     env=env)
             got = [json.loads(line) for line in result.stdout.splitlines()]
             if len(got) != len(wanted):
-                raise AssertionError((len(wanted), len(got), result.stderr))
+                raise AssertionError((kind, len(wanted), len(got), result.stderr))
             for case, before, after in zip(cases, wanted, got):
                 if not same_json(before, after):
-                    raise AssertionError((case, before, after))
-            print(f"{len(got)} matching {label} on {workers} worker(s)")
+                    raise AssertionError((kind, case, before, after))
+            print(f"{kind} matched {len(got)} {label} on {workers} worker(s)")
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--upstream", required=True, help="local Git checkout of patham9/iter")
     parser.add_argument("--cetta", required=True, type=Path)
+    parser.add_argument("--trace", type=Path, help="also run the compiled Replay theory under --lang tcalc")
     parser.add_argument("--lean-project", type=Path,
                         help="also replay in Lean using this project's toolchain and LEAN_PATH")
     args = parser.parse_args()
@@ -270,6 +312,8 @@ def main():
         print(f"nop {label}: {changes} intentional changes from the pin")
         if args.lean_project:
             compare_lean(args.lean_project, defaults, cases, pinned, corrected, installed)
+        if args.trace:
+            compare_trace(args.cetta, args.trace.read_text(), defaults, cases, corrected, installed)
         compare(args.cetta, f"Iter cycles with nop {label}", cases, corrected,
                 {"ITER_FIXTURE_NOP": int(installed)})
     for label, inputs, outputs, settings in cleanups(trim):
