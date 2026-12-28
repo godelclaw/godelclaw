@@ -639,9 +639,14 @@
      (((llm:v1:ok (llm:v1:wire $path $body)) (ItemsV1 (preq:items $body "input"))) ($refused ItemsRefusedV1))))
 (= (preq:more-items $items $more)
    (case ($items $more) ((((ItemsV1 $first) (ItemsV1 $next)) (ItemsV1 (append $first $next))) ($refused ItemsRefusedV1))))
+; Iter checks each proposal at dispatch. Preserve even a rejected argument
+; string when sending the call back with its tool error.
+(= (preq:structured-codec $protocol)
+   (if (and (== $protocol "chat-completions") (== (lp:mode) "iter"))
+     llm:v1:chat-proposals $protocol))
 (= (preq:value-wire $protocol $encoding $request)
    (if (== $encoding "default") (llm:v1:encode-command-wire $protocol $request)
-     (llm:v1:encode-wire $protocol $request)))
+     (let $codec (preq:structured-codec $protocol) (llm:v1:encode-wire $codec $request))))
 ; A structured request's effort (reasoning.effort, before the engine moves it to
 ; its protocol's own field), held to what MODEL accepts (effort:for). A model
 ; that takes no effort is sent none.

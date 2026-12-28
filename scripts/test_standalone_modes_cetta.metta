@@ -9,9 +9,11 @@
 (= (standalone-test:upstream? $mode) (== $mode "omega-upstream"))
 (= (standalone-test:loop $mode) (if (standalone-test:upstream? $mode) "omega" $mode))
 (= (standalone-test:call $id $name $arguments)
+   (standalone-test:proposal $id $name (json:stringify-python (JsonObject $arguments))))
+(= (standalone-test:proposal $id $name $text)
    (JsonObject ((JsonPair "id" $id) (JsonPair "type" "function")
       (JsonPair "function" (JsonObject ((JsonPair "name" $name)
-        (JsonPair "arguments" (json:stringify-python (JsonObject $arguments)))))))))
+        (JsonPair "arguments" $text)))))))
 (= (standalone-test:reply "omega" $calls)
    (json:stringify-python (JsonObject ((JsonPair "id" "fixture")
      (JsonPair "choices" (JsonArray ((JsonObject ((JsonPair "finish_reason" "tool_calls")
@@ -246,7 +248,11 @@
           ($_ (fs:make-directories $runtime 448))
           ($_ (fs:write (nt:join $dir "status") "200"))
           ($_ (fs:write (nt:join $dir "delay-ms") "0"))
-          ($calls (standalone-test:calls "iter" "received-locally" ""))
+          ; A rejected nop must leave the valid call beside it runnable
+          ; and the next request able to report both results.
+          ($calls (list:append ((standalone-test:proposal "array" "nop" "[]")
+                               (standalone-test:proposal "broken" "nop" "{"))
+                              (standalone-test:calls "iter" "received-locally" "")))
           ($_ (fs:write (nt:join $dir "response-1.body") (standalone-test:reply "omega" $calls)))
           ($_ (fs:write (nt:join $dir "response.body")
                 (standalone-test:reply "omega" ((standalone-test:call "stop" "nop" ())))))
@@ -282,7 +288,11 @@
           ($_ (nt:require local-row-selects-model-effort-and-output
                 (== ((sf:get $body "model" "") (sf:get $body "reasoning_effort" "") (sf:get $body "max_tokens" 0))
                     ("fixture" "xhigh" 2048))))
-          ($_ (standalone-test:tool-result $second "terminal-send" "SUCCESS")))
+          ($_ (standalone-test:tool-result $second "array" "Tool arguments must be a JSON object"))
+          ($_ (standalone-test:tool-result $second "broken" "Invalid tool arguments from model"))
+          ($_ (standalone-test:tool-result $second "terminal-send" "SUCCESS"))
+          ($_ (nt:require refused-nops-keep-the-task
+                (nt:contains (fs:read-text $second) "CONTINUE THE CURRENT USER TASK"))))
      True))
 
 !(let $_ (nt:require standalone-suite-completed

@@ -858,7 +858,7 @@
 (= (ih:retry-no-tool $content)
    (str:join "" ("[YOUR PREVIOUS RESPONSE CONTAINED NO TOOL CALL AND WAS NOT DELIVERED. CALL AT LEAST ONE TOOL NOW. IF YOU INTENDED THIS CONTENT AS COMMUNICATION, USE send: " (if (== $content JsonNull) "None" (str:python-repr $content)) "]")))
 (= (ih:decode $arguments)
-   (case (catch (json:parse $arguments))
+   (case (catch (llm:v1:unique-legacy $arguments))
      (((Error $_ $_) (ih:box (JsonObject ((JsonPair "ok" False) (JsonPair "error" "Invalid tool arguments from model")))))
       ((JsonFailureV1 $_ $_ $_ $detail)
        (ih:box (JsonObject ((JsonPair "ok" False)

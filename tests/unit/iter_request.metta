@@ -24,6 +24,8 @@
         ($bad-json (ih:decode "{"))
         ($_ (nt:require bad-json-decode-fails (not (ih:flag $bad-json "ok"))))
         ($_ (nt:require bad-json-decode-message (str:starts-with (ih:get $bad-json "error") "Invalid tool arguments from model")))
+        ($_ (nt:require ambiguous-tool-arguments-are-refused
+              (not (ih:flag (ih:decode "{\"x\":1,\"x\":2}") "ok"))))
         ($good-obj (ih:decode "{\"a\":1}"))
         ($_ (nt:require good-json-decode-ok (and (ih:flag $good-obj "ok") (ih:flag $good-obj "object"))))
         ($good-arr (ih:decode "[]"))
