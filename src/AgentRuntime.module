@@ -3,11 +3,11 @@ import "../modes/iter/Iter.module" as iter
 Module AgentRuntime {
   Theory Controller {
     iter.Loop()
-    Types { Operation; Visit; Provider; Source; }
+    Types { Operation; Visit; Provider; Source; Verdict; }
     Terms {
       Operation ::= "Model" | "Tool" | "Turn";
       Source ::= "Job" | "Mail";
-      Verdict ::= "Uncertain";
+      Verdict ::= "Returned" | "Fault" | "Uncertain";
       Visit ::= "Ordinary" | "Maintenance";
       Provider ::= "Anthropic" | "Other";
 
@@ -92,28 +92,31 @@ Module AgentRuntime {
     }
   }
 
-  -- Reserve before yielding an invocation. Its continuation consumes
-  -- the pending receipt and returns the verdict to Iter's Tally.
+  -- The retained name sets Iter's pace even if admission fails.
+  -- Only an admitted call gets a continuation to close its reservation.
   Theory Tools {
     SessionControl
     Types { Shape; }
     Terms {
       Shape ::= "Malformed" | "Scalar" | "Object";
       Propose . Instruction ::= "propose" nop:Bit Shape prior:Bit;
+      Decision . Instruction ::= "decision" fresh:Bit Instruction;
+      Admit . Instruction ::= "admit" Shape;
       Instruction ::= "BadJson" | "UnknownTool" | "BadShape";
       Invoke . Instruction ::= "invoke" ^v:Verdict.Instruction;
       ReturnedTo . Instruction ::= "returned-to" Instruction Verdict;
     }
     Rewrites {
-      InvalidJson: (Propose n Malformed p) ~> BadJson;
-      NoComponent: (Propose n Object p) ~> UnknownTool;
-      MissingFirst: (Propose n Scalar p) ~> UnknownTool;
-      NonObject: (Propose n Scalar p) ~> BadShape;
+      Proposal(k:Instruction): if (Tally p n) ~> (Burst b), (Admit shape) ~> k
+        then (Propose n shape p) ~> (Decision b k);
+      InvalidJson: (Admit Malformed) ~> BadJson;
+      NoComponent: (Admit Object) ~> UnknownTool;
+      MissingFirst: (Admit Scalar) ~> UnknownTool;
+      NonObject: (Admit Scalar) ~> BadShape;
       Admitted: if (Issue Tool) ~> (Issued Tool)
-        then (Propose n Object p) ~> (Invoke ^v.(Tally p n v));
-      Completed(k:Verdict -> Instruction, next:Instruction):
-        if (Report Tool v) ~> (Closed Tool v), ?k[v] ~> next
-        then (ReturnedTo (Invoke ^x.?k[x]) v) ~> next;
+        then (Admit Object) ~> (Invoke ^v.(Report Tool v));
+      Completed(k:Verdict -> Instruction): if ?k[v] ~> (Closed Tool v)
+        then (ReturnedTo (Invoke ^x.?k[x]) v) ~> (Closed Tool v);
     }
   }
 

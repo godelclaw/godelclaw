@@ -47,7 +47,7 @@ godelclaw --mode iter --model deepseek:deepseek-flash --task instructions.md --u
 ```
 
 `--chat` waits for input before the first model call. In Iter it also
-waits for the next message after a successful `nop`. For autonomous Iter
+waits for the next message after a retained `nop`. For autonomous Iter
 leave off `--chat`.
 
 The current directory is the project. `--repo DIR` selects another one.
@@ -96,11 +96,10 @@ choose `Rest`. The last line shows what happens on the next quiet poll.
 | Off | `Poll Quiet Off Focus -> Prepare Continue Focus Advance` | Continue the user task |
 | On | `Poll Quiet On Focus -> Prepare Select Auto Advance` | Pick an autonomous task |
 
-The demo supplies the signal directly. In the native loop only a retained
-`nop` that returns successfully sets it. The [pinned Python loop](modes/README.md#what-the-rules-guarantee)
-checks the name alone. This difference is tracked in
-[issue #35](https://github.com/patham9/iter/issues/35) and
-[PR #36](https://github.com/patham9/iter/pull/36).
+As in the [pinned Python loop](modes/README.md#what-the-rules-guarantee),
+any retained call named `nop` signals that the agent is finished. A tool
+error is still reported. Use `--until 'make test'` to keep the task open
+until an independent check passes.
 
 ### Follow an Iter request and its reply
 
@@ -116,13 +115,13 @@ Watch `StartTurn` return a prompt with `Ask (r. (Response r))`. The first reply 
 `r` with `Length`, so Iter asks for a shorter answer. Two more replies
 lack tool calls. The fourth supplies `Calls` and the loop selects `Execute`.
 Iter keeps asking until it gets a call or the provider fails. In this
-example the call is a `nop` that fails. `Tally Off On Fault -> Burst Off`
-keeps the task active. The `Execute` result carries a second function.
+example `Tally Off On -> Burst On` records a call named `nop`.
+The `Execute` result carries a second function.
 `AfterTools` applies it to the batch result and the clock limit.
 
 To run a whole turn **inside Transform**, [compile and replay the
-observations](modes/README.md#run-a-turn-in-transform). Change just the
-tool result and watch the next prompt change from `Continue` to `Select`.
+observations](modes/README.md#run-a-turn-in-transform). Change the retained call
+from an ordinary tool to `nop` to switch the next prompt from `Continue` to `Select`.
 
 ### What GödelClaw adds
 

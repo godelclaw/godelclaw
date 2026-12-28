@@ -23,11 +23,11 @@
         ($_ (nt:require the-pace-limit-keeps-the-current-task (== (demo:run $here ()) $pause)))
         ($_ (nt:require nop-wins-even-at-the-limit (== (demo:run $here ("nop")) $new)))
         ($turn (demo:run $here ("loop")))
-        ($_ (nt:require the-loop-excludes-a-failed-nop
-              (nt:contains $turn "Tally Off On Fault -> Burst Off")))
-        ($_ (nt:require the-loop-continues-a-paced-task
-              (and (nt:contains $turn "Off On -> Boundary Rest Off On")
-                   (nt:contains $turn "Poll Quiet Off Focus -> Prepare Continue Focus Advance"))))
+        ($_ (nt:require the-loop-counts-a-retained-nop
+              (nt:contains $turn "Tally Off On -> Burst On")))
+        ($_ (nt:require the-loop-selects-after-nop
+              (and (nt:contains $turn "On On -> Boundary Rest On On")
+                   (nt:contains $turn "Poll Quiet On Focus -> Prepare Select Auto Advance"))))
         ($_ (nt:require the-answer-resumes-its-own-request
               (and (nt:contains $turn "Length -> AskAgain Shorter")
                    (nt:contains $turn "Calls -> Execute"))))
@@ -59,33 +59,33 @@
           ($run (proc:run ((system:executable) "--lang" "tcalc" "--profile" $profile $file)
                    $here (nt:environment $here) 60000 65536)))
      (nt:exit-ok $run)))
-; Each task needs two turns. A failed nop leaves it in focus, then a
-; successful one ends it. The runner must not re-read the tail at each step.
+; Each pair names an ordinary tool, then nop. The runner must not
+; re-read the tail at each step.
 (= (demo:rounds $n)
    (let $tape (foldl-atom (list:repeat $n Pair) ("Input" ("Quiet") ("End")) $tail $_
           ("Input" ("User") ("Reply" ("Length") ("Reply" ("Calls")
-            ("Result" ("On") ("Fault") ("LimitReached" ("Off")
+            ("Retained" ("Off") ("LimitReached" ("Off")
              ("Input" ("Quiet") ("Reply" ("Calls")
-              ("Result" ("On") ("Returned") ("LimitReached" ("Off") $tail))))))))))
+              ("Retained" ("On") ("LimitReached" ("Off") $tail))))))))))
      (repr ("Ready" ("On") ("Auto") $tape))))
 !(let* (($root (nt:join (nt:required-env "TEST_REPOSITORY") "modes/conformance"))
         ((Compiled $_ $_ $rules) (gslt:compile-transform (nt:join $root "IterTrace.module") "Replay" LNil))
         ($file (nt:join (nt:required-env "HOME") "turn.tcalc"))
         ($tape (fs:read-text (nt:join $root "turn.input")))
-        ($fault (demo:trace $file $rules $tape "observe=run"))
-        ($success (demo:trace $file $rules (str:join "Returned" (str:split "Fault" $tape)) "observe=run"))
+        ($ordinary (demo:trace $file $rules $tape "observe=run"))
+        ($nop (demo:trace $file $rules (str:join "On" (str:split "Off" $tape)) "observe=run"))
         ($long (demo:trace $file $rules (demo:rounds 256) "observe=final;budget=1000000"))
         ($_ (nt:require tcalc-finishes-512-turns
               (and (nt:contains $long "(\"Prompt\" (\"Select\")")
                    (nt:contains $long "(finished true) (cycle false)"))))
         ($_ (nt:require tcalc-applies-the-reply-and-batch-continuations
-              (and (nt:contains $fault "(\"AskAgain\" (\"Shorter\")")
-                   (nt:contains $fault "(\"Saved\" (\"Focus\") (\"Boundary\" (\"Rest\") (\"Off\") (\"On\"))"))))
-        ($_ (nt:require tcalc-continues-after-a-failed-nop
-              (and (nt:contains $fault "(\"Prompt\" (\"Continue\")")
-                   (nt:contains $fault "(finished true) (cycle false)")))))
-   (nt:require tcalc-selects-after-a-returned-nop
-     (and (nt:contains $success "(\"Prompt\" (\"Select\")")
-          (nt:contains $success "(finished true) (cycle false)"))))
+              (and (nt:contains $ordinary "(\"AskAgain\" (\"Shorter\")")
+                   (nt:contains $ordinary "(\"Saved\" (\"Focus\") (\"Boundary\" (\"Rest\") (\"Off\") (\"On\"))"))))
+        ($_ (nt:require tcalc-continues-after-the-pace-limit
+              (and (nt:contains $ordinary "(\"Prompt\" (\"Continue\")")
+                   (nt:contains $ordinary "(finished true) (cycle false)")))))
+   (nt:require tcalc-selects-after-nop
+     (and (nt:contains $nop "(\"Prompt\" (\"Select\")")
+          (nt:contains $nop "(finished true) (cycle false)"))))
 !(nt:all-ran 15)
 !(println! UNIT_ITERATION_MODULE_OK)

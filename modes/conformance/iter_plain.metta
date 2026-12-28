@@ -1,4 +1,4 @@
-; Independent MeTTa reading of patham9/iter d207c43 and PR #36.
+; Independent MeTTa reading of patham9/iter d207c43.
 ; These are the observations supplied by the host. No provider or Transform.
 (= (plain:poll $signal $fresh $phase)
    (if (== $signal ("User")) ("Prepare" ("Direct") ("Focus") ("Reset"))
@@ -7,8 +7,7 @@
 (= (plain:finish $nop $full)
    (let $pause (or (== $nop ("On")) (== $full ("On")))
      ("Boundary" (if $pause ("Rest") ("Fast")) $nop (if $pause ("On") ("Off")))))
-(= (plain:tally $prior $nop $verdict)
-   (if (and (== $nop ("On")) (== $verdict ("Returned"))) ("On") $prior))
+(= (plain:tally $prior $nop) (if (== $nop ("On")) ("On") $prior))
 (= (plain:response $reply)
    (case $reply
      ((("Calls") ("Dispatch")) (("Failed") ("Recover"))
@@ -36,7 +35,7 @@
       (("AfterTools" ("Execute" $k) $n $f) ($k $n $f))
       (("Receive" $route $v) (plain:receive $route $v))
       (("Fold" $ok) (if (== $ok ("On")) ("Install") ("Keep")))
-      (("Tally" $prior $n $v) ("Burst" (plain:tally $prior $n $v)))
+      (("Tally" $prior $n) ("Burst" (plain:tally $prior $n)))
       (("Poll" $s $b $p) (plain:poll $s $b $p))
       (("Finish" $n $f) (plain:finish $n $f))
       ($host Host))))

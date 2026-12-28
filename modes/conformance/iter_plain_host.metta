@@ -7,19 +7,13 @@
 !(match &self (= (iteration:step $i $g $f $h) $body)
    (remove-atom &self (= (iteration:step $i $g $f $h) $body)))
 
-; Keep admission and settlement with the host. The reference owns the
-; continuation between them, including the previous calls' burst flag.
+; The reference counts names. The host owns admission and settlement.
 (= (iteration:step $i $g $funds $past)
    (case $i
      ((("Propose" $nop $shape $prior)
-       (case (shared:step $i $g $funds $past)
-         (((Transition ("Invoke" $_) $left $sent)
-           (Transition ("Invoke" (PlainCall $prior $nop)) $left $sent))
-          ($other $other))))
-      (("ReturnedTo" ("Invoke" (PlainCall $prior $nop)) $v)
-       (case (shared:step ("Report" ("Tool") $v) $g $funds $past)
-         (((Transition ("Closed" ("Tool") $v) $left $log)
-           (Transition ("Burst" (plain:tally $prior $nop $v)) $left $log))
+       (case (shared:step ("Admit" $shape) $g $funds $past)
+         (((Transition $action $left $log)
+           (Transition ("Decision" (plain:tally $prior $nop) $action) $left $log))
           ($other $other))))
       (("Batch" $call $nop $full $checked)
        (let ("Boundary" $pace $fresh $reset) (plain:read ("AfterTools" $call $nop $full))

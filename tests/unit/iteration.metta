@@ -97,8 +97,7 @@
       (== (iteration:resolve ("Tool") ("Returned") $closed) Refused)))
 !(nt:require a-tool-cannot-report-failure-with-a-prefix-alone
    (== (ih:classify ("Tool execution failed: just text")) (Outcome ("Returned") "Tool execution failed: just text")))
-; A rejected proposal has no tool receipt. The next quiet poll must
-; continue the task, even if the request happened to be named nop.
+; Rejection leaves no receipt. The retained name still determines pacing.
 (= (it:rejected $name $args)
    (let* (($fn (JsonObject ((JsonPair "name" $name) (JsonPair "arguments" $args))))
           ($call (JsonObject ((JsonPair "id" "a") (JsonPair "function" $fn))))
@@ -114,9 +113,9 @@
 !(let* ((($a $first $next $text) (it:rejected "nop" "{}"))
         (($b $second $other $bad) (it:rejected "nop" "!"))
         (($c $third $same $missing) (it:rejected "other" "{}"))
-        ($_ (nt:require refused-nop-keeps-the-task
+        ($_ (nt:require refused-nop-still-declares-completion
               (and (nt:contains $text "Unknown tool")
-                   (== ($a $first $next) (JsonNull ("Fast") ("Prepare" ("Continue") ("Focus") ("Advance")))))))
+                   (== ($a $first $next) (JsonNull ("Rest") ("Prepare" ("Select") ("Auto") ("Advance")))))))
         ($_ (nt:require malformed-nop-has-the-same-pacing
               (and (nt:contains $bad "Invalid tool arguments") (== ($b $second $other) ($a $first $next))))))
    (nt:require other-unknown-names-keep-the-task
@@ -151,15 +150,15 @@
           ($history (ih:list))
           ($done (ih:dispatch-all $history $tools $calls $balance)))
      ($done (map-atom (ih:values $history) $item (it:result $item)))))
-!(nt:require nonobject-nop-cannot-start-a-burst
-   (== (it:batch (("nop" "[]")) 1) (False (none))))
-!(nt:require unfunded-nop-cannot-borrow-another-result
+!(nt:require nonobject-nop-counts-without-a-receipt
+   (== (it:batch (("nop" "[]")) 1) (True (none))))
+!(nt:require nop-outside-the-allowance-does-not-count
    (== (it:batch (("other" "{}") ("nop" "{}")) 1) (False (("returned" 0) none))))
 !(nt:require failed-and-uncertain-nops-remain-charged
    (== (it:batch (("nop" "{\"kind\":\"fault\"}") ("nop" "{\"kind\":\"uncertain\"}")) 2)
-       (False (("fault" 1) ("uncertain" 0)))))
-!(nt:require later-error-does-not-erase-success
-   (== (it:batch (("nop" "{}") ("nop" "{\"kind\":\"fault\"}")) 2)
+       (True (("fault" 1) ("uncertain" 0)))))
+!(nt:require later-error-does-not-erase-nop
+   (== (it:batch (("nop" "{}") ("other" "{\"kind\":\"fault\"}")) 2)
        (True (("returned" 1) ("fault" 0)))))
 !(nt:require a-later-return-counts-even-if-its-text-sounds-like-an-error
    (== (it:batch (("nop" "{") ("nop" "{\"kind\":\"text\"}")) 2)
@@ -232,16 +231,16 @@
         ($proposal ("Propose" ("On") ("Object") ("Off")))
         ($_ (nt:require proposing-is-not-permission
               (== (iteration:step $proposal ("Refuse") $credit $past)
-                  (Transition ("UnknownTool") $credit $past))))
+                  (Transition ("Decision" ("On") ("UnknownTool")) $credit $past))))
         ($_ (nt:require the-inner-operation-needs-its-own-credit
               (== (iteration:step $proposal $grant ("Credit" ("Model") ("None")) $past) Refused)))
-        ((Transition $call $rest $sent) (iteration:step $proposal $grant ("Credit" ("Tool") $credit) $past))
+        ((Transition ("Decision" ("On") $call) $rest $sent) (iteration:step $proposal $grant ("Credit" ("Tool") $credit) $past))
         ($_ (nt:require a-nested-issue-preserves-the-tail
               (and (== $rest $credit) (== $sent ("Sent" ("Tool") $past)))))
         ($answer ("ReturnedTo" $call ("Returned")))
         ($closed ("Result" ("Tool") ("Returned") $past))
         ($_ (nt:require a-nested-return-keeps-the-older-receipt
-              (== (iteration:step $answer ("Refuse") $rest $sent) (Transition ("Burst" ("On")) $credit $closed))))
+              (== (iteration:step $answer ("Refuse") $rest $sent) (Transition ("Closed" ("Tool") ("Returned")) $credit $closed))))
         ($_ (nt:require a-closed-batch-cannot-complete-twice
               (== (iteration:step $answer ("Refuse") $rest $closed) Refused)))
         ($_ (nt:require an-interrupted-position-is-not-a-new-issue

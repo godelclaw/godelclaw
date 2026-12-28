@@ -124,7 +124,7 @@
 (= (iter:acted $history $message $tools $batch $clock $post $steps $bucket)
    (let* (($_ (if (iter:true (ih:cfg-keep-reasoning)) True (ih:strip-reasoning $message)))
           ($_ (ih:append $history $message))
-          ; Count only a returned nop (patham9/iter #35 and #36).
+          ; Dispatch the whole retained batch, including calls after nop.
           ($nop (ih:dispatch-all $history $tools (ih:get $message "tool_calls") (ih:cfg-max-tool-calls)))
           ($used (if (== $clock ("Reset")) 0 (+ $steps 1)))
           (("Boundary" $pace $fresh $zero) (ih:boundary $batch $nop (>= $used (ih:cfg-max-fast-steps))))

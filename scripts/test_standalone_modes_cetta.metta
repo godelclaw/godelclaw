@@ -291,8 +291,8 @@
           ($_ (standalone-test:tool-result $second "array" "Tool arguments must be a JSON object"))
           ($_ (standalone-test:tool-result $second "broken" "Invalid tool arguments from model"))
           ($_ (standalone-test:tool-result $second "terminal-send" "SUCCESS"))
-          ($_ (nt:require refused-nops-keep-the-task
-                (nt:contains (fs:read-text $second) "CONTINUE THE CURRENT USER TASK"))))
+          ($_ (nt:require retained-nops-start-a-new-burst
+                (nt:contains (fs:read-text $second) "TASK COMPLETED"))))
      True))
 
 !(let $_ (nt:require standalone-suite-completed

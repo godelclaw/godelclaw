@@ -144,7 +144,7 @@ def direction(messages):
     raise ValueError(f"unrecognized Iter prompt: {message!r}")
 
 
-def compare_trace(cetta, rules, defaults, cases, wanted, installed):
+def compare_trace(cetta, rules, defaults, cases, wanted):
     """Replay distinct observation streams without the MeTTa host."""
     def bit(b):
         return '("On")' if b else '("Off")'
@@ -157,11 +157,8 @@ def compare_trace(cetta, rules, defaults, cases, wanted, installed):
         signal = "Quiet" if event is None else "User" if event["user_task"] else "Notice"
         used = 0 if signal == "User" else steps + 1
         tape = f'("LimitReached" {bit(used >= defaults["MAX_FAST_STEPS"])} ("End"))'
-        # This fixture can issue only installed nop calls. Rejected proposals
-        # consume their slot but supply no tool result to the controller.
         for name in reversed(calls[:defaults["MAX_TOOL_CALLS"]]):
-            if installed and name == "nop":
-                tape = f'("Result" ("On") ("Returned") {tape})'
+            tape = f'("Retained" {bit(name == "nop")} {tape})'
         tape = f'("Reply" ("Length") ("Reply" ("Empty") ("Reply" ("Calls") {tape})))'
         start = f'("Ready" {bit(burst)} {phase(post)} ("Input" ("{signal}") {tape}))'
         prompt, after, _, fresh, rest, _ = result
@@ -184,7 +181,7 @@ def compare_trace(cetta, rules, defaults, cases, wanted, installed):
     print(f"tcalc matched {len(streams)} distinct streams from {len(cases)} cycles")
 
 
-def compare_lean(project, defaults, cases, pinned, corrected, installed):
+def compare_lean(project, defaults, cases, pinned, installed, program):
     samples = [dict(userTask=None if event is None else event["user_task"],
                     burst=burst, post=post, count=steps, names=names)
                for event, burst, post, steps, names in cases]
@@ -196,11 +193,16 @@ def compare_lean(project, defaults, cases, pinned, corrected, installed):
     if result.returncode:
         raise RuntimeError(result.stdout)
     observed = [json.loads(line) for line in result.stdout.splitlines()]
-    for case, old, new, actual in zip(cases, pinned, corrected, observed, strict=True):
-        prediction = [[direction(messages), *fields] for messages, *fields in (old, new)]
+    for case, upstream, actual in zip(cases, pinned, observed, strict=True):
+        # Keep the success-only policy as an independent comparison in Lean.
+        alternate = upstream
+        if not installed:
+            names = ["other" if name == "nop" else name for name in case[4]]
+            alternate = [*expected(program, defaults, *case[:4], names)[:-1], upstream[-1]]
+        prediction = [[direction(messages), *fields] for messages, *fields in (upstream, alternate)]
         if not same_json(actual, prediction):
             raise AssertionError((case, prediction, actual))
-    print(f"{len(observed)} matching pairs in Lean (pinned and corrected)")
+    print(f"{len(observed)} matching pairs in Lean (upstream and success-only)")
 
 
 def example_message(rng):
@@ -294,28 +296,13 @@ def main():
     for installed in (False, True):
         label = "installed" if installed else "unavailable"
         pinned = [expected(program, defaults, *case, installed=installed) for case in cases]
-        # A refused nop must pace the turn just like any other refused
-        # name. Run the pinned branch on that control and keep the actual
-        # retained names. A working nop must agree with the pin directly.
-        corrected = []
-        for case, old in zip(cases, pinned, strict=True):
-            new = old
-            if not installed:
-                renamed = ["other" if name == "nop" else name for name in case[4]]
-                control = expected(program, defaults, *case[:4], renamed)
-                new = [*control[:-1], old[-1]]
-            changed = not same_json(old, new)
-            if changed != (not installed and "nop" in old[-1]):
-                raise AssertionError((case, old, new))
-            corrected.append(new)
-        changes = sum(not same_json(a, b) for a, b in zip(pinned, corrected, strict=True))
-        print(f"nop {label}: {changes} intentional changes from the pin")
         if args.lean_project:
-            compare_lean(args.lean_project, defaults, cases, pinned, corrected, installed)
-        if args.trace:
-            compare_trace(args.cetta, args.trace.read_text(), defaults, cases, corrected, installed)
-        compare(args.cetta, f"Iter cycles with nop {label}", cases, corrected,
+            compare_lean(args.lean_project, defaults, cases, pinned, installed, program)
+        compare(args.cetta, f"Iter cycles with nop {label}", cases, pinned,
                 {"ITER_FIXTURE_NOP": int(installed)})
+    # Tool availability never enters the standalone controller.
+    if args.trace:
+        compare_trace(args.cetta, args.trace.read_text(), defaults, cases, pinned)
     for label, inputs, outputs, settings in cleanups(trim):
         compare(args.cetta, label, inputs, outputs, settings)
 

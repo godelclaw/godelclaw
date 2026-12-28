@@ -49,7 +49,7 @@ Module Iter {
 
   Theory Loop {
     TurnDecisions
-    Types { Route; ResponseKind; Verdict; }
+    Types { Route; ResponseKind; }
     Terms {
       Instruction ::= "StartCycle" | "ReadInput" | "Request" | "FailureStep";
       Clean . Instruction ::= "clean" Instruction;
@@ -70,12 +70,9 @@ Module Iter {
       Backup . Instruction ::= "backup" Route;
       Instruction ::= "Deliver" | "Raise";
 
-      Verdict ::= "Returned" | "Fault";
-      Tally . Instruction ::= "tally" prior:Bit nop:Bit Verdict;
+      Tally . Instruction ::= "tally" prior:Bit nop:Bit;
       Burst . Instruction ::= "burst" fresh:Bit;
     }
-    Judgments { successfulNop(Bit, Verdict); }
-    Inferences { Success: successfulNop((On), (Returned)); }
     Rewrites {
       Begin: StartCycle ~> (Clean (Delay ReadInput));
       BeginTurn: if (Poll s b p) ~> (Prepare d phase clock), Request ~> ask
@@ -100,9 +97,9 @@ Module Iter {
       FinalReply: (Receive Last Declined) ~> Deliver;
       FinalError: (Receive Last Unavailable) ~> Raise;
 
-      -- patham9/iter issue #35 and PR #36. Only a returned nop counts.
-      RestNow: if successfulNop(n, v) then (Tally p n v) ~> (Burst On);
-      Otherwise: if not successfulNop(n, v) then (Tally p n v) ~> (Burst p);
+      -- Iter counts the name anywhere in the retained batch.
+      Declared: (Tally p On) ~> (Burst On);
+      OtherCall: (Tally p Off) ~> (Burst p);
     }
   }
 
