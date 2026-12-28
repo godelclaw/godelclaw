@@ -170,7 +170,7 @@ across modes. See the
 the decision rules without a model or a running agent.
 
 [Iter.module](iter/Iter.module) defines the controller as a graph-structured
-lambda theory (GSLT). The `Upstream` theory captures four decisions from
+lambda theory (GSLT). The `TurnDecisions` theory captures four decisions from
 [Iter at d207c43](https://github.com/patham9/iter/blob/d207c43eed3b41888cb9ad48d1bb057b2f2a9a4c/iter.py#L343-L444).
 `Poll` chooses the next task direction, `Fold` accepts or rejects a request
 edit, `Response` interprets a reply and `Finish` decides when to pause.
@@ -178,8 +178,26 @@ A user task takes precedence. The other three poll rules require
 `not taskHere(s)` for the supplied signal. This tests the captured input
 of one poll. A new task may arrive immediately afterwards.
 
-The theories build on one another. The running agent uses the last one,
-`Recorded`. Two rules illustrate what the calculus does.
+To follow a live turn, start at [`iter:start`](iter/core.metta#L9).
+`iter:loop` passes `Enter` to [`iteration:read`](../src/iteration.metta#L24).
+That calls `iteration:step`, where [`tcalc:step`](../src/iteration.metta#L16)
+executes the compiled `Recorded` theory. For example, the
+[`Begin` rule](iter/Iter.module#L105) takes `Enter Off` to
+`Clean (Delay ReadInput)`. Back in `core.metta`, [`iter:perform`](iter/core.metta#L258)
+cleans the history, waits for the configured delay and reads input.
+
+From the repository root, ask the installed controller for its first
+command with chat off and on. This runs the same decision as `iter:loop`
+without starting a session or calling a model.
+
+```sh
+./.runtime/cetta/cetta --lang petta --import-mode ancestor-walk \
+  -e '!(import! &self ./modes/iter/core.metta)' \
+  -e '!(iteration:read ("Enter" ("Off")))' \
+  -e '!(iteration:read ("Enter" ("On")))'
+```
+
+The loop can also suspend a request and resume it with a reply.
 
 ```text
 Three . |- Request ~> (Ask ^r.(Reply r (MoreTries (MoreTries LastTry))));
@@ -281,7 +299,7 @@ one in-place sleep per request.
 The [Lean model of Iter behavior](https://github.com/godelclaw/MeTTapedia/blob/2b63dc86452ef90f261efbf3a50a59dbf63f5174/lean/mettapedia/Mettapedia/Machines/IterBehavior.lean)
 separates the evidence the host supplies from the decision Iter makes.
 
-* Each of the 22 possible inputs to `Upstream` has exactly one answer.
+* Each of the 22 possible inputs to `TurnDecisions` has exactly one answer.
   With the same observations, the three layers preserve that answer and
   spend no credits. Only `Fold` adds a history entry.
 * New user input takes priority. A status notice has the same effect on

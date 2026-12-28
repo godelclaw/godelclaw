@@ -72,8 +72,8 @@
 
 (= (example:main $args)
    (case $args
-     ((() (example:run "Upstream" (|-> ($p) (example:turn $p ("Off")))))
-      ((nop) (example:run "Upstream" (|-> ($p) (example:turn $p ("On")))))
+     ((() (example:run "TurnDecisions" (|-> ($p) (example:turn $p ("Off")))))
+      ((nop) (example:run "TurnDecisions" (|-> ($p) (example:turn $p ("On")))))
       ((loop) (example:run "Loop" example:loop))
       ((protocol) (example:run "Recorded" example:protocol))
       ($bad (example:fail "Pass nop, loop, protocol or no argument.")))))

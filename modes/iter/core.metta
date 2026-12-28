@@ -1,11 +1,23 @@
 ; Control port of patham9/iter d207c43eed3b41888cb9ad48d1bb057b2f2a9a4c.
-; Iter.module chooses each transition. The host owns messages, snapshots,
-; deadlines and effects. Each continuation is ready once or waits as data.
+; native_main.metta calls iter:start. Both iteration:read and iteration:step
+; run the Recorded theory of Iter.module through tcalc:step in src/iteration.metta.
+!(import! &self ../../src/iteration.metta)
 !(import! &self ./host_cetta.metta)
 !(import! &self ../../src/native_llm.metta)
+!(import! &self (library proc))
+
+(= (iter:start)
+   (let* (($history (ih:initialize))
+          (($_ $_ $_ $pending) (get-state &iter-control)))
+     (iter:loop $history -1 $pending (ih:chat?))))
+
+; Enter selects the first command. iter:perform runs it until the next observation.
+(= (iter:loop $history $bucket $pending $chat)
+   (iter:perform (iteration:read ("Enter" (iteration:bit $chat)))
+                 $history $bucket $pending (ih:cfg-default-delay)))
+
 ; Older hosts also report Boolean values as text.
 (= (iter:true $value) (case $value ((True True) (true True) ("true" True) ($other False))))
-!(import! &self (library proc))
 
 (= (iter:prune $history $i $outputs $images)
    (if (and (>= $i $outputs) (>= $i $images)) True
@@ -302,9 +314,3 @@
                        $history $next-bucket (iter:quiet) (ih:cfg-slow-step-delay))))
       (((Error $a $b)) (iter:recover $clean $bucket (Error $a $b)))
       ($failure (iter:recover $clean $bucket (Error iter:cycle no-successor))))))
-(= (iter:loop $history $bucket $pending $chat)
-   (iter:perform (iteration:read ("Enter" (iteration:bit $chat))) $history $bucket $pending (ih:cfg-default-delay)))
-(= (iter:start)
-   (let* (($history (ih:initialize))
-          (($_ $_ $_ $pending) (get-state &iter-control)))
-     (iter:loop $history -1 $pending (ih:chat?))))

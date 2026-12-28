@@ -1,6 +1,5 @@
 ; Input is data. The channel decides whether it starts a task. A notice
 ; wakes a resting loop too, without claiming to be a new user request.
-!(import! &self ../../src/iteration.metta)
 !(import! &self ../../src/state_file_cetta.metta)
 !(import! &self (library list))
 

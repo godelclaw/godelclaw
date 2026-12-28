@@ -1,9 +1,9 @@
 -- Iter control at the host boundary. Messages, capabilities and results stay
 -- with their owner. A decision mentions only the observations it needs.
 Module Iter {
-  -- The control decisions of patham9/iter d207c43. This theory can
-  -- run alone. The driver supplies channel, edit and response observations.
-  Theory Upstream() {
+  -- Choose a task, accept or reject a prompt edit, handle a reply and
+  -- decide when to pause. These decisions follow patham9/iter d207c43.
+  Theory TurnDecisions() {
     Types {
       Signal; Bit; Phase; Direction; Clock; Speed; Call; Answer;
       Instruction;
@@ -69,7 +69,7 @@ Module Iter {
   -- the rest of the program, including across a wait.
   -- The host retains the corresponding history, request and tool snapshot.
   Theory Loop() {
-    Upstream()
+    TurnDecisions()
     Types { Session; Retries; }
     Terms {
       Enter . chat:Bit |- "enter" chat : Instruction;

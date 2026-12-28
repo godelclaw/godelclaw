@@ -1,3 +1,4 @@
+!(import! &self ../../src/iteration.metta)
 !(import! &self ./events.metta)
 !(import! &self ../../src/project_task_cetta.metta)
 !(import! &self ./transcript.metta)

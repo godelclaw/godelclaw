@@ -9,7 +9,7 @@
      (nt:exit-ok $run)))
 (= (demo:expected $end)
    (str:concat
-     "(Upstream 15 rules)\nPoll Notice Off Focus -> Prepare Continue Focus Advance\nFold On -> Install\nResponse Calls -> Handle Dispatch\n"
+     "(TurnDecisions 15 rules)\nPoll Notice Off Focus -> Prepare Continue Focus Advance\nFold On -> Install\nResponse Calls -> Handle Dispatch\n"
      $end))
 !(let* (($source (nt:join (nt:required-env "TEST_REPOSITORY") "modes/iter"))
         ($here (nt:join (nt:required-env "HOME") (str:concat "iter-example-" (repr (system:pid)))))

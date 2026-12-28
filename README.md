@@ -126,11 +126,12 @@ does with a checked task and an interrupted batch.
   A restart with no result marks the reserved call uncertain and the
   next call unissued.
 
-Both are views of [Iter.module](modes/iter/Iter.module). The live agent
-uses the [compiled Transform rules](src/iteration_rules.metta) of
-`Recorded`. CeTTa substitutes replies into the waiting continuations and
-selects the next command. The MeTTa host sends requests, runs tools and
-persists receipts. To run against a model, use [terminal mode](#run-iter-or-omega-at-a-terminal).
+Both are views of [Iter.module](modes/iter/Iter.module). In the live agent,
+[`iter:loop`](modes/iter/core.metta#L15) asks for the first command with
+`iteration:read`. Follow that call to [`tcalc:step`](src/iteration.metta#L16),
+where CeTTa runs the [compiled rules](src/iteration_rules.metta) of
+`Recorded`. The MeTTa host sends requests, runs tools and persists receipts.
+To run against a model, use [terminal mode](#run-iter-or-omega-at-a-terminal).
 
 ## Build a plan from possible outcomes
 
