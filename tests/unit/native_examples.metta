@@ -1,4 +1,4 @@
-; Run all three examples in an isolated home on the current native engine.
+; Run the examples in an isolated home on the current native engine.
 !(import! &self ../native_test_support.metta)
 !(import! &self ../../src/state_file_cetta.metta)
 !(import! &self (library list))
@@ -102,5 +102,21 @@
           ($_ (nt:require attention-release-leaves-no-store (not (ne:has-temp? "attention-study.")))))
      True))
 
-!(let* (($_ (ne:gateway)) ($_ (ne:replay)) ($_ (ne:attention)) ($_ (nt:all-ran 17)))
+(= (ne:strategy)
+   (let* (($text (ne:run "examples/intentions/strategy.metta" ()))
+          ($_ (nt:require diagnosis-needs-another-move
+                (and (nt:contains $text "(DiagnosesWithinOneMove 0)")
+                     (nt:contains $text "Verify -> Failed"))))
+          ($_ (nt:require replay-distinguishes-drafts
+                (and (nt:contains $text "Verify -> Replay -> WorkingDraft")
+                     (nt:contains $text "Verify -> Replay -> NoPassingDraft"))))
+          ($_ (nt:require return-can-be-guaranteed-before-resolution
+                (and (nt:contains $text "(GuaranteedResolution 0)")
+                  (and (nt:contains $text "(ReturnWithinTwoMoves 0)")
+                       (nt:contains $text "(ReturnWithinThreeMoves 2)")))))
+          ($_ (nt:require both-continuations-survive
+                (nt:contains $text "Inspect -> Inspect or Inspect -> Refer"))))
+     True))
+
+!(let* (($_ (ne:strategy)) ($_ (ne:gateway)) ($_ (ne:replay)) ($_ (ne:attention)) ($_ (nt:all-ran 21)))
    (println! UNIT_NATIVE_EXAMPLES_OK))

@@ -108,6 +108,33 @@ and rerun the demo. GödelClaw imports the same theory into its
 [controller](modes/README.md#executable-iter-controller). To run a full
 loop against a model, use [terminal mode](#run-iter-or-omega-at-a-terminal).
 
+## Build a plan from possible outcomes
+
+Run this example with the same CeTTa bundle.
+
+```sh
+./.runtime/cetta/cetta --lang petta --no-results examples/intentions/strategy.metta
+```
+
+[Strategy.module](examples/intentions/Strategy.module) gives two problems
+the same search rules. CeTTa can choose a move when it can build a
+continuation for **every** listed reply within the remaining depth.
+[The driver](examples/intentions/strategy.metta) prints the resulting plan
+and plays sample replies through it. It makes no model calls or external
+requests.
+
+* A failed submission settles the grade. To diagnose it, the plan asks
+  to replay the drafts. A working draft and a missing solution can get
+  the same grade.
+* A lost reply leaves two plans that guarantee settlement or handoff
+  within three moves. Both inspect first. If inspection is inconclusive,
+  one asks for review and the other checks once more. Neither can
+  guarantee settlement alone within this bound.
+
+The guarantees depend on the listed outcomes. Try removing the
+`PassBack` rule and rerun the example. Both three-move plans disappear.
+The example is independent of the running Iter controller.
+
 ## What it is made of
 
 `main` is the tested, shareable runtime. The matching CeTTa source is pinned

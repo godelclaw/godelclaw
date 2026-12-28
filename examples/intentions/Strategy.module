@@ -1,0 +1,109 @@
+-- Finite contingent strategies. The examiner supplies moves and goals.
+-- A move is usable only with a continuation for every listed outcome.
+Module Strategy {
+  -- Each Edge lists all possible observable next states, each exactly once.
+  -- Goal permits stopping. Solve enumerates plans up to a depth bound,
+  -- including longer alternatives when the world permits further moves.
+  -- Choose needs a nonempty list. A dead end supplies no proof.
+  -- Depth bounds the number of moves along a path.
+  Theory Search() {
+    Types { State; Outcomes; Task; Action; Depth; Plan; Cases; Query; }
+    Terms {
+      Nil . |- "nil" : Outcomes;
+      Cons . s:State, tail:Outcomes |- "cons" s tail : Outcomes;
+      Zero . |- "zero" : Depth;
+      Succ . d:Depth |- "succ" d : Depth;
+      Finish . s:State |- "finish" s : Plan;
+      Act . a:Action, ps:Cases |- "act" a ps : Plan;
+      End . |- "end" : Cases;
+      On . s:State, p:Plan, ps:Cases |- "on" s p ps : Cases;
+      Move . s:State |- "move" s : Query;
+      Edge . a:Action, ys:Outcomes |- "edge" a ys : Query;
+      Goal . g:Task, s:State |- "goal" g s : Query;
+      Yes . |- "yes" : Query;
+      Solve . g:Task, d:Depth, s:State |- "solve" g d s : Query;
+      Found . p:Plan |- "found" p : Query;
+      All . g:Task, d:Depth, xs:Outcomes |- "all" g d xs : Query;
+      Plans . ps:Cases |- "plans" ps : Query;
+      Next . p:Plan |- "next" p : Query;
+      Need . a:Action |- "need" a : Query;
+      Done . s:State |- "done" s : Query;
+      Observe . p:Plan, s:State |- "observe" p s : Query;
+      Lookup . s:State, ps:Cases |- "lookup" s ps : Query;
+    }
+    Rewrites {
+      Stop . g:Task, d:Depth, s:State | (Goal g s) ~> Yes
+        |- (Solve g d s) ~> (Found (Finish s));
+      Choose . g:Task, d:Depth, s:State, a:Action, t:State, ts:Outcomes, ps:Cases |
+        (Move s) ~> (Edge a (Cons t ts)), (All g d (Cons t ts)) ~> (Plans ps)
+        |- (Solve g (Succ d) s) ~> (Found (Act a ps));
+      Empty . g:Task, d:Depth |- (All g d Nil) ~> (Plans End);
+      Branch . g:Task, d:Depth, t:State, ts:Outcomes, p:Plan, ps:Cases |
+        (Solve g d t) ~> (Found p), (All g d ts) ~> (Plans ps)
+        |- (All g d (Cons t ts)) ~> (Plans (On t p ps));
+
+      -- The strategy built by Choose is itself executable.
+      Request . a:Action, ps:Cases |- (Next (Act a ps)) ~> (Need a);
+      Complete . s:State |- (Next (Finish s)) ~> (Done s);
+      Apply . a:Action, ps:Cases, s:State, p:Plan | (Lookup s ps) ~> (Found p)
+        |- (Observe (Act a ps) s) ~> (Found p);
+      Here . s:State, p:Plan, ps:Cases |- (Lookup s (On s p ps)) ~> (Found p);
+      Later . s:State, t:State, p:Plan, q:Plan, ps:Cases | (Lookup s ps) ~> (Found p)
+        |- (Lookup s (On t q ps)) ~> (Found p);
+    }
+  }
+
+  Theory Delivery() {
+    Search()
+    Terms {
+      Pending . |- "pending" : State;
+      Ready . |- "ready" : State;
+      Unclear . |- "unclear" : State;
+      Settled . |- "settled" : State;
+      Review . |- "review" : State;
+      Duplicate . |- "duplicate" : State;
+      Resolve . |- "resolve" : Task;
+      Return . |- "return" : Task;
+      Inspect . |- "inspect" : Action;
+      Send . |- "send" : Action;
+      Refer . |- "refer" : Action;
+    }
+    Rewrites {
+      -- Ready means confirmed non-execution with a live grant.
+      Check . |- (Move Pending) ~> (Edge Inspect (Cons Ready (Cons Settled (Cons Unclear Nil))));
+      Blind . |- (Move Pending) ~> (Edge Send (Cons Settled (Cons Duplicate Nil)));
+      Retry . |- (Move Ready) ~> (Edge Send (Cons Settled (Cons Unclear Nil)));
+      Repeat . |- (Move Unclear) ~> (Edge Inspect (Cons Settled (Cons Unclear Nil)));
+      Risk . |- (Move Unclear) ~> (Edge Send (Cons Settled (Cons Duplicate Nil)));
+      PassBack . |- (Move Unclear) ~> (Edge Refer (Cons Review Nil));
+      Success . g:Task |- (Goal g Settled) ~> Yes;
+      Handback . |- (Goal Return Review) ~> Yes;
+    }
+  }
+
+  -- The owner can test a submission and replay a fixed set of drafts.
+  -- Failing to find a passing draft says nothing about unobserved work.
+  Theory Dojo() {
+    Search()
+    Terms {
+      Start . |- "start" : State;
+      Delivered . |- "delivered" : State;
+      Failed . |- "failed" : State;
+      WorkingDraft . |- "working-draft" : State;
+      NoPassingDraft . |- "no-passing-draft" : State;
+      Score . |- "score" : Task;
+      Diagnose . |- "diagnose" : Task;
+      Verify . |- "verify" : Action;
+      Replay . |- "replay" : Action;
+    }
+    Rewrites {
+      RunTests . |- (Move Start) ~> (Edge Verify (Cons Delivered (Cons Failed Nil)));
+      TestDrafts . |- (Move Failed) ~> (Edge Replay (Cons WorkingDraft (Cons NoPassingDraft Nil)));
+      Passed . g:Task |- (Goal g Delivered) ~> Yes;
+      Enough . |- (Goal Score Failed) ~> Yes;
+      Delivery . |- (Goal Diagnose WorkingDraft) ~> Yes;
+      Unresolved . |- (Goal Diagnose NoPassingDraft) ~> Yes;
+    }
+  }
+  theory Dojo()
+}
