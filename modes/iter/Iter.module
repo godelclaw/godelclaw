@@ -65,51 +65,59 @@ Module Iter {
     }
   }
 
-  -- The loop yields a command up to the next observation. Clean, Delay
-  -- and Check carry the rest of the program, including across a wait.
+  -- The loop yields the next command. Clean, Delay and Check carry
+  -- the rest of the program, including across a wait.
   -- The host retains the corresponding history, request and tool snapshot.
   Theory Loop() {
     Upstream()
-    Types { Flow; Session; }
+    Types { Session; Retries; }
     Terms {
-      Enter . chat:Bit |- "enter" chat : Flow;
-      Clean . k:Flow |- "clean" k : Flow;
-      Delay . k:Flow |- "delay" k : Flow;
-      ReadInput . |- "read-input" : Flow;
-      WaitInput . k:Flow |- "wait-input" k : Flow;
-      Reply . r:Call, last:Bit |- "reply" r last : Flow;
-      Follow . a:Answer, last:Bit |- "follow" a last : Flow;
-      Execute . |- "execute" : Flow;
-      AskAgain . a:Answer |- "ask-again" a : Flow;
-      NoTool . |- "no-tool" : Flow;
-      FailureStep . |- "failed-step" : Flow;
+      Enter . chat:Bit |- "enter" chat : Instruction;
+      Clean . k:Instruction |- "clean" k : Instruction;
+      Delay . k:Instruction |- "delay" k : Instruction;
+      ReadInput . |- "read-input" : Instruction;
+      WaitInput . k:Instruction |- "wait-input" k : Instruction;
+      LastTry . |- "last-try" : Retries;
+      MoreTries . tail:Retries |- "retry-before" tail : Retries;
+      Request . |- "request" : Instruction;
+      Ask . ^r.k:[Call -> Instruction] |- "ask" k : Instruction;
+      Received . pending:Instruction, r:Call |- "received" pending r : Instruction;
+      Reply . r:Call, left:Retries |- "reply" r left : Instruction;
+      Follow . a:Answer, left:Retries |- "follow" a left : Instruction;
+      Execute . |- "execute" : Instruction;
+      AskAgain . a:Answer, k:Instruction |- "ask-again" a k : Instruction;
+      NoTool . |- "no-tool" : Instruction;
+      FailureStep . |- "failed-step" : Instruction;
       Batch . nop:Bit, full:Bit, checked:Bit |- "batch" nop full checked : Instruction;
       Ongoing . chat:Bit |- "ongoing" chat : Session;
       Task . checked:Bit |- "task-run" checked : Session;
-      Saved . pace:Speed, fresh:Bit, mode:Session |- "saved" pace fresh mode : Flow;
-      InvalidPace . |- "invalid-pace" : Flow;
-      Rested . |- "rested" : Flow;
-      Check . k:Flow |- "check" k : Flow;
-      Pause . inputOnly:Bit |- "pause" inputOnly : Flow;
-      Again . |- "again" : Flow;
-      Wake . heard:Bit, elapsed:Bit, inputOnly:Bit |- "wake" heard elapsed inputOnly : Flow;
-      Listen . k:Flow |- "listen" k : Flow;
-      Broken . early:Bit, pending:Bit |- "broken" early pending : Flow;
+      Saved . pace:Speed, fresh:Bit, mode:Session |- "saved" pace fresh mode : Instruction;
+      Rested . |- "rested" : Instruction;
+      Check . k:Instruction |- "check" k : Instruction;
+      Pause . inputOnly:Bit |- "pause" inputOnly : Instruction;
+      Again . |- "again" : Instruction;
+      Wake . heard:Bit, elapsed:Bit, inputOnly:Bit |- "wake" heard elapsed inputOnly : Instruction;
+      Listen . k:Instruction |- "listen" k : Instruction;
+      Broken . early:Bit, pending:Bit |- "broken" early pending : Instruction;
     }
     Rewrites {
       Chat . |- (Enter On) ~> (WaitInput (Pause On));
       Begin . |- (Enter Off) ~> (Clean (Delay ReadInput));
 
-      -- A tool answer wins even on the last attempt.
-      ResultOf . r:Call, last:Bit, a:Answer, k:Flow |
-        (Response r) ~> (Handle a), (Follow a last) ~> k
-        |- (Reply r last) ~> k;
-      RunCalls . last:Bit |- (Follow Dispatch last) ~> Execute;
-      Interrupted . last:Bit |- (Follow Recover last) ~> FailureStep;
-      Explain . |- (Follow Retry Off) ~> (AskAgain Retry);
-      Condense . |- (Follow Shorter Off) ~> (AskAgain Shorter);
-      NoCall . |- (Follow Retry On) ~> NoTool;
-      TooLong . |- (Follow Shorter On) ~> NoTool;
+      -- The waiting request owns its remaining attempts. Plug in one
+      -- reply, even after a suspension. A final tool call still runs.
+      Three . |- Request ~> (Ask ^r.(Reply r (MoreTries (MoreTries LastTry))));
+      Answered . k:Call -> Instruction, r:Call, next:Instruction | ?k[r] ~> next
+        |- (Received (Ask ^x.?k[x]) r) ~> next;
+      ResultOf . r:Call, left:Retries, a:Answer, k:Instruction |
+        (Response r) ~> (Handle a), (Follow a left) ~> k
+        |- (Reply r left) ~> k;
+      RunCalls . left:Retries |- (Follow Dispatch left) ~> Execute;
+      Interrupted . left:Retries |- (Follow Recover left) ~> FailureStep;
+      Explain . tail:Retries |- (Follow Retry (MoreTries tail)) ~> (AskAgain Retry (Ask ^r.(Reply r tail)));
+      Condense . tail:Retries |- (Follow Shorter (MoreTries tail)) ~> (AskAgain Shorter (Ask ^r.(Reply r tail)));
+      NoCall . |- (Follow Retry LastTry) ~> NoTool;
+      TooLong . |- (Follow Shorter LastTry) ~> NoTool;
 
       -- With an independent completion check, a nop requests a pause
       -- while the task stays open. Store this decision before checking.
@@ -122,15 +130,13 @@ Module Iter {
       KeepTask . f:Bit, p:Speed, b:Bit, z:Bit |
         (Finish Off On) ~> (Boundary p b z)
         |- (Batch On f On) ~> (Boundary p b z);
-      NeverFresh . s:Session |- (Saved Fast On s) ~> InvalidPace;
-      NotRested . |- (Saved Rest On (Task On)) ~> InvalidPace;
       Go . c:Bit |- (Saved Fast Off (Ongoing c)) ~> Again;
       NextTask . c:Bit |- (Saved Rest On (Ongoing c)) ~> (Pause c);
       Budget . c:Bit |- (Saved Rest Off (Ongoing c)) ~> (Pause Off);
       AtRest . |- (Saved Rest On (Task Off)) ~> Rested;
-      MoreWork . p:Speed, k:Flow | (Saved p Off (Ongoing Off)) ~> k
+      MoreWork . p:Speed, k:Instruction | (Saved p Off (Ongoing Off)) ~> k
         |- (Saved p Off (Task Off)) ~> k;
-      Verify . p:Speed, k:Flow | (Saved p Off (Ongoing Off)) ~> k
+      Verify . p:Speed, k:Instruction | (Saved p Off (Ongoing Off)) ~> k
         |- (Saved p Off (Task On)) ~> (Check k);
 
       -- During backoff a new input can cut a long pause short. Never
@@ -145,9 +151,39 @@ Module Iter {
     }
   }
 
-  -- The host extends the same upstream decisions with effects and notices.
+  -- Each model request can use the configured alternative once.
+  Theory ProviderRoute() {
+    Loop()
+    Types { Key; Route; ResponseKind; }
+    Terms {
+      Same . |- "same" : Key;
+      Different . |- "different" : Key;
+      Last . |- "last" : Route;
+      Spare . |- "spare" : Route;
+      AnsweredRequest . |- "answer" : ResponseKind;
+      Declined . |- "declined" : ResponseKind;
+      Unavailable . |- "unavailable" : ResponseKind;
+      Connect . key:Key, path:Route |- "connect" key path : Instruction;
+      Receive . path:Route, v:ResponseKind |- "receive" path v : Instruction;
+      WaitForChange . |- "hold" : Instruction;
+      Primary . path:Route |- "primary" path : Instruction;
+      Backup . path:Route |- "backup" path : Instruction;
+      Deliver . |- "deliver" : Instruction;
+      Raise . |- "raise" : Instruction;
+    }
+    Rewrites {
+      UnchangedRequest . path:Route |- connect same path ~> hold;
+      Start . path:Route |- connect different path ~> primary path;
+      Success . path:Route |- receive path answer ~> deliver;
+      TryAnother . |- receive spare declined ~> backup last;
+      Down . |- receive spare unavailable ~> backup last;
+      FinalReply . |- receive last declined ~> deliver;
+      FinalError . |- receive last unavailable ~> raise;
+    }
+  }
+
   Theory Controller() {
-    Upstream()
+    ProviderRoute()
     Types { Operation; Visit; Provider; Source; Verdict; }
     Terms {
       Model . |- "model" : Operation;
@@ -193,15 +229,80 @@ Module Iter {
     }
   }
 
-  Theory Permitted() {
+  -- Reserve before yielding an invocation. Its continuation consumes
+  -- the matching pending receipt. A refused call cannot start a burst.
+  Theory Tools() {
     Controller()
+    Types { Shape; }
+    Terms {
+      Malformed . |- "malformed" : Shape;
+      Scalar . |- "nonobject" : Shape;
+      Object . |- "object" : Shape;
+      Propose . nop:Bit, args:Shape, prior:Bit |- "propose" nop args prior : Instruction;
+      BadJson . |- "bad-json" : Instruction;
+      UnknownTool . |- "unknown-tool" : Instruction;
+      BadShape . |- "bad-shape" : Instruction;
+      Invoke . ^v.k:[Verdict -> Instruction] |- "invoke" k : Instruction;
+      ReturnedTo . pending:Instruction, v:Verdict |- "returned-to" pending v : Instruction;
+      Tally . prior:Bit, nop:Bit, v:Verdict |- "tally" prior nop v : Instruction;
+      Burst . fresh:Bit |- "burst" fresh : Instruction;
+    }
+    Rewrites {
+      InvalidJson . n:Bit, p:Bit |- (Propose n Malformed p) ~> BadJson;
+      NoComponent . n:Bit, p:Bit |- (Propose n Object p) ~> UnknownTool;
+      MissingFirst . n:Bit, p:Bit |- (Propose n Scalar p) ~> UnknownTool;
+      NonObject . n:Bit, p:Bit |- (Propose n Scalar p) ~> BadShape;
+      Admitted . n:Bit, p:Bit | (Issue Tool) ~> (Issued Tool)
+        |- (Propose n Object p) ~> (Invoke ^v.(Tally p n v));
+      Completed . k:Verdict -> Instruction, v:Verdict, next:Instruction |
+        (Report Tool v) ~> (Closed Tool v), ?k[v] ~> next
+        |- (ReturnedTo (Invoke ^x.?k[x]) v) ~> next;
+      Kept . n:Bit, v:Verdict |- (Tally On n v) ~> (Burst On);
+      OrdinaryCall . v:Verdict |- (Tally Off Off v) ~> (Burst Off);
+      RestNow . |- (Tally Off On Returned) ~> (Burst On);
+      Faulted . |- (Tally Off On Fault) ~> (Burst Off);
+      Lost . |- (Tally Off On Uncertain) ~> (Burst Off);
+    }
+  }
+
+  -- Only the reserved position can have run. The rest of the batch
+  -- needs replies too, but has no reservation to close.
+  Theory Recovery() {
+    Tools()
+    Types { Slots; }
+    Terms {
+      End . |- "end" : Slots;
+      Slot . tail:Slots |- "slot" tail : Slots;
+      Resume . remaining:Slots |- "resume" remaining : Instruction;
+      Skip . remaining:Slots |- "skip" remaining : Instruction;
+      InterruptedAt . k:Instruction |- "interrupted" k : Instruction;
+      NotIssued . k:Instruction |- "unissued" k : Instruction;
+      Commit . |- "commit" : Instruction;
+    }
+    Rewrites {
+      InterruptedCall . tail:Slots | (Report Tool Uncertain) ~> (Closed Tool Uncertain)
+        |- (Resume (Slot tail)) ~> (InterruptedAt (Skip tail));
+      Unsent . tail:Slots |- (Skip (Slot tail)) ~> (NotIssued (Skip tail));
+      CompleteBatch . |- (Skip End) ~> Commit;
+    }
+  }
+
+  Theory Permitted() {
+    Recovery()
     Types { Grant; }
     Terms {
       Refuse . |- "denied" : Grant;
       Ack . b:Source, tail:Grant |- "ack" b tail : Grant;
       Allow . op:Operation, tail:Grant |- "allow" op tail : Grant;
     }
+    Judgments { canInvoke(Grant); }
+    Inferences { Captured . tail:Grant |- canInvoke((Allow Tool tail)); }
     Layer Permit . PermittedStep ::= Instruction "under" g:Grant {
+      -- The captured tool set supplies this key. An absent tool is
+      -- reported before checking the shape of successfully decoded JSON.
+      NoComponent: if not canInvoke(g) then g ~> g;
+      MissingFirst: if not canInvoke(g) then g ~> g;
+      NonObject: allow tool g ~> allow tool g;
       Submit: allow o g ~> allow o g;
       RecoverAck: ack b g ~> ack b g;
     }
@@ -213,8 +314,8 @@ Module Iter {
       None . |- "none" : Purse;
       Credit . op:Operation, tail:Purse |- "credit" op tail : Purse;
     }
-    Layer Pay . PaidStep ::= PermittedStep "from" f:Purse {
-      Submit: credit o f ~> f;
+    Layer Pay . PaidStep ::= PermittedStep "from" funds:Purse {
+      Submit: credit o funds ~> funds;
     }
   }
   Theory Recorded() {

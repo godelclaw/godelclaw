@@ -115,19 +115,22 @@ does with a checked task and an interrupted batch.
 ./.runtime/cetta/cetta --lang petta --no-results modes/iter/demo.metta protocol
 ```
 
-* `loop` runs the `Loop` theory in `Iter.module`. A reply hits the output
-  limit. The controller asks for a shorter reply, then gets a tool call.
-  A successful `nop` leads to `Check (Pause Off)`. In this example the
-  check fails. After the pause the next quiet poll continues the task.
-* `protocol` runs [Protocol.module](modes/iter/Protocol.module). A refusal
-  uses the one configured backup. After a simulated restart, the reserved
-  call has an uncertain outcome. Later calls are still unissued.
+* `loop` runs the `Loop` theory. Watch what happens to `Ask (r. …)`.
+  The first reply fills in `r` with `Length`. The resulting request asks
+  for a shorter answer and has one fewer retry. The next reply supplies
+  `Calls`, which selects `Execute`. A successful `nop` pauses for an
+  independent check. When that check fails, Iter continues the same task.
+* `protocol` runs the full `Recorded` theory. A proposed `nop` spends a tool
+  credit and yields `Invoke (v. …)`. The example follows two possible
+  futures of that reservation. A successful return starts a new burst.
+  A restart with no result marks the reserved call uncertain and the
+  next call unissued.
 
-CeTTa compiles these theories directly into the [Transform programs used
-by the running agent](src/iteration_rules.metta). The MeTTa host supplies
-observations, steps the compiled Transform rules through `tcalc:step`,
-executes the selected actions and saves their receipts. To run against a
-model, use [terminal mode](#run-iter-or-omega-at-a-terminal).
+Both are views of [Iter.module](modes/iter/Iter.module). The live agent
+uses the [compiled Transform rules](src/iteration_rules.metta) of
+`Recorded`. CeTTa substitutes replies into the waiting continuations and
+selects the next command. The MeTTa host sends requests, runs tools and
+persists receipts. To run against a model, use [terminal mode](#run-iter-or-omega-at-a-terminal).
 
 ## Build a plan from possible outcomes
 

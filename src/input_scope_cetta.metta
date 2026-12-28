@@ -75,7 +75,8 @@
 ; settlement can outlive a process that died before acknowledging. Only
 ; the source adapter can retire the original notice, after its own recheck.
 (= (input-scope:inspect $source $identity $id $ack)
-   (case (iteration:delivery $source (input-scope:settled $identity))
+   (case (iteration:delivery $source (input-scope:settled $identity)
+           (if (== $ack ()) ("Refuse") ("Ack" $source ("Refuse"))))
      (((Transition ("Offer" $source) ("None") ("Offered" $source ("Nil")))
        (InputOfferV1 $identity))
       ((Transition ("Retire" $source) ("None") ("Settled" $source ("Nil")))

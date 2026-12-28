@@ -26,7 +26,7 @@
    (JsonObject ((JsonPair "id" $name) (JsonPair "type" "function")
                 (JsonPair "function" (JsonObject ((JsonPair "name" $name) (JsonPair "arguments" "{}")))))))
 (= (iter:request $history $attempt $retry)
-   (let* (((IterAttempt $base 1) $attempt)
+   (let* (((IterAttempt $base ("Ask" $_)) $attempt)
           ($_ (change-state! &direction (ih:json $base)))
           ($calls (map-atom (get-state &calls) $name (fixture:call $name)))
           ($message (JsonObject ((JsonPair "role" "assistant") (JsonPair "tool_calls" (JsonArray $calls)))))

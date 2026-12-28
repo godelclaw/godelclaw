@@ -68,10 +68,10 @@
         ($read ("Inspect" $source)) ($key ("Ack" $source ("Refuse")))
         ($budget ("Credit" ("Model") ("None"))) ($settled ("Settled" $source ("Nil")))
         ($_ (nt:require pending-is-presented
-              (== (iteration:delivery $source False)
+              (== (iteration:delivery $source False ("Refuse"))
                   (Transition ("Offer" $source) ("None") ("Offered" $source ("Nil"))))))
         ($_ (nt:require no-evidence-means-no-disposition
-              (== (iteration:delivery $source Unavailable)
+              (== (iteration:delivery $source Unavailable ("Refuse"))
                   (Transition ("Defer" $source) ("None") ("Unknown" $source ("Nil"))))))
         ($_ (nt:require recovering-ack-costs-no-additional-call
               (== (iteration:step $read $key $budget $settled)
@@ -105,7 +105,7 @@
           ($calls (ih:box (JsonArray ($call))))
           ($tools (ih:object)) ($_ (ih:put $tools "snapshot" (ComponentSetV1 () 0 "")))
           ($history (ih:list))
-          ($nop (iter:dispatch-all $history $tools $calls 0 False 1))
+          ($nop (iter:dispatch-all $history $tools $calls 1))
           ($item (ih:get $history 0))
           ($receipt (ih:get $item "iter_receipt"))
           (("Boundary" $wait $fresh $_) (iteration:finish $nop False))
@@ -127,14 +127,14 @@
 !(match &self (= (ih:issuing $h $i $c $r) $body)
    (remove-atom &self (= (ih:issuing $h $i $c $r) $body)))
 (= (ih:issuing $h $i $c $r) True)
-!(match &self (= (iter:dynamic $tools $name $args) $body)
-   (remove-atom &self (= (iter:dynamic $tools $name $args) $body)))
-(= (iter:dynamic $tools $name $args)
+!(match &self (= (ih:invoke $tools $name $args) $body)
+   (remove-atom &self (= (ih:invoke $tools $name $args) $body)))
+(= (ih:invoke $tools $name $args)
    (case (ih:get $args "kind")
      (("fault" (Error tool (Fault "tests still failing")))
       ("uncertain" (Error tool (Incomplete "worker interrupted")))
       ("text" "Tool execution failed: just text")
-      ($normal (ih:invoke $tools $name $args)))))
+      ($normal (component:invoke (ih:get $tools "snapshot") $name (ih:json $args))))))
 (= (it:call ($name $json))
    (JsonObject ((JsonPair "id" $name)
      (JsonPair "function" (JsonObject ((JsonPair "name" $name) (JsonPair "arguments" $json)))))))
@@ -149,7 +149,7 @@
           ($_ (ih:put $tools "provider_call_id" "turn"))
           ($calls (ih:box (JsonArray (map-atom $specs $spec (it:call $spec)))))
           ($history (ih:list))
-          ($done (iter:dispatch-all $history $tools $calls 0 False $balance)))
+          ($done (iter:dispatch-all $history $tools $calls $balance)))
      ($done (map-atom (ih:values $history) $item (it:result $item)))))
 !(nt:require nonobject-nop-cannot-start-a-burst
    (== (it:batch (("nop" "[]")) 1) (False (none))))
@@ -172,48 +172,90 @@
         (== (iter:boundary False False True) (iteration:finish False False))))
 ; These are the commands the host executes, including their continuations.
 !(nt:require chat-listens-before-the-first-request
-   (and (== (iteration:loop ("Enter" ("On"))) ("WaitInput" ("Pause" ("On"))))
-        (== (iteration:loop ("Enter" ("Off"))) ("Clean" ("Delay" ("ReadInput"))))))
+   (and (== (iteration:read ("Enter" ("On"))) ("WaitInput" ("Pause" ("On"))))
+        (== (iteration:read ("Enter" ("Off"))) ("Clean" ("Delay" ("ReadInput"))))))
 !(nt:require an-open-signal-cannot-claim-the-user-task
-   (turn:failed? (catch (iteration:loop ("Poll" $signal ("On") ("Auto"))))))
+   (turn:failed? (catch (iteration:read ("Poll" $signal ("On") ("Auto"))))))
 !(nt:require an-open-proposal-cannot-select-a-tool
-   (and (turn:failed? (catch (iteration:protocol ("Propose" $known ("Object")))))
-        (turn:failed? (catch (iteration:protocol ("Propose" ("On") $shape))))))
+   (and (turn:failed? (catch (iteration:read ("Propose" $nop ("Object") ("Off")))))
+        (turn:failed? (catch (iteration:read ("Propose" ("On") $shape ("Off")))))))
 !(nt:require a-foreign-signal-is-not-a-quiet-poll
    (let $poll ("Poll" ("Other") ("On") ("Auto"))
-     (and (turn:failed? (catch (iteration:loop $poll)))
+     (and (turn:failed? (catch (iteration:read $poll)))
           (case (catch (iteration:step $poll ("Refuse") ("None") ("Nil")))
             ((Refused True) ((Error iteration:step incomplete-or-ambiguous) True) ($other False))))))
-!(nt:require only-a-retryable-length-reply-asks-for-a-shorter-call
-   (== (map-atom (("Off") ("On")) $last (iteration:loop ("Reply" ("Length") $last)))
-       (("AskAgain" ("Shorter")) ("NoTool"))))
-!(nt:require a-final-answer-can-still-run-tools
-   (== (iteration:loop ("Reply" ("Calls") ("On"))) ("Execute")))
+; Two live requests have independent continuations. Their attempt count
+; lives in the returned term and survives a round trip through the host.
+!(let* (($ask (iteration:read ("Request")))
+        (("AskAgain" ("Shorter") $second) (iteration:read ("Received" $ask ("Length"))))
+        (("AskAgain" ("Retry") $last) (iteration:read ("Received" $second ("Empty"))))
+        ($_ (nt:require only-a-retryable-length-reply-asks-for-a-shorter-call
+             (and (== (iteration:read ("Received" $last ("Length"))) ("NoTool"))
+                  (== (iteration:read ("Received" $ask ("Length"))) ("AskAgain" ("Shorter") $second))))))
+   (nt:require a-final-answer-can-still-run-tools
+     (== (iteration:read ("Received" $last ("Calls"))) ("Execute"))))
+; A model answer can only be substituted into its own kind of binder.
+; The occurrence under the binder need not have appeared at build time.
+!(let* (($body ("Ask" (z. ("Reply" z ("MoreTries" ("MoreTries" ("MoreTries" ("LastTry"))))))))
+        ($reply (iteration:read ("Received" $body ("Length")))))
+   (nt:require a-renamed-binder-can-carry-a-longer-retry-plan
+     (== $reply ("AskAgain" ("Shorter") (iteration:read ("Request"))))))
 !(nt:require only-the-unchecked-task-exits-at-rest
    (== (map-atom (("Ongoing" ("Off")) ("Ongoing" ("On")) ("Task" ("Off"))) $mode
-         (iteration:loop ("Saved" ("Rest") ("On") $mode)))
+         (iteration:read ("Saved" ("Rest") ("On") $mode)))
        (("Pause" ("Off")) ("Pause" ("On")) ("Rested"))))
 !(nt:require a-check-guards-both-continuations
    (== (map-atom (("Fast") ("Rest")) $pace
-         (iteration:loop ("Saved" $pace ("Off") ("Task" ("On")))))
+         (iteration:read ("Saved" $pace ("Off") ("Task" ("On")))))
        (("Check" ("Again")) ("Check" ("Pause" ("Off"))))))
 !(nt:require the-chat-clock-cannot-invent-a-task
-   (== (map-atom (("Off") ("On")) $heard (iteration:loop ("Wake" $heard ("On") ("On"))))
+   (== (map-atom (("Off") ("On")) $heard (iteration:read ("Wake" $heard ("On") ("On"))))
        (("Listen" ("Pause" ("On"))) ("Again"))))
 !(nt:require only-an-empty-backoff-needs-to-poll
-   (== (map-atom (("Off") ("On")) $pending (iteration:loop ("Broken" ("Off") $pending)))
+   (== (map-atom (("Off") ("On")) $pending (iteration:read ("Broken" ("Off") $pending)))
        (("Pause" ("Off")) ("Delay" ("Again")))))
 !(nt:require an-unchanged-refused-request-cannot-reach-the-backup
-   (== (iteration:protocol ("Open" ("Same") ("Spare"))) ("WaitForChange")))
+   (== (iteration:read ("Connect" ("Same") ("Spare"))) ("WaitForChange")))
 !(nt:require a-backup-is-the-last-attempt
-   (let ("Backup" $next) (iteration:protocol ("Receive" ("Spare") ("Declined")))
-     (== (map-atom (("Answer") ("Declined") ("Failed")) $v
-           (iteration:protocol ("Receive" $next $v)))
-         (("Deliver") ("Deliver") ("Report")))))
+   (let ("Backup" $next) (iteration:read ("Receive" ("Spare") ("Declined")))
+     (== (map-atom (("AnsweredRequest") ("Declined") ("Unavailable")) $v
+           (iteration:read ("Receive" $next $v)))
+         (("Deliver") ("Deliver") ("Raise")))))
 !(nt:require an-error-can-select-only-the-configured-backup
-   (and (== (iteration:protocol ("Receive" ("Spare") ("Failed"))) ("Backup" ("Last")))
-        (== (iteration:protocol ("Receive" ("Last") ("Failed"))) ("Report"))))
-!(nt:require a-reservation-needs-a-real-position
-   (== (iteration:protocol ("Resume" ("Reserved") ("End"))) ("InvalidCursor")))
-!(nt:all-ran 51)
+   (and (== (iteration:read ("Receive" ("Spare") ("Unavailable"))) ("Backup" ("Last")))
+        (== (iteration:read ("Receive" ("Last") ("Unavailable"))) ("Raise"))))
+; The same nested Issue consumes the credit and adds the actual pending
+; receipt. An unrelated receipt underneath survives both completions.
+!(let* (($past ("Result" ("Tool") ("Fault") ("Nil")))
+        ($credit ("Credit" ("Tool") ("None")))
+        ($grant ("Allow" ("Tool") ("Refuse")))
+        ($proposal ("Propose" ("On") ("Object") ("Off")))
+        ($_ (nt:require proposing-is-not-permission
+              (== (iteration:step $proposal ("Refuse") $credit $past)
+                  (Transition ("UnknownTool") $credit $past))))
+        ($_ (nt:require the-inner-operation-needs-its-own-credit
+              (== (iteration:step $proposal $grant ("Credit" ("Model") ("None")) $past) Refused)))
+        ((Transition $call $rest $sent) (iteration:step $proposal $grant ("Credit" ("Tool") $credit) $past))
+        ($_ (nt:require a-nested-issue-preserves-the-tail
+              (and (== $rest $credit) (== $sent ("Sent" ("Tool") $past)))))
+        ($answer ("ReturnedTo" $call ("Returned")))
+        ($closed ("Result" ("Tool") ("Returned") $past))
+        ($_ (nt:require a-nested-return-keeps-the-older-receipt
+              (== (iteration:step $answer ("Refuse") $rest $sent) (Transition ("Burst" ("On")) $credit $closed))))
+        ($_ (nt:require a-closed-batch-cannot-complete-twice
+              (== (iteration:step $answer ("Refuse") $rest $closed) Refused)))
+        ($_ (nt:require an-interrupted-position-is-not-a-new-issue
+              (== (iteration:step ("Resume" ("Slot" ("Slot" ("End")))) ("Refuse") $rest $sent)
+                  (Transition ("InterruptedAt" ("Skip" ("Slot" ("End")))) $rest ("Result" ("Tool") ("Uncertain") $past)))))
+        ($_ (nt:require a-reservation-needs-a-real-position
+              (== (iteration:step ("Resume" ("End")) ("Refuse") $rest $sent) Refused))))
+   (nt:require recovery-requires-an-unsettled-reservation
+     (== (iteration:step ("Resume" ("Slot" ("End"))) ("Refuse") $rest $closed) Refused)))
+!(nt:require a-ledger-answer-does-not-create-an-ack-grant
+    (and (== (iteration:delivery ("Job") True ("Refuse")) Refused)
+         (== (iteration:delivery ("Job") True ("Ack" ("Mail") ("Refuse"))) Refused)))
+!(nt:require an-impossible-pace-has-no-successor
+   (and (turn:failed? (catch (iteration:read ("Saved" ("Fast") ("On") ("Task" ("Off"))))))
+        (turn:failed? (catch (iteration:read ("Saved" ("Rest") ("On") ("Task" ("On"))))))))
+!(nt:all-ran 61)
 !(println! UNIT_ITERATION_OK)

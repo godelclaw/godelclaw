@@ -178,26 +178,29 @@ A user task takes precedence. The other three poll rules require
 `not taskHere(s)` for the supplied signal. This tests the captured input
 of one poll. A new task may arrive immediately afterwards.
 
-Two theories extend these decisions.
+The theories build on one another. The running agent uses the last one,
+`Recorded`. Two rules illustrate what the calculus does.
 
-* `Loop` constructs the next commands. For example, `Clean (Delay ReadInput)`
-  tells the [host](iter/core.metta) to clean history, wait the configured
-  time and then poll. A command can carry a continuation through a wait.
-  A saved batch in a checked task yields `Check k`. The host runs the
-  external check and resumes at `k` if it fails with a nonzero exit code.
-* `Controller` adds work, results, publication and delivery. Three layers
-  decorate these rewrites. The host steps the resulting Transform program
-  through [iteration:step](../src/iteration.metta). A decorated decision
-  needs one complete successor. Zero successors means refusal. An
-  incomplete search or multiple successors raise an error.
+```text
+Three . |- Request ~> (Ask ^r.(Reply r (MoreTries (MoreTries LastTry))));
+Answered . k:Call -> Instruction, r:Call, next:Instruction | ?k[r] ~> next
+  |- (Received (Ask ^x.?k[x]) r) ~> next;
+```
 
-[Protocol.module](iter/Protocol.module) handles the provider route,
-tool admission and the restart position of an interrupted batch. A
-configured backup gets the final attempt on that route. A later model
-request has its own route and counts against the remaining allowance.
-The [adapter](iter/host_cetta.metta) holds the request and its tool
-snapshot across a wait. It owns JSON, transport, file operations and
-the journal. Large payloads stay out of the controller.
+`Ask` carries a function of the next reply. `?k[r]` fills its bound slot
+with the actual reply. Each retry carries its own smaller allowance.
+Two suspended requests can therefore resume in either order. The
+[loop](iter/core.metta) keeps each prompt and tool snapshot with its
+own continuation.
+
+`ProviderRoute` selects the primary, the one available backup or a wait
+for a changed request. `Controller` defines issue, report, publication
+and delivery. `Tools` uses issue as a premise of a successful proposal
+and report as a premise of resumption. The three layers apply to those
+premises too. The tool verdict enters the continuation that reserved
+that call. `Recovery` walks the remaining positions after an interruption.
+The [host](iter/host_cetta.metta) owns JSON, transport, timers, storage
+and the actual invocation.
 
 | Decision | Owner of the evidence | What the step can do |
 |---|---|---|
@@ -209,9 +212,9 @@ the journal. Large payloads stay out of the controller.
 | Inspect mail or a job | The delivery's recorded history and adapter | Present open work, recover a missing acknowledgment or wait for evidence |
 | End a cycle | The retained calls, their receipts and the clock | Continue, rest at the pace limit, or begin a new burst after a successful `nop` |
 
-`Permit` checks authority, `Pay`
-takes matching credits, and `Log` records the transition or consults the
-history of the current occurrence. For example, plain `inspect job` admits
+`Permit` uses the captured tool set to select the applicable rule.
+`Pay` consumes one matching credit and `Log` carries the batch history
+from one call to the next. For example, plain `inspect job` admits
 three outcomes. A settled job with an acknowledgment grant admits only
 `retire job`. An unknown ledger state selects `defer job`. Recovery spends
 no new model credit. A grant in the theory describes a host check.
@@ -301,26 +304,22 @@ checks each outcome. The cap applies first, so a failed call cannot move
 call 11 into the first 10. A successful `nop` signals a scheduling decision.
 Verifying the underlying work still requires independent evidence.
 
-The host counts consecutive replies without tool calls for each pending
-request. The `Reply` rules choose between a shorter prompt, a reminder to
-call a tool and recovery. The third such reply in a step goes to recovery.
-A valid tool call on the third attempt still runs. Failure on one step
-leaves the next step's allowance intact.
+After a reply without a tool call, the `Reply` rules ask for a shorter
+answer if the provider hit its output limit. Otherwise they remind the
+model to call a tool. Three consecutive replies without calls trigger
+recovery. A valid tool call on the third attempt still runs. A provider
+failure goes straight to recovery. Each new step gets its own attempts.
 
 ### Checking and changing the rules
 
-The [generator](../scripts/generate_iteration.metta) compiles `Recorded`
-and `Loop` from [Iter.module](iter/Iter.module) and `Protocol` from
-[Protocol.module](iter/Protocol.module) directly to Transform programs
-in [src/iteration_rules.metta](../src/iteration_rules.metta) using
-`gslt:compile-transform`.
-
-At runtime [src/iteration.metta](../src/iteration.metta) executes those
-compiled Transform programs directly through `tcalc:step`, rejecting open
-variables, missing successors, ambiguity and incomplete searches. The
-[loop](iter/core.metta) then carries out the resulting command. The
-source demos above compile the module on each run, so an edit is visible
-there before regeneration.
+The [generator](../scripts/generate_iteration.metta) calls
+`gslt:compile-transform` on the `Recorded` theory of
+[Iter.module](iter/Iter.module). It writes one [Transform program](../src/iteration_rules.metta).
+[The adapter](../src/iteration.metta) calls `tcalc:step` for every
+controller decision. One complete successor supplies the command. No
+successor means refusal. An open input, ambiguity or an incomplete
+search is an error. The demos compile directly from source, so edits
+are visible there before regeneration.
 
 Use the engine selected by [CETTA_REF](../CETTA_REF). To check the
 generated file, run the command below. After editing a module, prefix
@@ -352,7 +351,15 @@ completed batches. Its budget theorem assumes that the restarted owner
 restores the recorded model balance. The native tests separately exercise
 the launcher, checkpoint and provider.
 
-Use [this MeTTapedia revision](https://github.com/godelclaw/MeTTapedia/tree/2b63dc86452ef90f261efbf3a50a59dbf63f5174)
+The [suspension model](https://github.com/godelclaw/MeTTapedia/blob/ab095486b81487be4acc6c389175f61028855152/lean/mettapedia/Mettapedia/Machines/IterBehavior.lean#L384)
+asks what a handoff must preserve for every possible reply. The
+continuation must agree on every verdict, and the unspent funds and
+prior receipts must survive. The original issue grant can expire.
+Keeping just the latest reservation passes this check exactly when
+the history was empty. These statements assume the owner identifies
+the right occurrence and reports its verdict faithfully.
+
+Use [this MeTTapedia revision](https://github.com/godelclaw/MeTTapedia/tree/ab095486b81487be4acc6c389175f61028855152)
 for `METTAPEDIA`. Set `WORK` to a writable absolute path and `ITER_REPO`
 to a Git checkout containing the Iter pin. Run from this repository's root.
 The controller and behavior proofs need only the Lean toolchain specified
@@ -372,10 +379,11 @@ in MeTTapedia's `lean-toolchain` file.
     lean -R . -o "$LEAN_PATH/Mettapedia/$module.olean" "Mettapedia/$module.lean"
   done
   lean -R . --run Mettapedia/Machines/IterControllerOracle.lean > "$WORK/iter.jsonl"
+  lean -R . --run Mettapedia/Machines/IterControllerOracle.lean handoffs > "$WORK/handoffs.jsonl"
   lean --run "$app/modes/conformance/Intentions.lean" > "$WORK/intentions"
 )
 "$CETTA_BIN" --lang petta --profile extended --import-mode ancestor-walk \
-  --no-results scripts/check_iteration.metta "$WORK/iter.jsonl"
+  --no-results scripts/check_iteration.metta "$WORK/iter.jsonl" "$WORK/handoffs.jsonl"
 "$CETTA_BIN" --lang petta --profile extended --import-mode ancestor-walk \
   --no-results modes/conformance/intentions.metta "$WORK/intentions"
 LEAN_PATH="$WORK/olean" python3 modes/conformance/check_iter.py \
@@ -384,7 +392,8 @@ LEAN_PATH="$WORK/olean" python3 modes/conformance/check_iter.py \
 
 The first comparison checks all 22 standalone inputs, plus the full bag of
 plain successors and the decorated result for 1,416 distinct controller inputs.
-The next checks 253 plan decisions against Lean, including loops,
+It then compares 1,200 tool handoffs, including denials, older receipts
+and mismatched credits. The next checks 253 plan decisions against Lean, including loops,
 nested branches and every observation kind. The Python comparison runs
 576 combinations of input, phase, clock and proposed calls
 twice. With the built-in `nop` installed, the native loop must agree with

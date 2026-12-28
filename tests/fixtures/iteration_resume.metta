@@ -8,9 +8,9 @@
                                                   (JsonPair "arguments" "{}")))))))
 ; Exercise the actual reservation, dispatch and receipt reductions.
 ; Only the external tool is replaced. Its two invocations are identical.
-!(match &self (= (iter:dynamic $tools $name $args) $body)
-   (remove-atom &self (= (iter:dynamic $tools $name $args) $body)))
-(= (iter:dynamic $tools $name $args)
+!(match &self (= (ih:invoke $tools $name $args) $body)
+   (remove-atom &self (= (ih:invoke $tools $name $args) $body)))
+(= (ih:invoke $tools $name $args)
    (if (fs:is-file "physical")
      (let $_ (fs:append-text "physical" "b") (system:exit 23))
      (let $_ (fs:append-text "physical" "a") "ok")))
@@ -26,7 +26,7 @@
           ($tools (ih:object))
           ($_ (ih:put $tools "snapshot" (ComponentSetV1 ($ref) 0 "")))
           ($_ (ih:put $tools "provider_call_id" "provider-1"))
-          ($_ (iter:dispatch-all $history $tools (ih:get $message "tool_calls") 0 False 3)))
+          ($_ (iter:dispatch-all $history $tools (ih:get $message "tool_calls") 3)))
      (system:exit 9)))
 (= (ir:row $item)
    (let $mark (ih:get $item "iter_receipt")

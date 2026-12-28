@@ -288,7 +288,7 @@
 (= (ih:rest $resume) (let $_ (ih:sleep 1) ($resume (ih:incoming))))
 ; The historical text fixture does not own a native provider ledger.
 (= (ih:reserve $history $index $call $tools $left) JsonNull)
-(= (ih:close $pending $receipt $verdict) JsonNull)
+(= (ih:close $receipt $status) JsonNull)
 (= (ih:attach $item $receipt) $item)
 (= (ih:wire $item) (ih:json $item))
 (= (ih:checked?) False)

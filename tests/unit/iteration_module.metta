@@ -26,14 +26,21 @@
         ($_ (nt:require the-loop-checks-and-continues-a-checked-task
               (and (nt:contains $turn "Saved Rest Off (Task On) -> Check (Pause Off)")
                    (nt:contains $turn "Poll Quiet Off Focus -> Prepare Continue Focus Advance"))))
-        ($_ (fs:write (nt:join $here "Protocol.module") (fs:read-text (nt:join $source "Protocol.module"))))
+        ($_ (nt:require the-answer-resumes-its-own-request
+              (and (nt:contains $turn "Length -> AskAgain Shorter")
+                   (nt:contains $turn "Calls -> Execute"))))
         ($recovery (demo:run $here ("protocol")))
+        ($_ (nt:require a-successful-return-spends-the-actual-reservation
+              (and (nt:contains $recovery "(Sent Tool Nil)")
+                   (nt:contains $recovery "None) (Result Tool Returned Nil)"))))
         ($_ (nt:require a-restart-distinguishes-a-reservation-from-a-later-call
-              (nt:contains $recovery "Resume Reserved More -> Record Uncertain Queued\nResume Queued More -> Record NotIssued Queued\nResume Queued End -> Commit")))
+              (and (nt:contains $recovery "(InterruptedAt (Skip (Slot End)))")
+                (and (nt:contains $recovery "(NotIssued (Skip End))")
+                     (nt:contains $recovery "(Permit Commit Refuse) None) (Result Tool Uncertain Nil)")))))
         ($split (str:split "boundary rest yes yes" $original))
         ($_ (nt:require one-nop-rule (== (size-atom $split) 2)))
         ($_ (fs:write $file (str:join "boundary rest no yes" $split)))
         ($edited (demo:expected "Finish On On -> Boundary Rest Off On\nPoll Quiet Off Focus -> Prepare Continue Focus Advance\n")))
    (nt:require editing-the-module-changes-the-next-decision (== (demo:run $here ("nop")) $edited)))
-!(nt:all-ran 6)
+!(nt:all-ran 8)
 !(println! UNIT_ITERATION_MODULE_OK)

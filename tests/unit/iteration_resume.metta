@@ -36,11 +36,16 @@
         ($_ (nt:require refuses-the-wrong-reservation
               (ir:reject $path $original (sf:put $record "issuing" $moved))))
         ((JsonArray ($prompt $item)) (sf:get $issued "prefix" JsonNull))
+        ($closed (sf:get $item "iter_receipt" JsonNull))
+        ($misplaced (sf:put $item "iter_receipt" (sf:put $closed "position" 2)))
+        ($late (sf:put $issued "prefix" (JsonArray ($prompt $misplaced))))
+        ($_ (nt:require refuses-a-displaced-earlier-result
+              (ir:reject $path $original (sf:put $record "issuing" $late))))
         ($wrong (sf:put $item "tool_call_id" "different"))
         ($broken (sf:put $issued "prefix" (JsonArray ($prompt $wrong)))))
    (nt:require refuses-a-prefix-from-another-batch
      (ir:reject $path $original (sf:put $record "issuing" $broken))))
 !(nt:require exact-position-remains-uncertain (ir:report (ir:run "recover")))
 !(nt:require a-second-restart-adds-no-receipts (ir:report (ir:run "recover")))
-!(nt:all-ran 6)
+!(nt:all-ran 7)
 !(println! UNIT_ITERATION_RESUME_OK)
