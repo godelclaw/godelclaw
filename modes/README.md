@@ -242,6 +242,18 @@ sed 's/"Fault"/"Returned"/' modes/conformance/turn.input |
 Now the last prompt says `Select`. Check the final state as well as
 `finished`. An input that supplies the wrong kind of reply can also
 leave the runner with no next step.
+
+To check the same program without the MeTTa evaluator, set `CETTA_SRC`
+to a [CeTTa](https://github.com/godelclaw/CeTTa) source tree at the
+revision in [CETTA_REF](../CETTA_REF). Its standalone C runner reads
+only the compiled file.
+
+```sh
+make -C "$CETTA_SRC" runtime/tcalc/tcalc_main
+"$CETTA_SRC/runtime/tcalc/tcalc_main" observe=run "$work/turn.tcalc" > "$work/standalone.out"
+"$engine/cetta" --lang tcalc --profile observe=run "$work/turn.tcalc" | cmp - "$work/standalone.out"
+```
+
 The [longer test](../tests/unit/iteration_module.metta) runs 512 turns
 in a single native invocation. Each pair starts a new task, retries
 a truncated reply, then sees a failed and a successful `nop` on
