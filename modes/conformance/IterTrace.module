@@ -1,0 +1,35 @@
+-- An offline host. Its inputs describe what the channel, provider, tools
+-- and clock reported. Iter supplies every decision and both continuations.
+import "../iter/Iter.module" as iter
+Module IterTrace {
+  Theory Replay {
+    iter.Loop()
+    Types { Tape; State; }
+    Terms {
+      Tape ::= "End";
+      Input . Tape ::= "input" Signal Tape;
+      Reply . Tape ::= "reply" Call Tape;
+      Result . Tape ::= "result" nop:Bit Verdict Tape;
+      LimitReached . Tape ::= "limit" Bit Tape;
+
+      Ready . State ::= "ready" fresh:Bit Phase Tape;
+      Seen . State ::= "seen" Instruction Tape;
+      Active . State ::= "active" Phase Instruction burst:Bit Tape;
+      Saved . State ::= "saved" Phase Instruction Tape;
+    }
+    Rewrites {
+      Read: if (StartTurn s n p) ~> prompt then (Ready n p (Input s t)) ~> (Seen prompt t);
+      Respond: if (Received ask r) ~> next
+        then (Seen (Prompt d p clock ask) (Reply r t)) ~> (Active p next Off t);
+      Again: if (Received ask r) ~> next
+        then (Active p (AskAgain h ask) Off (Reply r t)) ~> (Active p next Off t);
+      Collect(k:Bit -> Bit -> Instruction): if (Tally b n v) ~> (Burst fresh)
+        then (Active p (Execute ^x.^y.?k[x,y]) b (Result n v t)) ~>
+             (Active p (Execute ^x.^y.?k[x,y]) fresh t);
+      Close: if (AfterTools k n f) ~> boundary
+        then (Active p k n (LimitReached f t)) ~> (Saved p boundary t);
+      Restart: (Saved p (Boundary pace fresh reset) t) ~> (Ready fresh p t);
+    }
+  }
+  theory Replay()
+}

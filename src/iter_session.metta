@@ -9,8 +9,8 @@
                  $history -1 $pending (ih:cfg-default-delay))))
 
 ; A checked job can rest without handing its task back to the model.
-(= (ih:boundary $nop $full)
-   (iteration:read ("Batch" (iteration:bit $nop) (iteration:bit $full) (iteration:bit (ih:checked?)))))
+(= (ih:boundary $call $nop $full)
+   (iteration:read ("Batch" $call (iteration:bit $nop) (iteration:bit $full) (iteration:bit (ih:checked?)))))
 
 ; Preserve the actual outcome separately from its text. A worker
 ; interruption leaves the effect uncertain. Ordinary text with the same

@@ -4,10 +4,11 @@
 !(import! &self ../tests/native_test_support.metta)
 
 (= (iter-bench:turn $verdict)
-   (let* ((("Prepare" ("Continue") ("Focus") ("Advance")) (iteration:prepare ("Quiet") False False))
-          ($ask (iteration:read ("Request")))
+   (let* ((("Clean" ("Delay" ("ReadInput"))) (iteration:read ("StartCycle")))
+          (("Prompt" ("Continue") ("Focus") ("Advance") $ask)
+            (iteration:read ("StartTurn" ("Quiet") ("Off") ("Focus"))))
           (("AskAgain" ("Shorter") $retry) (iteration:read ("Received" $ask ("Length"))))
-          (("Execute") (iteration:read ("Received" $retry ("Calls"))))
+          ($batch (iteration:read ("Received" $retry ("Calls"))))
           ($grant ("Allow" ("Tool") ("Refuse")))
           ($spare ("Credit" ("Tool") ("None")))
           ($past ("Result" ("Tool") ("Fault") ("Nil")))
@@ -15,7 +16,7 @@
             (iteration:step ("Propose" ("On") ("Object") ("Off")) $grant ("Credit" ("Tool") $spare) $past))
           ((Transition ("Burst" $next) $spare ("Result" ("Tool") $verdict $past))
             (iteration:step ("ReturnedTo" $call $verdict) ("Refuse") $left $sent))
-          (("Boundary" $pace $fresh $_) (iteration:read ("Batch" $next ("Off") ("On")))))
+          (("Boundary" $pace $fresh $_) (iteration:read ("Batch" $batch $next ("Off") ("On")))))
      (iteration:read ("Saved" $pace $fresh ("Task" ("On"))))))
 
 (= (iter-bench:pairs $n)

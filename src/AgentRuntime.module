@@ -47,7 +47,7 @@ Module AgentRuntime {
     Terms {
       Enter . Instruction ::= "enter" chat:Bit;
       WaitInput . Instruction ::= "wait-input" Instruction;
-      Batch . Instruction ::= "batch" nop:Bit full:Bit checked:Bit;
+      Batch . Instruction ::= "batch" Instruction nop:Bit full:Bit checked:Bit;
       Ongoing . Session ::= "ongoing" chat:Bit;
       Task . Session ::= "task-run" checked:Bit;
       Saved . Instruction ::= "saved" Speed fresh:Bit Session;
@@ -70,9 +70,9 @@ Module AgentRuntime {
 
       -- Keep Iter's pace and clock. A checked task stays in focus until
       -- the host verifies it, even when a nop asks for a pause.
-      Unchecked(k:Instruction): if (Finish n f) ~> k then (Batch n f Off) ~> k;
-      KeepTask: if (Finish n f) ~> (Boundary p fresh reset)
-        then (Batch n f On) ~> (Boundary p Off reset);
+      Unchecked(k:Instruction): if (AfterTools call n f) ~> k then (Batch call n f Off) ~> k;
+      KeepTask: if (AfterTools call n f) ~> (Boundary p fresh reset)
+        then (Batch call n f On) ~> (Boundary p Off reset);
 
       Go: (Saved Fast Off (Ongoing c)) ~> Again;
       NextTask: (Saved Rest On (Ongoing c)) ~> (Pause c);

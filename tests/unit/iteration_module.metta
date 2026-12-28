@@ -26,7 +26,7 @@
         ($_ (nt:require the-loop-excludes-a-failed-nop
               (nt:contains $turn "Tally Off On Fault -> Burst Off")))
         ($_ (nt:require the-loop-continues-a-paced-task
-              (and (nt:contains $turn "Finish Off On -> Boundary Rest Off On")
+              (and (nt:contains $turn "Off On -> Boundary Rest Off On")
                    (nt:contains $turn "Poll Quiet Off Focus -> Prepare Continue Focus Advance"))))
         ($_ (nt:require the-answer-resumes-its-own-request
               (and (nt:contains $turn "Length -> AskAgain Shorter")
@@ -50,5 +50,42 @@
         ($_ (fs:write $file (str:join "Boundary Rest Off On" $split)))
         ($edited (demo:expected "Finish On On -> Boundary Rest Off On\nPoll Quiet Off Focus -> Prepare Continue Focus Advance\n")))
    (nt:require editing-the-module-changes-the-next-decision (== (demo:run $here ("nop")) $edited)))
-!(nt:all-ran 11)
+
+; Compile once. The only program the runner receives is native Transform text.
+!(import! &self (library tcalc_gslt_transform))
+(= (demo:trace $file $rules $observations $profile)
+   (let* (($_ (fs:write $file (str:join "\n" ($rules $observations))))
+          ($here (path:dirname $file))
+          ($run (proc:run ((system:executable) "--lang" "tcalc" "--profile" $profile $file)
+                   $here (nt:environment $here) 60000 65536)))
+     (nt:exit-ok $run)))
+; Each task needs two turns. A failed nop leaves it in focus, then a
+; successful one ends it. The runner must not re-read the tail at each step.
+(= (demo:rounds $n)
+   (let $tape (foldl-atom (list:repeat $n Pair) ("Input" ("Quiet") ("End")) $tail $_
+          ("Input" ("User") ("Reply" ("Length") ("Reply" ("Calls")
+            ("Result" ("On") ("Fault") ("LimitReached" ("Off")
+             ("Input" ("Quiet") ("Reply" ("Calls")
+              ("Result" ("On") ("Returned") ("LimitReached" ("Off") $tail))))))))))
+     (repr ("Ready" ("On") ("Auto") $tape))))
+!(let* (($root (nt:join (nt:required-env "TEST_REPOSITORY") "modes/conformance"))
+        ((Compiled $_ $_ $rules) (gslt:compile-transform (nt:join $root "IterTrace.module") "Replay" LNil))
+        ($file (nt:join (nt:required-env "HOME") "turn.tcalc"))
+        ($tape (fs:read-text (nt:join $root "turn.input")))
+        ($fault (demo:trace $file $rules $tape "observe=run"))
+        ($success (demo:trace $file $rules (str:join "Returned" (str:split "Fault" $tape)) "observe=run"))
+        ($long (demo:trace $file $rules (demo:rounds 256) "observe=final;budget=1000000"))
+        ($_ (nt:require tcalc-finishes-512-turns
+              (and (nt:contains $long "(\"Prompt\" (\"Select\")")
+                   (nt:contains $long "(finished true) (cycle false)"))))
+        ($_ (nt:require tcalc-applies-the-reply-and-batch-continuations
+              (and (nt:contains $fault "(\"AskAgain\" (\"Shorter\")")
+                   (nt:contains $fault "(\"Saved\" (\"Focus\") (\"Boundary\" (\"Rest\") (\"Off\") (\"On\"))"))))
+        ($_ (nt:require tcalc-continues-after-a-failed-nop
+              (and (nt:contains $fault "(\"Prompt\" (\"Continue\")")
+                   (nt:contains $fault "(finished true) (cycle false)")))))
+   (nt:require tcalc-selects-after-a-returned-nop
+     (and (nt:contains $success "(\"Prompt\" (\"Select\")")
+          (nt:contains $success "(finished true) (cycle false)"))))
+!(nt:all-ran 15)
 !(println! UNIT_ITERATION_MODULE_OK)

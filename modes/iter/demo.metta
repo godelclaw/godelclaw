@@ -33,15 +33,14 @@
 ; The fourth answer contains a call. No attempt counter ends the turn.
 (= (example:loop $program)
    (let* (($_ (example:step $program ("StartCycle")))
-          (("Prepare" $_ $phase $_) (example:step $program ("Poll" ("User") ("On") ("Auto"))))
-          ($ask (example:step $program ("Request")))
+          (("Prompt" $_ $phase $_ $ask) (example:step $program ("StartTurn" ("User") ("On") ("Auto"))))
           (("AskAgain" ("Shorter") $b) (example:step $program ("Received" $ask ("Length"))))
           (("AskAgain" ("Retry") $c) (example:step $program ("Received" $b ("Empty"))))
           (("AskAgain" ("Retry") $d) (example:step $program ("Received" $c ("Empty"))))
-          (("Execute") (example:step $program ("Received" $d ("Calls"))))
+          ($batch (example:step $program ("Received" $d ("Calls"))))
           ; The attempted nop failed. Only the pace limit causes this rest.
           (("Burst" $nop) (example:step $program ("Tally" ("Off") ("On") ("Fault"))))
-          (("Boundary" $_ $fresh $_) (example:step $program ("Finish" $nop ("On"))))
+          (("Boundary" $_ $fresh $_) (example:step $program ("AfterTools" $batch $nop ("On"))))
           ($_ (example:step $program ("Poll" ("Quiet") $fresh $phase))))
      True))
 

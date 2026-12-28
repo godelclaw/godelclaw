@@ -189,16 +189,63 @@ Answered(k:Call -> Instruction, next:Instruction):
   then (Received (Ask ^x.?k[x]) r) ~> next;
 ```
 
-In [core.metta](iter/core.metta), `iter:ask` saves the function with the
-base prompt. `iter:answer` supplies the observed reply. The premise
+In [core.metta](iter/core.metta), `iter:cycle` asks `StartTurn` for the
+direction, clock and request function together. `iter:answer` supplies
+the observed reply. The premise
 `?k[r]` applies that function to the reply. `Follow` chooses whether to
 run tools, ask again or report failure. Each waiting request keeps its
-own prompt and tool snapshot. The fallback rules follow
+own prompt and tool snapshot. When calls arrive, the module gives the
+host a function of two observations. After the tools run, `iter:acted`
+returns that same function with the burst signal and clock limit.
+
+```text
+RunCalls: (Follow Dispatch) ~> (Execute ^n.^f.(Finish n f));
+EndTurn(k:Bit -> Bit -> Instruction, next:Instruction):
+  if ?k[b,f] ~> next then (AfterTools (Execute ^n.^x.?k[n,x]) b f) ~> next;
+```
+
+The fallback rules follow
 [`utils.chat_completion`](https://github.com/patham9/iter/blob/d207c43eed3b41888cb9ad48d1bb057b2f2a9a4c/utils.py#L124-L143).
 A distinct backup can be tried once per request. `Tally` carries the
 previous burst signal through a batch. Only a successful `nop` sets it.
 GödelClaw extends the two Iter outcomes, `Returned` and `Fault`, with
 `Uncertain` for a call whose reply was lost.
+
+### Run a turn in Transform
+
+[IterTrace.module](conformance/IterTrace.module) imports the same `Loop`.
+Its offline host reads [a list of observations](conformance/turn.input)
+instead of calling a model or tools. CeTTa's compiler is written in MeTTa.
+Once compiled, the native Transform runner drives every step on its own.
+Run from the repository root after building CeTTa.
+
+```sh
+engine=./.runtime/cetta
+work=$(mktemp -d)
+"$engine/cetta" --lang petta --no-results "$engine/tools/compile_module.metta" \
+  "$work/loop.tcalc" modes/conformance/IterTrace.module Replay
+cat "$work/loop.tcalc" modes/conformance/turn.input > "$work/turn.tcalc"
+"$engine/cetta" --lang tcalc --profile observe=run "$work/turn.tcalc"
+```
+
+The first reply hits the length limit. The second proposes a `nop`.
+The example supplies the clock signal for `MAX_FAST_STEPS=0`, forcing
+a pause on the first turn. The tool fails, so the next prompt says `Continue`.
+Change `"Fault"` to `"Returned"` in the input alone and run again.
+
+```sh
+sed 's/"Fault"/"Returned"/' modes/conformance/turn.input |
+  cat "$work/loop.tcalc" - > "$work/returned.tcalc"
+"$engine/cetta" --lang tcalc --profile observe=run "$work/returned.tcalc"
+```
+
+Now the last prompt says `Select`. Check the final state as well as
+`finished`. An input that supplies the wrong kind of reply can also
+leave the runner with no next step.
+The [longer test](../tests/unit/iteration_module.metta) runs 512 turns
+in a single native invocation. Each pair starts a new task, retries
+a truncated reply, then sees a failed and a successful `nop` on
+successive turns.
 
 ### How GödelClaw hosts Iter
 
@@ -337,6 +384,12 @@ message. The [regression test](../tests/unit/iteration.metta)
 checks each outcome. The cap applies first, so a failed call cannot move
 call 11 into the first 10. A successful `nop` signals a scheduling decision.
 Verifying the underlying work still requires independent evidence.
+
+For Chat Completions, GödelClaw receives each function call as a proposal.
+It preserves the argument string in history. If a call supplies `[]` or
+malformed JSON, Iter returns the tool error under the original call ID
+and still processes the other retained calls. The next request can show
+the model both the proposal and its error.
 
 After a reply without calls, Iter asks for a shorter answer if the
 provider hit its output limit. Otherwise it reminds the model to call

@@ -112,12 +112,17 @@ the observations, so the pair runs without a provider or saved agent state.
 ./.runtime/cetta/cetta --lang petta --no-results modes/iter/demo.metta loop
 ```
 
-Watch `Request` become `Ask (r. (Response r))`. The first reply fills
+Watch `StartTurn` return a prompt with `Ask (r. (Response r))`. The first reply fills
 `r` with `Length`, so Iter asks for a shorter answer. Two more replies
 lack tool calls. The fourth supplies `Calls` and the loop selects `Execute`.
 Iter keeps asking until it gets a call or the provider fails. In this
 example the call is a `nop` that fails. `Tally Off On Fault -> Burst Off`
-means the next quiet poll will continue the task.
+keeps the task active. The `Execute` result carries a second function.
+`AfterTools` applies it to the batch result and the clock limit.
+
+To run a whole turn **inside Transform**, [compile and replay the
+observations](modes/README.md#run-a-turn-in-transform). Change just the
+tool result and watch the next prompt change from `Continue` to `Select`.
 
 ### What GödelClaw adds
 
@@ -131,8 +136,8 @@ with no reply marks the reserved effect uncertain and the next call unissued.
 ./.runtime/cetta/cetta --lang petta --no-results examples/iter_host.metta
 ```
 
-In a [live session](src/iter_session.metta), follow `iter:ask` and
-`iter:answer` in [core.metta](modes/iter/core.metta) to
+In a [live session](src/iter_session.metta), follow `iter:cycle`,
+`iter:answer` and `iter:acted` in [core.metta](modes/iter/core.metta) to
 [`iteration:read`](src/iteration.metta). CeTTa runs the [compiled rules](src/iteration_rules.metta)
 with `tcalc:step`. MeTTa builds the prompt, sends the request and runs
 the selected tools. See the [walkthrough](modes/README.md#executable-iter-controller)

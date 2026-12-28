@@ -51,13 +51,18 @@ Module Iter {
     TurnDecisions
     Types { Route; ResponseKind; Verdict; }
     Terms {
-      Instruction ::= "StartCycle" | "ReadInput" | "Request" | "Execute" | "FailureStep";
+      Instruction ::= "StartCycle" | "ReadInput" | "Request" | "FailureStep";
       Clean . Instruction ::= "clean" Instruction;
       Delay . Instruction ::= "delay" Instruction;
+      StartTurn . Instruction ::= "turn" Signal fresh:Bit Phase;
+      Prompt . Instruction ::= "prompt" Direction Phase Clock Instruction;
       Ask . Instruction ::= "ask" ^r:Call.Instruction;
       Received . Instruction ::= "received" Instruction Call;
       Follow . Instruction ::= "follow" Answer;
       AskAgain . Instruction ::= "ask-again" Answer Instruction;
+
+      Execute . Instruction ::= "execute" ^nop:Bit.^full:Bit.Instruction;
+      AfterTools . Instruction ::= "after-tools" Instruction nop:Bit full:Bit;
 
       Route ::= "Last" | "Spare";
       ResponseKind ::= "AnsweredRequest" | "Declined" | "Unavailable";
@@ -73,12 +78,17 @@ Module Iter {
     Inferences { Success: successfulNop((On), (Returned)); }
     Rewrites {
       Begin: StartCycle ~> (Clean (Delay ReadInput));
+      BeginTurn: if (Poll s b p) ~> (Prepare d phase clock), Request ~> ask
+        then (StartTurn s b p) ~> (Prompt d phase clock ask);
       -- Rebuild the request until it receives calls or the provider fails.
       AskModel: Request ~> (Ask ^r.(Response r));
       Answered(k:Call -> Instruction, next:Instruction):
         if ?k[r] ~> (Handle a), (Follow a) ~> next
         then (Received (Ask ^x.?k[x]) r) ~> next;
-      RunCalls: (Follow Dispatch) ~> Execute;
+      -- The batch carries the decision to make with its two observations.
+      RunCalls: (Follow Dispatch) ~> (Execute ^n.^f.(Finish n f));
+      EndTurn(k:Bit -> Bit -> Instruction, next:Instruction):
+        if ?k[b,f] ~> next then (AfterTools (Execute ^n.^x.?k[n,x]) b f) ~> next;
       Interrupted: (Follow Recover) ~> FailureStep;
       Explain: if Request ~> k then (Follow Retry) ~> (AskAgain Retry k);
       Condense: if Request ~> k then (Follow Shorter) ~> (AskAgain Shorter k);

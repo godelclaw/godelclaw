@@ -164,12 +164,13 @@
 !(nt:require a-later-return-counts-even-if-its-text-sounds-like-an-error
    (== (it:batch (("nop" "{") ("nop" "{\"kind\":\"text\"}")) 2)
        (True (none ("returned" 1)))))
+(= (it:execute) (iteration:read ("Received" (iteration:read ("Request")) ("Calls"))))
 !(nt:require a-checked-nop-rests-with-the-task-still-open
-   (and (== (iteration:read ("Batch" ("On") ("Off") ("On"))) ("Boundary" ("Rest") ("Off") ("On")))
-        (== (iteration:read ("Batch" ("On") ("On") ("On"))) ("Boundary" ("Rest") ("Off") ("On")))))
+   (and (== (iteration:read ("Batch" (it:execute) ("On") ("Off") ("On"))) ("Boundary" ("Rest") ("Off") ("On")))
+        (== (iteration:read ("Batch" (it:execute) ("On") ("On") ("On"))) ("Boundary" ("Rest") ("Off") ("On")))))
 !(nt:require unchecked-batches-keep-their-original-pace
-   (and (== (ih:boundary True False) (iteration:finish True False))
-        (== (iteration:read ("Batch" ("Off") ("Off") ("On"))) (iteration:finish False False))))
+   (and (== (ih:boundary (it:execute) True False) (iteration:finish True False))
+        (== (iteration:read ("Batch" (it:execute) ("Off") ("Off") ("On"))) (iteration:finish False False))))
 ; These are the commands the host executes, including their continuations.
 !(nt:require chat-listens-before-the-first-request
    (and (== (iteration:read ("Enter" ("On"))) ("WaitInput" ("Pause" ("On"))))
@@ -193,12 +194,12 @@
              (and (== (iteration:read ("Received" $third ("Length"))) ("AskAgain" ("Shorter") $ask))
                   (== (iteration:read ("Received" $ask ("Length"))) ("AskAgain" ("Shorter") $second))))))
    (nt:require a-late-answer-can-still-run-tools
-     (== (iteration:read ("Received" $third ("Calls"))) ("Execute"))))
+     (== (iteration:read ("Received" $third ("Calls"))) ("Execute" (n. (f. ("Finish" n f)))))))
 ; Same reply, different continuations. Only the first uses its argument.
 !(nt:require the-suspended-binder-decides-how-to-use-the-reply
    (and (== (iteration:read ("Received" ("Ask" (z. ("Response" z))) ("Length")))
             ("AskAgain" ("Shorter") (iteration:read ("Request"))))
-        (== (iteration:read ("Received" ("Ask" (z. ("Response" ("Calls")))) ("Length"))) ("Execute"))))
+        (== (iteration:read ("Received" ("Ask" (z. ("Response" ("Calls")))) ("Length"))) ("Execute" (n. (f. ("Finish" n f)))))))
 !(nt:require only-the-unchecked-task-exits-at-rest
    (== (map-atom (("Ongoing" ("Off")) ("Ongoing" ("On")) ("Task" ("Off"))) $mode
          (iteration:read ("Saved" ("Rest") ("On") $mode)))
@@ -256,5 +257,11 @@
 !(nt:require an-impossible-pace-has-no-successor
    (and (turn:failed? (catch (iteration:read ("Saved" ("Fast") ("On") ("Task" ("Off"))))))
         (turn:failed? (catch (iteration:read ("Saved" ("Rest") ("On") ("Task" ("On"))))))))
-!(nt:all-ran 61)
+; The same observations are fed to two different two-argument continuations.
+!(nt:require tool-continuation-preserves-argument-order
+   (let* (($swapped ("Execute" (a. (b. ("Finish" b a)))))
+          ($seen (iteration:read ("AfterTools" $swapped ("On") ("Off")))))
+     (and (== $seen (iteration:finish False True))
+          (== (iteration:read ("AfterTools" (it:execute) ("On") ("Off"))) (iteration:finish True False)))))
+!(nt:all-ran 62)
 !(println! UNIT_ITERATION_OK)
