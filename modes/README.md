@@ -309,20 +309,18 @@ leaves the next step's allowance intact.
 
 ### Checking and changing the rules
 
-The [generator](../scripts/generate_iteration.metta) reads the input
-constructors on the left sides of the `Loop` and `Protocol` rewrites.
-Their argument sorts are finite. For each combination, CeTTa runs
-`tcalc:step` during generation and requires exactly one successor and
-a completed search. This includes explicit error decisions for impossible
-states. The current programs have 76 and 28 such inputs respectively.
-The generator also emits the Transform program for `Recorded`, whose
-credits and histories can grow.
+The [generator](../scripts/generate_iteration.metta) compiles `Recorded`
+and `Loop` from [Iter.module](iter/Iter.module) and `Protocol` from
+[Protocol.module](iter/Protocol.module) directly to Transform programs
+in [src/iteration_rules.metta](../src/iteration_rules.metta) using
+`gslt:compile-transform`.
 
-At runtime the [generated code](../src/iteration_rules.metta) matches a
-closed observation against the compiled cases. It rejects open variables
-before PeTTa can unify them with a row. The [loop](iter/core.metta) then
-carries out the command. The source demos above compile the module on
-each run, so an edit is visible there before regeneration.
+At runtime [src/iteration.metta](../src/iteration.metta) executes those
+compiled Transform programs directly through `tcalc:step`, rejecting open
+variables, missing successors, ambiguity and incomplete searches. The
+[loop](iter/core.metta) then carries out the resulting command. The
+source demos above compile the module on each run, so an edit is visible
+there before regeneration.
 
 Use the engine selected by [CETTA_REF](../CETTA_REF). To check the
 generated file, run the command below. After editing a module, prefix

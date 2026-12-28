@@ -123,8 +123,9 @@ does with a checked task and an interrupted batch.
   uses the one configured backup. After a simulated restart, the reserved
   call has an uncertain outcome. Later calls are still unissued.
 
-CeTTa also compiles these decisions into the [tables used by the running
-agent](src/iteration_rules.metta). The MeTTa host supplies observations,
+CeTTa compiles these theories directly into the [Transform programs used
+by the running agent](src/iteration_rules.metta). The MeTTa host supplies
+observations, steps the compiled Transform rules through `tcalc:step`,
 executes the selected actions and saves their receipts. To run against a
 model, use [terminal mode](#run-iter-or-omega-at-a-terminal).
 
