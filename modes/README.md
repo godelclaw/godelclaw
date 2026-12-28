@@ -170,18 +170,34 @@ across modes. See the
 the decision rules without a model or a running agent.
 
 [Iter.module](iter/Iter.module) defines the controller as a graph-structured
-lambda theory (GSLT). Its `Upstream` theory captures 16 rules from
+lambda theory (GSLT). The `Upstream` theory captures four decisions from
 [Iter at d207c43](https://github.com/patham9/iter/blob/d207c43eed3b41888cb9ad48d1bb057b2f2a9a4c/iter.py#L343-L444).
-`Poll` chooses the next task direction, `Fold` accepts or rejects an edit,
-`Response` chooses how to handle a model reply and `Finish` decides when
-to pause. In `Finish On Off`, the first bit signals `nop` and the second
-says the pace limit is still ahead. The host supplies both observations.
+`Poll` chooses the next task direction, `Fold` accepts or rejects a request
+edit, `Response` interprets a reply and `Finish` decides when to pause.
+A user task takes precedence. The other three poll rules require
+`not taskHere(s)` for the supplied signal. This tests the captured input
+of one poll. A new task may arrive immediately afterwards.
 
-`Controller` imports `Upstream` and adds 10 rules for work, results,
-publication and delivery. The running loop applies the generated Transform
-rules through [iteration:step](../src/iteration.metta). A decorated step requires one
-complete successor. Zero successors means refusal. Incomplete searches and
-ambiguous decisions raise errors.
+Two theories extend these decisions.
+
+* `Loop` constructs the next commands. For example, `Clean (Delay ReadInput)`
+  tells the [host](iter/core.metta) to clean history, wait the configured
+  time and then poll. A command can carry a continuation through a wait.
+  A saved batch in a checked task yields `Check k`. The host runs the
+  external check and resumes at `k` if it fails with a nonzero exit code.
+* `Controller` adds work, results, publication and delivery. Three layers
+  decorate these rewrites. The host steps the resulting Transform program
+  through [iteration:step](../src/iteration.metta). A decorated decision
+  needs one complete successor. Zero successors means refusal. An
+  incomplete search or multiple successors raise an error.
+
+[Protocol.module](iter/Protocol.module) handles the provider route,
+tool admission and the restart position of an interrupted batch. A
+configured backup gets the final attempt on that route. A later model
+request has its own route and counts against the remaining allowance.
+The [adapter](iter/host_cetta.metta) holds the request and its tool
+snapshot across a wait. It owns JSON, transport, file operations and
+the journal. Large payloads stay out of the controller.
 
 | Decision | Owner of the evidence | What the step can do |
 |---|---|---|
@@ -193,7 +209,7 @@ ambiguous decisions raise errors.
 | Inspect mail or a job | The delivery's recorded history and adapter | Present open work, recover a missing acknowledgment or wait for evidence |
 | End a cycle | The retained calls, their receipts and the clock | Continue, rest at the pace limit, or begin a new burst after a successful `nop` |
 
-Three layers decorate the base rewrites. `Permit` checks authority, `Pay`
+`Permit` checks authority, `Pay`
 takes matching credits, and `Log` records the transition or consults the
 history of the current occurrence. For example, plain `inspect job` admits
 three outcomes. A settled job with an acknowledgment grant admits only
@@ -285,22 +301,43 @@ checks each outcome. The cap applies first, so a failed call cannot move
 call 11 into the first 10. A successful `nop` signals a scheduling decision.
 Verifying the underlying work still requires independent evidence.
 
-The host controls how often a model can retry. Upstream can ask again
-indefinitely when replies lack tool calls. [The native loop](iter/core.metta)
-sends the third such reply in a step to failure recovery. A suspended
-request carries its own attempt number. Failure on one step leaves the
-next step's allowance intact.
+The host counts consecutive replies without tool calls for each pending
+request. The `Reply` rules choose between a shorter prompt, a reminder to
+call a tool and recovery. The third such reply in a step goes to recovery.
+A valid tool call on the third attempt still runs. Failure on one step
+leaves the next step's allowance intact.
 
 ### Checking and changing the rules
 
-Use the engine selected by [CETTA_REF](../CETTA_REF). The compiler and its
-grammar ship with the bundle. This command checks the generated rules against
-the source. Set `WRITE_ITER_RULES=1` during regeneration and review both files.
+The [generator](../scripts/generate_iteration.metta) reads the input
+constructors on the left sides of the `Loop` and `Protocol` rewrites.
+Their argument sorts are finite. For each combination, CeTTa runs
+`tcalc:step` during generation and requires exactly one successor and
+a completed search. This includes explicit error decisions for impossible
+states. The current programs have 76 and 28 such inputs respectively.
+The generator also emits the Transform program for `Recorded`, whose
+credits and histories can grow.
+
+At runtime the [generated code](../src/iteration_rules.metta) matches a
+closed observation against the compiled cases. It rejects open variables
+before PeTTa can unify them with a row. The [loop](iter/core.metta) then
+carries out the command. The source demos above compile the module on
+each run, so an edit is visible there before regeneration.
+
+Use the engine selected by [CETTA_REF](../CETTA_REF). To check the
+generated file, run the command below. After editing a module, prefix
+it with `WRITE_ITER_RULES=1` to regenerate the file.
 
 ```sh
 "$CETTA_BIN" --lang petta --profile extended --import-mode ancestor-walk \
   --no-results scripts/generate_iteration.metta
 ```
+
+### Optional checks against the mathematical models
+
+CeTTa builds and runs the controller on its own. The separate Lean
+checks below cover the stated models and selected comparisons. They do
+not verify the host or generate any part of the controller.
 
 The [Lean controller](https://github.com/godelclaw/MeTTapedia/blob/2b63dc86452ef90f261efbf3a50a59dbf63f5174/lean/mettapedia/Mettapedia/Machines/IterController.lean)
 proves that each allowed step has a base transition and that debits and

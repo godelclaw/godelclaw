@@ -170,5 +170,50 @@
 !(nt:require unchecked-batches-keep-their-original-pace
    (and (== (iter:boundary True False False) (iteration:finish True False))
         (== (iter:boundary False False True) (iteration:finish False False))))
-!(nt:all-ran 37)
+; These are the commands the host executes, including their continuations.
+!(nt:require chat-listens-before-the-first-request
+   (and (== (iteration:loop ("Enter" ("On"))) ("WaitInput" ("Pause" ("On"))))
+        (== (iteration:loop ("Enter" ("Off"))) ("Clean" ("Delay" ("ReadInput"))))))
+!(nt:require an-open-signal-cannot-claim-the-user-task
+   (turn:failed? (catch (iteration:loop ("Poll" $signal ("On") ("Auto"))))))
+!(nt:require an-open-proposal-cannot-select-a-tool
+   (and (turn:failed? (catch (iteration:protocol ("Propose" $known ("Object")))))
+        (turn:failed? (catch (iteration:protocol ("Propose" ("On") $shape))))))
+!(nt:require a-foreign-signal-is-not-a-quiet-poll
+   (let $poll ("Poll" ("Other") ("On") ("Auto"))
+     (and (turn:failed? (catch (iteration:loop $poll)))
+          (case (catch (iteration:step $poll ("Refuse") ("None") ("Nil")))
+            ((Refused True) ((Error iteration:step incomplete-or-ambiguous) True) ($other False))))))
+!(nt:require only-a-retryable-length-reply-asks-for-a-shorter-call
+   (== (map-atom (("Off") ("On")) $last (iteration:loop ("Reply" ("Length") $last)))
+       (("AskAgain" ("Shorter")) ("NoTool"))))
+!(nt:require a-final-answer-can-still-run-tools
+   (== (iteration:loop ("Reply" ("Calls") ("On"))) ("Execute")))
+!(nt:require only-the-unchecked-task-exits-at-rest
+   (== (map-atom (("Ongoing" ("Off")) ("Ongoing" ("On")) ("Task" ("Off"))) $mode
+         (iteration:loop ("Saved" ("Rest") ("On") $mode)))
+       (("Pause" ("Off")) ("Pause" ("On")) ("Rested"))))
+!(nt:require a-check-guards-both-continuations
+   (== (map-atom (("Fast") ("Rest")) $pace
+         (iteration:loop ("Saved" $pace ("Off") ("Task" ("On")))))
+       (("Check" ("Again")) ("Check" ("Pause" ("Off"))))))
+!(nt:require the-chat-clock-cannot-invent-a-task
+   (== (map-atom (("Off") ("On")) $heard (iteration:loop ("Wake" $heard ("On") ("On"))))
+       (("Listen" ("Pause" ("On"))) ("Again"))))
+!(nt:require only-an-empty-backoff-needs-to-poll
+   (== (map-atom (("Off") ("On")) $pending (iteration:loop ("Broken" ("Off") $pending)))
+       (("Pause" ("Off")) ("Delay" ("Again")))))
+!(nt:require an-unchanged-refused-request-cannot-reach-the-backup
+   (== (iteration:protocol ("Open" ("Same") ("Spare"))) ("WaitForChange")))
+!(nt:require a-backup-is-the-last-attempt
+   (let ("Backup" $next) (iteration:protocol ("Receive" ("Spare") ("Declined")))
+     (== (map-atom (("Answer") ("Declined") ("Failed")) $v
+           (iteration:protocol ("Receive" $next $v)))
+         (("Deliver") ("Deliver") ("Report")))))
+!(nt:require an-error-can-select-only-the-configured-backup
+   (and (== (iteration:protocol ("Receive" ("Spare") ("Failed"))) ("Backup" ("Last")))
+        (== (iteration:protocol ("Receive" ("Last") ("Failed"))) ("Report"))))
+!(nt:require a-reservation-needs-a-real-position
+   (== (iteration:protocol ("Resume" ("Reserved") ("End"))) ("InvalidCursor")))
+!(nt:all-ran 51)
 !(println! UNIT_ITERATION_OK)

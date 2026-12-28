@@ -100,31 +100,32 @@
 (= (iter:requested $history $attempt $tools $response)
    (case $response
      (((IterWait $pending $route) (iter:blocked $pending $route $attempt $tools))
-      ($ready
-       (if (turn:failed? $ready)
-         (case (iteration:response ("Failed")) ((("Handle" ("Recover")) $ready)))
-         (iter:answer $history $attempt $ready $tools))))))
-; The native host sends a third consecutive reply without a tool call
-; through the usual failed-step recovery path.
+      ($ready (iter:answer $history $attempt $ready $tools)))))
+; The last attempt can still return a valid batch. A provider failure
+; keeps its own diagnostic through the same decision as a normal reply.
 (= (iter:answer $history (IterAttempt $base $number) $response $tools)
-   (let* (($message (ih:get $response "message"))
+   (let* (($failed (turn:failed? $response))
+          ($message (if $failed JsonNull (ih:get $response "message")))
           ($content (ih:optional $message "content"))
           ($_ (if (iter:true (ih:truth $content))
                   (ih:put $message "content" (ih:concat $content "\n[NOT DELIVERED TO ANY CHANNEL. IF THIS WAS INTENDED AS COMMUNICATION, USE send.]")) True))
           ($calls (ih:optional $message "tool_calls"))
-          ($event (if (iter:true (ih:truth $calls)) ("Calls")
-                    (if (iter:true (ih:equal (ih:get $response "finish") "length")) ("Length") ("Empty"))))
-          (("Handle" $decision) (iteration:response $event)))
-     (if (== $decision ("Dispatch"))
+          ($event (if $failed ("Failed")
+                    (if (iter:true (ih:truth $calls)) ("Calls")
+                      (if (iter:true (ih:equal (ih:get $response "finish") "length")) ("Length") ("Empty")))))
+          ($next (iteration:loop ("Reply" $event (iteration:bit (>= $number 3))))))
+     (case $next
+       ((("Execute")
          (progn (ih:put $message "tool_calls" (ih:take $calls (ih:cfg-max-tool-calls)))
                 (ih:put $tools "provider_call_id" (ih:get $response "call_id"))
-                (iter:response $message $tools))
-         (if (>= $number 3)
-             (Error iter:answer (NoToolCall "three answers in a row without a tool call"))
-             (iter:request $history (IterAttempt $base (+ $number 1))
-               (if (== $decision ("Shorter"))
-                   "[OUTPUT TOKEN LIMIT REACHED. CALL THE REQUIRED TOOL CONCISELY.]"
-                   (ih:retry-no-tool (ih:optional $message "content"))))))))
+                (iter:response $message $tools)))
+        (("FailureStep") $response)
+        (("NoTool") (Error iter:answer (NoToolCall "three answers in a row without a tool call")))
+        (("AskAgain" $hint)
+         (iter:request $history (IterAttempt $base (+ $number 1))
+           (case $hint
+             ((("Shorter") "[OUTPUT TOKEN LIMIT REACHED. CALL THE REQUIRED TOOL CONCISELY.]")
+              (("Retry") (ih:retry-no-tool (ih:optional $message "content")))))))))))
 
 ; The native provider call. Its request and reply cross the host as JSON
 ; files, so model text never becomes an interned symbol.
@@ -162,49 +163,48 @@
 (= (iter:failure-wait $count)
    (if (<= $count 3) (ih:cfg-error-recovery-time) (min 600 (* 15 (iter:power-of-two (- $count 4))))))
 (= (iter:power-of-two $n) (if (<= $n 0) 1 (* 2 (iter:power-of-two (- $n 1)))))
-; The captured call list supplies one position per proposed action.
-; Authority is read from the captured executable snapshot. A tool advertised
-; by a transformation alone cannot consume a position as an issued call.
+; The host reports the captured component and the argument shape.
+; The protocol admits a proposal before any credit can be reserved.
 (= (iter:dispatch $history $tools $call $i $balance)
    (let* (($function (ih:get $call "function"))
           ($name (ih:get $function "name"))
-          ($decoded (ih:decode (ih:get $function "arguments"))))
-     (if (not (iter:true (ih:flag $decoded "ok")))
-       (let $why (ih:get $decoded "error") (ToolReply $balance $why JsonNull))
-       (let* (($known (iter:true (ih:has-tool $tools $name)))
-              ($valid (iter:true (ih:flag $decoded "object"))))
-         (case (iteration:reserve ("Tool") (and $known $valid) $balance)
+          ($decoded (ih:decode (ih:get $function "arguments")))
+          ($shape (if (iter:true (ih:flag $decoded "ok"))
+                    (if (iter:true (ih:flag $decoded "object")) ("Object") ("Scalar"))
+                    ("Malformed")))
+          ($known (iteration:bit (iter:true (ih:has-tool $tools $name)))))
+     (case (iteration:protocol ("Propose" $known $shape))
+       ((("Explain") (ToolReply $balance (ih:get $decoded "error") JsonNull))
+        (("Unknown") (ToolReply $balance (ih:unknown $name) JsonNull))
+        (("BadShape") (ToolReply $balance "Tool arguments must be a JSON object" JsonNull))
+        (("Reserve")
+         (case (iteration:reserve ("Tool") True $balance)
            (((Reserved $left $pending)
              (let* (($receipt (ih:reserve $history $i $call $tools $left))
                     ($answers (collapse (catch (iter:dynamic $tools $name (ih:get $decoded "value")))))
                     ((Outcome $verdict $text) (iter:classify $answers))
                     ($closed (ih:close $pending $receipt $verdict)))
                (ToolReply $left $text $closed)))
-            (Refused (let $why (if (not $known) (ih:unknown $name)
-                                 (if $valid "Tool call outside the captured allowance" "Tool arguments must be a JSON object"))
-                       (ToolReply $balance $why JsonNull)))
-            ($other (Error iter:dispatch unauthorized-step))))))))
-; A tool name is a proposal. Only the closed receipt for that same call
-; can start a new burst. The tool's output text has no control meaning.
-(= (iter:returned-nop? $name $receipt)
-   (and (== $name "nop") (== (sf:get $receipt "outcome" "") "returned")))
+            (Refused (ToolReply $balance "Tool call outside the captured allowance" JsonNull))
+            ($other (Error iter:dispatch unauthorized-step)))))
+        ($bad (Error iter:dispatch $bad))))))
 (= (iter:dispatch-all $history $tools $calls $i $nop $balance)
    (if (>= $i (ih:size $calls)) $nop
      (let* (($call (ih:get $calls $i))
             ($name (ih:get (ih:get $call "function") "name"))
             ((ToolReply $left $text $receipt) (iter:dispatch $history $tools $call $i $balance))
             ($item (ih:tool-receipt $tools $call (ih:stringify $text)))
-            ($_ (ih:append $history (ih:attach $item $receipt))))
-       (iter:dispatch-all $history $tools $calls (+ $i 1)
-                          (or $nop (iter:returned-nop? $name $receipt)) $left))))
+            ($_ (ih:append $history (ih:attach $item $receipt)))
+            (("Burst" $next) (iteration:protocol
+              ("Tally" (iteration:bit $nop) (iteration:bit (== $name "nop"))
+                       (iteration:bit (== (sf:get $receipt "outcome" "") "returned"))))))
+       (iter:dispatch-all $history $tools $calls (+ $i 1) (== $next ("On")) $left))))
 
 ; When the operator owns completion, nop still requests a pause.
 ; Commit the Limit successor before running the check. Even a crash in
 ; the check leaves Focus and the original task intact.
 (= (iter:boundary $nop $full $checked)
-   (if (and $checked $nop)
-     (iteration:finish False True)
-     (iteration:finish $nop $full)))
+   (iteration:loop ("Batch" (iteration:bit $nop) (iteration:bit $full) (iteration:bit $checked))))
 
 (= (iter:acted $history $message $tools $clock $post $steps $bucket)
    (let* (($_ (if (iter:true (ih:cfg-keep-reasoning)) True (ih:strip-reasoning $message)))
@@ -240,23 +240,44 @@
    (let $answer (iter:requested $history $attempt $tools (ih:provider-result $route $outcome))
      (iter:advance $history $clock $post $steps $bucket $answer)))
 
-; Yield between steps. A wait keeps the continuation in a space. If it
-; was interrupted by input, save that input with the new pacing state before
+; Interpret the command up to its next observation. A callback closes over
+; the remaining program and the owner's values. Only the closed observation
+; goes back to Loop, even after a timer or check has suspended this turn.
+(= (iter:perform $command $history $bucket $pending $left)
+   (case $command
+     ((("Clean" $k)
+       (let* ((($post $steps $new $_) (get-state &iter-control))
+              ($_ (ih:observe $history $post $steps $new $pending $bucket))
+              ((iter:cleaned $clean $next) (iter:clean $history $bucket))
+              ($_ (change-state! &iter-checkpoint (ih:size $clean))))
+         (iter:perform $k $clean $next $pending $left)))
+      (("Delay" $k)
+       (let $resume (|-> ($tick) (iter:perform $k $history $bucket $pending 0))
+         (if (<= $left 0) ($resume ()) (ih:park $left $resume))))
+      (("ReadInput")
+       (let ($post $steps $new $_) (get-state &iter-control)
+         (iter:drive $history $bucket
+           (collapse (once (catch (iter:cycle $history $post $steps $new $pending $bucket)))))))
+      (("Rested") (ih:rested))
+      (("Check" $k)
+       (ih:after-batch (|-> ($exit) (iter:perform $k $history $bucket $pending $left))))
+      (("WaitInput" $k) (iter:perform $k $history $bucket (iter:incoming $pending) 0))
+      (("Pause" $chat)
+       (let $wake ("Wake" (iteration:bit (iter:has-input? $pending)) (iteration:bit (<= $left 0)) $chat)
+         (iter:perform (iteration:loop $wake) $history $bucket $pending $left)))
+      (("Listen" $k)
+       (ih:rest (|-> ($heard)
+         (iter:perform $k $history $bucket (iter:join $pending $heard) (max 0 (- $left 1))))))
+      (("Again") (iter:again $history $bucket $pending))
+      ($bad (Error iter:perform $bad)))))
+
+; Yield between steps. Keep any interrupt with the new pacing state before
 ; going on, even if the process never reaches the next iteration.
 (= (iter:again $history $bucket $pending)
    (let* ((($post $steps $new $_) (get-state &iter-control))
           ($_ (change-state! &iter-control ($post $steps $new $pending)))
           ($_ (if (iter:has-input? $pending) (ih:pending $history) True)))
-     (par (iter:loop (iter:state $history $post $steps $new $pending $bucket)))))
-; Explicit chat waits for input between tasks. The ordinary autonomous
-; loop, and a pause in the middle of a task, keep their original pace.
-(= (iter:slow $history $bucket $left $pending $wait-for-input)
-   (if (or (iter:has-input? $pending) (and (not $wait-for-input) (<= $left 0)))
-     (iter:again $history $bucket $pending)
-     (ih:rest (|-> ($heard)
-       (iter:slow $history $bucket (max 0 (- $left 1)) (iter:join $pending $heard) $wait-for-input)))))
-(= (iter:later $seconds $resume)
-   (if (<= $seconds 0) ($resume ()) (ih:park $seconds $resume)))
+     (par (iter:loop $history $bucket $pending False))))
 (= (iter:recover $clean $bucket $error)
    (let* (($count (+ 1 (get-state &iter-failures)))
           ($_ (change-state! &iter-failures $count))
@@ -265,12 +286,8 @@
                 " [failed step " (repr $count) "; next attempt in " (repr $wait) " s or on new input]\n"))))
           (($p $s $n $pending) (get-state &iter-control))
           ($saved (ih:take $clean (get-state &iter-checkpoint))))
-     (if (or (<= $count 3) (iter:has-input? $pending))
-       (iter:later $wait (|-> ($tick) (iter:again $saved $bucket $pending)))
-       (iter:slow $saved $bucket $wait $pending False))))
-(= (iter:run $clean $post $steps $new $pending $bucket)
-   (iter:drive $clean $bucket
-     (collapse (once (catch (iter:cycle $clean $post $steps $new $pending $bucket))))))
+     (let $broken ("Broken" (iteration:bit (<= $count 3)) (iteration:bit (iter:has-input? $pending)))
+       (iter:perform (iteration:loop $broken) $saved $bucket $pending $wait))))
 (= (iter:drive $clean $bucket $outcomes)
    (case $outcomes
      ((((iter:waiting $pending $route $attempt $tools $clock $post $steps))
@@ -281,22 +298,13 @@
       (((iter:next $history $next-bucket $pace))
        (let* (($_ (change-state! &iter-failures 0))
               (($_ $_ $new $_) (get-state &iter-control)))
-         (ih:after-batch $new (|-> ($unit)
-           (if (== $pace ("Rest"))
-             (iter:slow $history $next-bucket (ih:cfg-slow-step-delay) (iter:quiet) (and $new (ih:chat?)))
-             (iter:again $history $next-bucket (iter:quiet)))))))
+         (iter:perform (iteration:loop ("Saved" $pace (iteration:bit $new) (ih:session)))
+                       $history $next-bucket (iter:quiet) (ih:cfg-slow-step-delay))))
       (((Error $a $b)) (iter:recover $clean $bucket (Error $a $b)))
       ($failure (iter:recover $clean $bucket (Error iter:cycle no-successor))))))
-(= (iter:loop (iter:state $history $post $steps $new $pending $bucket))
-   (let* (($_ (ih:observe $history $post $steps $new $pending $bucket))
-          ((iter:cleaned $clean $next-bucket) (iter:clean $history $bucket))
-          ($_ (change-state! &iter-checkpoint (ih:size $clean)))
-          ($_ (change-state! &iter-control ($post $steps $new $pending))))
-     (iter:later (ih:cfg-default-delay)
-       (|-> ($tick) (iter:run $clean $post $steps $new $pending $next-bucket)))))
+(= (iter:loop $history $bucket $pending $chat)
+   (iter:perform (iteration:loop ("Enter" (iteration:bit $chat))) $history $bucket $pending (ih:cfg-default-delay)))
 (= (iter:start)
    (let* (($history (ih:initialize))
-          (($post $steps $new $pending) (get-state &iter-control)))
-     (if (ih:chat?)
-       (iter:slow $history -1 0 (iter:incoming $pending) True)
-       (iter:loop (iter:state $history $post $steps $new $pending -1)))))
+          (($_ $_ $_ $pending) (get-state &iter-control)))
+     (iter:loop $history -1 $pending (ih:chat?))))

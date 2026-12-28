@@ -100,13 +100,33 @@ The demo supplies this signal directly. In the native loop, a retained
 `nop` must return successfully to turn it on. The [pinned Python loop](modes/README.md#what-the-rules-guarantee)
 also turns it on for a failed call.
 
-[The demo](modes/iter/demo.metta) compiles the 16 rules of `Upstream`
-straight from [Iter.module](modes/iter/Iter.module).
-It makes no model calls, runs no tools and saves no agent state. With the
-built CeTTa bundle you can copy just those two files together, edit a rule
-and rerun the demo. GödelClaw imports the same theory into its
-[controller](modes/README.md#executable-iter-controller). To run a full
-loop against a model, use [terminal mode](#run-iter-or-omega-at-a-terminal).
+[The demo](modes/iter/demo.metta) compiles the rules directly from
+[Iter.module](modes/iter/Iter.module). You can copy these two files
+together, edit a rule and rerun the demo with CeTTa. The demo supplies
+the observations, so it needs no provider or saved agent state.
+
+### Follow the loop through a retry and a restart
+
+Two more runs show what the [native controller](modes/README.md#executable-iter-controller)
+does with a checked task and an interrupted batch.
+
+```sh
+./.runtime/cetta/cetta --lang petta --no-results modes/iter/demo.metta loop
+./.runtime/cetta/cetta --lang petta --no-results modes/iter/demo.metta protocol
+```
+
+* `loop` runs the `Loop` theory in `Iter.module`. A reply hits the output
+  limit. The controller asks for a shorter reply, then gets a tool call.
+  A successful `nop` leads to `Check (Pause Off)`. In this example the
+  check fails. After the pause the next quiet poll continues the task.
+* `protocol` runs [Protocol.module](modes/iter/Protocol.module). A refusal
+  uses the one configured backup. After a simulated restart, the reserved
+  call has an uncertain outcome. Later calls are still unissued.
+
+CeTTa also compiles these decisions into the [tables used by the running
+agent](src/iteration_rules.metta). The MeTTa host supplies observations,
+executes the selected actions and saves their receipts. To run against a
+model, use [terminal mode](#run-iter-or-omega-at-a-terminal).
 
 ## Build a plan from possible outcomes
 
@@ -318,9 +338,9 @@ export CETTA_BIN="$PWD/.runtime/cetta/cetta"
 ./run.sh --mode iter
 ```
 
-Iter runs its controller with native tools, transformations and context
-management. Input and replies use the terminal. The foreground loop
-forwards worker sends.
+Use `./run.sh --mode iter --chat` to wait for input before the first
+request and between tasks. Plain `--mode iter` can start autonomous work
+immediately. Both use the terminal for input and replies.
 
 Omega's standalone **core** retains the pinned loop, NAL and PLN, `OMEGA_*`
 configuration, terminal I/O, history and local text recall. This profile

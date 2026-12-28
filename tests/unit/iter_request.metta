@@ -240,7 +240,7 @@
 !(match &self (= (iter:request $h $b $r) $body) (remove-atom &self (= (iter:request $h $b $r) $body)))
 (= (iter:request $history $attempt $retry)
    (let* (($n (+ (get-state &iru-asked) 1)) ($_ (change-state! &iru-asked $n))
-          ($reply (if (get-state &iru-park) (IterWait $n (NoFallback "fixture"))
+          ($reply (if (get-state &iru-park) (IterWait $n (Attempt "fixture" ("Last") ()))
                     (if (== $n (get-state &iru-fault-at)) (Error provider interrupted)
                       (iru:reply (== $n (get-state &iru-calls-at)))))))
      (iter:requested $history $attempt (ih:object) $reply)))

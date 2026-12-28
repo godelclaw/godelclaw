@@ -107,7 +107,9 @@
         (if (obs:issued-range? $capsule $issued)
           (let* (($remaining (obs:remove-range $capsule $issued))
                  ($registration-removed (change-state! &observation-issued-ranges $remaining))
-                 ($answers (collapse (work-take $capsule 1)))
+                 ; Ask for one past the sole state so a full page cannot
+                 ; hide a second answer or an unfinished search.
+                 ($answers (collapse (work-take $capsule 2)))
                  ($capsule-cancelled (collapse (work-cancel $capsule))))
             (obs:range-unbox $answers $budget $maximum-bytes $cancel))
           (obs:range-refused unissued-or-consumed-cursor ())))

@@ -42,15 +42,14 @@ Module Iter {
       Finish . nop:Bit, full:Bit |- "finish" nop full : Instruction;
       Boundary . pace:Speed, fresh:Bit, zero:Bit |- "boundary" pace fresh zero : Instruction;
     }
+    Judgments { taskHere(Signal); }
+    Inferences { IsTask . |- taskHere((User)); }
     Rewrites {
       -- A result can wake the loop without starting a new user task.
       Human . n:Bit, p:Phase |- poll task n p ~> prepare direct focus reset;
-      SelectQuiet . p:Phase |- poll quiet yes p ~> prepare select auto advance;
-      SelectNotice . p:Phase |- poll notice yes p ~> prepare select auto advance;
-      ContinueQuiet . |- poll quiet no focus ~> prepare continue focus advance;
-      ContinueNotice . |- poll notice no focus ~> prepare continue focus advance;
-      ExploreQuiet . |- poll quiet no auto ~> prepare explore auto advance;
-      ExploreNotice . |- poll notice no auto ~> prepare explore auto advance;
+      SelectFallback . s:Signal, p:Phase | not taskHere(s) |- (Poll s On p) ~> (Prepare Select Auto Advance);
+      StayFocused . s:Signal | not taskHere(s) |- (Poll s Off Focus) ~> (Prepare Continue Focus Advance);
+      Free . s:Signal | not taskHere(s) |- (Poll s Off Auto) ~> (Prepare Explore Auto Advance);
       -- A captured list is folded left to right. An unsuccessful edit leaves
       -- the preceding request in place, including earlier successful edits.
       Changed . |- fold yes ~> install;
@@ -63,6 +62,86 @@ Module Iter {
       Nop . full:Bit |- finish yes full ~> boundary rest yes yes;
       Limit . |- finish no yes ~> boundary rest no yes;
       More . |- finish no no ~> boundary fast no no;
+    }
+  }
+
+  -- The loop yields a command up to the next observation. Clean, Delay
+  -- and Check carry the rest of the program, including across a wait.
+  -- The host retains the corresponding history, request and tool snapshot.
+  Theory Loop() {
+    Upstream()
+    Types { Flow; Session; }
+    Terms {
+      Enter . chat:Bit |- "enter" chat : Flow;
+      Clean . k:Flow |- "clean" k : Flow;
+      Delay . k:Flow |- "delay" k : Flow;
+      ReadInput . |- "read-input" : Flow;
+      WaitInput . k:Flow |- "wait-input" k : Flow;
+      Reply . r:Call, last:Bit |- "reply" r last : Flow;
+      Follow . a:Answer, last:Bit |- "follow" a last : Flow;
+      Execute . |- "execute" : Flow;
+      AskAgain . a:Answer |- "ask-again" a : Flow;
+      NoTool . |- "no-tool" : Flow;
+      FailureStep . |- "failed-step" : Flow;
+      Batch . nop:Bit, full:Bit, checked:Bit |- "batch" nop full checked : Instruction;
+      Ongoing . chat:Bit |- "ongoing" chat : Session;
+      Task . checked:Bit |- "task-run" checked : Session;
+      Saved . pace:Speed, fresh:Bit, mode:Session |- "saved" pace fresh mode : Flow;
+      InvalidPace . |- "invalid-pace" : Flow;
+      Rested . |- "rested" : Flow;
+      Check . k:Flow |- "check" k : Flow;
+      Pause . inputOnly:Bit |- "pause" inputOnly : Flow;
+      Again . |- "again" : Flow;
+      Wake . heard:Bit, elapsed:Bit, inputOnly:Bit |- "wake" heard elapsed inputOnly : Flow;
+      Listen . k:Flow |- "listen" k : Flow;
+      Broken . early:Bit, pending:Bit |- "broken" early pending : Flow;
+    }
+    Rewrites {
+      Chat . |- (Enter On) ~> (WaitInput (Pause On));
+      Begin . |- (Enter Off) ~> (Clean (Delay ReadInput));
+
+      -- A tool answer wins even on the last attempt.
+      ResultOf . r:Call, last:Bit, a:Answer, k:Flow |
+        (Response r) ~> (Handle a), (Follow a last) ~> k
+        |- (Reply r last) ~> k;
+      RunCalls . last:Bit |- (Follow Dispatch last) ~> Execute;
+      Interrupted . last:Bit |- (Follow Recover last) ~> FailureStep;
+      Explain . |- (Follow Retry Off) ~> (AskAgain Retry);
+      Condense . |- (Follow Shorter Off) ~> (AskAgain Shorter);
+      NoCall . |- (Follow Retry On) ~> NoTool;
+      TooLong . |- (Follow Shorter On) ~> NoTool;
+
+      -- With an independent completion check, a nop requests a pause
+      -- while the task stays open. Store this decision before checking.
+      Unchecked . n:Bit, f:Bit, p:Speed, b:Bit, z:Bit |
+        (Finish n f) ~> (Boundary p b z)
+        |- (Batch n f Off) ~> (Boundary p b z);
+      Working . f:Bit, p:Speed, b:Bit, z:Bit |
+        (Finish Off f) ~> (Boundary p b z)
+        |- (Batch Off f On) ~> (Boundary p b z);
+      KeepTask . f:Bit, p:Speed, b:Bit, z:Bit |
+        (Finish Off On) ~> (Boundary p b z)
+        |- (Batch On f On) ~> (Boundary p b z);
+      NeverFresh . s:Session |- (Saved Fast On s) ~> InvalidPace;
+      NotRested . |- (Saved Rest On (Task On)) ~> InvalidPace;
+      Go . c:Bit |- (Saved Fast Off (Ongoing c)) ~> Again;
+      NextTask . c:Bit |- (Saved Rest On (Ongoing c)) ~> (Pause c);
+      Budget . c:Bit |- (Saved Rest Off (Ongoing c)) ~> (Pause Off);
+      AtRest . |- (Saved Rest On (Task Off)) ~> Rested;
+      MoreWork . p:Speed, k:Flow | (Saved p Off (Ongoing Off)) ~> k
+        |- (Saved p Off (Task Off)) ~> k;
+      Verify . p:Speed, k:Flow | (Saved p Off (Ongoing Off)) ~> k
+        |- (Saved p Off (Task On)) ~> (Check k);
+
+      -- During backoff a new input can cut a long pause short. Never
+      -- poll a second time for an input that is already in hand.
+      Soon . b:Bit |- (Broken On b) ~> (Delay Again);
+      Pending . |- (Broken Off On) ~> (Delay Again);
+      Backoff . |- (Broken Off Off) ~> (Pause Off);
+      Heard . e:Bit, c:Bit |- (Wake On e c) ~> Again;
+      Elapsed . |- (Wake Off On Off) ~> Again;
+      StillWaiting . |- (Wake Off Off Off) ~> (Listen (Pause Off));
+      BetweenTasks . e:Bit |- (Wake Off e On) ~> (Listen (Pause On));
     }
   }
 
@@ -122,9 +201,9 @@ Module Iter {
       Ack . b:Source, tail:Grant |- "ack" b tail : Grant;
       Allow . op:Operation, tail:Grant |- "allow" op tail : Grant;
     }
-    Layer Permit . i:Instruction, g:Grant |- i "under" g : PermittedStep {
-      Submit . |- allow o g ~> allow o g;
-      RecoverAck . |- ack b g ~> ack b g;
+    Layer Permit . PermittedStep ::= Instruction "under" g:Grant {
+      Submit: allow o g ~> allow o g;
+      RecoverAck: ack b g ~> ack b g;
     }
   }
   Theory Funded() {
@@ -134,8 +213,8 @@ Module Iter {
       None . |- "none" : Purse;
       Credit . op:Operation, tail:Purse |- "credit" op tail : Purse;
     }
-    Layer Pay . i:PermittedStep, f:Purse |- i "from" f : PaidStep {
-      Submit . |- credit o f ~> f;
+    Layer Pay . PaidStep ::= PermittedStep "from" f:Purse {
+      Submit: credit o f ~> f;
     }
   }
   Theory Recorded() {
@@ -152,19 +231,19 @@ Module Iter {
       Booked . v:Visit, provider:Provider, past:History |- "booked" v provider past : History;
       Edited . ok:Bit, past:History |- "edited" ok past : History;
     }
-    Layer Log . i:PaidStep, h:History |- i "since" h : Receipt {
-      Present . |- open b h ~> offered b h;
-      RecoverAck . |- settled b h ~> settled b h;
-      Hold . |- unknown b h ~> unknown b h;
-      Submit . |- h ~> sent o h;
+    Layer Log . Receipt ::= PaidStep "since" h:History {
+      Present: open b h ~> offered b h;
+      RecoverAck: settled b h ~> settled b h;
+      Hold: unknown b h ~> unknown b h;
+      Submit: h ~> sent o h;
       -- A result refines its pending reservation exactly once.
-      Resolve . |- sent o h ~> result o v h;
-      OrdinaryA . |- h ~> booked ordinary anthropic h;
-      OrdinaryB . |- h ~> booked ordinary other h;
-      ServiceA . |- h ~> booked maintenance anthropic h;
-      ServiceB . |- h ~> booked maintenance other h;
-      Changed . |- h ~> edited yes h;
-      Unchanged . |- h ~> edited no h;
+      Resolve: sent o h ~> result o v h;
+      OrdinaryA: h ~> booked ordinary anthropic h;
+      OrdinaryB: h ~> booked ordinary other h;
+      ServiceA: h ~> booked maintenance anthropic h;
+      ServiceB: h ~> booked maintenance other h;
+      Changed: h ~> edited yes h;
+      Unchanged: h ~> edited no h;
     }
   }
   theory Recorded()

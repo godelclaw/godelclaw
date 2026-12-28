@@ -12,7 +12,7 @@
       "name": "scoped-observation-range",
       "distribution": "application-source-module",
       "runtime": "src/observation_range_cetta.metta",
-      "sha256": "8e7a9f4431c7e0fb6c1b73626b9e8452768ce88746e564557ab58f57da121708",
+      "sha256": "5f42df3575cf7050b98499b41daddf0d1eac72583506fb4a848a0adc323bface",
       "kernel_contract": "native snapshot, scan and owned work ABI at 64dd3ccd; serialized interpreter calls"
     },
     {

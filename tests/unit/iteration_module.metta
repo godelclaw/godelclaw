@@ -1,4 +1,4 @@
-; The public example needs only the two source files and a CeTTa bundle.
+; Each demo needs its one module and a CeTTa bundle.
 ; Verify a real edit so a baked-in trace cannot satisfy this test.
 !(import! &self ../native_test_support.metta)
 !(import! &self (library list))
@@ -9,7 +9,7 @@
      (nt:exit-ok $run)))
 (= (demo:expected $end)
    (str:concat
-     "(Upstream 16 rules)\nPoll Notice Off Focus -> Prepare Continue Focus Advance\nFold On -> Install\nResponse Calls -> Handle Dispatch\n"
+     "(Upstream 15 rules)\nPoll Notice Off Focus -> Prepare Continue Focus Advance\nFold On -> Install\nResponse Calls -> Handle Dispatch\n"
      $end))
 !(let* (($source (nt:join (nt:required-env "TEST_REPOSITORY") "modes/iter"))
         ($here (nt:join (nt:required-env "HOME") (str:concat "iter-example-" (repr (system:pid)))))
@@ -22,10 +22,18 @@
         ($new (demo:expected "Finish On On -> Boundary Rest On On\nPoll Quiet On Focus -> Prepare Select Auto Advance\n"))
         ($_ (nt:require the-pace-limit-keeps-the-current-task (== (demo:run $here ()) $pause)))
         ($_ (nt:require nop-wins-even-at-the-limit (== (demo:run $here ("nop")) $new)))
+        ($turn (demo:run $here ("loop")))
+        ($_ (nt:require the-loop-checks-and-continues-a-checked-task
+              (and (nt:contains $turn "Saved Rest Off (Task On) -> Check (Pause Off)")
+                   (nt:contains $turn "Poll Quiet Off Focus -> Prepare Continue Focus Advance"))))
+        ($_ (fs:write (nt:join $here "Protocol.module") (fs:read-text (nt:join $source "Protocol.module"))))
+        ($recovery (demo:run $here ("protocol")))
+        ($_ (nt:require a-restart-distinguishes-a-reservation-from-a-later-call
+              (nt:contains $recovery "Resume Reserved More -> Record Uncertain Queued\nResume Queued More -> Record NotIssued Queued\nResume Queued End -> Commit")))
         ($split (str:split "boundary rest yes yes" $original))
         ($_ (nt:require one-nop-rule (== (size-atom $split) 2)))
         ($_ (fs:write $file (str:join "boundary rest no yes" $split)))
         ($edited (demo:expected "Finish On On -> Boundary Rest Off On\nPoll Quiet Off Focus -> Prepare Continue Focus Advance\n")))
    (nt:require editing-the-module-changes-the-next-decision (== (demo:run $here ("nop")) $edited)))
-!(nt:all-ran 4)
+!(nt:all-ran 6)
 !(println! UNIT_ITERATION_MODULE_OK)
