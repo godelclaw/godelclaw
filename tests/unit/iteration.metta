@@ -1,6 +1,8 @@
 ; Exercise the generated Transform program through the same entry points
 ; used by the agent. Empty, ambiguous or incomplete answers fail the test.
 !(import! &self ../native_test_support.metta)
+; Default also defines @. The Transform continuation must reach CeTTa as data.
+!(import! &self (library lib_patrick))
 !(import! &self ../../src/iter_host_cetta.metta)
 
 (= (it:check $signal $burst $post $purpose $phase $clock)
@@ -184,21 +186,27 @@
      (and (turn:failed? (catch (iteration:read $poll)))
           (case (catch (iteration:step $poll ("Refuse") ("None") ("Nil")))
             ((Refused True) ((Error iteration:step incomplete-or-ambiguous) True) ($other False))))))
+; Compare returned functions in Transform, where renaming a binder
+; preserves it and interchanging its arguments does not.
+(= (it:same $a $b)
+   (case (tcalc:step "(transform same (take (pair $x $x)) (make (equal)))" "step=one" ((pair $a $b)))
+     ((($_ (successor (equal)) (stepped (successors 1) (finished true))) True) ($_ False))))
 ; Upstream keeps requesting a call. A shorter prompt is a hint for
 ; one attempt, and no retry counter expires in the core.
 !(let* (($ask (iteration:read ("Request")))
         (("AskAgain" ("Shorter") $second) (iteration:read ("Received" $ask ("Length"))))
         (("AskAgain" ("Retry") $third) (iteration:read ("Received" $second ("Empty"))))
         ($_ (nt:require length-requests-a-shorter-call-even-after-two-retries
-             (and (== (iteration:read ("Received" $third ("Length"))) ("AskAgain" ("Shorter") $ask))
-                  (== (iteration:read ("Received" $ask ("Length"))) ("AskAgain" ("Shorter") $second))))))
+             (and (it:same (iteration:read ("Received" $third ("Length"))) ("AskAgain" ("Shorter") $ask))
+                  (it:same (iteration:read ("Received" $ask ("Length"))) ("AskAgain" ("Shorter") $second))))))
    (nt:require a-late-answer-can-still-run-tools
-     (== (iteration:read ("Received" $third ("Calls"))) ("Execute" (n. (f. ("Finish" n f)))))))
+     (it:same (iteration:read ("Received" $third ("Calls"))) ("Execute" (n. (f. ("Finish" n f)))))))
 ; Same reply, different continuations. Only the first uses its argument.
 !(nt:require the-suspended-binder-decides-how-to-use-the-reply
-   (and (== (iteration:read ("Received" ("Ask" (z. ("Response" z))) ("Length")))
-            ("AskAgain" ("Shorter") (iteration:read ("Request"))))
-        (== (iteration:read ("Received" ("Ask" (z. ("Response" ("Calls")))) ("Length"))) ("Execute" (n. (f. ("Finish" n f)))))))
+   (and (it:same (iteration:read ("Received" ("Ask" (z. ("Response" z))) ("Length")))
+                 ("AskAgain" ("Shorter") (iteration:read ("Request"))))
+        (it:same (iteration:read ("Received" ("Ask" (z. ("Response" ("Calls")))) ("Length")))
+                 ("Execute" (n. (f. ("Finish" n f)))))))
 !(nt:require only-the-unchecked-task-exits-at-rest
    (== (map-atom (("Ongoing" ("Off")) ("Ongoing" ("On")) ("Task" ("Off"))) $mode
          (iteration:read ("Saved" ("Rest") ("On") $mode)))

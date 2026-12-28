@@ -156,9 +156,9 @@ Module AgentRuntime {
       -- A missing tool takes precedence over a non-object argument.
       NoComponent: if not canInvoke(g) then g ~> g;
       MissingFirst: if not canInvoke(g) then g ~> g;
-      NonObject: allow Tool g ~> allow Tool g;
-      Submit: allow o g ~> allow o g;
-      RecoverAck: ack b g ~> ack b g;
+      NonObject: (Allow Tool g) ~> (Allow Tool g);
+      Submit: (Allow o g) ~> (Allow o g);
+      RecoverAck: (Ack b g) ~> (Ack b g);
     }
   }
   Theory Funded {
@@ -169,7 +169,7 @@ Module AgentRuntime {
       Credit . Purse ::= "credit" Operation Purse;
     }
     Layer Pay . PaidStep ::= PermittedStep "from" funds:Purse {
-      Submit: credit o funds ~> funds;
+      Submit: (Credit o funds) ~> funds;
     }
   }
   Theory Recorded {
@@ -187,17 +187,17 @@ Module AgentRuntime {
       Edited . History ::= "edited" Bit History;
     }
     Layer Log . Receipt ::= PaidStep "since" h:History {
-      Present: open b h ~> offered b h;
-      RecoverAck: settled b h ~> settled b h;
-      Hold: unknown b h ~> unknown b h;
-      Submit: h ~> sent o h;
-      Resolve: sent o h ~> result o v h;
-      OrdinaryA: h ~> booked Ordinary Anthropic h;
-      OrdinaryB: h ~> booked Ordinary Other h;
-      ServiceA: h ~> booked Maintenance Anthropic h;
-      ServiceB: h ~> booked Maintenance Other h;
-      Changed: h ~> edited On h;
-      Unchanged: h ~> edited Off h;
+      Present: (Open b h) ~> (Offered b h);
+      RecoverAck: (Settled b h) ~> (Settled b h);
+      Hold: (Unknown b h) ~> (Unknown b h);
+      Submit: h ~> (Sent o h);
+      Resolve: (Sent o h) ~> (Result o v h);
+      OrdinaryA: h ~> (Booked Ordinary Anthropic h);
+      OrdinaryB: h ~> (Booked Ordinary Other h);
+      ServiceA: h ~> (Booked Maintenance Anthropic h);
+      ServiceB: h ~> (Booked Maintenance Other h);
+      Changed: h ~> (Edited On h);
+      Unchanged: h ~> (Edited Off h);
     }
   }
   theory Recorded()

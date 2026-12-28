@@ -1,4 +1,4 @@
-; Compile the complete layered theory. Normal launches need only tcalc.
+; Compile the complete layered theory. Normal launches use the focus runner.
 !(import! &self (library tcalc_gslt_transform))
 !(import! &self (library system))
 !(import! &self (library path))

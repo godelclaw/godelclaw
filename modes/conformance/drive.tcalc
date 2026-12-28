@@ -1,0 +1,4 @@
+; Feed each returned state back to the same theory, without a MeTTa loop.
+(transform drive
+  (take (turn $state))
+  (make (focus "State" (e. $state) (reply. (@ (turn (@apply reply unit)))))))

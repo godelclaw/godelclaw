@@ -7,9 +7,15 @@
    (let* (($argv (list:append ((system:executable) "--lang" "petta" "--no-results" "demo.metta") $args))
           ($run (proc:run $argv $dir (nt:environment $dir) 60000 65536)))
      (nt:exit-ok $run)))
+; Check the same source independently. A missing transition must also fail.
+(= (demo:nop-law $dir)
+   (let* (($law "(everyOf Instruction (or (not (built Finish (is On) top)) (and (dia top) (box (is (Boundary Rest On On))))))")
+          ($argv ((system:executable) "--oslf" "Iter.module#Pacing" $law "(Finish On On)" "1"))
+          ($run (proc:run $argv $dir (nt:environment $dir) 60000 65536)))
+     (json:get (json:parse (nt:exit-ok $run)) "answer")))
 (= (demo:expected $end)
    (str:concat
-     "(TurnDecisions 15 rules)\nPoll Notice Off Focus -> Prepare Continue Focus Advance\nFold On -> Install\nResponse Calls -> Handle Dispatch\n"
+     "(TurnDecisions 17 rules)\nPoll Notice Off Focus -> Prepare Continue Focus Advance\nFold On -> Install\nResponse Calls -> Handle Dispatch\n"
      $end))
 !(let* (($source (nt:join (nt:required-env "TEST_REPOSITORY") "modes/iter"))
         ($here (nt:join (nt:required-env "HOME") (str:concat "iter-example-" (repr (system:pid)))))
@@ -45,9 +51,11 @@
               (and (nt:contains $recovery "(InterruptedAt (\"Skip\" (\"Slot\" (\"End\")))")
                 (and (nt:contains $recovery "(NotIssued (\"Skip\" (\"End\")))")
                      (nt:contains $recovery "(Transition (\"Commit\") (\"None\") (\"Result\" (\"Tool\") (\"Uncertain\") (\"Nil\")))")))))
-        ($split (str:split "Boundary Rest On On" $original))
+        ($split (str:split "Boundary \"Rest\" \"On\" \"On\"" $original))
         ($_ (nt:require one-nop-rule (== (size-atom $split) 2)))
-        ($_ (fs:write $file (str:join "Boundary Rest Off On" $split)))
+        ($_ (nt:require nop-rests-at-either-pace (== (demo:nop-law $here) "established")))
+        ($_ (fs:write $file (str:join "Boundary \"Rest\" \"Off\" \"On\"" $split)))
+        ($_ (nt:require changed-nop-refutes-the-law (== (demo:nop-law $here) "refuted")))
         ($edited (demo:expected "Finish On On -> Boundary Rest Off On\nPoll Quiet Off Focus -> Prepare Continue Focus Advance\n")))
    (nt:require editing-the-module-changes-the-next-decision (== (demo:run $here ("nop")) $edited)))
 
@@ -67,9 +75,10 @@
             ("Retained" ("Off") ("LimitReached" ("Off")
              ("Input" ("Quiet") ("Reply" ("Calls")
               ("Retained" ("On") ("LimitReached" ("Off") $tail))))))))))
-     (repr ("Ready" ("On") ("Auto") $tape))))
+     (repr (turn ("Ready" ("On") ("Auto") $tape)))))
 !(let* (($root (nt:join (nt:required-env "TEST_REPOSITORY") "modes/conformance"))
-        ((Compiled $_ $_ $rules) (gslt:compile-transform (nt:join $root "IterTrace.module") "Replay" LNil))
+        ((Compiled $_ $_ $program) (gslt:compile-transform (nt:join $root "IterTrace.module") "Replay" LNil))
+        ($rules (str:join "\n" ($program (fs:read-text (nt:join $root "drive.tcalc")))))
         ($file (nt:join (nt:required-env "HOME") "turn.tcalc"))
         ($tape (fs:read-text (nt:join $root "turn.input")))
         ($ordinary (demo:trace $file $rules $tape "observe=run"))
@@ -79,13 +88,13 @@
               (and (nt:contains $long "(\"Prompt\" (\"Select\")")
                    (nt:contains $long "(finished true) (cycle false)"))))
         ($_ (nt:require tcalc-applies-the-reply-and-batch-continuations
-              (and (nt:contains $ordinary "(\"AskAgain\" (\"Shorter\")")
-                   (nt:contains $ordinary "(\"Saved\" (\"Focus\") (\"Boundary\" (\"Rest\") (\"Off\") (\"On\"))"))))
+              (and (nt:contains $ordinary "(turn (\"Active\" (\"Focus\") (\"AskAgain\" (\"Shorter\")")
+                   (nt:contains $ordinary "(turn (\"Saved\" (\"Focus\") (\"Boundary\" (\"Rest\") (\"Off\") (\"On\"))"))))
         ($_ (nt:require tcalc-continues-after-the-pace-limit
               (and (nt:contains $ordinary "(\"Prompt\" (\"Continue\")")
                    (nt:contains $ordinary "(finished true) (cycle false)")))))
    (nt:require tcalc-selects-after-nop
      (and (nt:contains $nop "(\"Prompt\" (\"Select\")")
           (nt:contains $nop "(finished true) (cycle false)"))))
-!(nt:all-ran 15)
+!(nt:all-ran 17)
 !(println! UNIT_ITERATION_MODULE_OK)

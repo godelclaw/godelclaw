@@ -175,8 +175,24 @@ lambda theory (GSLT). The `TurnDecisions` theory captures four decisions from
 `Poll` chooses the next task direction, `Fold` accepts or rejects a request
 edit, `Response` interprets a reply and `Finish` decides when to pause.
 A user task takes precedence. The other three poll rules require
-`not taskHere(s)` for the supplied signal. This tests the captured input
-of one poll. A new task may arrive immediately afterwards.
+`noTask(s)`, which holds for `Notice` and `Quiet`. An unrecognized
+signal has no matching rule.
+
+`Pacing` defines `Finish` and `Boundary`. CeTTa's OSLF checker can read
+this part of the module directly. The following question covers both
+values of the pace limit. Whenever the batch contains `nop`, can the
+loop advance, and does every possible next state pause and start a
+fresh burst?
+
+```sh
+./.runtime/cetta/cetta --oslf modes/iter/Iter.module#Pacing \
+  '(everyOf Instruction (or (not (built Finish (is On) top)) (and (dia top) (box (is (Boundary Rest On On))))))' \
+  '(Finish On On)' 1
+```
+
+The answer is `established`. Removing the `Nop` rule or returning
+`Boundary Rest Off On` refutes the property. The checker runs separately
+from the agent. Its result covers these pacing rules only.
 
 `Loop` extends `TurnDecisions`. Its `Begin` rule turns `StartCycle` into
 `Clean (Delay ReadInput)`. The request rules suspend with a function of
@@ -215,7 +231,8 @@ the outcome of each issued call as `Returned`, `Fault` or `Uncertain`.
 [IterTrace.module](conformance/IterTrace.module) imports the same `Loop`.
 Its offline host reads [a list of observations](conformance/turn.input)
 instead of calling a model or tools. CeTTa's compiler is written in MeTTa.
-Once compiled, the native Transform runner drives every step on its own.
+Once compiled, [one Transform rule](conformance/drive.tcalc) feeds each
+returned state back to the same theory. The native runner drives the turn.
 Run from the repository root after building CeTTa.
 
 ```sh
@@ -223,8 +240,8 @@ engine=./.runtime/cetta
 work=$(mktemp -d)
 "$engine/cetta" --lang petta --no-results "$engine/tools/compile_module.metta" \
   "$work/loop.tcalc" modes/conformance/IterTrace.module Replay
-cat "$work/loop.tcalc" modes/conformance/turn.input > "$work/turn.tcalc"
-"$engine/cetta" --lang tcalc --profile observe=run "$work/turn.tcalc"
+cat "$work/loop.tcalc" modes/conformance/drive.tcalc modes/conformance/turn.input > "$work/turn.tcalc"
+"$engine/cetta" --lang tcalc --profile observe=run "$work/turn.tcalc" | grep -E '^\(state \(turn |^\(explored '
 ```
 
 The first reply hits the length limit. The second proposes an ordinary
@@ -234,13 +251,15 @@ to `Retained On` for `nop` and run again.
 
 ```sh
 sed 's/"Off"/"On"/' modes/conformance/turn.input |
-  cat "$work/loop.tcalc" - > "$work/nop.tcalc"
-"$engine/cetta" --lang tcalc --profile observe=run "$work/nop.tcalc"
+  cat "$work/loop.tcalc" modes/conformance/drive.tcalc - > "$work/nop.tcalc"
+"$engine/cetta" --lang tcalc --profile observe=run "$work/nop.tcalc" | grep -E '^\(state \(turn |^\(explored '
 ```
 
-Now the last prompt says `Select`. Check the final state as well as
-`finished`. An input that supplies the wrong kind of reply can also
-leave the runner with no next step.
+Now the last prompt says `Select`. Each `turn` line shows one returned
+state. Omit the filter to see internal steps, including the final request
+for a transition at `End`. Check the last returned state as well as
+`finished`. Supplying the wrong kind of reply can also leave the runner
+with no next step.
 
 To check the same program without the MeTTa evaluator, set `CETTA_SRC`
 to a [CeTTa](https://github.com/godelclaw/CeTTa) source tree at the
@@ -268,7 +287,7 @@ The [native entrypoint](iter/native_main.metta) loads the
 [CeTTa host](../src/iter_host_cetta.metta) and calls [`ih:start`](../src/iter_session.metta).
 It asks for `Enter`. Without chat, that rule uses Iter's `StartCycle`.
 With chat, GödelClaw waits for input. [`iteration:read`](../src/iteration.metta)
-runs `tcalc:step` on the composed `Recorded` theory. `ih:perform` carries
+calls `gslt:focus-successors` on the composed `Recorded` theory. `ih:perform` carries
 out the command. From the repository root you can compare the first
 commands without starting a session.
 
@@ -364,6 +383,10 @@ one in-place sleep per request.
 
 ### What the rules guarantee
 
+The [proof guide](../proofs/README.md) separates Iter's pacing decision
+from GödelClaw's completion check. Run the Relay proofs there to compare
+the two, then replay derivations from the source modules.
+
 For an ordinary cycle without a GödelClaw completion check, the
 [Lean model of Iter behavior](https://github.com/godelclaw/MeTTapedia/blob/e9737e8cdb0e375a4517d63eaeb71253c57b53a8/lean/mettapedia/Mettapedia/Machines/IterBehavior.lean)
 separates the evidence the host supplies from the decision Iter makes.
@@ -410,9 +433,11 @@ The [generator](../scripts/generate_iteration.metta) calls
 `gslt:compile-transform` on `Recorded` in [AgentRuntime.module](../src/AgentRuntime.module),
 including its import of [Iter.module](iter/Iter.module). It writes
 one [Transform program](../src/iteration_rules.metta).
-[The adapter](../src/iteration.metta) calls `tcalc:step` for every
-controller decision. One complete successor supplies the command. No
-successor means refusal. An open input, ambiguity or an incomplete
+[The adapter](../src/iteration.metta) asks for successors of a `Receipt`.
+CeTTa can reuse the parsed program across decisions. Each decision starts
+with its own input, search and budget. Only a value sent to the answer
+continuation counts. With a complete search, one successor supplies the
+command and zero means refusal. An open input, ambiguity or an incomplete
 search is an error. The two-file Iter demo compiles its source directly.
 The host example and live sessions use the generated program.
 
@@ -526,8 +551,9 @@ LEAN_PATH="$WORK/olean" python3 modes/conformance/check_iter.py \
   --upstream "$ITER_REPO" --cetta "$CETTA_BIN" --lean-project "$METTAPEDIA/lean/mettapedia"
 ```
 
-The first comparison checks all 22 standalone inputs, plus the full bag of
-plain successors and the decorated result for 1,416 distinct controller inputs.
+The first comparison checks all 22 standalone inputs, plus the set of distinct
+plain successors and the decorated result for 1,416 controller inputs.
+Different derivations of the same answer count as one successor.
 It then compares 1,200 tool handoffs, including denials, older receipts
 and mismatched credits. The next checks 253 plan decisions against Lean, including loops,
 nested branches and every observation kind. The Python comparison runs

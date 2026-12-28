@@ -1,16 +1,32 @@
 -- Iter at patham9/iter d207c43. Run on its own with demo.metta.
 Module Iter {
-  Theory TurnDecisions {
-    Types {
-      Signal; Bit; Phase; Direction; Clock; Speed; Call; Answer; Instruction;
+  -- The pace limit alone pauses without starting a new burst.
+  -- This part can also be checked independently with --oslf Iter.module#Pacing.
+  Theory Pacing {
+    Types { Bit; Speed; Instruction; }
+    Terms {
+      On . |- "On" : Bit;
+      Off . |- "Off" : Bit;
+      Fast . |- "Fast" : Speed;
+      Rest . |- "Rest" : Speed;
+      Finish . nop:Bit, full:Bit |- "finish" nop full : Instruction;
+      Boundary . pace:Speed, fresh:Bit, reset:Bit |- "boundary" pace fresh reset : Instruction;
     }
+    Rewrites {
+      Nop: (Finish "On" full) ~> (Boundary "Rest" "On" "On");
+      Limit: (Finish "Off" "On") ~> (Boundary "Rest" "Off" "On");
+      More: (Finish "Off" "Off") ~> (Boundary "Fast" "Off" "Off");
+    }
+  }
+
+  Theory TurnDecisions {
+    Pacing
+    Types { Signal; Phase; Direction; Clock; Call; Answer; }
     Terms {
       Signal ::= "User" | "Notice" | "Quiet";
-      Bit ::= "On" | "Off";
       Phase ::= "Focus" | "Auto";
       Direction ::= "Direct" | "Select" | "Continue" | "Explore";
       Clock ::= "Reset" | "Advance";
-      Speed ::= "Fast" | "Rest";
       Call ::= "Calls" | "Empty" | "Length" | "Failed";
       Answer ::= "Dispatch" | "Retry" | "Shorter" | "Recover";
 
@@ -20,17 +36,18 @@ Module Iter {
       Instruction ::= "Keep" | "Install";
       Response . Instruction ::= "response" Call;
       Handle . Instruction ::= "handle" Answer;
-      Finish . Instruction ::= "finish" nop:Bit full:Bit;
-      Boundary . Instruction ::= "boundary" Speed fresh:Bit zero:Bit;
     }
-    Judgments { taskHere(Signal); }
-    Inferences { IsTask: taskHere((User)); }
+    Judgments { noTask(Signal); }
+    Inferences {
+      Woken: noTask((Notice));
+      Idle: noTask((Quiet));
+    }
     Rewrites {
       -- A notice can wake the loop without starting a new user task.
       Human: (Poll User n p) ~> (Prepare Direct Focus Reset);
-      SelectFallback: if not taskHere(s) then (Poll s On p) ~> (Prepare Select Auto Advance);
-      StayFocused: if not taskHere(s) then (Poll s Off Focus) ~> (Prepare Continue Focus Advance);
-      Free: if not taskHere(s) then (Poll s Off Auto) ~> (Prepare Explore Auto Advance);
+      SelectFallback: if noTask(s) then (Poll s On p) ~> (Prepare Select Auto Advance);
+      StayFocused: if noTask(s) then (Poll s Off Focus) ~> (Prepare Continue Focus Advance);
+      Free: if noTask(s) then (Poll s Off Auto) ~> (Prepare Explore Auto Advance);
 
       -- Keep earlier successful edits when a later one fails.
       Changed: (Fold On) ~> Install;
@@ -39,11 +56,6 @@ Module Iter {
       NoCalls: (Response Empty) ~> (Handle Retry);
       Exhausted: (Response Length) ~> (Handle Shorter);
       Failure: (Response Failed) ~> (Handle Recover);
-
-      -- The pace limit alone pauses without starting a new burst.
-      Nop: (Finish On full) ~> (Boundary Rest On On);
-      Limit: (Finish Off On) ~> (Boundary Rest Off On);
-      More: (Finish Off Off) ~> (Boundary Fast Off Off);
     }
   }
 

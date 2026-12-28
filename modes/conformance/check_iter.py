@@ -146,6 +146,8 @@ def direction(messages):
 
 def compare_trace(cetta, rules, defaults, cases, wanted):
     """Replay distinct observation streams without the MeTTa host."""
+    driver = (HERE / "drive.tcalc").read_text()
+
     def bit(b):
         return '("On")' if b else '("Off")'
 
@@ -163,21 +165,22 @@ def compare_trace(cetta, rules, defaults, cases, wanted):
         start = f'("Ready" {bit(burst)} {phase(post)} ("Input" ("{signal}") {tape}))'
         prompt, after, _, fresh, rest, _ = result
         pace = "Rest" if rest else "Fast"
-        expected = (f'(state ("Seen" ("Prompt" ("{direction(prompt)}") {phase(after)}',
-                    f'(state ("Saved" {phase(after)} ("Boundary" ("{pace}") {bit(fresh)} {bit(rest)}) ("End")))',
-                    f'(state ("Ready" {bit(fresh)} {phase(after)} ("End")))')
+        expected = (f'(state (turn ("Seen" ("Prompt" ("{direction(prompt)}") {phase(after)}',
+                    f'(state (turn ("Saved" {phase(after)} ("Boundary" ("{pace}") {bit(fresh)} {bit(rest)}) ("End"))))',
+                    f'(state (turn ("Ready" {bit(fresh)} {phase(after)} ("End"))))')
         if streams.setdefault(start, expected) != expected:
             raise AssertionError(("indistinguishable inputs require different decisions", start))
     with tempfile.TemporaryDirectory() as work:
         path = Path(work) / "turn.tcalc"
         for start, (prompt, saved, ready) in streams.items():
-            path.write_text(f"{rules}\n{start}\n")
+            path.write_text(f"{rules}\n{driver}\n(turn {start})\n")
             rows = subprocess.check_output(
                 [cetta.resolve(), "--lang", "tcalc", "--profile", "observe=run", path],
                 cwd=work, env={"PATH": "", "HOME": work}, text=True).splitlines()
-            if (not rows[2].startswith(prompt) or rows[-3:-1] != [saved, ready]
+            turns = [line for line in rows if line.startswith("(state (turn ")]
+            if (len(turns) < 4 or not turns[1].startswith(prompt) or turns[-2:] != [saved, ready]
                     or "(finished true) (cycle false)" not in rows[-1]):
-                raise AssertionError((start, prompt, saved, ready, rows))
+                raise AssertionError((start, prompt, saved, ready, turns, rows[-1]))
     print(f"tcalc matched {len(streams)} distinct streams from {len(cases)} cycles")
 
 

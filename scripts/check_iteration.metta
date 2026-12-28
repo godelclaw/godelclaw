@@ -16,15 +16,14 @@
      (((Transition $next $rest $history) ("Transition" $next $grant $rest $history))
       (Refused ("Refused"))
       ($bad (oracle:fail (unclassified-step $i $bad))))))
-; The plain controller can admit several successors. Check its full bag
+; The plain controller can admit several successors. Check its distinct answers
 ; and completion flag independently of the single decorated result.
 (= (oracle:base $program $i $expected)
-   (let* (($all (cdr-atom (tcalc:step $program "step=one" ($i))))
-          ($n (size-atom $expected))
-          ($steps (map-atom $expected $item (successor $item))))
-     (if (and (== (list:drop $n $all) ((stepped (successors $n) (finished true))))
-              (== (sort-atom (list:take $n $all)) (sort-atom $steps)))
-       True (oracle:fail (base-disagreement $i $expected $all)))))
+   (case (gslt:focus-successors $program "Instruction" $i "")
+     (((complete $all)
+       (if (== (sort-atom (gslt:list-to-tuple $all)) (sort-atom $expected))
+         True (oracle:fail (base-disagreement $i $expected $all))))
+      ($other (oracle:fail (incomplete $i $other))))))
 ; All closed inputs of TurnDecisions also occur in the full controller.
 (= (oracle:turn-decision? $instruction)
    (is-alpha-member (car-atom $instruction) ("Poll" "Fold" "Response" "Finish")))

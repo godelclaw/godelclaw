@@ -1,9 +1,9 @@
 ; A new task, a truncated reply, then a call other than nop.
 ; MAX_FAST_STEPS=0 forces a pause even on this first turn.
-("Ready" ("On") ("Auto")
+(turn ("Ready" ("On") ("Auto")
   ("Input" ("User")
     ("Reply" ("Length")
       ("Reply" ("Calls")
         ("Retained" ("Off")
           ("LimitReached" ("On")
-            ("Input" ("Quiet") ("End"))))))))
+            ("Input" ("Quiet") ("End")))))))))

@@ -1,0 +1,192 @@
+# When can the agent move on?
+
+A retained batch contains two calls, `nop` followed by `read`. The first call
+was rejected. The clock reaches its limit. What happens next?
+
+* **Iter** pauses and marks the burst finished. On a quiet poll it
+  selects a new task. It counts the retained name, even on a rejected call.
+* **GödelClaw with `--until`** keeps the pause and the clock reset,
+  keeps the task in focus and requests an independent check.
+
+Both cases end in a pause. A log that records only pauses loses the
+distinction. Try the [two runs](../README.md#run-upstream-iter-as-a-gslt)
+or check the proofs below.
+
+## Prove a whole turn
+
+From the repository root, [build CeTTa](../README.md#get-started) once.
+These commands use the [pinned engine](../CETTA_REF) and need no model,
+credentials or Lean installation.
+
+```sh
+./scripts/build_cetta.sh
+cetta=./.runtime/cetta/cetta
+"$cetta" --quiet --lang relay \
+  --relay-text trace modes/conformance/IterTrace.module \
+  --relay-text source modes/iter/Iter.module proofs/Turn.metta
+```
+
+Expect `[(Turns (Ordinary True) (Nop True))]`.
+[Turn.metta](Turn.metta) asks for paths between states in
+[IterTrace.module](../modes/conformance/IterTrace.module), which imports
+[Iter.module](../modes/iter/Iter.module). The input is a user task, a
+truncated reply, a retry with a tool call, a full clock and a quiet poll.
+Only the retained name changes.
+
+```text
+                     ordinary call  ->  Continue  Focus
+User -> retry -> call
+                     nop            ->  Select    Auto
+```
+
+Relay finds a derivation and checks it again for each path. The same
+evidence must fail if the next prompt is swapped. This proves two paths
+through the rules. The observations come from the example.
+
+### What survives a rule change?
+
+[Revision.metta](Revision.metta) edits the source in memory. A truncated
+reply now asks for an ordinary retry instead of a shorter response.
+Both versions still reach `Continue Focus` on the next quiet poll.
+
+```sh
+"$cetta" --quiet --lang relay \
+  --relay-text trace modes/conformance/IterTrace.module \
+  --relay-text source modes/iter/Iter.module proofs/Revision.metta
+```
+
+| First reply | Replay the original proof after the edit | Find and check a new proof |
+|---|---|---|
+| `Length` | Rejected | Checked |
+| `Empty` | Checked | Checked |
+
+The `Length` proof used the changed rule. The `Empty` proof never
+needed it. Comparing the final prompt alone would miss this difference.
+
+## Run the induction proofs
+
+The following checks cover batches and histories of arbitrary finite length.
+
+```sh
+"$cetta" --quiet --lang relay proofs/Iter.metta
+"$cetta" --quiet --lang relay proofs/GodelClaw.metta
+"$cetta" --quiet --lang relay proofs/History.metta
+```
+
+Look for `Checked` on all five Iter laws, both host laws and `exact-cut`.
+A missing result or `InvalidSignature` is a failure. The first example
+prints `Boundary Rest Off On` and `Boundary Rest On On`. The fields
+are pace, start a fresh burst, and reset the clock.
+
+## Proofs about Iter
+
+[Iter.metta](Iter.metta) is an executable Relay definition of the batch
+decision. The proofs use the very same `scan` and `decide` that the
+examples evaluate. Its input has **already passed the call cap**.
+`On` records a call named `nop`. `Off` covers every other name.
+
+| What can we conclude? | Proof and scope |
+|---|---|
+| A later call cannot erase a retained `nop`. | [`stays-on` and `nop-anywhere`](Iter.metta#L38-L76) cover arbitrary prefixes and suffixes, with either value of the clock flag. |
+| A batch can be split anywhere. | [`resume`](Iter.metta#L54-L64) gives the same flag after resuming from the prefix summary as after scanning the whole batch. |
+| Exactly one bit of the prefix matters for pacing. | [`sufficient` and `necessary`](Iter.metta#L78-L115) show that two prefixes give the same decision for every common suffix and clock flag **if and only if** their flags agree. An empty suffix already distinguishes opposite flags. |
+| Cutting a transcript removes just the leading tool results left at the cut. | [`exact-cut`](History.metta) proves this for Relay's `skip-tools` with arbitrary payloads. The first ordinary message and everything after it survive intact. The proof assumes a cut has been chosen. |
+
+For example, `[nop, read]` and `[read, read]` end with the same call.
+Remembering only that last call gives the wrong answer for one of them.
+The bit summarizes this decision only. A transcript still needs the
+call IDs, outcomes and message order.
+
+The separate [Lean model][behavior] connects these observations to more
+of the [pinned Python loop][python]. [`tally_names`][names] relates the
+fold to a search over names. [`ignored_suffix` and `outcome_blind`][cap]
+explain why a `nop` **beyond** the cap cannot count, and why changing
+only tool results makes no difference. [`focus_since_task`][focus] assumes
+no newer user input. [`fast_bound`][pace] bounds completed cycles without
+a pause or new task, with no bound on provider calls or wall time.
+
+## Proofs about GödelClaw
+
+[AgentRuntime.module](../src/AgentRuntime.module) imports
+[Iter.module](../modes/iter/Iter.module). The host decides whether to
+keep a task open. [GodelClaw.metta](GodelClaw.metta) likewise imports
+the Relay decision and applies `keep-task` afterward.
+
+| What can we conclude? | Proof and scope |
+|---|---|
+| A checked task can pause without changing tasks. | [`checked-nop` and `checked-limit`](GodelClaw.metta#L10-L26) show that a retained `nop` and a full clock both give `Boundary Rest Off On` while a check is required. At the limit the boundary alone cannot reveal whether `nop` occurred. |
+| Focus can survive repeated pauses. | [`after_finish`, `keeps_focus` and `resume`][checked] prove this in the Lean model of checked sessions. The [host](../src/project_task_cetta.metta) runs the operator's command. Its exit status is only as meaningful as the command. |
+| Grants, charges and receipts have different roles. | [`conservation` and `issue_iff`][funds] count debits on successful finite runs and require the matching grant and credit. [`report_once`][report] rules out a second immediate report. They assume the host supplies the correct occurrence. |
+| Pausing an operation requires more than the last receipt. | [`handoff_iff` and `compose_iff`][handoff] characterize what must cross the wait for every possible reply. The continuation, unspent funds and receipt history matter. [Restart accounting][restart] assumes the recorded model balance is restored. |
+| A plan can pause between observations. | [`handoff`, `budget` and `append`][plans] bound the number of requests and preserve the trace on resumption. A terminal observation leaves no active request. |
+
+## Check the GSLT source and the running rules
+
+```sh
+"$cetta" --lang petta --profile extended --import-mode ancestor-walk \
+  --no-results scripts/generate_iteration.metta
+"$cetta" --quiet --lang relay \
+  --relay-text source modes/iter/Iter.module \
+  --relay-text runtimeSource src/AgentRuntime.module \
+  --relay-text image src/iteration_rules.metta proofs/Replay.metta
+```
+
+Expect `ITER_RULES_CURRENT` followed by seven groups reporting `True`.
+The first command recompiles the source in memory and compares the
+result byte for byte with the [shipped program](../src/iteration_rules.metta).
+[Replay.metta](Replay.metta) uses the source texts and that program
+as separate inputs.
+
+1. For every pair of flags to `Tally` and `Finish`, Relay evaluates the
+   proved functions. It also checks the batch continuation for both
+   settings of the host's check flag.
+2. Relay finds a derivation in the relevant GSLT module and replays
+   it at the claimed endpoint. The same derivation must fail at a
+   different endpoint.
+3. It runs the compiled Transform program with the corresponding
+   permission, credit and history and checks the returned receipt.
+
+This covers 16 batch transitions and five examples of polling, retry,
+dispatch, requesting a check and charging a model call. The
+[OSLF example](../modes/README.md#executable-iter-controller) also asks
+directly whether the pacing rules can step after `nop` and whether
+**every** such step gives the right boundary. Requiring a step prevents
+a missing rule from passing vacuously.
+
+The deployed [adapter](../src/iteration.metta) runs Transform. Relay
+and Lean are independent checks. The universal proofs apply to the
+definitions in their respective languages. The [comparisons with Python,
+Lean and plain MeTTa](../modes/README.md#optional-checks-against-the-mathematical-models)
+and the replays above are finite. A general proof that compilation
+preserves the source relation, faithful reporting of every external
+event and exactly-once execution of tools remain open.
+
+## A comparison with Pi-Lean
+
+Pi-Lean [proves a rule about its shipped Lean function][pi-batch].
+Its batch flag is true exactly when the batch is nonempty and every
+finalized result requests termination. Iter asks whether **any retained name** is `nop` to decide
+the next burst. These are different decisions on different inputs.
+
+Pi-Lean also [checks call IDs in the transformed transcript][pi-history].
+`exact-cut` only addresses the leading results. It cannot repair a
+duplicate or missing ID inside the suffix. A related [information-loss
+example][results] shows why even the number of calls and a flat list of
+results can leave two possible groupings. Per-call lengths suffice
+when the results stay in order.
+
+[python]: https://github.com/patham9/iter/blob/d207c43eed3b41888cb9ad48d1bb057b2f2a9a4c/iter.py#L405-L444
+[behavior]: https://github.com/godelclaw/MeTTapedia/blob/e9737e8cdb0e375a4517d63eaeb71253c57b53a8/lean/mettapedia/Mettapedia/Machines/IterBehavior.lean
+[names]: https://github.com/godelclaw/MeTTapedia/blob/e9737e8cdb0e375a4517d63eaeb71253c57b53a8/lean/mettapedia/Mettapedia/Machines/IterBehavior.lean#L68-L74
+[cap]: https://github.com/godelclaw/MeTTapedia/blob/e9737e8cdb0e375a4517d63eaeb71253c57b53a8/lean/mettapedia/Mettapedia/Machines/IterBehavior.lean#L157-L173
+[focus]: https://github.com/godelclaw/MeTTapedia/blob/e9737e8cdb0e375a4517d63eaeb71253c57b53a8/lean/mettapedia/Mettapedia/Machines/IterBehavior.lean#L146-L155
+[pace]: https://github.com/godelclaw/MeTTapedia/blob/e9737e8cdb0e375a4517d63eaeb71253c57b53a8/lean/mettapedia/Mettapedia/Machines/IterBehavior.lean#L175-L198
+[checked]: https://github.com/godelclaw/MeTTapedia/blob/e9737e8cdb0e375a4517d63eaeb71253c57b53a8/lean/mettapedia/Mettapedia/Machines/IterBehavior.lean#L360-L410
+[funds]: https://github.com/godelclaw/MeTTapedia/blob/e9737e8cdb0e375a4517d63eaeb71253c57b53a8/lean/mettapedia/Mettapedia/Machines/IterController.lean#L187-L207
+[report]: https://github.com/godelclaw/MeTTapedia/blob/e9737e8cdb0e375a4517d63eaeb71253c57b53a8/lean/mettapedia/Mettapedia/Machines/IterController.lean#L208-L218
+[handoff]: https://github.com/godelclaw/MeTTapedia/blob/e9737e8cdb0e375a4517d63eaeb71253c57b53a8/lean/mettapedia/Mettapedia/Machines/IterBehavior.lean#L461-L506
+[restart]: https://github.com/godelclaw/MeTTapedia/blob/e9737e8cdb0e375a4517d63eaeb71253c57b53a8/lean/mettapedia/Mettapedia/Machines/IterBehavior.lean#L412-L424
+[plans]: https://github.com/godelclaw/MeTTapedia/blob/e9737e8cdb0e375a4517d63eaeb71253c57b53a8/lean/mettapedia/Mettapedia/Machines/Intention.lean#L62-L90
+[results]: https://github.com/godelclaw/MeTTapedia/blob/e9737e8cdb0e375a4517d63eaeb71253c57b53a8/lean/mettapedia/Mettapedia/Protocols/Agents/CallResults.lean#L47-L86
+[pi-batch]: https://github.com/aws-samples/sample-minimal-lean-agent/blob/642ebb3282f7edf9b2e52e40a557e1824af61006/proofs/LeanAgentProofs/ToolCalls.lean#L91-L98
+[pi-history]: https://github.com/aws-samples/sample-minimal-lean-agent/blob/642ebb3282f7edf9b2e52e40a557e1824af61006/proofs/LeanAgentProofs/Transcript.lean#L846-L858

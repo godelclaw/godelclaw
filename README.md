@@ -101,6 +101,10 @@ any retained call named `nop` signals that the agent is finished. A tool
 error is still reported. Use `--until 'make test'` to keep the task open
 until an independent check passes.
 
+[Prove both paths in Relay](proofs/README.md#prove-a-whole-turn) using
+the GSLT source. The [proof guide](proofs/README.md) explains why one
+bit suffices to resume this decision and what changes under `--until`.
+
 ### Follow an Iter request and its reply
 
 Copy [Iter.module](modes/iter/Iter.module) and [demo.metta](modes/iter/demo.metta)
@@ -138,7 +142,8 @@ with no reply marks the reserved effect uncertain and the next call unissued.
 In a [live session](src/iter_session.metta), follow `iter:cycle`,
 `iter:answer` and `iter:acted` in [core.metta](modes/iter/core.metta) to
 [`iteration:read`](src/iteration.metta). CeTTa runs the [compiled rules](src/iteration_rules.metta)
-with `tcalc:step`. MeTTa builds the prompt, sends the request and runs
+with `gslt:focus-successors`. A decision can take several Transform
+steps before the continuation returns its answer. MeTTa builds the prompt, sends the request and runs
 the selected tools. See the [walkthrough](modes/README.md#executable-iter-controller)
 or [run with a model](#run-iter-or-omega-at-a-terminal).
 

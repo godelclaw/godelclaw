@@ -1,6 +1,6 @@
 ; One transition of AgentRuntime.module, including its imported Iter loop. Only closed terms enter Transform.
 ; Keep model text, tool arguments, handles and file paths with their owners.
-!(import! &self (library tcalc))
+!(import! &self (library tcalc_gslt_focus))
 !(import! &self (library math))
 !(import! &self ./iteration_rules.metta)
 
@@ -13,11 +13,10 @@
    (let* (($program (iteration:program))
           ($before ("Log" ("Pay" ("Permit" $instruction $grant) $funds) $history)))
      (if (not (is-ground $before)) (Error iteration:step open-input)
-       (case (tcalc:step $program "step=one" ($before))
-         ((($_ (successor ("Log" ("Pay" ("Permit" $next $grant) $remaining) $record))
-               (stepped (successors 1) (finished true)))
+       (case (gslt:focus-successors $program "Receipt" $before "")
+         (((complete (LCons ("Log" ("Pay" ("Permit" $next $grant) $remaining) $record) LNil))
             (Transition $next $remaining $record))
-          (($_ (stepped (successors 0) (finished true))) Refused)
+          ((complete LNil) Refused)
           ($other (Error iteration:step incomplete-or-ambiguous)))))))
 
 ; A control decision brings no spending authority and needs none.

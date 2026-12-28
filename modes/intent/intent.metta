@@ -10,8 +10,8 @@
      (((Compiled $_ $_ $rules) $rules)
       ($bad (Error intent:compile $bad)))))
 (= (intent:step $rules $instruction)
-   (case (tcalc:step $rules "step=one" ($instruction))
-     ((($_ (successor $answer) (stepped (successors 1) (finished true))) $answer)
+   (case (gslt:focus-successors $rules "Decision" $instruction "")
+     (((complete (LCons $answer LNil)) $answer)
       ($bad (Error intent:step no-unique-successor)))))
 
 ; Ask again before every issue, including repeats. The allowance belongs to
