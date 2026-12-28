@@ -330,6 +330,20 @@ it with `WRITE_ITER_RULES=1` to regenerate the file.
   --no-results scripts/generate_iteration.metta
 ```
 
+To measure the controller without a model, run the same 4,000 steps
+twice. The first run reuses the parsed program. The second parses it
+afresh at each step. Both must print `(PASS 4000-iter-steps)`.
+
+```sh
+time "$CETTA_BIN" --lang petta --no-results scripts/benchmark_iteration.metta
+time env CETTA_TCALC_SESSION_ROOM=0 "$CETTA_BIN" --lang petta --no-results scripts/benchmark_iteration.metta
+```
+
+The [benchmark](../scripts/benchmark_iteration.metta) resumes a shortened
+request and alternates successful and failed `nop` calls. It checks the
+remaining credit, the earlier receipt and which command follows the
+independent task check. It includes no provider or tool I/O.
+
 ### Optional checks against the mathematical models
 
 CeTTa builds and runs the controller on its own. The separate Lean
