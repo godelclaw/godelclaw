@@ -49,12 +49,20 @@
 (= (sm:embedding-timeout) (* 1000 (sm:seconds "METTACLAW_MEMORY_EMBED_TIMEOUT_SECONDS" "180")))
 
 (= (sm:open)
+   (let* (($config (sm:config))
+          ($socket (sm:field $config "socket" ""))
+          ($name (sm:field $config "name" "")))
+     (if (or (== $socket "") (== $name ""))
+       (MemoryUnavailable store "Semantic memory needs a configured backend. For local notes try memory-node and memory-find.")
+       (sm:open-at $socket $name))))
+
+(= (sm:open-at $socket $name)
    (case
-     (space:open (sm:socket) (sm:name) native)
+     (space:open $socket $name native)
      (((reply $rid ok $space)
        (case
          (hm:one
-           (sm:socket)
+           $socket
            $space
            (MemoryProfile $profile $description)
            (MemoryProfile $profile $description))

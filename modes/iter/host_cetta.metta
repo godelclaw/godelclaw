@@ -671,7 +671,9 @@
    (let* (($prompt (str:trim (fs:read-text "prompt.txt")))
           ($transforms (ih:get $transforms-box "snapshot"))
           ($project (system:getenv-or-default "METTACLAW_PROJECT_ROOT" ""))
-          ($where (if (== $project "") "" (str:join "" ("Project directory for shell and Python: " $project "\n"))))
+          ($where (if (== $project "") ""
+                     (str:join "" ("Project directory for shell and Python: " $project "\n"
+                                   "Iter directory: " (mode-host:root) "/\n"))))
           ($system (str:join "" ($where "prompt.txt:\n" $prompt "\n\n./channels/:\n"
                                   (if (mode-host:standalone?) "terminal" "telegram")
                                   "\n\n./transformations/:\n"

@@ -272,6 +272,10 @@
           ($_ (nt:require local-tool-returned (and $continued (nt:contains (repr $stopped) "received-locally"))))
           ($headers (str:lower (fs:read-text (nt:join $dir "request-1.headers"))))
           ($body (sf:native-object (nt:join $dir "request-1.body")))
+          ($system (sf:get (car-atom (mode-host:array $body "messages")) "content" ""))
+          ($_ (nt:require iter-distinguishes-project-and-state
+                (and (nt:contains $system (str:concat "Project directory for shell and Python: " $dir))
+                     (nt:contains $system (str:concat "Iter directory: " $runtime)))))
           ($_ (nt:require local-loopback-without-a-cloud-key
                 (and (nt:contains $headers "post /v1/chat/completions ")
                      (not (nt:contains $headers "authorization:")))))

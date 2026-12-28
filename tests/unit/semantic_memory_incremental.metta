@@ -59,6 +59,12 @@
    (let* (($core (nt:required-env "NATIVE_TEST_CORE"))
           ($server-bin (path:join $core "cetta-space-service"))
           ($home (nt:required-env "HOME"))
+          ($_ (nt:require unconfigured-store-suggests-local-notes
+                (case (sm:open)
+                  (((MemoryUnavailable store $message)
+                    (let $text (repr $message)
+                      (and (nt:contains $text "memory-node") (nt:contains $text "memory-find"))))
+                   ($_ False)))))
           ($data (nt:join $home "space-data"))
           ($_ (fs:make-directories $data 448))
           ($sock (str:concat "/tmp/smi-" (str:concat (str:byte-slice (system:uuid4-hex) 0 12) ".sock")))
