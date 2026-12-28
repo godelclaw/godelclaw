@@ -457,7 +457,8 @@
      (("METTACLAW_INPUT_LEDGER_SOCKET" "{home}/l.sock")))
     ("tests/unit/coding_estate_io.metta" "UNIT_CODING_ESTATE_IO_OK")
     ("tests/unit/coding_work_loop.metta" "UNIT_CODING_WORK_LOOP_OK"
-     (("NATIVE_TEST_HTTP_FIXTURE" "{run}/native-http-peer")))
+     (("NATIVE_TEST_HTTP_FIXTURE" "{run}/native-http-peer")
+      ("XDG_RUNTIME_DIR" "{env}") ("DBUS_SESSION_BUS_ADDRESS" "{env}")))
     ("tests/unit/notice_cleanup.metta" "UNIT_NOTICE_CLEANUP_OK"
      (("METTACLAW_INPUT_LEDGER_SOCKET" "{home}/l.sock")))
     ("tests/unit/notice_lifecycle_native.metta" "UNIT_NOTICE_LIFECYCLE_OK"
