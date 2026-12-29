@@ -758,22 +758,21 @@ written with `(goal-write ...)`, and `(goal-focus "name")` chooses the one being
 worked on. `(goal-edit "name" "note" "blocked-by")` changes the note, or what the goal
 waits for, and leaves the rest; `until-2027-01-15` ends by itself on that day. Notes are
 shown whole, and again only when one changed. At each wake the goal kernel decays every goal's short-term importance
-and, when a command other than rest or nop was dispatched since the last wake
-(failed attempts included: attention follows effort, not success), raises the
-focused goal inside the goal budget, so current work stays above what is idle. Such
-a command counts whatever it served, so the agent changes the focus when it
-switches work. Decay alone cannot do
+and raises the goals worked on since the last one inside the goal budget, so
+current work stays above what is idle. Failed attempts count: attention follows
+effort, not success. A rest can name the goals its work was for. When it names
+none, the raise goes to the focus, whatever the work served, so the agent
+changes the focus when it switches work. Decay alone cannot do
 that: whatever is worked on, attention evolves the same way, and no work lifts a
 goal over one that is ignored ([MeTTapedia](https://github.com/godelclaw/MeTTapedia),
 `CognitiveArchitecture/GoalAttention.lean`). Goals are also nodes of the memory
-attention graph: each links to the memories nearest its name and note, and the focus
-links to the memories used while it is focused, so that link strengthens with use.
-Each wake spreads the memories used since the last one, with the focus if it was
-worked, over memories and goals with restart, and every goal except a worked focus,
-which has its own raise, gains the attention that reaches it. A goal that no used
-memory reaches gains nothing and fades, while one the work keeps reaching keeps a
-floor. The worked focus pays its memories one exposure, which keeps them warm in
-recall. Recall itself never passes through a goal
+attention graph: each links to the memories nearest its name and note, and the goals
+a stretch of work was for link to the memories it used, so that link strengthens with
+use. Each wake spreads the memories used since the last one, with the goals worked on,
+over memories and goals with restart, and every other goal gains the attention that
+reaches it. A goal that no used memory reaches gains nothing and fades, while one the
+work keeps reaching keeps a floor. The goals worked on pay their memories one exposure
+between them, which keeps them warm in recall. Recall itself never passes through a goal
 (`CognitiveArchitecture/GoalAttentionSpreading.lean`, `GoalAttentionPass.lean`).
 
 When an agent has goals in area `Root`, it can report how the current
@@ -794,13 +793,21 @@ The allocation form `(goal-intent "care 3, learning 1")` still assigns
 previous one. `(goal-intent "")` clears the declaration. An allocation
 persists across focus changes.
 
-A batch counts once if it dispatches a command beyond `rest`, `nop`,
-`goals`, `goal-focus` or `goal-intent`. At each wake a root's tank moves
-2% toward the mean of its observed scores since the previous wake.
-Allocations contribute a share for every root, including zero for an
-unnamed one. With no observations the level holds in sparse mode and
-decays by 2% in allocation mode. The level measures declared support.
-Evidence of progress comes from the work itself.
+A declaration says what the work is meant to serve. It applies to a batch
+that dispatches a command beyond `rest`, `nop`, `goals`, `goal-focus` or
+`goal-intent`.
+
+What came of the work is said at its end. In
+`(rest 600 "read the replies" "learning: partly")` the third argument names
+the goals the work since the last rest was for, and whether it helped them:
+yes, partly, no or not yet. For each root the goal view shows the share of
+recent work that helped it. A report that gives a result for a root counts 1,
+one half or 0 for the roots it names and 0 for the others, and earlier ones
+fade by 2% each time. "Not yet" counts nothing for its root. A rest without a
+report changes no share, nor does one that names no root or follows no new
+work, and before its first result a root has no share. The shares tell the
+agent what came of its work; they choose nothing for it
+(`CognitiveArchitecture/OutcomeStrength.lean`).
 
 `(goal-drop "name" "reason")` retires a
 goal separately from achievement (reason `solved`, which needs a verified date) and
@@ -811,7 +818,8 @@ Replies do not settle unrelated arrivals combined in the same request.
 
 `(rest 60 (shell "printf ready"))` schedules the command without a model call.
 The quoted form `(rest 60 (quote (shell "printf ready")))` remains accepted.
-`(rest 60 "review the result")` retains a note for the next waking. Rest banks
+`(rest 60 "review the result")` retains a note for the next waking. A third
+argument reports what came of the work, as above. Rest banks
 remaining burst energy. A bare `(rest)` ends on the next activity that can wake
 the agent or at the next life heartbeat, whichever comes first: every 30 minutes
 unless `METTACLAW_HEARTBEAT_INTERVAL_SECONDS` sets another interval, and never

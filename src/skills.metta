@@ -133,10 +133,14 @@
       ($number (if (== (get-type $number) Number) (if (== $number 0) 0 (max 1 $number))
                  (Error rest (Unsolvable invalid-duration)))))))
 
+;; A rest that takes effect ends the stretch of work before it as well
+;; (src/goal_bookkeeping_cetta.metta).
+(= (rest:take-effect)
+   (progn (gk:rested) (loop-directive-set rest-request 1)))
 (= (rest)
    (progn (working:rest-cancel)
           (loop-directive-set rest-await-input 1)
-          (loop-directive-set rest-request 1)
+          (rest:take-effect)
           (loop-directive-set pending-continuation (quote no-continuation))
           (RESTING budget-banked)))
 
@@ -153,7 +157,7 @@
         (progn (working:rest-cancel)
                (working:rest-hold $n)
                (loop-directive-set rest-await-input 0)
-               (loop-directive-set rest-request 1)
+               (rest:take-effect)
                (loop-directive-set sleep-interval $n)
                (loop-directive-set pending-continuation
                                    (quote no-continuation))
@@ -168,7 +172,7 @@
         (progn (working:rest-schedule $n (quote $continuation))
                (working:rest-hold $n)
                (loop-directive-set rest-await-input 0)
-               (loop-directive-set rest-request 1)
+               (rest:take-effect)
                (loop-directive-set sleep-interval $n)
                (loop-directive-set pending-continuation
                                    (continuation-value $continuation))
@@ -184,7 +188,7 @@
         (progn (working:rest-cancel)
                (working:rest-hold $n)
                (loop-directive-set rest-await-input 0)
-               (loop-directive-set rest-request 1)
+               (rest:take-effect)
                (loop-directive-set sleep-interval $n)
                (loop-directive-set pending-continuation
                                    (quote no-continuation))
@@ -193,6 +197,15 @@
                (RESTING budget-banked
                         sleep-interval-seconds $n
                         intent (utils:decode-safe $why))))))
+
+;; What the work since the last rest came to, goal by goal, is handed to the
+;; goals once the rest has taken effect. A text that cannot be read is answered
+;; and never stands in the way of the rest.
+(= (rest $seconds $why $helped)
+   (rest:reported (if (== $why "") (rest $seconds) (rest $seconds $why)) $helped))
+(= (rest:reported $rested $helped)
+   (if (turn:failed? $rested) $rested
+     (append $rested (gk:rest-report (utils:decode-safe $helped)))))
 
 ;; A burst ends at its step bound or via nop. Ending a burst is a pacing
 ;; decision; protected work remains active until its task checker accepts.

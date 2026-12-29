@@ -27,7 +27,7 @@ ARITY = {
     "memory-pending": (0, 0), "memory-retry": (0, 0), "memory-retire": (1, 2),
     "pin": (1, 1), "unpin": (1, 1), "pins": (0, 0),
     "goals": (0, 0), "goal-write": (1, 1), "goal-drop": (2, 2),
-    "rest": (0, 2),
+    "rest": (0, 3),
     "nop": (0, 0),
     "mode": (0, 0),
     "modes": (0, 0),

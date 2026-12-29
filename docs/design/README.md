@@ -122,8 +122,8 @@ has happened.
 
 **Attend.** If the agent adopts the investigation as a goal, it can record
 the goal and put it in focus. The [attention graph](../../src/goal_attention_cetta.metta)
-connects goals with memories. Memories used while the same goal stays in
-focus can strengthen their links to it. Later activity can bring an old
+connects goals with memories. Memories used in work for a goal can
+strengthen their links to it. Later activity can bring an old
 goal back to prominence. Repeated access can also make a mistaken account
 easy to recall. That is a reason to keep the original evidence within reach.
 
@@ -132,6 +132,12 @@ Focus tells the agent what it is working on. A declaration such as
 existing root goals. Each score stands on its own. Omitting a goal leaves
 it unrated. A failed attempt can draw attention to a problem without
 settling it. Rest earns no work credit.
+
+When it rests, the agent can say which goals the work was for and whether
+it helped: yes, partly, no or not yet. Each root goal then shows the share
+of recent work that helped it. The [report](../../src/goal_bookkeeping_cetta.metta)
+is the agent's own judgment, and work whose result is still open counts
+nothing yet.
 
 **Compose.** Goals reach the model as text. GödelClaw selects what to
 show, then the model reads it alongside the conversation.

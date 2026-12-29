@@ -1,6 +1,7 @@
 ; Rendering only: collapse consecutive identical, confirmed plain rests.
 ; The original ledger rows and identities remain unchanged and recoverable.
-; Queries, continuations, unknown shapes and request changes break a run.
+; Queries, continuations, unknown shapes and request changes break a run, and
+; so does a rest that says what its work helped.
 !(import! &self (library str))
 (= (task:idle-append $items $item)
    (if (== $items ()) ($item)
@@ -9,7 +10,7 @@
 
 (= (task:rest-result? $pair $seconds $intent)
    (let* (($suffix (if (== $intent "") ""
-                      (str:join "" (" intent " $intent))))
+                      (str:join "" (" intent " (repr $intent)))))
           ($expected (str:join "" ("(RESTING budget-banked sleep-interval-seconds "
                                      $seconds $suffix ")"))))
      (== (state:json-field $pair "result") (JsonString $expected))))

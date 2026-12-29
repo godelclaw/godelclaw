@@ -304,7 +304,7 @@
      (if (== $flags ()) "" (str:concat ", flags " (str:join " " (map-atom (sort-atom $flags) $pair
        (let ($name $flag) $pair (str:join ":" ($name $flag))))))))))
 ; $stimulus pairs goal names with the attention the work sent them since the
-; last pass; a worked focus takes its own stimulus below instead.
+; last pass; the goals it was for take their own stimulus below instead.
 (= (gk:prepare $path $log $token $stimulus)
    (case (gk:inventory $path (";; goal stack — syntax in SKILLS; kernel decays/flags at each wake"))
      (((GkParsed $goals $flags $budget $other)
@@ -322,13 +322,15 @@
 (= (gk:prepare-decay $goals $flags $budget $other $state $log $wake $previous $streaks $stimulus)
    (let* (($names (map-atom $goals $goal (gk:name $goal)))
           ($focus (gk:live-focus $state $names))
-          ($worked (and (!= $focus "") (gk:focus-worked? $state)))
-          ($fed (if $worked (filter-atom $stimulus $pair (!= (car-atom $pair) $focus)) $stimulus))
+          ($served (gk:served $state $names))
+          ($fed (filter-atom $stimulus $pair (not (is-alpha-member (car-atom $pair) $served))))
           ((GkDecayed $decayed $updated $marks) (gk:decay-goals $goals $streaks $flags () $fed))
           ($scaled (gk:scale $decayed $budget))
-          ($focused (if $worked (gk:reserve (gk:stimulate-focus $scaled $focus) $focus $budget) $scaled))
+          ($focused (if (== $served ()) $scaled (gk:reserve (gk:stimulate $scaled $served) $served $budget)))
           ($pruned-flags (filter-atom $marks $pair
-            (and (is-alpha-member (car-atom $pair) $names) (not (== $pair ($focus "cull-review"))))))
+            (let ($flagged $mark) $pair
+              (and (is-alpha-member $flagged $names)
+                   (not (and (== $mark "cull-review") (is-alpha-member $flagged (cons-atom $focus $served))))))))
           ((JsonObject $all-streaks) $updated)
           ($pruned-streaks (JsonObject (filter-atom $all-streaks $pair
             (let (JsonPair $name $_) $pair (is-alpha-member $name $names)))))
@@ -341,23 +343,33 @@
                 ($kept (JsonObject ((JsonPair "streaks" $pruned-streaks)
                   (JsonPair "log_offset" $next-offset) (JsonPair "mood" $next-mood))))
                 ($focused-state (if (== $focus "") $kept (gk:with-focus $kept $focus)))
-                ($base (gk:with-roots $focused-state $state (gk:roots $goals)))
+                ($roots (gk:roots $goals))
+                ($base (gk:carry-results (gk:with-roots $focused-state $state $roots) $state $roots))
                 ($next-state (if (!= $wake GkNoWake) (gk:set $base "last_human_wake" $wake)
                                (if (sv:truth $previous) (gk:set $base "last_human_wake" $previous) $base))))
            (GkReady $focused $pruned-flags $budget $other $next-state (gk:status $focused $pruned-flags $budget))))
         ($failure $failure)))))
 ; The goal being worked on is named in the kernel state; "focus_worked" is set
-; when a turn since the last pass ran a command other than rest or nop. Both keys
-; are absent when nothing is focused. The focus says what is chosen; the mark is
-; the evidence of work, though not that the turn served the focus. A pass raises
-; the focused goal only on that evidence, inside the budget (gk:reserve), clears
-; the mark, and never flags the focus for culling. The focus lapses when its goal
+; when there was work since the last pass. Both keys are absent when nothing is
+; focused. The focus says what is chosen; the mark is the evidence of work,
+; though not that it served the focus: the rest that ends the work settles which
+; goals it was for, those it names or else the worked focus, in "worked_on". A
+; pass raises a goal only on that evidence, inside the budget (gk:reserve), and
+; clears both; in the middle of the work it raises the worked focus. It never
+; flags the focus or a goal it raises for culling. The focus lapses when its goal
 ; leaves the inventory (MeTTapedia, CognitiveArchitecture/GoalAttention.lean).
 (= (gk:focus-of $state)
    (let $value (sv:field $state "focus" "") (if (== (get-type $value) String) $value "")))
 (= (gk:focus-worked? $state) (== (sv:field $state "focus_worked" False) True))
 (= (gk:live-focus $state $names)
    (let $wanted (gk:focus-of $state) (if (is-alpha-member $wanted $names) $wanted "")))
+(= (gk:served $state $names)
+   (filter-atom (unique-atom (append (gk:worked-on $state) (gk:worked-focus $state))) $name (is-alpha-member $name $names)))
+(= (gk:worked-focus $state)
+   (if (and (!= (gk:focus-of $state) "") (gk:focus-worked? $state)) ((gk:focus-of $state)) ()))
+(= (gk:worked-on $state) (gk:names $state "worked_on"))
+(= (gk:names $state $key)
+   (case (sv:field $state $key JsonNull) (((JsonArray $names) $names) ($none ()))))
 (= (gk:with-focus $state $focus)
    (if (== $focus (gk:focus-of $state))
      (gk:without-key $state "focus_worked")
@@ -368,53 +380,184 @@
        (let (JsonPair $key $_) $pair (not (is-alpha-member $key ("focus" "focus_worked" "relevance_focus"))))))))
 ; A turn's execution records from the dispatcher, as the text the loop renders
 ; them to (never the command values, which must not be evaluated outside the
-; broker): a dispatched command, (COMMAND_RETURN: (<command> <text>)), with a head
-; other than rest or nop is work, whether it returned, gave no result, raised or
-; had its arguments rejected: attention follows effort on the focus, not success.
-; Withheld or refused commands (COMMAND_NOT_RUN:,
-; COMMAND_BATCH_WITHHELD:) are not, and only the top-level head counts, so a
-; command a timed rest carries is not work until it runs. String arguments are
-; blanked first. Such a turn counts whatever it served; the agent changes the
-; focus when it switches work. Noting it never fails the turn.
+; broker): a dispatched command, (COMMAND_RETURN: (<command> <text>)), is work
+; unless its head is rest or nop, or a goal command that only chooses or shows
+; (goal-intent, goal-focus, goals), whether it returned, gave no result, raised or
+; had its arguments rejected: attention follows effort, not success, and a batch
+; that only states an intent is no work. Withheld or refused commands
+; (COMMAND_NOT_RUN:, COMMAND_BATCH_WITHHELD:) are not work, and only the top-level
+; head counts, so a command a timed rest carries is not work until it runs. String
+; arguments are blanked first. Noting it never fails the turn.
 !(bind! &gk-strings (new-state (re:compile "\"(?:[^\"\\\\]|\\\\.)*\"")))
-!(bind! &gk-rest-heads (new-state (re:compile "\\(COMMAND_RETURN: \\(\\((?:rest|nop)(?=[\\s)])")))
+!(bind! &gk-idle-heads (new-state (re:compile "\\(COMMAND_RETURN: \\(\\((?:rest|nop|goal-intent|goal-focus|goals)(?=[\\s)])")))
 !(bind! &gk-any-head (new-state (re:compile "\\(COMMAND_RETURN: \\(\\([^\\s()\"]")))
 (= (gk:work-text? $text)
-   (let* (($pattern (get-state &gk-strings)) ($bare (re:replace-literal $pattern $text "\"\""))
-          ($heads (get-state &gk-rest-heads)) ($kept (re:replace-literal $heads $bare ""))
-          ($any (get-state &gk-any-head)))
-     (re:is-match $any $kept)))
+   (let* (($bare (re:replace-literal (get-state &gk-strings) $text "\"\""))
+          ($kept (re:replace-literal (get-state &gk-idle-heads) $bare "")))
+     (re:is-match (get-state &gk-any-head) $kept)))
 ; A one-batch declaration must be written in this evaluator. Only an
 ; explicit focus binding can keep a report active between batches.
 !(bind! &gk-batch-report (new-state GkNoReport))
-(= (gk:begin-batch) (change-state! &gk-batch-report GkNoReport))
+; What a rest of this batch reported (gk:rest-report), until its work is noted.
+!(bind! &gk-rest (new-state GkAwake))
+(= (gk:begin-batch)
+   (let $_ (change-state! &gk-rest GkAwake) (change-state! &gk-batch-report GkNoReport)))
 (= (gk:note-work $text) (gk:note-work $text (gv:path)))
 (= (gk:note-work $text $path)
-   (let* (($report (get-state &gk-batch-report))
+   (let* (($report (get-state &gk-batch-report)) ($rest (get-state &gk-rest))
           ($_ (gk:begin-batch)))
-     (gk:note-batch $text $path $report)))
-(= (gk:note-batch $text $path $report)
-   (if (not (gk:work-text? $text)) ok
-     (case (catch (gk:state $path))
-       (((JsonObject $pairs)
-         (let* (($state (JsonObject $pairs))
-                ($marked (if (or (== (gk:focus-of $state) "") (gk:focus-worked? $state)) $state
-                           (gk:set $state "focus_worked" True)))
-                ($credited (if (and (gk:serving-work? $text) (!= $report (GkRejected $path)))
-                             (gk:credit-batch $marked (== $report (GkReported $path))) $marked)))
-           (if (== $credited $state) ok
-             (case (gk:json $credited)
-               (((GkOk $json) (let $_ (gk:atomic (gk:kernel-path $path) $json) ok))
-                ($bad ok))))))
-        ($bad ok)))))
-; Work that serves the stated intent: a command beyond rest, nop and the goal
-; commands that only choose or show (goal-intent, goal-focus, goals), so a
-; batch that only states an intent credits nothing.
-!(bind! &gk-intent-heads (new-state (re:compile "\\(COMMAND_RETURN: \\(\\((?:rest|nop|goal-intent|goal-focus|goals)(?=[\\s)])")))
-(= (gk:serving-work? $text)
-   (let* (($bare (re:replace-literal (get-state &gk-strings) $text "\"\""))
-          ($kept (re:replace-literal (get-state &gk-intent-heads) $bare "")))
-     (re:is-match (get-state &gk-any-head) $kept)))
+     (gk:note-batch $text $path $report $rest)))
+; One write notes the batch's work and ends the stretch it may close. The
+; commands of a batch are all written before any of their results is known, so
+; a rest ends the stretch with the whole batch, wherever it stands in it. When
+; the write or the reading of the goals fails the stretch stays open, and the
+; answer says why.
+(= (gk:note-batch $text $path $report $rest)
+   (let $worked (gk:work-text? $text)
+     (if (and (not $worked) (== $rest GkAwake)) ok
+       (case (catch (gk:state $path))
+         (((JsonObject $pairs)
+           (let* (($state (JsonObject $pairs))
+                  ($noted (if $worked (gk:note-worked $state $path $report) $state)))
+             (case (gk:end-stretch $noted $path $rest)
+               (((GkErr $why) (let $_ (gk:write-noted $state $noted $path) (Error gk:note-work $why)))
+                ($next (gk:write-noted $state $next $path))))))
+          ($bad (Error gk:note-work "the goal record cannot be read")))))))
+(= (gk:write-noted $state $next $path)
+   (if (== $next $state) ok
+     (case (case (gk:json $next) (((GkOk $json) (gk:atomic (gk:kernel-path $path) $json)) ($bad $bad)))
+       (((GkErr $why) (Error gk:note-work $why)) ($written ok)))))
+(= (gk:note-worked $state $path $report)
+   (let* (($open (gk:with-dropped (gk:set $state "stretch_worked" True) (gk:just-dropped $state)))
+          ($marked (if (== (gk:focus-of $state) "") $open (gk:set $open "focus_worked" True))))
+     (if (== $report (GkRejected $path)) $marked
+       (gk:credit-batch $marked (== $report (GkReported $path))))))
+
+; What came of the work. A stretch is the work between two rests, and the rest
+; that ends it may say which goals it was for and whether it helped them. Each
+; root keeps how much helped and how much was counted; both fade with every
+; result, so their ratio is the average result, recent ones weighing more
+; (MeTTapedia, CognitiveArchitecture/OutcomeStrength.lean). "stretch_worked" marks
+; work since the last rest, across restarts, and the write that counts a stretch
+; clears it: a report repeated without new work counts nothing.
+; Several rests of one batch end one stretch, in whatever order they stand:
+; their reports count together, the later answer for a goal that has two. If
+; none can be read but one was given, the stretch stays open for the next rest.
+(= (gk:rested) (if (== (get-state &gk-rest) GkAwake) (change-state! &gk-rest (GkRested ())) True))
+(= (gk:reported $results)
+   (let* (($named (map-atom $results $pair (car-atom $pair)))
+          ($before (case (get-state &gk-rest) (((GkRested $earlier) $earlier) ($none ()))))
+          ($kept (filter-atom $before $pair (not (is-alpha-member (car-atom $pair) $named)))))
+     (change-state! &gk-rest (GkRested (append $kept $results)))))
+(= (gk:unread) (if (== (get-state &gk-rest) (GkRested ())) (change-state! &gk-rest GkUnread) True))
+; Gives what the rest's answer adds: what was read, or why nothing was.
+(= (gk:rest-report $text) (gk:rest-report $text (gv:path)))
+(= (gk:rest-report $text $path)
+   (let $said (sv:strip (gk:text $text))
+     (if (== $said "") ()
+       (case (gk:read-results $said $path)
+         (((GkResults $results)
+           (let* (($_ (gk:reported $results)) ($shown (gk:results-text $results))) (helped $shown)))
+          ((GkErr $why) (let $_ (gk:unread) (helped-not-counted $why))))))))
+(= (gk:results-text $results)
+   (str:join ", " (map-atom $results $pair (let ($name $answer) $pair (str:join ": " ($name $answer))))))
+; "name: yes", partly, no or not yet, for each goal; a name without an answer
+; shares the next one. A comment in parentheses may follow an answer and is left
+; out, unless it holds an answer itself. The whole text must be read, like a
+; sparse intent: a slip would otherwise count as a goal the work was not for.
+!(bind! &gk-comment (new-state (re:compile
+  "(?i)(?<=[\\s:=]yes|[\\s:=]partly|[\\s:=]no|[\\s:=]not[ _-]yet)\\.?\\s*\\((?![^()]*(?:[:=]\\s*(?:yes|partly|no|not[ _-]yet)\\b|\\b(?:yes|partly|no|not[ _-]yet)\\s*[,;.!)]))[^()]*\\)")))
+!(bind! &gk-between (new-state (re:compile "[,;\\n]|\\s+and\\s+")))
+!(bind! &gk-answer (new-state (re:compile "(?i)\\A([^\\s()]+?)(?:\\s*[:=]\\s*|\\s+)(yes|partly|no|not[ _-]yet)\\.?\\z")))
+!(bind! &gk-one-name (new-state (re:compile "\\A[^\\s:=()]+\\z")))
+(= (gk:read-results $said $path)
+   (case (catch (gk:inventory $path ()))
+     (((GkParsed $goals $flags $budget $other)
+       (let* (($plain (re:replace-literal (get-state &gk-comment) $said ""))
+              ($parts (map-atom (str:split "\n" (re:replace-literal (get-state &gk-between) $plain "\n")) $part (sv:strip $part))))
+         (gk:check-results (gk:results-of (filter-atom $parts $part (!= $part "")) ())
+                           (append (map-atom $goals $goal (gk:name $goal)) (gk:just-dropped (gk:known-state $path))))))
+      ($bad (GkErr "the goals cannot be read")))))
+(= (gk:results-of $parts $waiting)
+   (if (== $parts ())
+     (if (== $waiting ()) (GkResults ())
+       (GkErr (str:concat "say yes, partly, no or not yet for " (car-atom $waiting))))
+     (let* (($part (car-atom $parts)) ($match (re:captures (get-state &gk-answer) $part)))
+       (if (!= $match re:no-match)
+         (let* (($name (gv:group $match $part 1)) ($word (str:lower (gv:group $match $part 2)))
+                ($answer (if (str:starts-with $word "not") "not yet" $word)))
+           (case (gk:results-of (cdr-atom $parts) ())
+             (((GkResults $later)
+               (GkResults (append (map-atom (append $waiting ($name)) $goal ($goal $answer)) $later)))
+              ($failure $failure))))
+         (if (re:is-match (get-state &gk-one-name) $part)
+           (gk:results-of (cdr-atom $parts) (append $waiting ($part)))
+           (GkErr (str:join "" ("\"" $part "\" is not a goal with yes, partly, no or not yet"))))))))
+(= (gk:check-results $read $goals)
+   (case $read
+     (((GkResults $results)
+       (let* (($names (map-atom $results $pair (car-atom $pair)))
+              ($unknown (filter-atom $names $name (not (is-alpha-member $name $goals)))))
+         (if (!= $unknown ()) (GkErr (str:join "" ("no goal named " (car-atom $unknown) "; (goals) lists them")))
+           (if (!= (size-atom $names) (size-atom (unique-atom $names))) (GkErr "give each goal one answer")
+             (if (== $results ()) (GkErr "name a goal") $read)))))
+      ($failure $failure))))
+; An earlier version marked work for the focus only.
+(= (gk:stretch-worked? $state)
+   (or (== (sv:field $state "stretch_worked" False) True) (gk:focus-worked? $state)))
+(= (gk:end-stretch $state $path $rest)
+   (if (not (gk:stretch-worked? $state)) $state
+     (case $rest
+       (((GkRested ()) (gk:ended $state (gk:worked-focus $state)))
+        ((GkRested $results)
+          (case (catch (gk:inventory $path ()))
+            (((GkParsed $goals $flags $budget $other)
+              (let $served (filter-atom (map-atom $goals $goal (gk:name $goal)) $name
+                             (is-alpha-member $name (map-atom $results $pair (car-atom $pair))))
+                (gk:count-results (gk:ended $state $served) $results (gk:roots $goals))))
+             ($bad (GkErr "the goals cannot be read, so the report was not counted")))))
+        ($open $state)))))
+(= (gk:ended $state $served)
+   (let (JsonObject $pairs) (gk:attend $state $served)
+     (JsonObject (filter-atom $pairs $pair
+       (let (JsonPair $key $_) $pair (not (is-alpha-member $key ("stretch_worked" "focus_worked" "dropped"))))))))
+; Goals dropped in the stretch, which the rest that ends it may still name: in
+; this batch, and in those noted before it.
+(= (gk:just-dropped $state) (unique-atom (append (get-state &gk-dropped) (gk:names $state "dropped"))))
+(= (gk:with-dropped $state $names) (if (== $names ()) $state (gk:set $state "dropped" (JsonArray $names))))
+(= (gk:known-state $path)
+   (case (catch (gk:state $path)) (((JsonObject $pairs) (JsonObject $pairs)) ($bad (JsonObject ())))))
+(= (gk:attend $state $names)
+   (if (== $names ()) $state
+     (gk:set $state "worked_on" (JsonArray (unique-atom (append (gk:worked-on $state) $names))))))
+; "not yet" counts nothing for its root. A root the report leaves out was not
+; helped, once the report knows the result for any root.
+(= (gk:count-results $state $results $roots)
+   (let $answers (map-atom $roots $root ($root (gk:answer-for $root $results)))
+     (if (== (filter-atom $results $pair (let ($name $answer) $pair
+               (and (is-alpha-member $name $roots) (!= $answer "not yet")))) ()) $state
+       (gk:set (gk:set $state "helped" (gk:counted $state "helped" $answers))
+               "counted" (gk:counted $state "counted" $answers)))))
+(= (gk:answer-for $root $results)
+   (if (== $results ()) "no"
+     (let ($name $answer) (car-atom $results)
+       (if (== $name $root) $answer (gk:answer-for $root (cdr-atom $results))))))
+(= (gk:counted $state $key $answers)
+   (let $kept (sv:field $state $key (JsonObject ()))
+     (JsonObject (map-atom $answers $pair
+       (let* ((($root $answer) $pair) ($old (sv:field $kept $root 0)))
+         (JsonPair $root (if (== $answer "not yet") $old
+           (gka:tick $old (if (== $key "counted") 1 (gka:contribution $answer))))))))))
+; A pass keeps an unfinished stretch and the results of the roots still there.
+(= (gk:carry-results $base $state $roots)
+   (let $open (if (gk:stretch-worked? $state) (gk:with-dropped (gk:set $base "stretch_worked" True) (gk:names $state "dropped")) $base)
+     (gk:carry-live (gk:carry-live $open $state "helped" $roots) $state "counted" $roots)))
+(= (gk:carry-live $base $state $key $roots)
+   (case (sv:field $state $key JsonNull)
+     (((JsonObject $pairs)
+       (let $live (gv:live-degrees $pairs $roots)
+         (if (== $live ()) $base (gk:set $base $key (JsonObject $live)))))
+      ($none $base))))
 ; Allocations count every root, including implicit zeroes. A sparse
 ; observation only enters the denominator of the roots explicitly named.
 (= (gk:credit-batch $state $fresh)
@@ -437,7 +580,7 @@
    (if (== $weights ()) $credit
      (let (JsonPair $name $w) (car-atom $weights)
        (gk:add-weights (gk:set $credit $name (+ (sv:field $credit $name 0) $w)) (cdr-atom $weights)))))
-; The tank tracks declared support on worked turns, not achieved progress.
+; The tank tracks declared support on worked turns, not what came of them.
 (= (gk:roots $goals)
    (map-atom (filter-atom $goals $goal (let (GkGoal $_ $area $_ $_ $_ $_ $_ $_ $_) $goal (== $area "Root")))
      $goal (gk:name $goal)))
@@ -580,26 +723,28 @@
    (case (collapse (catch (gk:inventory $path ())))
      ((((GkParsed $goals $flags $budget $other)) (not (== (gk:roots $goals) ())))
       ($other False))))
-(= (gk:stimulate-focus $goals $focus)
-   (map-atom $goals $goal
-     (let (GkGoal $name $area $sti $lti $vibes $blocked $verified $note $canonical) $goal
-       (if (== $name $focus)
-         (GkGoal $name $area (gka:stimulate $sti) $lti $vibes $blocked $verified $note $canonical)
-         $goal))))
-; The stimulus is a transfer inside the budget, not inflation: the focused goal
-; keeps its value, at most the budget, and when the total is over the budget the
-; other goals shrink to fit what is left.
-(= (gk:reserve $goals $focus $budget)
+; Goals raised together share one stimulus.
+(= (gk:stimulate $goals $chosen)
+   (let $count (size-atom $chosen)
+     (map-atom $goals $goal
+       (let (GkGoal $name $area $sti $lti $vibes $blocked $verified $note $canonical) $goal
+         (if (is-alpha-member $name $chosen)
+           (GkGoal $name $area (gka:stimulate $sti $count) $lti $vibes $blocked $verified $note $canonical)
+           $goal)))))
+; The stimulus is a transfer inside the budget, not inflation: the chosen goals
+; keep their value, together at most the budget, and when the total is over the
+; budget the other goals shrink to fit what is left.
+(= (gk:reserve $goals $chosen $budget)
    (if (<= $budget 0) $goals
-     (let* (($mine (math:min (gk:goal-sti $goals $focus) $budget))
-            ($others (gka:total (gk:pairs (filter-atom $goals $g (!= (gk:name $g) $focus))) 0))
-            ($scale (if (and (> $others 0) (> (+ $mine $others) $budget)) (/ (- $budget $mine) $others) 1)))
+     (let* (($theirs (gka:total (gk:pairs (filter-atom $goals $g (is-alpha-member (gk:name $g) $chosen))) 0))
+            ($others (gka:total (gk:pairs (filter-atom $goals $g (not (is-alpha-member (gk:name $g) $chosen)))) 0))
+            ($held (math:min $theirs $budget))
+            ($fit (if (> $theirs $budget) (/ $budget $theirs) 1))
+            ($scale (if (and (> $others 0) (> (+ $held $others) $budget)) (/ (- $budget $held) $others) 1)))
        (map-atom $goals $goal
          (let (GkGoal $name $area $sti $lti $vibes $blocked $verified $note $canonical) $goal
-           (GkGoal $name $area (if (== $name $focus) $mine (* $sti $scale))
+           (GkGoal $name $area (* $sti (if (is-alpha-member $name $chosen) $fit $scale))
                    $lti $vibes $blocked $verified $note $canonical))))))
-(= (gk:goal-sti $goals $focus)
-   (let (GkGoal $_ $_ $sti $_ $_ $_ $_ $_ $_) (car-atom (filter-atom $goals $g (== (gk:name $g) $focus))) $sti))
 ; (goal-focus "name") chooses the goal being worked on and raises it once, inside
 ; the budget; (goal-focus "") clears the choice.
 (= (gk:goal-focus $name) (gk:goal-focus $name (gv:path)))
@@ -624,7 +769,7 @@
          (((GkOk $_) "goal-focus cleared") ((GkErr $why) (str:concat "goal-focus failed: " $why)))))
       ((GkErr $why) (str:concat "goal-focus failed: " $why)))))
 (= (gk:focus-chosen $path $name $goals $flags $budget $other $state)
-   (let* (($raised (gk:reserve (gk:stimulate-focus (gk:scale $goals $budget) $name) $name $budget))
+   (let* (($raised (gk:reserve (gk:stimulate (gk:scale $goals $budget) ($name)) ($name) $budget))
           ($kept-flags (filter-atom $flags $pair (not (== $pair ($name "cull-review")))))
           ($next (gk:with-focus $state $name)))
      (case (gk:persist $path (GkReady $raised $kept-flags $budget $other $next (str:concat "goal-focus: " $name)))
@@ -812,11 +957,19 @@
         ((GkErr $why) (Error gk:goal-drop $why))))))
 (= (gk:dropped $path $state $name $reason)
    (let* (($_ (change-state! &gk-dropped (cons-atom $name (get-state &gk-dropped))))
-          ($message (str:join "" ("goal " $name " composted (" $reason ") — remember a compost note"))))
-     (if (!= (gk:focus-of $state) $name) $message
-       (case (gk:json (gk:without-focus $state))
-         (((GkOk $json)
-           (case (gk:atomic (gk:kernel-path $path) $json)
-             (((GkOk $_) (str:concat $message "; focus cleared"))
-              ((GkErr $why) (str:concat $message (str:concat "; focus not cleared: " $why))))))
-          ((GkErr $why) (str:concat $message (str:concat "; focus not cleared: " $why))))))))
+          ($message (str:join "" ("goal " $name " composted (" $reason ") — remember a compost note")))
+          ($focused (== (gk:focus-of $state) $name))
+          ($next (gk:forget (if $focused (gk:without-focus $state) $state) $name)))
+     (if (== $next $state) $message
+       (case (case (gk:json $next) (((GkOk $json) (gk:atomic (gk:kernel-path $path) $json)) ($failure $failure)))
+         (((GkOk $_) (if $focused (str:concat $message "; focus cleared") $message))
+          ((GkErr $why) (str:join "" ($message (if $focused "; focus not cleared: " "; its results not cleared: ") $why))))))))
+; A goal written again under the same name starts afresh.
+(= (gk:forget $state $name)
+   (let (JsonObject $pairs) $state
+     (JsonObject (map-atom $pairs $pair
+       (let (JsonPair $key $value) $pair
+         (JsonPair $key (case $key
+           (("helped" (gk:without-key $value $name)) ("counted" (gk:without-key $value $name))
+            ("worked_on" (JsonArray (filter-atom (gk:worked-on $state) $served (!= $served $name))))
+            ($other $value)))))))))

@@ -9,7 +9,8 @@
 !(nt:require equations-refine-the-named-commands
    (and (== (arity:bounds "request-page") (ArityBoundsV1 1 2))
    (and (== (arity:bounds "recent-messages") (ArityBoundsV1 2 3))
-        (== (arity:bounds "shell") (ArityBoundsV1 1 2)))))
+   (and (== (arity:bounds "rest") (ArityBoundsV1 0 3))
+        (== (arity:bounds "shell") (ArityBoundsV1 1 2))))))
 !(nt:require commands-named-only-by-equations-join
    (== (filter-atom (arity:equation-commands) $name (not (== (collapse (not (arity:known? $name))) (False)))) ()))
 !(nt:require retired-names-are-not-commands

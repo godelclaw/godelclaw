@@ -10,6 +10,24 @@
 ; Exercise the skill and the loop that receives its directives. The saved
 ; command has a physical effect if evaluated, so a prematurely evaluated
 ; continuation cannot look like a successful schedule.
+; What a rest says of the work goes to the goals (src/goal_bookkeeping_cetta.metta)
+; in every form, once the rest has taken effect, as a turn of the loop does it.
+(= (rc:goal $name) (str:join "" ("(goal " $name " Root sti:0.5 lti:0.5 vibes:() blocked-by:none last-verified:never note:root)\n")))
+(= (rc:worked) "!(ga:begin-turn)\n!(ga:note-work \"((COMMAND_RETURN: ((shell \\\"ls\\\") \\\"\\\")))\")\n")
+(= (rc:rests $command) (str:join "" ("!(ga:begin-turn)\n!(println! (SAID (dispatch:invoke " $command ")))\n!(ga:note-work \"((COMMAND_RETURN: ((rest 60) \\\"\\\")))\")\n")))
+(= (rc:shown $name $text) (str:join "" ("!(println! (" $name " (claw-text:contains? (gv:work (gv:path)) " (repr $text) ")))\n")))
+(= (rc:reports $name $forms)
+   (let* (($root (nt:required-env "TEST_REPOSITORY")) ($home (path:join (nt:required-env "HOME") $name)) ($_ (fs:make-directories $home 448))
+          ($goals (path:join $home "goals.metta")) ($_ (fs:write $goals (str:join "" ((rc:goal "care") (rc:goal "craft")))))
+          ($program (path:join $home "case.metta"))
+          ($_ (fs:write $program (str:join "" (cons-atom (str:join "" (map-atom
+                ("src/utils.metta" "src/weak_process_core.metta" "src/open_assemblage.metta" "src/loop_policy.metta" "src/loop.metta" "src/skills.metta" "src/command_dispatch_core.metta")
+                $file (str:join "" ("!(import! &self " (path:join $root $file) ")\n")))) $forms)))))
+     (case (proc:run ((system:executable) "--lang" "petta" "--import-mode" "ancestor-walk" $program) $root
+                     (cons-atom ("METTACLAW_GOALS_PATH" $goals) (nt:environment $home)) 60000 1048576)
+       (((proc:exited 0 $out $err) $out) ($bad (repr $bad))))))
+(= (rc:touch $name) (str:join "" ("(fs:write " (repr (path:join (path:join (nt:required-env "HOME") $name) "touched")) " \"early\")")))
+(= (rc:touched? $name) (fs:exists (path:join (path:join (nt:required-env "HOME") $name) "touched")))
 (= (rc:effect-path) (path:join (nt:required-env "HOME") "premature-effect"))
 (= (rc:effect) (fs:write (rc:effect-path) "executed"))
 (= (rc:base)
@@ -89,5 +107,45 @@
         ($_ (nt:require nop-only-ends-the-current-burst
               (and (== $ended $expected)
                    (== (fs:read-text (working-state:path)) $before))))
-        ($_ (nt:all-ran 7)))
+        ($plainly (rc:reports "report" ((rc:worked) (rc:rests "(rest 600 \"later\" \"care: partly\")") (rc:shown "PARTLY" "care 50%, craft 0% over 1 stretch")
+                    (rc:worked) (rc:rests "(rest 0 \"\" \"craft: yes, care: not yet\")") (rc:shown "BARE" "care 50% over 1 stretch, craft 51% over 2 stretches"))))
+        ($_ (nt:require a-rest-says-which-goals-the-work-helped
+              (and (nt:contains $plainly "(SAID (RESTING budget-banked sleep-interval-seconds 600 intent \"later\" helped \"care: partly\"))")
+                (and (nt:contains $plainly "(PARTLY true)")
+                  (and (nt:contains $plainly "(SAID (RESTING budget-banked helped \"craft: yes, care: not yet\"))") (nt:contains $plainly "(BARE true)"))))))
+        ($quoted (rc:reports "quoted" ((rc:worked) (rc:rests (str:join "" ("(rest 600 (quote " (rc:touch "quoted") ") \"care: yes\")"))) (rc:shown "COUNTED" "care 100%, craft 0% over 1 stretch"))))
+        ($written (rc:reports "written" ((rc:worked) (rc:rests (str:join "" ("(rest 600 " (rc:touch "written") " \"care: yes\")"))) (rc:shown "COUNTED" "care 100%, craft 0% over 1 stretch"))))
+        ($_ (nt:require a-scheduled-command-stays-inert-beside-a-report
+              (and (and (nt:contains $quoted "(COUNTED true)") (nt:contains $written "(COUNTED true)"))
+                (and (and (nt:contains $quoted "continuation (fs:write ") (nt:contains $written "continuation (fs:write "))
+                     (not (or (rc:touched? "quoted") (rc:touched? "written")))))))
+        ($inert (rc:reports "inert" ((rc:worked) (rc:rests (str:join "" ("(rest 600 \"later\" " (rc:touch "inert") ")"))) (rc:rests "(rest 600 \"later\" (not yet))")
+                  (rc:rests "(rest 600 (quote (nop)) (rest 999))") "!(println! (HELD (working:rest-pending) (coordinate-get-or sleep-interval 0 (loop-directives-apply coordinates-empty))))\n"
+                  (rc:rests "(rest 600 () \"care: yes\")") (rc:shown "COUNTED" "care 100%, craft 0% over 1 stretch"))))
+        ($empty (rc:reports "empty" ((rc:rests "(rest 600 ())") (rc:worked) (rc:rests "(rest 600 (quote ()) \"craft: yes\")") (rc:shown "COUNTED" "care 0%, craft 100% over 1 stretch")
+                  "!(println! (HELD (working:rest-pending)))\n")))
+        ($_ (nt:require an-expression-beside-a-rest-is-read-as-text-and-never-run
+              (and (not (rc:touched? "inert"))
+                (and (nt:contains $inert "intent \"later\" helped-not-counted \"\\\"(not yet)\\\" is not a goal")
+                  (and (nt:contains $inert "sleep-interval-seconds 600 continuation (nop) helped-not-counted \"\\\"(rest 999)\\\" is not a goal")
+                       (nt:contains $inert "(HELD (\"continuation-text\" \"(nop)\" (\"nop\")) 600)"))))))
+        ($_ (nt:require an-empty-list-leaves-the-intention-out
+              (and (and (nt:contains $inert "(SAID (RESTING budget-banked sleep-interval-seconds 600 helped \"care: yes\"))") (nt:contains $inert "(COUNTED true)"))
+                (and (nt:contains $empty "(SAID (RESTING budget-banked sleep-interval-seconds 600))")
+                  (and (nt:contains $empty "(SAID (RESTING budget-banked sleep-interval-seconds 600 helped \"craft: yes\"))") (nt:contains $empty "(COUNTED true)"))))))
+        ($slips (rc:reports "slips" ((rc:worked) (rc:rests "(rest soon \"later\" \"care: yes\")") (rc:shown "REFUSED" "care, craft: no results yet")
+                  (rc:rests "(rest 600 \"later\" \"kindness: yes\")") (rc:shown "UNKNOWN" "care, craft: no results yet")
+                  "!(ga:begin-turn)\n!(println! (NESTED (rest soon \"later\" \"care: yes\")))\n!(ga:note-work \"((COMMAND_RETURN: ((rest soon) \\\"\\\")))\")\n" (rc:shown "STILL" "care, craft: no results yet")
+                  (rc:rests "(rest 600 \"later\" \"craft: yes\")") (rc:shown "THEN" "care 0%, craft 100% over 1 stretch"))))
+        ($_ (nt:require a-refused-rest-ends-nothing-and-a-slip-never-stops-a-rest
+              (and (nt:contains $slips "(SAID \"COMMAND_ERROR: rest: the duration must be")
+                (and (and (and (nt:contains $slips "(REFUSED true)") (nt:contains $slips "(UNKNOWN true)"))
+                          (and (nt:contains $slips "(NESTED (Error rest (Unsolvable ") (nt:contains $slips "(STILL true)")))
+                  (and (nt:contains $slips "(SAID (RESTING budget-banked sleep-interval-seconds 600 intent \"later\" helped-not-counted \"no goal named kindness; (goals) lists them\"))")
+                       (nt:contains $slips "(THEN true)"))))))
+        ($silent (rc:reports "silent" ((rc:worked) (rc:rests "(rest)") (rc:rests "(rest 60 \"x\" \"care: yes\")") (rc:worked) (rc:rests "(rest 60)") (rc:rests "(rest 60 \"x\" \"care: yes\")")
+                   (rc:worked) (rc:rests "(rest 60 \"x\")") (rc:rests "(rest 60 \"x\" \"care: yes\")") (rc:worked) (rc:rests "(rest 60 (quote (nop)))") (rc:rests "(rest 60 \"x\" \"care: yes\")")
+                   (rc:worked) (rc:rests "(rest 0 \"x\")") (rc:rests "(rest 60 \"x\" \"care: yes\")") (rc:shown "NONE" "care, craft: no results yet"))))
+        ($_ (nt:require every-rest-ends-the-stretch-before-it (nt:contains $silent "(NONE true)")))
+        ($_ (nt:all-ran 13)))
    (println! UNIT_REST_COMMANDS_OK))

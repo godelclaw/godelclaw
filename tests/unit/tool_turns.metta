@@ -51,6 +51,14 @@
    (and (tt:writes "shell" "{\"cmd\": \"ls\"}" "(shell \"ls\")")
    (and (tt:writes "shell" "{\"timeout\": 5, \"cmd\": \"ls\"}" "(shell \"ls\" 5)")
         (tt:writes "shell" "{\"command\": \"ls\", \"seconds\": \"60\"}" "(shell \"ls\" 60)")))))
+; What a rest says of the work never stands in the way of the rest: a made-up
+; name is taken for it only when everything else is named.
+!(nt:require a-made-up-name-in-a-rest-is-its-report-only-when-nothing-else-is-left
+   (and (tt:writes "rest" "{\"duration\": 60, \"note\": \"waiting\"}" "(rest 60 \"waiting\")")
+   (and (tt:writes "rest" "{\"seconds\": 60, \"intention\": \"later\"}" "(rest 60 \"later\")")
+   (and (tt:writes "rest" "{\"duration\": 60, \"helped\": \"a: yes\", \"why\": \"later\"}" "(rest 60 \"later\" \"a: yes\")")
+   (and (tt:writes "rest" "{\"duration\": 60, \"intention\": \"later\", \"result\": \"a: yes\"}" "(rest 60 \"later\" \"a: yes\")")
+        (tt:writes "rest" "{\"duration\": 60, \"helped\": \"a: yes\"}" "(rest 60 \"\" \"a: yes\")"))))))
 !(nt:require every-argument-a-command-takes-has-a-name
    (== () (filter-atom (tools:named) $name (let (ArityBoundsV1 $least $most) (arity:bounds $name) (!= $most (size-atom (tools:specs $name)))))))
 ; The same names in any order are the same call.
@@ -91,8 +99,13 @@
         (tt:writes "rest" "{\"duration\": 60, \"intention\": \"until the build ends\"}" "(rest 60 \"until the build ends\")")))
 !(nt:require a-gap-takes-the-value-the-shorter-command-would
    (and (tt:writes "rest" "{\"intention\": \"until the next message\"}" "(rest 0 \"until the next message\")")
+   (and (tt:writes "rest" "{\"duration\": 600, \"helped\": \"care: yes\"}" "(rest 600 \"\" \"care: yes\")")
    (and (tt:writes "read-lines" "{\"path\": \"a\", \"count\": 5}" "(read-lines \"a\" 1 5)")
-        (tt:writes "ls-tree" "{\"dir\": \"a\", \"offset\": 1000}" "(ls-tree \"a\" 2 1000 1000)"))))
+        (tt:writes "ls-tree" "{\"dir\": \"a\", \"offset\": 1000}" "(ls-tree \"a\" 2 1000 1000)")))))
+; What a rest says of the work is words, also where it looks like a command.
+!(nt:require what-a-rest-says-of-the-work-is-never-a-command
+   (and (tt:writes "rest" "{\"helped\": \"care: yes\", \"duration\": 600, \"intention\": \"later\"}" "(rest 600 \"later\" \"care: yes\")")
+        (tt:writes "rest" "{\"duration\": 60, \"intention\": \"(shell \\\"date\\\")\", \"helped\": \"(shell \\\"date\\\")\"}" "(rest 60 (shell \"date\") \"(shell \\\"date\\\")\")")))
 !(nt:require a-gap-is-left-for-the-argument-check-to-name
    (tt:writes "query" "{\"phrase\": \"x\", \"selector\": \"similarity\"}" "(query \"x\" missing \"similarity\")"))
 ; The form itself serves any provider, whichever models it is used for.
@@ -479,4 +492,4 @@
 !(let* (($_ (tools:begin "kimi:k3.1-pro")) ($each (map-atom (thought another own) $kind (tt:keeps $kind "ls"))) ($_text (tools:begin "syn:large:text")))
    (nt:require in-text-nothing-of-what-is-kept-counts (nt:equal (map-atom $each $kept (tools:size $kept)) (0 0 0))))
 
-!(let* (($_ (tools:begin "syn:large:text")) ($_ (nt:all-ran 58))) (println! UNIT_TOOL_TURNS_OK))
+!(let* (($_ (tools:begin "syn:large:text")) ($_ (nt:all-ran 60))) (println! UNIT_TOOL_TURNS_OK))

@@ -675,7 +675,7 @@
 ; CognitiveArchitecture/GoalAttentionSpreading.lean). A goal node "goal:<name>"
 ; has a prior link, both ways, to each memory nearest its name and note, by the
 ; bootstrap rule, replaced whenever that text changes, and learned co-use links
-; to the memories used while it was the focus. Recall and the bank's pulses
+; to the memories used in work for it. Recall and the bank's pulses
 ; keep to current memories (am:edges) and never read a prior, so goal nodes
 ; change no ranking and hold no importance: only the goal kernel's pass spreads
 ; through them (src/goal_attention_cetta.metta).
@@ -862,16 +862,17 @@
          (if (or (== $ids ()) (== $amount 0)) True
            (let $_ (am:co-use $bank (am:goal-node $name) $ids $amount) (am:save)))))
       ($error $error))))
-; The worked focus pays its memories one exposure, by link weight, so the
-; memories that serve the goal being worked on stay warm in recall.
-(= (am:goal-pulse $name)
+; A goal the work was for pays its memories one exposure, by link weight, so
+; the memories that serve it stay warm in recall; several share the exposure.
+(= (am:goal-pulse $name) (am:goal-pulse $name 1))
+(= (am:goal-pulse $name $share)
    (case (am:open)
      (((AttentionReady $bank $time)
        (case (am:goal-view)
          (((GoalView $profile $dim)
            (let* (($edges (filter-atom (am:goal-edges $bank (am:goal-node $name)) $edge
                             (not (am:goal-node? (car-atom $edge)))))
-                  ($total (am:sum-edges $edges)) ($amount (am:get $bank "exposure")))
+                  ($total (am:sum-edges $edges)) ($amount (* $share (am:get $bank "exposure"))))
              (if (or (<= $total 0) (<= $amount 0)) True
                (let* (($_ (am:tick)) ($dest (new-space)) ($_ (am:pay $edges $dest $amount $total))
                       ($_ (am:apply-pulse $bank (am:mass-rows $dest))))

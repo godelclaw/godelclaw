@@ -166,6 +166,18 @@
                (and (== (state:encoded (tcp:get (car-atom $rendered) "ids")) "[\"a\",\"b\"]")
                     (and (== (task:string (index-atom $rendered 1) "request") "other")
                          (== (task:string (index-atom $rendered 2) "disposition") "not_run")))))))
+; So do rests with the same note, as the record holds it; what a rest says of
+; its work is always shown.
+(= (tcp:noted-rest $id $words $result)
+   (json-parse (str:join "" ("{\"id\":\"" $id "\",\"request\":\"guide\",\"command\":[\"rest\",60" $words "],\"disposition\":\"returned\",\"result\":"
+                             (tcf:encoded (JsonString $result)) "}"))))
+!(let* (($noted "(RESTING budget-banked sleep-interval-seconds 60 intent \"until \\\"noon\\\"\")") ($note ",\"until \\\"noon\\\"\"")
+        ($told "(RESTING budget-banked sleep-interval-seconds 60 intent \"later\" helped \"care: yes\")") ($tells ",\"later\",\"care: yes\"")
+        ($same (task:idle-pairs ((tcp:noted-rest "a" $note $noted) (tcp:noted-rest "b" $note $noted))))
+        ($other (task:idle-pairs ((tcp:noted-rest "a" $note $noted) (tcp:noted-rest "b" $note "something else"))))
+        ($shown (task:idle-pairs ((tcp:noted-rest "a" $tells $told) (tcp:noted-rest "b" $tells $told)))))
+   (nt:require rests-with-the-same-note-collapse-but-not-what-they-say-of-the-work
+     (and (== (size-atom $same) 1) (and (== (size-atom $other) 2) (== (size-atom $shown) 2)))))
 
 (= (tcp:same-set $a $b)
    (and (== (size-atom $a) (size-atom $b)) (== (filter-atom $a $x (not (preq:member? $x $b))) ())))
@@ -317,4 +329,4 @@
      (and (and (tcp:mentions $out "ORIGINAL_FINDING_RETAINED") (tcp:mentions $out "Steps 0 to "))
           (and (tcp:mentions $out "If there is no metta tool") (not (tcp:mentions $out "protected history crossed"))))))
 
-!(let* (($_ (tcf:stop)) ($_ (nt:all-ran 20))) (println! UNIT_TASK_CONTEXT_PROJECTION_OK))
+!(let* (($_ (tcf:stop)) ($_ (nt:all-ran 21))) (println! UNIT_TASK_CONTEXT_PROJECTION_OK))

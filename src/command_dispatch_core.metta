@@ -21,17 +21,25 @@
 ; Inspect raw command syntax; a rest call in a pattern can itself reduce in
 ; the PeTTa profile. Scheduling starts only after its arguments are bound,
 ; and only when they pass the same argument check as any other command.
+; What came of the work may follow either form. It is text: an expression
+; written there is read as it stands and never run. () leaves the second out.
 (= (dispatch:rest-args $command $arguments)
-   (if (== (size-atom $arguments) 2)
-     (let* (($seconds (car-atom $arguments)) ($continuation (car-atom (cdr-atom $arguments))))
-       (if (== (get-metatype $continuation) Expression)
+   (if (> (size-atom $arguments) 1)
+     (let* (($seconds (car-atom $arguments)) ($later (cdr-atom $arguments)) ($continuation (car-atom $later))
+            ($left-out (is-member (repr $continuation) ("()" "(quote ())")))
+            ($report (map-atom (cdr-atom $later) $said (if (== (get-metatype $said) Expression) (repr $said) $said))))
+       (if (and (== (get-metatype $continuation) Expression) (not $left-out))
          (let $error (eval (dispatch:argument-error (quote $command)))
            (if (== (eval (dispatch:length $error)) 0)
              (let $body (if (== (car-atom $continuation) quote)
                             (car-atom (cdr-atom $continuation)) $continuation)
-               (eval (rest-command $seconds (quote $body))))
+               (if (== $report ()) (eval (rest-command $seconds (quote $body)))
+                 (let $helped (car-atom $report)
+                   (eval (rest:reported (rest-command $seconds (quote $body)) $helped)))))
              $error))
-         (dispatch:ordinary-invoke $command)))
+         (let* (($said (if $left-out (if (== $report ()) () (cons-atom "" $report)) (cons-atom $continuation $report)))
+                ($plain (cons-atom rest (cons-atom $seconds $said))))
+           (dispatch:ordinary-invoke $plain))))
      (dispatch:ordinary-invoke $command)))
 
 (= (dispatch:invoke $command)

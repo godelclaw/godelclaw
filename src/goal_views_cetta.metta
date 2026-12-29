@@ -268,8 +268,8 @@
           ($names (map-atom $goals $goal (let (GvGoal $name $_ $_ $_ $_ $_ $_ $_) $goal $name))))
      (if (and (!= $focus "") (is-alpha-member $focus $names))
        (cons-atom (str:concat "Focus: " $focus) ()) ())))
-; The root goals (area Root), each with its tank, and the stated intent, while
-; there are roots.
+; The root goals (area Root), each with the share of recent work that helped it
+; (gk:count-results), and the stated intent, while there are roots.
 (= (gv:root-names $goals)
    (if (== $goals ()) ()
      (let* (((GvGoal $name $area $_ $_ $_ $_ $_ $_) (car-atom $goals)) ($rest (gv:root-names (cdr-atom $goals))))
@@ -294,8 +294,7 @@
    (let $roots (gv:root-names $goals)
      (if (== $roots ()) ()
        (let* (($state (gv:kernel $path))
-              ($tanks (sv:field $state "tanks" (JsonObject ())))
-              ($levels (map-atom $roots $root (str:join " " ($root (gv:r-number (sv:field $tanks $root 0))))))
+              ($shares (gv:shares $state $roots))
               ($said (case (sv:field $state "intent" (JsonObject ()))
                        (((JsonObject $pairs)
                          (if (== $pairs ()) "none"
@@ -304,7 +303,24 @@
          (let $label (case (sv:field $state "relevance" JsonNull)
                         (((JsonObject $scores) (gv:sparse-line $state $roots $scores))
                          ($no-report (str:concat "; intent: " $said))))
-           (cons-atom (str:join "" ("Roots (tank): " (str:join ", " $levels) $label)) ()))))))
+           (cons-atom (str:join "" ("Roots (share of recent work that helped): " $shares $label)) ()))))))
+; How much was counted fades as well: it says how many recent results the shares
+; rest on, for all the roots at once unless they differ. No result is not 0%.
+(= (gv:shares $state $roots)
+   (let* (($counts (map-atom $roots $root (gv:whole (gv:number-of $state "counted" $root)))) ($count (car-atom $counts)))
+     (if (== (unique-atom $counts) (0)) (str:concat (str:join ", " $roots) ": no results yet")
+       (if (== (size-atom (unique-atom $counts)) 1)
+         (str:join "" ((str:join ", " (map-atom $roots $root (gv:share $state $root))) (gv:over $count)))
+         (str:join ", " (map-atom $roots $root
+           (let $own (gv:whole (gv:number-of $state "counted" $root))
+             (if (== $own 0) (str:concat $root " no results yet") (str:concat (gv:share $state $root) (gv:over $own))))))))))
+(= (gv:share $state $root)
+   (str:join "" ($root " "
+     (repr (gv:whole (/ (* 100 (gv:number-of $state "helped" $root)) (gv:number-of $state "counted" $root)))) "%")))
+(= (gv:over $count) (str:join "" (" over " (repr $count) (if (== $count 1) " stretch" " stretches"))))
+(= (gv:whole $number) (math:floor (+ $number 0.5)))
+(= (gv:number-of $state $key $root)
+   (let $value (sv:field (sv:field $state $key (JsonObject ())) $root 0) (if (== (get-type $value) Number) $value 0)))
 (= (gv:slice-end $length $end) (if (< $end 0) (math:max 0 (+ $length $end)) $end))
 (= (gv:work $path)
    (case (gv:work $path Whole Whole)

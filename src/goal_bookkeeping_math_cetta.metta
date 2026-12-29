@@ -24,8 +24,9 @@
 ; therefore gains this stimulus, capped at 1, when it is chosen and at each pass
 ; after work on it, inside the budget; a goal worked on at every pass overtakes
 ; the goals left idle (MeTTapedia, CognitiveArchitecture/GoalAttention.lean).
+; Several goals the work was for share it.
 (= (gka:focus-stimulus) 0.2)
-(= (gka:stimulate $sti) (math:min 1.0 (+ $sti (gka:focus-stimulus))))
+(= (gka:stimulate $sti $count) (math:min 1.0 (+ $sti (/ (gka:focus-stimulus) $count))))
 ; Every other goal gains the same stimulus per unit of attention that spreading
 ; from the work delivers to it (MeTTapedia,
 ; CognitiveArchitecture/GoalAttentionSpreading.lean); with no attention it is
@@ -41,6 +42,12 @@
 (= (gka:observed-tank $level $sparse $sum $count)
    (if (> $count 0) (gka:tank $level (/ $sum $count))
      (if $sparse $level (gka:tank $level 0))))
+; What came of a stretch of work, for one goal, and one step of either number the
+; goal keeps, how much helped and how much was counted: at 98% a step, the last
+; fifty results or so decide their ratio, and work that no longer helps halves it
+; within 35 (MeTTapedia, CognitiveArchitecture/OutcomeStrength.lean).
+(= (gka:contribution $answer) (case $answer (("yes" 1) ("partly" 0.5) ("no" 0))))
+(= (gka:tick $sum $new) (+ (* (gka:tank-retain) $sum) $new))
 (= (gka:advance $pairs $budget)
    (let* (($decayed (map-atom $pairs $pair (gka:decay $pair)))
           ($total (gka:total $decayed 0)))

@@ -104,7 +104,7 @@
      (((JsonNumber $digits) $digits)
       ((JsonBool $truth) (if $truth "true" "false"))
       ((JsonString $text)
-        (if (== $kind text) (repr $text)
+        (if (or (== $kind text) (== $kind words)) (repr $text)
           (if (tools:expression? $text) (str:trim $text)
             (if (and (!= (tools:type $kind) "string") (== (get-type (catch (str:string->number $text))) Number)) $text (repr $text)))))
       ((JsonArray $items) (str:join "" ("(" (str:join " " (map-atom $items $item (tools:value any $item))) ")")))
@@ -126,8 +126,9 @@
        (if (== $value JsonNull) (if (== $rest ()) () (let $usual (tools:left-out $command $name) (cons-atom $usual $rest)))
          (let $written (tools:value $kind $value) (cons-atom $written $rest))))))
 ; A name the command does not have is understood where it can mean one argument
-; only: the one needed that is missing, or else the one left. Anywhere else the
-; call is refused and told what the command takes. So the order in which a model
+; only: the one needed that is missing, or else the one left. An argument that
+; takes any words counts as left only when no other is. Anywhere else the call
+; is refused and told what the command takes. So the order in which a model
 ; writes the names never decides anything.
 (= (tools:placed $command $pairs)
    (let* (($specs (tools:specs $command)) ($keys (map-atom $specs $spec (let $declared (tools:spec-name $spec) (tools:key $declared))))
@@ -147,10 +148,14 @@
    (case (arity:bounds $command)
      (((ArityBoundsV1 $least $_)
        (let* (($free (filter-atom $keys $key (== (tools:given $given $key) JsonNull)))
-              ($needed (filter-atom (list:take $least $keys) $key (is-alpha-member $key $free))))
-         (if (== (size-atom $needed) 1) (car-atom $needed)
-           (if (and (== $needed ()) (== (size-atom $free) 1)) (car-atom $free) ""))))
+              ($needed (filter-atom (list:take $least $keys) $key (is-alpha-member $key $free)))
+              ($loose (tools:any-words $command)) ($firm (filter-atom $free $key (not (is-alpha-member $key $loose))))
+              ($left (if (!= $needed ()) $needed (if (!= $firm ()) $firm $free))))
+         (if (== (size-atom $left) 1) (car-atom $left) "")))
       ($unknown ""))))
+(= (tools:any-words $command)
+   (map-atom (filter-atom (tools:specs $command) $spec (let (TArgV1 $name $kind $about) (tools:spec $spec) (== $kind words)))
+     $spec (let $declared (tools:spec-name $spec) (tools:key $declared))))
 (= (tools:takes $command $keys $given)
    (let $names (str:join ", " (map-atom $given $pair (let (JsonPair $name $value) $pair $name)))
      (if (== $keys ()) (str:join "" ($command " has no names for its arguments (" $names "): write it as it stands in your list, with the tool named command"))

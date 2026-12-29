@@ -389,10 +389,11 @@
               ($results (RESULTS: $commandResults))
               ($_ (instance-after-broker $iteration (quote $results)))
               ($_ (eval (attention-complete $iteration $parseOutcome)))
-              ;; A dispatched command other than rest or nop, failed or not, is
-              ;; evidence of work for the focused goal (src/goal_bookkeeping_cetta.metta), and its memory
-              ;; uses seed the goals' attention (src/goal_attention_cetta.metta). Only the
-              ;; rendered execution records cross, never the command values.
+              ;; A dispatched command that does more than rest or arrange the goals is
+              ;; work, failed or not. The rest that ends it says what came of it
+              ;; (src/goal_bookkeeping_cetta.metta), and its memory uses seed the goals'
+              ;; attention (src/goal_attention_cetta.metta). Only the rendered execution
+              ;; records cross, never the command values.
               ($_ (ga:note-work (repr (quote $commandResults))))
               ($_ (println! $results))
               ;; Input is acknowledged only after the successful turn has crossed

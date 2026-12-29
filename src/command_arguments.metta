@@ -33,6 +33,7 @@
 
 ; Each kind mirrors one reader:
 ;   text            anything but a literal number (native and str: text)
+;   words           any text; its reader answers what it cannot use
 ;   list            a parenthesized list (hierarchy children and sources)
 ;   number          a number (arithmetic on the value itself)
 ;   quoted-number   a number, or quoted text str:string->number reads
@@ -50,6 +51,7 @@
    (if (cargs:deferred? $value) True
      (case $kind
        ((any True)
+        (words True)
         (text (not (cargs:number? $value)))
         (list False)
         (number (cargs:number? $value))

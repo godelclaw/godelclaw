@@ -103,7 +103,7 @@
     "(request-page 0)" "(request-page \"0\")" "(request-page 0 \"8\")" "(request-read \"input:1\" \"4000\")" "(request-read \"input:1\" 0)"
     "(task-history)" "(task-history 5)" "(task-history 5 0)" "(task-read \"call:1\")" "(task-read \"call:1\" \"0\")" "(task-read \"call:1\" 0 8192)" "(task-history \"input:1\" 0 20)"
     "(task-history \"input:1\" \"0\" \"20\")" "(command-receipts)" "(command-receipts \"1:2\")" "(model-result \"r1\")" "(model-result \"r1\" 0)"
-    "(rest)" "(rest 30)" "(rest \"30\")" "(rest 1.5)" "(rest 30 \"why\")" "(rest 30 (quote (pins)))"
+    "(rest)" "(rest 30)" "(rest \"30\")" "(rest 1.5)" "(rest 30 \"why\")" "(rest 30 (quote (pins)))" "(rest 30 \"why\" \"care: yes\")" "(rest 30 (quote (pins)) \"care: yes\")"
     "(delete-my-recent \"1\" 3)" "(recent-messages \"chat\" 5)" "(recent-messages 123 5 40)"
     "(energy-set \"default\" \"full\")" "(energy-set default \"full\")" "(work \"task\")" "(work fix-it \"/tmp\")"
     "(work-steer \"w1\" \"more\")" "(work-hold \"w1\" \"why\")" "(work-hold \"w1\" \"why\" \"2026-12-24\")" "(work-archive \"w1\" \"why\")"
@@ -321,7 +321,7 @@
 
 ; The declarations name known commands, fit their arity, use known kinds and
 ; are declared once.
-(= (ca:kinds) (any text list number quoted-number count spelled-number python-int parsed-number))
+(= (ca:kinds) (any text words list number quoted-number count spelled-number python-int parsed-number))
 (= (ca:known-kind? $kind)
    (case $kind
      (((OrLiteralV1 $literal $inner) (ca:known-kind? $inner))
