@@ -1,9 +1,9 @@
 ; Stop at the next boundary. Everything up to it, including the native
 ; provider request and its tool dispatch, belongs to the real controller.
 !(import! &self ../../src/iter_host_cetta.metta)
-!(match &self (= (ih:again $h $b $p) $body)
-   (remove-atom &self (= (ih:again $h $b $p) $body)))
-(= (ih:again $history $bucket $pending)
+!(match &self (= (ih:again $k $h $b $p) $body)
+   (remove-atom &self (= (ih:again $k $h $b $p) $body)))
+(= (ih:again $k $history $bucket $pending)
    (let* (($last (ih:get $history (- (ih:size $history) 1)))
           ($mark (ih:get $last "iter_receipt"))
           ($kept (ih:get $mark "component_sha256"))

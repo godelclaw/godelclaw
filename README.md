@@ -139,13 +139,17 @@ with no reply marks the reserved effect uncertain and the next call unissued.
 ./.runtime/cetta/cetta --lang petta --no-results examples/iter_host.metta
 ```
 
-In a [live session](src/iter_session.metta), follow `iter:cycle`,
-`iter:answer` and `iter:acted` in [core.metta](modes/iter/core.metta) to
-[`iteration:read`](src/iteration.metta). CeTTa runs the [compiled rules](src/iteration_rules.metta)
-with `gslt:focus-successors`. A decision can take several Transform
-steps before the continuation returns its answer. MeTTa builds the prompt, sends the request and runs
-the selected tools. See the [walkthrough](modes/README.md#executable-iter-controller)
-or [run with a model](#run-iter-or-omega-at-a-terminal).
+In a live session, [`ih:start`](src/iter_session.metta) hands control to
+the `Live` theory. A [five-line Transform driver](src/iter_driver.tcalc)
+keeps running the rules until they yield an operation. For example, an
+`AskProvider` request carries the function that will handle its reply.
+MeTTa sends the request, keeps the prompt and tools while it waits, and
+returns the observed reply to that function. The rules choose what happens
+next, including when to retry, check the task or start another cycle.
+
+[Run the live loop without a model](modes/README.md#run-the-live-loop-in-transform)
+to see a failed check keep the same task in focus across a pause.
+Or [run with a model](#run-iter-or-omega-at-a-terminal).
 
 ## Build a plan from possible outcomes
 

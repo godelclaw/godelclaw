@@ -1,7 +1,17 @@
-; Eight steps of the live controller. Only the observations are scripted.
+; Measure individual decisions or resume the same session for 500 turns.
 ; A shortened request returns a call after an earlier tool fault.
 !(import! &self ../src/iteration.metta)
 !(import! &self ../tests/native_test_support.metta)
+
+(= (iter-bench:tool $nop $verdict)
+   (let* (($grant ("Allow" ("Tool") ("Refuse")))
+          ($spare ("Credit" ("Tool") ("None")))
+          ($past ("Result" ("Tool") ("Fault") ("Nil")))
+          ((Transition ("Decision" $next $call) $left $sent)
+            (iteration:step ("Propose" $nop ("Object") ("Off")) $grant ("Credit" ("Tool") $spare) $past))
+          ((Transition ("Closed" ("Tool") $verdict) $spare ("Result" ("Tool") $verdict $past))
+            (iteration:step ("ReturnedTo" $call $verdict) ("Refuse") $left $sent)))
+     $next))
 
 (= (iter-bench:turn $nop $verdict)
    (let* ((("Clean" ("Delay" ("ReadInput"))) (iteration:read ("StartCycle")))
@@ -9,13 +19,7 @@
             (iteration:read ("StartTurn" ("Quiet") ("Off") ("Focus"))))
           (("AskAgain" ("Shorter") $retry) (iteration:read ("Received" $ask ("Length"))))
           ($batch (iteration:read ("Received" $retry ("Calls"))))
-          ($grant ("Allow" ("Tool") ("Refuse")))
-          ($spare ("Credit" ("Tool") ("None")))
-          ($past ("Result" ("Tool") ("Fault") ("Nil")))
-          ((Transition ("Decision" $next $call) $left $sent)
-            (iteration:step ("Propose" $nop ("Object") ("Off")) $grant ("Credit" ("Tool") $spare) $past))
-          ((Transition ("Closed" ("Tool") $verdict) $spare ("Result" ("Tool") $verdict $past))
-            (iteration:step ("ReturnedTo" $call $verdict) ("Refuse") $left $sent))
+          ($next (iter-bench:tool $nop $verdict))
           (("Boundary" $pace $fresh $_) (iteration:read ("Batch" $batch $next ("Off") ("On")))))
      (iteration:read ("Saved" $pace $fresh ("Task" ("On"))))))
 
@@ -24,4 +28,27 @@
      (let* ((("Check" ("Pause" ("Off"))) (iter-bench:turn ("On") ("Fault")))
             (("Check" ("Again")) (iter-bench:turn ("Off") ("Returned"))))
        (iter-bench:pairs (- $n 1)))))
-!(nt:require 4000-iter-steps (iter-bench:pairs 250))
+
+; Here the module supplies each continuation, including the next cycle.
+(= (iter-bench:resume $state $nop $verdict)
+   (let* ((("CleanHistory" $clean) (iteration:effect $state))
+          (("Sleep" $wake) (iteration:effect $clean))
+          (("PollChannel" $poll) (iteration:effect $wake))
+          (("AskProvider" ("Continue") ("Focus") ("Advance") $ask)
+            (iteration:effect (@apply $poll ("Quiet") ("Off") ("Focus"))))
+          (("RetryProvider" ("Shorter") $retry) (iteration:effect (@apply $ask ("Length"))))
+          (("RunTools" $batch) (iteration:effect (@apply $retry ("Calls"))))
+          ($next (iter-bench:tool $nop $verdict))
+          (("SaveTurn" $_ ("Off") $nop $save) (iteration:effect (@apply $batch $next ("Off") ("On"))))
+          (("VerifyTask" $verify) (iteration:effect (@apply $save ("Task" ("On"))))))
+     (iteration:effect (@apply $verify ("Off")))))
+(= (iter-bench:session $n $state)
+   (if (== $n 0) True
+     (let* ((("InspectWait" $time) (iter-bench:resume $state ("On") ("Fault")))
+            (("Schedule" $again) (iteration:effect (@apply $time ("Off") ("On"))))
+            (("Schedule" $then) (iter-bench:resume $again ("Off") ("Returned"))))
+       (iter-bench:session (- $n 1) $then))))
+!(case (system:args)
+   ((() (nt:require 4000-iter-steps (iter-bench:pairs 250)))
+    ((live) (nt:require 500-live-turns (iter-bench:session 250 ("Run" ("Evaluate" ("Enter" ("Off")))))))
+    ($bad (system:exit 2))))

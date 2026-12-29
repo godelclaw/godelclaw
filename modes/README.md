@@ -205,14 +205,12 @@ Answered(k:Call -> Instruction, next:Instruction):
   then (Received (Ask ^x.?k[x]) r) ~> next;
 ```
 
-In [core.metta](iter/core.metta), `iter:cycle` asks `StartTurn` for the
-direction, clock and request function together. `iter:answer` supplies
-the observed reply. The premise
-`?k[r]` applies that function to the reply. `Follow` chooses whether to
-run tools, ask again or report failure. Each waiting request keeps its
-own prompt and tool snapshot. When calls arrive, the module gives the
-host a function of two observations. After the tools run, `iter:acted`
-returns that same function with the burst signal and clock limit.
+`StartTurn` produces the direction, clock and request function together.
+When the provider answers, the premise `?k[r]` applies that function to
+the observed reply. `Follow` chooses whether to run tools, ask again or
+report failure. When calls arrive, `Execute` carries a function of two
+observations. After the tools run, `AfterTools` applies that function
+to the burst signal and clock limit.
 
 ```text
 RunCalls: (Follow Dispatch) ~> (Execute ^n.^f.(Finish n f));
@@ -276,27 +274,68 @@ The [longer test](../tests/unit/iteration_module.metta) runs 512 turns
 in a single native invocation. Each pair starts a new task, retries
 a truncated reply, then names an ordinary tool and `nop` on successive turns.
 
+### Run the live loop in Transform
+
+The [scripted host](conformance/live.tcalc) replaces the network, clock
+and filesystem with a list of expected requests and replies. The controller
+and [driver](../src/iter_driver.tcalc) are the ones used by `--mode iter`.
+From the repository root, compile once and run the resulting Transform
+program directly.
+
+```sh
+engine=.runtime/cetta
+work=$(mktemp -d)
+"$engine/cetta" --lang petta --no-results "$engine/tools/compile_module.metta" \
+  "$work/live.tcalc" src/AgentRuntime.module Live
+cat "$work/live.tcalc" src/iter_driver.tcalc modes/conformance/live.tcalc > "$work/session.tcalc"
+"$engine/cetta" --lang tcalc --profile observe=final "$work/session.tcalc"
+```
+
+The first request hits its length limit. A shorter request gets no calls.
+The next reply includes a `nop`. The project check fails, so a quiet poll
+must produce `Continue`. The check passes after the following batch.
+Look for this final state and `(finished true) (cycle false)`.
+
+```text
+(state (script (clauses)) (turn ("Yield" ("StopVerified"))))
+```
+
+Each row matches the expected operation on the left and resumes its
+continuation `k` on the right. Try changing `"Continue"` to `"Select"` in
+the **script**. The unconsumed row and the actual `AskProvider` request
+will remain in the final state. To see the sequence of requests, run
+
+```sh
+"$engine/cetta" --lang tcalc --profile observe=run "$work/session.tcalc" |
+  sed -n 's/^.*(turn ("Yield" ("\([^"]*\)".*/\1/p'
+```
+
 ### How GödelClaw hosts Iter
 
 [AgentRuntime.module](../src/AgentRuntime.module) imports `iter.Loop()`.
-The two-file example runs without any GödelClaw services. If you used to
-compile `Recorded` from `Iter.module`, use `src/AgentRuntime.module`
-for that theory now. The host example replaces `demo.metta protocol`.
+Its `Live` theory extends the decorated controller `Recorded`. The
+[native entrypoint](iter/native_main.metta) calls [`ih:start`](../src/iter_session.metta).
+It hands `Run (Evaluate (Enter …))` to [`iteration:effect`](../src/iteration.metta).
+Each `Evaluate` asks for a decision with no spending authority. Transform
+interprets the command and runs to the next `Yield`. A yield has no
+outgoing rule until a host responds.
 
-The [native entrypoint](iter/native_main.metta) loads the
-[CeTTa host](../src/iter_host_cetta.metta) and calls [`ih:start`](../src/iter_session.metta).
-It asks for `Enter`. Without chat, that rule uses Iter's `StartCycle`.
-With chat, GödelClaw waits for input. [`iteration:read`](../src/iteration.metta)
-calls `gslt:focus-successors` on the composed `Recorded` theory. `ih:perform` carries
-out the command. From the repository root you can compare the first
-commands without starting a session.
+The MeTTa handler `ih:perform` does the requested work. For a provider
+call, [`iter:prompt` and `iter:request`](iter/core.metta) prepare the
+messages and capture the tools. While it waits, `ih:deliver` keeps those
+values with the continuation for that request. Only the small observation
+enters `@apply`. For example, resuming with `Length` makes Transform ask
+for a shorter reply. A `Schedule` request gives the evaluator a chance to
+run other work before the next cycle.
+
+Compare the first operations without starting a session. An autonomous
+session yields `CleanHistory`. A chat session yields `ReadPending`.
 
 ```sh
 ./.runtime/cetta/cetta --lang petta --import-mode ancestor-walk \
   -e '!(import! &self ./src/iteration.metta)' \
-  -e '!(iteration:read ("StartCycle"))' \
-  -e '!(iteration:read ("Enter" ("Off")))' \
-  -e '!(iteration:read ("Enter" ("On")))'
+  -e '!(iteration:effect ("Run" ("Evaluate" ("Enter" ("Off")))))' \
+  -e '!(iteration:effect ("Run" ("Evaluate" ("Enter" ("On")))))'
 ```
 
 `SessionControl` handles chat, checked tasks and provider admission.
@@ -430,15 +469,16 @@ and backup attempts, against any operator budget.
 ### Checking and changing the rules
 
 The [generator](../scripts/generate_iteration.metta) calls
-`gslt:compile-transform` on `Recorded` in [AgentRuntime.module](../src/AgentRuntime.module),
-including its import of [Iter.module](iter/Iter.module). It writes
-one [Transform program](../src/iteration_rules.metta).
-[The adapter](../src/iteration.metta) asks for successors of a `Receipt`.
-CeTTa can reuse the parsed program across decisions. Each decision starts
-with its own input, search and budget. Only a value sent to the answer
-continuation counts. With a complete search, one successor supplies the
-command and zero means refusal. An open input, ambiguity or an incomplete
-search is an error. The two-file Iter demo compiles its source directly.
+`gslt:compile-transform` on `Live` in [AgentRuntime.module](../src/AgentRuntime.module),
+including its import of [Iter.module](iter/Iter.module). It appends the
+[driver](../src/iter_driver.tcalc) and writes one [Transform program](../src/iteration_rules.metta).
+[The adapter](../src/iteration.metta) uses `tcalc:outcomes-with` and the
+same `outcomes=turn` profile for live resumptions and individual receipts.
+CeTTa can reuse the parsed program. Each search has its own input and
+budget. A live resumption requires a complete, acyclic search with one
+closed yield. An open input, an ambiguous search or a missing yield stops
+the handoff. In a separate receipt query, zero answers means refusal.
+The two-file Iter demo compiles its source directly.
 The host example and live sessions use the generated program.
 
 Use the engine selected by [CETTA_REF](../CETTA_REF). To check the
@@ -463,6 +503,14 @@ The [benchmark](../scripts/benchmark_iteration.metta) resumes a shortened
 request and alternates a failed `nop` with an ordinary successful call. It checks the
 remaining credit, the earlier receipt and which command follows the
 independent task check. It includes no provider or tool I/O.
+
+Append `live` to run 500 turns of a single session. Each turn uses the
+continuation supplied by the preceding one. It crosses the same tool
+and check boundaries and resumes the timer after each `nop`.
+
+```sh
+time "$CETTA_BIN" --lang petta --no-results scripts/benchmark_iteration.metta live
+```
 
 ### Compare the two controllers
 

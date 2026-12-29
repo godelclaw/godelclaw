@@ -102,5 +102,23 @@
    (nt:require tcalc-selects-after-nop
      (and (nt:contains $nop "(\"Prompt\" (\"Select\")")
           (nt:contains $nop "(finished true) (cycle false)"))))
-!(nt:all-ran 20)
+; Run the shipped loop with a scripted host. An incorrect expectation
+; leaves the request suspended with the rest of the script.
+!(import! &self ../../src/iteration_rules.metta)
+!(let* (($repo (nt:required-env "TEST_REPOSITORY"))
+        ($file (nt:join (nt:required-env "HOME") "live.tcalc"))
+        ((Compiled $_ $_ $rules) (gslt:compile-transform (nt:join $repo "src/AgentRuntime.module") "Live" LNil))
+        ($driver (fs:read-text (nt:join $repo "src/iter_driver.tcalc")))
+        ($_ (nt:require the-loaded-loop-is-the-compiled-source
+              (== (iteration:program) (str:concat $rules $driver))))
+        ($script (fs:read-text (nt:join $repo "modes/conformance/live.tcalc")))
+        ($done (demo:trace $file (iteration:program) $script "observe=final"))
+        ($wrong (str:join "\"Select\"" (str:split "\"Continue\"" $script)))
+        ($waiting (demo:trace $file (iteration:program) $wrong "observe=final"))
+        ($_ (nt:require the-second-check-ends-the-live-loop
+              (and (nt:contains $done "(state (script (clauses)) (turn (\"Yield\" (\"StopVerified\"))))")
+                   (nt:contains $done "(finished true) (cycle false)")))))
+   (nt:require a-failed-check-keeps-focus-despite-nop
+     (nt:contains $waiting "(turn (\"Yield\" (\"AskProvider\" (\"Continue\") (\"Focus\")")))
+!(nt:all-ran 23)
 !(println! UNIT_ITERATION_MODULE_OK)

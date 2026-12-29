@@ -4,13 +4,9 @@
 
 (= (ih:start)
    (let* (($history (ih:initialize))
-          (($_ $_ $_ $pending) (get-state &iter-control)))
-     (ih:perform (iteration:read ("Enter" (iteration:bit (ih:chat?))))
-                 $history -1 $pending (ih:cfg-default-delay))))
-
-; A checked job can rest without handing its task back to the model.
-(= (ih:boundary $call $nop $full)
-   (iteration:read ("Batch" $call (iteration:bit $nop) (iteration:bit $full) (iteration:bit (ih:checked?)))))
+          (($_ $_ $_ $pending) (get-state &iter-control))
+          ($chat (iteration:bit (ih:chat?))))
+     (ih:run ("Run" ("Evaluate" ("Enter" $chat))) $history -1 (Between $pending (ih:cfg-default-delay)))))
 
 ; Preserve the actual outcome separately from its text. A worker
 ; interruption leaves the effect uncertain. Ordinary text with the same
@@ -67,10 +63,11 @@
          (let $text (case $why
                      ((("BadJson") (ih:get $decoded "error"))
                       (("UnknownTool") (ih:unknown $name))
-                      (("BadShape") "Tool arguments must be a JSON object")))
+                      (("BadShape") "Tool arguments must be a JSON object")
+                      ($bad (mode-host:stop-uncommitted (Error ih:dispatch invalid-rejection)))))
            (ToolReply $text JsonNull (Account $next $balance $purse $past))))
         (Refused (ToolReply "Tool call outside the captured allowance" JsonNull $account))
-        ($bad (Error ih:dispatch $bad))))))
+        ($bad (mode-host:stop-uncommitted (Error ih:dispatch invalid-proposal)))))))
 
 ; Only the host can impose a growing wait. Plain Iter uses its constant
 ; ERROR_RECOVERY_TIME even after repeated failures.
@@ -81,65 +78,99 @@
      (min 600 (* 15 (ih:power-of-two (min 6 (- $count 4)))))))
 (= (ih:power-of-two $n) (if (<= $n 0) 1 (* 2 (ih:power-of-two (- $n 1)))))
 
-; Interpret the command up to its next observation. A callback closes over
-; the remaining program and the owner's values. Only the closed observation
-; goes back to AgentRuntime, even after a timer or check has suspended this turn.
-(= (ih:perform $command $history $bucket $pending $left)
-   (case $command
-     ((("Clean" $k)
+; The controller runs to the next effect inside Transform. A parked
+; operation owns its continuation and the payload it suspended with.
+(= (ih:run $state $history $bucket $owner)
+   (case (catch (iteration:effect $state))
+     (((Error $where $why) (mode-host:stop-uncommitted (Error $where $why)))
+      ($effect (ih:perform $effect $history $bucket $owner)))))
+(= (ih:perform $effect $history $bucket $owner)
+   (case ($effect $owner)
+     (((("CleanHistory" $k) (Between $pending $left))
        (let* ((($post $steps $new $_) (get-state &iter-control))
               ($_ (ih:observe $history $post $steps $new $pending $bucket))
               ((iter:cleaned $clean $next) (iter:clean $history $bucket))
               ($_ (change-state! &iter-checkpoint (ih:size $clean))))
-         (ih:perform $k $clean $next $pending $left)))
-      (("Delay" $k)
-       (let $resume (|-> ($tick) (ih:perform $k $history $bucket $pending 0))
+         (ih:run $k $clean $next $owner)))
+      ((("Sleep" $k) (Between $pending $left))
+       (let $resume (|-> ($tick) (ih:run $k $history $bucket (Between $pending 0)))
          (if (<= $left 0) ($resume ()) (ih:park $left $resume))))
-      (("ReadInput")
-       (let ($post $steps $new $_) (get-state &iter-control)
-         (ih:drive $history $bucket
-           (collapse (once (catch (iter:cycle $history $post $steps $new $pending $bucket)))))))
-      (("Rested") (ih:rested))
-      (("Check" $k)
-       (ih:after-batch (|-> ($exit) (ih:perform $k $history $bucket $pending $left))))
-      (("WaitInput" $k) (ih:perform $k $history $bucket (iter:incoming $pending) 0))
-      (("Pause" $chat)
-       (let $wake ("Wake" (iteration:bit (iter:has-input? $pending)) (iteration:bit (<= $left 0)) $chat)
-         (ih:perform (iteration:read $wake) $history $bucket $pending $left)))
-      (("Listen" $k)
+      ((("ReadPending" $k) (Between $pending $_))
+       (ih:run $k $history $bucket (Between (iter:incoming $pending) 0)))
+      ((("InspectWait" $k) (Between $pending $left))
+       (let* (($heard (iteration:bit (iter:has-input? $pending))) ($elapsed (iteration:bit (<= $left 0))))
+         (ih:run (@apply $k $heard $elapsed) $history $bucket $owner)))
+      ((("WaitForInput" $k) (Between $pending $left))
        (ih:rest (|-> ($heard)
-         (ih:perform $k $history $bucket (iter:join $pending $heard) (max 0 (- $left 1))))))
-      (("Again") (ih:again $history $bucket $pending))
-      ($bad (Error ih:perform $bad)))))
+         (ih:run $k $history $bucket (Between (iter:join $pending $heard) (max 0 (- $left 1)))))))
+      ((("VerifyTask" $k) (Between $_ $_))
+       (ih:after-batch (|-> ($passed) (ih:run (@apply $k $passed) $history $bucket $owner))))
+      ((("StopVerified") $_) (ih:end-task "Task verified"))
+      ((("StopRested") $_) (ih:end-task "Task at rest (no completion check)"))
+      ((("Schedule" $k) (Between $pending $_)) (ih:again $k $history $bucket $pending))
+      ((("RecoverTurn" $k) (Interrupted $error)) (ih:recover $k $history $bucket $error))
+      ($_ (ih:deliver $history $bucket (collapse (once (catch (ih:turn $effect $history $owner)))))))))
 
-; Yield between steps. Keep any interrupt with the new pacing state before
-; going on, even if the process never reaches the next iteration.
-(= (ih:again $history $bucket $pending)
+; A turn can finish an operation immediately or wait on a provider.
+; Only the observed tags enter @apply. The host never evaluates the binder.
+(= (ih:turn ("PollChannel" $k) $history (Between $pending $_))
+   (let* (($input (iter:incoming $pending))
+          (($post $steps $new $_) (get-state &iter-control))
+          ($signal (iter:signal $input)) ($fresh (iteration:bit $new)) ($phase (iteration:phase $post)))
+     (Proceed (@apply $k $signal $fresh $phase) (InputReady $input $steps))))
+(= (ih:turn ("AskProvider" $d $p $c $k) $history (InputReady $input $steps))
+   (let $base (iter:prompt $history $input $steps $d $p $c)
+     (ih:ask $history $base "" $k)))
+(= (ih:turn ("RetryProvider" $hint $k) $history (Answered $base $_ $reply))
+   (ih:ask $history $base (iter:hint $hint $reply) $k))
+(= (ih:turn ("RunTools" $k) $history (Answered (IterBase $_ $post $used) $tools $reply))
+   (let* (($nop (iteration:bit (iter:tools $history $tools $reply)))
+          ($full (iteration:bit (>= $used (ih:cfg-max-fast-steps))))
+          ($checked (iteration:bit (ih:checked?))))
+     (Proceed (@apply $k $nop $full $checked) (Executed $post $used))))
+(= (ih:turn ("SaveTurn" $pace $fresh $reset $k) $history (Executed $post $used))
+   (let* (($session (ih:session))
+          ($delay (ih:cfg-slow-step-delay)))
+     (if (turn:failed? $session) (mode-host:stop-uncommitted $session)
+       (case (collapse (once (catch (iter:commit $history $post $used $fresh $reset))))
+         (((True) (let $_ (change-state! &iter-failures 0)
+                    (Proceed (@apply $k $session) (Between (iter:quiet) $delay))))
+          ($bad (mode-host:stop-uncommitted (Error ih:save incomplete-checkpoint))))))))
+
+(= (ih:ask $history (IterBase $base $post $used) $hint $k)
+   (let (IterSubmission $tools $response) (iter:request $history $base $hint)
+     (ih:reply $response $k (IterBase $base $post $used) $tools)))
+(= (ih:reply $response $k $base $tools)
+   (case $response
+     (((IterWait $pending $route) (AwaitModel $pending $route $k $base $tools))
+      ($ready
+       (if (turn:failed? $ready) (Proceed (@apply $k ("Failed")) (Interrupted $ready))
+         (let $event (iter:reply $ready)
+           (Proceed (@apply $k $event) (Answered $base $tools $ready))))))))
+(= (ih:deliver $history $bucket $results)
+   (case $results
+     ((((Proceed $state $owner)) (ih:run $state $history $bucket $owner))
+      (((AwaitModel $pending $route $k $base $tools))
+       (llm:when-ready $pending (|-> ($outcome)
+         (ih:deliver $history $bucket
+           (collapse (once (catch (ih:reply (ih:provider-result $route $outcome) $k $base $tools))))))))
+      (((Error $a $b)) (ih:run ("Run" ("FailureStep")) $history $bucket (Interrupted (Error $a $b))))
+      ($bad (mode-host:stop-uncommitted (Error ih:deliver invalid-handoff))))))
+
+; Yield between cycles. Save an interrupt before scheduling the next one.
+(= (ih:again $k $history $bucket $pending)
    (let* ((($post $steps $new $_) (get-state &iter-control))
           ($_ (change-state! &iter-control ($post $steps $new $pending)))
           ($_ (if (iter:has-input? $pending) (ih:pending $history) True)))
-     (par (iter:loop $history $bucket $pending))))
-(= (ih:recover $clean $bucket $error)
+     (par (ih:run $k $history $bucket (Between $pending (ih:cfg-default-delay))))))
+(= (ih:recover $k $clean $bucket $error)
    (let* (($count (+ 1 (get-state &iter-failures)))
           ($_ (change-state! &iter-failures $count))
           ($wait (ih:failure-wait $count))
           ($_ (system:write stderr (str:join "" ("Output> " (diagnostic:text $error 800)
                 " [failed step " (repr $count) "; next attempt in " (repr $wait) " s or on new input]\n"))))
           (($_ $_ $_ $pending) (get-state &iter-control))
-          ($saved (ih:take $clean (get-state &iter-checkpoint))))
-     (let $broken ("Broken" (iteration:bit (not (ih:backoff? $count))) (iteration:bit (iter:has-input? $pending)))
-       (ih:perform (iteration:read $broken) $saved $bucket $pending $wait))))
-(= (ih:drive $clean $bucket $outcomes)
-   (case $outcomes
-     ((((iter:waiting $pending $route $attempt $tools $clock $post $steps))
-       (llm:when-ready $pending
-         (|-> ($outcome)
-           (ih:drive $clean $bucket
-             (collapse (once (catch (iter:progress $clean $bucket $route $outcome $attempt $tools $clock $post $steps))))))))
-      (((iter:next $history $next-bucket $pace))
-       (let* (($_ (change-state! &iter-failures 0))
-              (($_ $_ $new $_) (get-state &iter-control)))
-         (ih:perform (iteration:read ("Saved" $pace (iteration:bit $new) (ih:session)))
-                       $history $next-bucket (iter:quiet) (ih:cfg-slow-step-delay))))
-      (((Error $a $b)) (ih:recover $clean $bucket (Error $a $b)))
-      ($failure (ih:recover $clean $bucket (Error iter:cycle no-successor))))))
+          ($saved (ih:take $clean (get-state &iter-checkpoint)))
+          ($early (iteration:bit (not (ih:backoff? $count))))
+          ($heard (iteration:bit (iter:has-input? $pending))))
+     (ih:run (@apply $k $early $heard) $saved $bucket (Between $pending $wait))))

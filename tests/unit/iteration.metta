@@ -170,8 +170,10 @@
    (and (== (iteration:read ("Batch" (it:execute) ("On") ("Off") ("On"))) ("Boundary" ("Rest") ("Off") ("On")))
         (== (iteration:read ("Batch" (it:execute) ("On") ("On") ("On"))) ("Boundary" ("Rest") ("Off") ("On")))))
 !(nt:require unchecked-batches-keep-their-original-pace
-   (and (== (ih:boundary (it:execute) True False) (iteration:finish True False))
-        (== (iteration:read ("Batch" (it:execute) ("Off") ("Off") ("On"))) (iteration:finish False False))))
+   (let* ((("RunTools" $k) (iteration:effect ("Run" (it:execute))))
+          (("SaveTurn" $p $n $z $_) (iteration:effect (@apply $k ("On") ("Off") ("Off")))))
+     (and (== ("Boundary" $p $n $z) (iteration:finish True False))
+          (== (iteration:read ("Batch" (it:execute) ("Off") ("Off") ("On"))) (iteration:finish False False)))))
 ; These are the commands the host executes, including their continuations.
 !(nt:require chat-listens-before-the-first-request
    (and (== (iteration:read ("Enter" ("On"))) ("WaitInput" ("Pause" ("On"))))
@@ -270,5 +272,20 @@
           ($seen (iteration:read ("AfterTools" $swapped ("On") ("Off")))))
      (and (== $seen (iteration:finish False True))
           (== (iteration:read ("AfterTools" (it:execute) ("On") ("Off"))) (iteration:finish True False)))))
-!(nt:all-ran 62)
+; A plausible first answer cannot license an effect if the search is
+; ambiguous, cyclic or unfinished.
+!(let* (($state ("Run" ("Again")))
+        ($one "(step one) (transform yes (take (turn (\"Run\" $x))) (make (turn (\"Yield\" (\"StopVerified\")))))")
+        ($other "(transform no (take (turn (\"Run\" $x))) (make (turn (\"Yield\" (\"StopRested\")))))")
+        ($loop "(transform loop (take (turn (\"Run\" $x))) (make (turn (\"Run\" $x))))"))
+   (nt:require only-a-unique-complete-yield-reaches-the-host
+     (and (== (iteration:drive $one $state "outcomes=turn") ("StopVerified"))
+       (and (turn:failed? (catch (iteration:drive (str:concat $one $other) $state "outcomes=turn")))
+         (and (turn:failed? (catch (iteration:drive (str:concat $one $loop) $state "outcomes=turn")))
+              (turn:failed? (catch (iteration:drive (iteration:program) $state "outcomes=turn;budget=1"))))))))
+!(let ("PollChannel" $poll) (iteration:effect ("Run" ("ReadInput")))
+   (nt:require a-poll-needs-a-closed-channel-signal
+     (and (turn:failed? (catch (iteration:effect (@apply $poll $open ("On") ("Auto")))))
+          (turn:failed? (catch (iteration:effect (@apply $poll ("Calls") ("On") ("Auto"))))))))
+!(nt:all-ran 64)
 !(println! UNIT_ITERATION_OK)

@@ -200,5 +200,59 @@ Module AgentRuntime {
       Unchanged: h ~> (Edited Off h);
     }
   }
-  theory Recorded()
+
+  -- The live controller runs until it reaches a host operation. The
+  -- observation slots below have the types of their actual replies.
+  -- Run (Evaluate i) asks for one decision with no authority to spend.
+  -- Run k interprets the returned command. Yield waits for the owner.
+  Theory Live {
+    Recorded
+    Types { State; Effect; }
+    Terms {
+      Run . State ::= "run" Instruction;
+      Evaluate . Instruction ::= "evaluate" Instruction;
+      Yield . State ::= "yield" Effect;
+
+      CleanHistory . Effect ::= "clean-history" State;
+      Sleep . Effect ::= "sleep" State;
+      PollChannel . Effect ::= "poll-channel" ^s:Signal.^fresh:Bit.^phase:Phase.State;
+      AskProvider . Effect ::= "request" Direction Phase Clock ^r:Call.State;
+      RetryProvider . Effect ::= "retry" Answer ^r:Call.State;
+      RunTools . Effect ::= "tools" ^nop:Bit.^full:Bit.^checked:Bit.State;
+      SaveTurn . Effect ::= "save" Speed fresh:Bit reset:Bit ^s:Session.State;
+      RecoverTurn . Effect ::= "recover" ^early:Bit.^pending:Bit.State;
+
+      VerifyTask . Effect ::= "verify" ^passed:Bit.State;
+      Verified . Instruction ::= "verified" Bit Instruction;
+      Effect ::= "StopVerified" | "StopRested";
+      ReadPending . Effect ::= "read-pending" State;
+      InspectWait . Effect ::= "time" ^heard:Bit.^expired:Bit.State;
+      WaitForInput . Effect ::= "wait-for-input" State;
+      Schedule . Effect ::= "schedule" State;
+    }
+    Rewrites {
+      Decide: if (Log (Pay (Permit i Refuse) None) Nil) ~> (Log (Pay (Permit k Refuse) None) Nil)
+        then (Run (Evaluate i)) ~> (Run k);
+      CleanUp: (Run (Clean k)) ~> (Yield (CleanHistory (Run k)));
+      Wait: (Run (Delay k)) ~> (Yield (Sleep (Run k)));
+      PollNow: (Run ReadInput) ~> (Yield (PollChannel ^s.^n.^p.(Run (Evaluate (StartTurn s n p)))));
+      AskNow: (Run (Prompt d p c ask)) ~> (Yield (AskProvider d p c ^r.(Run (Evaluate (Received ask r)))));
+      RetryNow: (Run (AskAgain h ask)) ~> (Yield (RetryProvider h ^r.(Run (Evaluate (Received ask r)))));
+      RunBatch(k:Bit -> Bit -> Instruction):
+        (Run (Execute ^n.^f.?k[n,f])) ~>
+          (Yield (RunTools ^n.^f.^c.(Run (Evaluate (Batch (Execute ^x.^y.?k[x,y]) n f c)))));
+      SaveNow: (Run (Boundary p b z)) ~> (Yield (SaveTurn p b z ^s.(Run (Evaluate (Saved p b s)))));
+      OnError: (Run FailureStep) ~> (Yield (RecoverTurn ^e.^b.(Run (Evaluate (Broken e b)))));
+
+      Test: (Run (Check k)) ~> (Yield (VerifyTask ^b.(Run (Verified b k))));
+      Pass: (Run (Verified On k)) ~> (Yield StopVerified);
+      Fail: (Run (Verified Off k)) ~> (Run k);
+      AtEnd: (Run Rested) ~> (Yield StopRested);
+      PendingInput: (Run (WaitInput k)) ~> (Yield (ReadPending (Run k)));
+      Pausing: (Run (Pause c)) ~> (Yield (InspectWait ^h.^e.(Run (Evaluate (Wake h e c)))));
+      Listening: (Run (Listen k)) ~> (Yield (WaitForInput (Run k)));
+      Restart: (Run Again) ~> (Yield (Schedule (Run (Evaluate StartCycle))));
+    }
+  }
+  theory Live()
 }

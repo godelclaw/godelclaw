@@ -36,6 +36,7 @@
        "--relay-text" "runtimeSource" "src/AgentRuntime.module"
        "--relay-text" "image" "src/iteration_rules.metta")
       ("[(TallyAndFinish True)]" "[(Poll True)]" "[(Retry True)]" "[(Dispatch True)]"
-       "[(HostBoundary True)]" "[(CheckTask True)]" "[(Debit True)]")))
+       "[(HostBoundary True)]" "[(CheckTask True)]" "[(Debit True)]"
+       "[(Verification True True)]" "[(Continuation True True)]")))
 !(nt:all-ran 6)
 !(println! UNIT_ITER_PROOFS_OK)

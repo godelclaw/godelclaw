@@ -165,7 +165,7 @@ two paths above use explicit observations and remain checkable.
   --relay-text image src/iteration_rules.metta proofs/Replay.metta
 ```
 
-Expect `ITER_RULES_CURRENT` followed by seven groups reporting `True`.
+Expect `ITER_RULES_CURRENT` followed by nine groups reporting `True`.
 The first command recompiles the source in memory and compares the
 result byte for byte with the [shipped program](../src/iteration_rules.metta).
 [Replay.metta](Replay.metta) uses the source texts and that program
@@ -181,8 +181,15 @@ as separate inputs.
    permission, credit and history and checks the returned receipt.
 
 This covers 16 batch transitions and five examples of polling, retry,
-dispatch, requesting a check and charging a model call. The
-[shared path reader](Paths.metta) uses `guest:paths`. It checks the
+dispatch, requesting a check and charging a model call. Four further
+paths follow `Live` to the next host operation. `Verification` checks
+that a passing check stops the session and a failing one resumes the
+given continuation. `Continuation` checks that `Length` yields a shorter
+request and `Calls` yields a tool batch, including the functions that
+resume them. The [scripted host](../modes/README.md#run-the-live-loop-in-transform)
+exercises two successive turns of that same program.
+
+The [shared path reader](Paths.metta) uses `guest:paths`. It checks the
 judgment premises within each rewrite without preparing a separate
 interface for querying judgments.
 The [proof test](../tests/unit/iter_proofs.metta) runs all six examples,

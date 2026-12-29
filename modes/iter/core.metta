@@ -1,10 +1,7 @@
-; Iter's loop for patham9/iter d207c43. iteration:read executes the rules
-; in Iter.module. The ih: operations belong to the host in src/iter_session.metta.
+; Host data operations for the Iter loop at patham9/iter d207c43.
+; Keep prompts, message history and tool snapshots out of the control term.
 !(import! &self ../../src/iteration.metta)
 !(import! &self ./events.metta)
-
-(= (iter:loop $history $bucket $pending)
-   (ih:perform (iteration:read ("StartCycle")) $history $bucket $pending (ih:cfg-default-delay)))
 
 ; Older hosts also report Boolean values as text.
 (= (iter:true $value) (case $value ((True True) (true True) ("true" True) ($other False))))
@@ -68,10 +65,20 @@
                  (ih:append $base (ih:message "user" (str:join "\n" (unique-atom $errors)))))))
      $base))
 
-; Each suspended call keeps its own prompt and continuation.
-(= (iter:request $history $attempt $retry)
-   (let* (((IterAttempt $base $_) $attempt)
-          ($temporary (ih:take $base (ih:size $base)))
+; The input checkpoint survives a failed request. The turn owns its
+; temporary messages and the counter to commit after the tool batch.
+(= (iter:prompt $history (IterInput $messages $_ $errors) $steps $direction $phase $clock)
+   (let* (($post (== $phase ("Auto")))
+          ($reset (== $clock ("Reset")))
+          ($_ (change-state! &iter-control ($post (if $reset 0 $steps) False (iter:quiet))))
+          ($base (iter:temporary $direction $errors))
+          ($_ (iter:accept $history $messages))
+          ($_ (change-state! &iter-checkpoint (ih:size $history))))
+     (IterBase $base $post (if $reset 0 (+ $steps 1)))))
+
+; Every attempt loads the current tools. Only this snapshot may act on its reply.
+(= (iter:request $history $base $retry)
+   (let* (($temporary (ih:take $base (ih:size $base)))
           ($_ (if (iter:true (ih:not-equal $retry ""))
                   (ih:append $temporary (ih:message "user" $retry)) True))
           ($tools (ih:tools))
@@ -92,68 +99,32 @@
                   (ih:append $temporary (ih:message "user" (ih:memory-overflow $length))) True))
           ($surface (ih:memory-surface $memory (<= $length $max-memory)))
           ($response (ih:provider $history $temporary $tools $transforms $surface)))
-     (iter:requested $history $attempt $tools $response)))
-(= (iter:requested $history $attempt $tools $response)
-   (case $response
-     (((IterWait $pending $route) (iter:blocked $pending $route $attempt $tools))
-      ($ready (iter:answer $history $attempt $ready $tools)))))
-; No-call replies rebuild the request with the latest hint (iter.py:361–403).
-(= (iter:answer $history (IterAttempt $base $ask) $response $tools)
-   (let* (($failed (turn:failed? $response))
-          ($message (if $failed JsonNull (ih:get $response "message")))
+     (IterSubmission $tools $response)))
+
+(= (iter:reply $response)
+   (let* (($message (ih:get $response "message"))
           ($content (ih:optional $message "content"))
           ($_ (if (iter:true (ih:truth $content))
-                  (ih:put $message "content" (ih:concat $content "\n[NOT DELIVERED TO ANY CHANNEL. IF THIS WAS INTENDED AS COMMUNICATION, USE send.]")) True))
-          ($calls (ih:optional $message "tool_calls"))
-          ($event (if $failed ("Failed")
-                    (if (iter:true (ih:truth $calls)) ("Calls")
-                      (if (iter:true (ih:equal (ih:get $response "finish") "length")) ("Length") ("Empty")))))
-          ($next (iteration:read ("Received" $ask $event))))
-     (case $next
-       ((("Execute" $_)
-         (progn (ih:put $message "tool_calls" (ih:take $calls (ih:cfg-max-tool-calls)))
-                (ih:put $tools "provider_call_id" (ih:get $response "call_id"))
-                (iter:response $message $tools $next)))
-        (("FailureStep") $response)
-        (("AskAgain" $hint $again)
-         (iter:request $history (IterAttempt $base $again)
-           (case $hint
-             ((("Shorter") "[OUTPUT TOKEN LIMIT REACHED. CALL THE REQUIRED TOOL CONCISELY.]")
-              (("Retry") (ih:retry-no-tool (ih:optional $message "content")))))))))))
+                 (ih:put $message "content" (ih:concat $content "\n[NOT DELIVERED TO ANY CHANNEL. IF THIS WAS INTENDED AS COMMUNICATION, USE send.]")) True)))
+     (if (iter:true (ih:truth (ih:optional $message "tool_calls"))) ("Calls")
+       (if (iter:true (ih:equal (ih:get $response "finish") "length")) ("Length") ("Empty")))))
+(= (iter:hint ("Shorter") $reply)
+   "[OUTPUT TOKEN LIMIT REACHED. CALL THE REQUIRED TOOL CONCISELY.]")
+(= (iter:hint ("Retry") $reply)
+   (ih:retry-no-tool (ih:optional (ih:get $reply "message") "content")))
 
-(= (iter:acted $history $message $tools $batch $clock $post $steps $bucket)
-   (let* (($_ (if (iter:true (ih:cfg-keep-reasoning)) True (ih:strip-reasoning $message)))
-          ($_ (ih:append $history $message))
-          ; Dispatch the whole retained batch, including calls after nop.
-          ($nop (ih:dispatch-all $history $tools (ih:get $message "tool_calls") (ih:cfg-max-tool-calls)))
-          ($used (if (== $clock ("Reset")) 0 (+ $steps 1)))
-          (("Boundary" $pace $fresh $zero) (ih:boundary $batch $nop (>= $used (ih:cfg-max-fast-steps))))
-          ($new (== $fresh ("On"))) ($next (if (== $zero ("On")) 0 $used))
-          ($_ (change-state! &iter-control ($post $next $new (IterInput () False ()))))
-          ($_ (change-state! &iter-checkpoint (ih:size $history)))
-          ($_ (ih:save $history)))
-     (iter:next $history $bucket $pace)))
-
-(= (iter:cycle $history $post $steps $new $pending $bucket)
-   (let* (($input (iter:incoming $pending))
-          ((IterInput $messages $_ $errors) $input)
-          (("Prompt" $direction $phase $clock $ask)
-             (iteration:read ("StartTurn" (iter:signal $input) (iteration:bit $new) (iteration:phase $post))))
-          ($post-next (== $phase ("Auto")))
-          ($steps-next (if (== $clock ("Reset")) 0 $steps))
-          ($_ (change-state! &iter-control ($post-next $steps-next False (IterInput () False ()))))
-          ($base (iter:temporary $direction $errors))
-          ($_ (iter:accept $history $messages))
+; Dispatch the whole retained batch, including calls after nop.
+(= (iter:tools $history $tools $reply)
+   (let* (($message (ih:get $reply "message"))
+          ($limit (ih:cfg-max-tool-calls))
+          ($calls (ih:take (ih:get $message "tool_calls") $limit))
+          ($_ (ih:put $message "tool_calls" $calls))
+          ($_ (ih:put $tools "provider_call_id" (ih:get $reply "call_id")))
+          ($_ (if (iter:true (ih:cfg-keep-reasoning)) True (ih:strip-reasoning $message)))
+          ($_ (ih:append $history $message)))
+     (ih:dispatch-all $history $tools $calls $limit)))
+(= (iter:commit $history $post $used $fresh $reset)
+   (let* (($next (if (== $reset ("On")) 0 $used))
+          ($_ (change-state! &iter-control ($post $next (== $fresh ("On")) (iter:quiet))))
           ($_ (change-state! &iter-checkpoint (ih:size $history))))
-     (iter:advance $history $clock $post-next $steps-next $bucket
-                   (iter:request $history (IterAttempt $base $ask) ""))))
-(= (iter:advance $history $clock $post $steps $bucket $response)
-   (case $response
-     (((iter:response $message $tools $batch) (iter:acted $history $message $tools $batch $clock $post $steps $bucket))
-      ((iter:blocked $pending $route $attempt $tools)
-        (iter:waiting $pending $route $attempt $tools $clock $post $steps))
-      ($failed $failed))))
-; Only the original tool snapshot can act on this reply.
-(= (iter:progress $history $bucket $route $outcome $attempt $tools $clock $post $steps)
-   (let $answer (iter:requested $history $attempt $tools (ih:provider-result $route $outcome))
-     (iter:advance $history $clock $post $steps $bucket $answer)))
+     (ih:save $history)))

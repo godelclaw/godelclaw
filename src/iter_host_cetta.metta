@@ -627,12 +627,12 @@
 (= (ih:session)
    (if (system:env-nonempty? "GODELCLAW_RUN_DIR")
      ("Task" (iteration:bit (ih:checked?))) ("Ongoing" (iteration:bit (ih:chat?)))))
-(= (ih:rested) (ih:end-task "Task at rest (no completion check)"))
-(= (ih:after-batch $resume) (project:after-check $resume ih:checked))
-(= (ih:checked $outcome)
-   (case $outcome
-     ((Verified (ih:end-task "Task verified"))
-      ($bad (mode-host:stop-uncommitted (Error iter:check $bad))))))
+(= (ih:after-batch $resume)
+   (project:after-check (|-> ($exit) ($resume ("Off")))
+     (|-> ($outcome)
+       (case $outcome
+         ((Verified ($resume ("On")))
+          ($bad (mode-host:stop-uncommitted (Error iter:check $bad))))))))
 (= (ih:end-task $line)
    (progn (system:write stdout (str:concat $line "\n")) (mode-host:stop-ledger) (system:exit 0)))
 (= (ih:strip-reasoning $message)

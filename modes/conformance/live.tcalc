@@ -1,0 +1,30 @@
+; A scripted host. Each row says which request to expect and how to
+; resume its continuation. A mismatch leaves the row unconsumed.
+(transform answer
+  (take (turn ("Yield" $effect))
+        (script (clauses (make ($request $resume)) (@rest $tail))))
+  (tell (= $effect (@apply $request $k)))
+  (make (turn (@apply $resume $k)) (script $tail)))
+
+(turn ("Run" ("Evaluate" ("Enter" ("Off")))))
+(script (clauses
+  (make ((k. ("CleanHistory" k)) (k. k)))
+  (make ((k. ("Sleep" k)) (k. k)))
+  (make ((k. ("PollChannel" k)) (k. (@apply k ("User") ("On") ("Auto")))))
+  (make ((k. ("AskProvider" ("Direct") ("Focus") ("Reset") k)) (k. (@apply k ("Length")))))
+  (make ((k. ("RetryProvider" ("Shorter") k)) (k. (@apply k ("Empty")))))
+  (make ((k. ("RetryProvider" ("Retry") k)) (k. (@apply k ("Calls")))))
+  ; A retained nop, below the pace limit, with a project check.
+  (make ((k. ("RunTools" k)) (k. (@apply k ("On") ("Off") ("On")))))
+  (make ((k. ("SaveTurn" ("Rest") ("Off") ("On") k)) (k. (@apply k ("Task" ("On"))))))
+  (make ((k. ("VerifyTask" k)) (k. (@apply k ("Off")))))
+  (make ((k. ("InspectWait" k)) (k. (@apply k ("Off") ("On")))))
+  (make ((k. ("Schedule" k)) (k. k)))
+  ; The check failed. A quiet channel must continue the same task.
+  (make ((k. ("CleanHistory" k)) (k. k)))
+  (make ((k. ("Sleep" k)) (k. k)))
+  (make ((k. ("PollChannel" k)) (k. (@apply k ("Quiet") ("Off") ("Focus")))))
+  (make ((k. ("AskProvider" ("Continue") ("Focus") ("Advance") k)) (k. (@apply k ("Calls")))))
+  (make ((k. ("RunTools" k)) (k. (@apply k ("Off") ("Off") ("On")))))
+  (make ((k. ("SaveTurn" ("Fast") ("Off") ("Off") k)) (k. (@apply k ("Task" ("On"))))))
+  (make ((k. ("VerifyTask" k)) (k. (@apply k ("On")))))))

@@ -10,15 +10,17 @@
 (= (read $i) (Log (Pay (Permit $i Refuse) None) Nil))
 (= (receipt "Instruction" $i) (read $i))
 (= (receipt "Receipt" $r) $r)
+(= (agrees $text)
+   (case (transform:outcomes $text "budget=60000")
+     ((($_ (outcome (agrees)) (explored $_a $_b (finished true) (cycle false))) True)
+      ($other False))))
 (= (runs $sort $from $to)
    (let* (($input (theory:lower (receipt $sort $from)))
           ($expected (theory:lower (receipt $sort $to)))
           ($query (quote (focus "Receipt" (e. $input)
                      (r. (@ (await (check (= (@apply r unit) $expected)) (make (agrees))))))))
           ((Command $text) (theory:command-text &program $query)))
-     (case (transform:outcomes $text "budget=60000")
-       ((($_ (outcome (agrees)) (explored $_a $_b (finished true) (cycle false))) True)
-        ($other False)))))
+     (agrees $text)))
 
 (= (confirm $reader $sort $from $to $wrong)
    (and (proves $reader $sort $from ~> $to $wrong)
@@ -48,7 +50,7 @@
 ; The host imports the same source. Only GödelClaw keeps a checked task
 ; in focus and requests an independent check before releasing it.
 !(bind! &runtime (guest:paths (Bundle (document:text &runtimeSource)
-              (("../modes/iter/Iter.module" (document:text &source)))) "Recorded"))
+              (("../modes/iter/Iter.module" (document:text &source)))) "Live"))
 (= (boundary $n $f $checked $term)
    (let (Normal Decision (Boundary $pace $fresh $reset)) (type:normal $term)
      (confirm &runtime "Receipt" (read (Batch &tools $n $f $checked))
@@ -66,3 +68,25 @@
            (Log (Pay (Permit (Issue Model) &grant) (Credit Model None)) Nil)
            (Log (Pay (Permit (Issued Model) &grant) None) (Sent Model Nil))
            (Log (Pay (Permit (Issued Model) &grant) (Credit Model None)) (Sent Model Nil))))
+
+; A live resumption can take several steps before the next host operation.
+; The observer can consume only the expected yield, including its binder.
+(= (live $before $after $wrong)
+   (let* (($input (theory:lower $before))
+          ($expected (theory:lower $after))
+          ((Command $step) (theory:command-text &program (quote (turn $input))))
+          ((Command $task) (theory:command-text $step
+                (quote (await (take (turn $expected)) (make (agrees)))))))
+     (and (proves &runtime "State" $before ~>* $after $wrong) (agrees $task))))
+
+!(bind! &again (quote (Yield (Schedule (Run (Evaluate StartCycle))))))
+!(bind! &stop (quote (Yield StopVerified)))
+!(Verification (live (Run (Verified Off Again)) &again &stop)
+               (live (Run (Verified On Again)) &stop &again))
+!(bind! &retry (quote (Yield (RetryProvider Shorter
+                   (fn r (Run (Evaluate (Received (Ask (fn v (Response v))) r))))))))
+!(bind! &issue (quote (Yield (RunTools
+                   (fn n (fn f (fn c (Run (Evaluate
+                       (Batch (Execute (fn x (fn y (Finish x y)))) n f c))))))))))
+!(Continuation (live (Run (Evaluate (Received &ask Length))) &retry &issue)
+               (live (Run (Evaluate (Received &ask Calls))) &issue &retry))

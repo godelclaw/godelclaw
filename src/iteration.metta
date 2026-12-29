@@ -1,11 +1,33 @@
-; One transition of AgentRuntime.module, including its imported Iter loop. Only closed terms enter Transform.
+; AgentRuntime.module and its imported Iter loop. Only closed terms enter Transform.
 ; Keep model text, tool arguments, handles and file paths with their owners.
-!(import! &self (library tcalc_gslt_focus))
+!(import! &self (library tcalc))
 !(import! &self (library math))
 !(import! &self ./iteration_rules.metta)
 
 (= (iteration:bit $b) (if $b ("On") ("Off")))
 (= (iteration:phase $post) (if $post ("Auto") ("Focus")))
+
+; The outer loop and individual receipts share one prepared program and
+; observation profile. A failed premise can leave other branches stuck.
+; Require a complete, acyclic search and a unique closed return.
+(= (iteration:result $observations)
+   (case $observations
+     ((($_ (outcome (turn $answer)) (explored $_ $_ (finished true) (cycle false) (other-outcomes $_)))
+       (if (is-ground $answer) $answer (Error iteration:result open-answer)))
+      (($_ (explored $_ $_ (finished true) (cycle false) (other-outcomes $_))) Refused)
+      ($bad (Error iteration:result incomplete-or-ambiguous)))))
+
+; A live turn runs in Transform until the module yields an operation.
+(= (iteration:effect $state)
+   (let $program (iteration:program)
+     (iteration:drive $program $state "outcomes=turn")))
+(= (iteration:drive $program $state $profile)
+   (if (not (is-ground $state)) (Error iteration:drive open-input)
+     (if (not (is-alpha-member (car-atom $state) ("Run" @apply)))
+       (Error iteration:drive expected-running-state)
+       (case (iteration:result (tcalc:outcomes-with $program $profile ((turn $state))))
+         ((("Yield" $effect) $effect)
+          ($bad (Error iteration:drive expected-one-complete-effect)))))))
 
 ; Every command, including a resumption, uses the same decorated relation.
 ; An open observation must not ask the matcher to invent a grant or a reply.
@@ -13,10 +35,11 @@
    (let* (($program (iteration:program))
           ($before ("Log" ("Pay" ("Permit" $instruction $grant) $funds) $history)))
      (if (not (is-ground $before)) (Error iteration:step open-input)
-       (case (gslt:focus-successors $program "Receipt" $before "")
-         (((complete (LCons ("Log" ("Pay" ("Permit" $next $grant) $remaining) $record) LNil))
+       (case (iteration:result (tcalc:outcomes-with $program "outcomes=turn"
+               ((focus "Receipt" (e. $before) (r. (@ (turn (@apply r unit))))))))
+         ((("Log" ("Pay" ("Permit" $next $grant) $remaining) $record)
             (Transition $next $remaining $record))
-          ((complete LNil) Refused)
+          (Refused Refused)
           ($other (Error iteration:step incomplete-or-ambiguous)))))))
 
 ; A control decision brings no spending authority and needs none.

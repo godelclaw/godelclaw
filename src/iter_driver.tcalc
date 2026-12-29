@@ -1,0 +1,5 @@
+; Keep reducing the control term. A Yield has no outgoing rule.
+(transform drive
+  (take (turn ("Run" $command)))
+  (make (focus "State" (e. ("Run" $command))
+           (reply. (@ (turn (@apply reply unit)))))))

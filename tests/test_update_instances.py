@@ -23,7 +23,7 @@ class ReleasePermissionsTest(unittest.TestCase):
             "modes/runtime_host_cetta.metta", "modes/tool_io_cetta.metta",
             "modes/components_cetta.metta", "modes/component_worker_cetta.metta",
             "modes/iter/Iter.module", "modes/iter/native_main.metta", "modes/iter/core.metta",
-            "src/AgentRuntime.module", "src/iter_session.metta", "src/iter_host_cetta.metta", "src/iter_transcript.metta",
+            "src/AgentRuntime.module", "src/iter_driver.tcalc", "src/iter_session.metta", "src/iter_host_cetta.metta", "src/iter_transcript.metta",
             "modes/omega/native_main.metta", "modes/omega/native/bootstrap.metta",
             "modes/protocol/ToolCalls.module",
             "src/native_llm.metta", "src/boot_state_cetta.metta", "src/loop_modes_cetta.metta",
