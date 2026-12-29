@@ -14,8 +14,9 @@
    (let* (($input (theory:lower (receipt $sort $from)))
           ($expected (theory:lower (receipt $sort $to)))
           ($query (quote (focus "Receipt" (e. $input)
-                     (r. (@ (await (check (= (@apply r unit) $expected)) (make (agrees)))))))))
-     (case (theory:run-command &program $query 60000)
+                     (r. (@ (await (check (= (@apply r unit) $expected)) (make (agrees))))))))
+          ((Command $text) (theory:command-text &program $query)))
+     (case (transform:outcomes $text "budget=60000")
        ((($_ (outcome (agrees)) (explored $_a $_b (finished true) (cycle false))) True)
         ($other False)))))
 

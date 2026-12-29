@@ -151,7 +151,7 @@ Module AgentRuntime {
       Allow . Grant ::= "allow" Operation Grant;
     }
     Judgments { canInvoke(Grant); }
-    Inferences { Captured: canInvoke((Allow Tool tail)); }
+    Inferences { Captured(tail:Grant): canInvoke((Allow Tool tail)); }
     Layer Permit . PermittedStep ::= Instruction "under" g:Grant {
       -- A missing tool takes precedence over a non-object argument.
       NoComponent: if not canInvoke(g) then g ~> g;
