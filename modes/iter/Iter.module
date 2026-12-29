@@ -1,28 +1,10 @@
 -- Iter at patham9/iter d207c43. Run on its own with demo.metta.
 Module Iter {
-  -- The pace limit alone pauses without starting a new burst.
-  -- This part can also be checked independently with --oslf Iter.module#Pacing.
-  Theory Pacing {
-    Types { Bit; Speed; Instruction; }
-    Terms {
-      On . |- "On" : Bit;
-      Off . |- "Off" : Bit;
-      Fast . |- "Fast" : Speed;
-      Rest . |- "Rest" : Speed;
-      Finish . nop:Bit, full:Bit |- "finish" nop full : Instruction;
-      Boundary . pace:Speed, fresh:Bit, reset:Bit |- "boundary" pace fresh reset : Instruction;
-    }
-    Rewrites {
-      Nop: (Finish "On" full) ~> (Boundary "Rest" "On" "On");
-      Limit: (Finish "Off" "On") ~> (Boundary "Rest" "Off" "On");
-      More: (Finish "Off" "Off") ~> (Boundary "Fast" "Off" "Off");
-    }
-  }
-
   Theory TurnDecisions {
-    Pacing
-    Types { Signal; Phase; Direction; Clock; Call; Answer; }
+    Types { Bit; Speed; Signal; Phase; Direction; Clock; Call; Answer; Instruction; }
     Terms {
+      Bit ::= "On" | "Off";
+      Speed ::= "Fast" | "Rest";
       Signal ::= "User" | "Notice" | "Quiet";
       Phase ::= "Focus" | "Auto";
       Direction ::= "Direct" | "Select" | "Continue" | "Explore";
@@ -36,6 +18,8 @@ Module Iter {
       Instruction ::= "Keep" | "Install";
       Response . Instruction ::= "response" Call;
       Handle . Instruction ::= "handle" Answer;
+      Finish . Instruction ::= "finish" nop:Bit full:Bit;
+      Boundary . Instruction ::= "boundary" Speed fresh:Bit reset:Bit;
     }
     Judgments { noTask(Signal); }
     Inferences {
@@ -56,6 +40,11 @@ Module Iter {
       NoCalls: (Response Empty) ~> (Handle Retry);
       Exhausted: (Response Length) ~> (Handle Shorter);
       Failure: (Response Failed) ~> (Handle Recover);
+
+      -- The pace limit alone pauses without starting a new burst.
+      Nop: (Finish On full) ~> (Boundary Rest On On);
+      Limit: (Finish Off On) ~> (Boundary Rest Off On);
+      More: (Finish Off Off) ~> (Boundary Fast Off Off);
     }
   }
 

@@ -8,9 +8,8 @@
           ($run (proc:run $argv $dir (nt:environment $dir) 60000 65536)))
      (nt:exit-ok $run)))
 ; Check the same source independently. A missing transition must also fail.
-(= (demo:nop-law $dir)
-   (let* (($law "(everyOf Instruction (or (not (built Finish (is On) top)) (and (dia top) (box (is (Boundary Rest On On))))))")
-          ($argv ((system:executable) "--oslf" "Iter.module#Pacing" $law "(Finish On On)" "1"))
+(= (demo:law $dir $law $subject)
+   (let* (($argv ((system:executable) "--oslf" "Iter.module#TurnDecisions" $law $subject "1"))
           ($run (proc:run $argv $dir (nt:environment $dir) 60000 65536)))
      (json:get (json:parse (nt:exit-ok $run)) "answer")))
 (= (demo:expected $end)
@@ -51,11 +50,18 @@
               (and (nt:contains $recovery "(InterruptedAt (\"Skip\" (\"Slot\" (\"End\")))")
                 (and (nt:contains $recovery "(NotIssued (\"Skip\" (\"End\")))")
                      (nt:contains $recovery "(Transition (\"Commit\") (\"None\") (\"Result\" (\"Tool\") (\"Uncertain\") (\"Nil\")))")))))
-        ($split (str:split "Boundary \"Rest\" \"On\" \"On\"" $original))
+        ($_ (nt:require a-user-turn-resets-the-clock (== "established" (demo:law $here
+          "(everyOf Instruction (or (not (built Poll (is User) top top)) (and (dia top) (box (is (Prepare Direct Focus Reset))))))" "(Poll User Off Focus)"))))
+        ($_ (nt:require a-notice-cannot-become-a-user-task (== "established" (demo:law $here
+          "(everyOf Instruction (or (not (built Poll (is Notice) top top)) (and (dia top) (box (not (built Prepare (is Direct) top top))))))" "(Poll Notice On Auto)"))))
+        ($_ (nt:require every-response-has-a-step (== "established" (demo:law $here
+          "(everyOf Instruction (or (not (built Response top)) (dia top)))" "(Response Length)"))))
+        ($nop "(everyOf Instruction (or (not (built Finish (is On) top)) (and (dia top) (box (is (Boundary Rest On On))))))")
+        ($split (str:split "Boundary Rest On On" $original))
         ($_ (nt:require one-nop-rule (== (size-atom $split) 2)))
-        ($_ (nt:require nop-rests-at-either-pace (== (demo:nop-law $here) "established")))
-        ($_ (fs:write $file (str:join "Boundary \"Rest\" \"Off\" \"On\"" $split)))
-        ($_ (nt:require changed-nop-refutes-the-law (== (demo:nop-law $here) "refuted")))
+        ($_ (nt:require nop-rests-at-either-pace (== (demo:law $here $nop "(Finish On On)") "established")))
+        ($_ (fs:write $file (str:join "Boundary Rest Off On" $split)))
+        ($_ (nt:require changed-nop-refutes-the-law (== (demo:law $here $nop "(Finish On On)") "refuted")))
         ($edited (demo:expected "Finish On On -> Boundary Rest Off On\nPoll Quiet Off Focus -> Prepare Continue Focus Advance\n")))
    (nt:require editing-the-module-changes-the-next-decision (== (demo:run $here ("nop")) $edited)))
 
@@ -96,5 +102,5 @@
    (nt:require tcalc-selects-after-nop
      (and (nt:contains $nop "(\"Prompt\" (\"Select\")")
           (nt:contains $nop "(finished true) (cycle false)"))))
-!(nt:all-ran 17)
+!(nt:all-ran 20)
 !(println! UNIT_ITERATION_MODULE_OK)

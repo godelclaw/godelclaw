@@ -178,21 +178,21 @@ A user task takes precedence. The other three poll rules require
 `noTask(s)`, which holds for `Notice` and `Quiet`. An unrecognized
 signal has no matching rule.
 
-`Pacing` defines `Finish` and `Boundary`. CeTTa's OSLF checker can read
-this part of the module directly. The following question covers both
-values of the pace limit. Whenever the batch contains `nop`, can the
-loop advance, and does every possible next state pause and start a
-fresh burst?
+CeTTa's OSLF checker reads the finite `TurnDecisions` theory directly.
+For either value of the pace limit, can the loop step after a retained
+`nop`, and does every such step pause and start a fresh burst?
 
 ```sh
-./.runtime/cetta/cetta --oslf modes/iter/Iter.module#Pacing \
+./.runtime/cetta/cetta --oslf modes/iter/Iter.module#TurnDecisions \
   '(everyOf Instruction (or (not (built Finish (is On) top)) (and (dia top) (box (is (Boundary Rest On On))))))' \
   '(Finish On On)' 1
 ```
 
 The answer is `established`. Removing the `Nop` rule or returning
-`Boundary Rest Off On` refutes the property. The checker runs separately
-from the agent. Its result covers these pacing rules only.
+`Boundary Rest Off On` refutes the property. The [four OSLF checks](../proofs/README.md#check-the-turn-rules-with-oslf)
+also cover user input, notices and replies. They run separately from the agent.
+The recursive `Loop` adds infinitely many possible instructions. The same
+universal query on `Loop` reports `suspended` with `sort-enumeration`.
 
 `Loop` extends `TurnDecisions`. Its `Begin` rule turns `StartCycle` into
 `Clean (Delay ReadInput)`. The request rules suspend with a function of

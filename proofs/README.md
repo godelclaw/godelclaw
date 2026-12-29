@@ -120,6 +120,40 @@ the Relay decision and applies `keep-task` afterward.
 | Pausing an operation requires more than the last receipt. | [`handoff_iff` and `compose_iff`][handoff] characterize what must cross the wait for every possible reply. The continuation, unspent funds and receipt history matter. [Restart accounting][restart] assumes the recorded model balance is restored. |
 | A plan can pause between observations. | [`handoff`, `budget` and `append`][plans] bound the number of requests and preserve the trace on resumption. A terminal observation leaves no active request. |
 
+## Check the turn rules with OSLF
+
+The finite `TurnDecisions` theory includes the judgment that distinguishes
+quiet polls and notices from new user tasks. These questions read the
+[executable source](../modes/iter/Iter.module) directly. Each must return
+`"answer":"established"`.
+
+```sh
+turn=modes/iter/Iter.module#TurnDecisions
+"$cetta" --oslf "$turn" \
+  '(everyOf Instruction (or (not (built Poll (is User) top top)) (and (dia top) (box (is (Prepare Direct Focus Reset))))))' \
+  '(Poll User Off Focus)' 1
+"$cetta" --oslf "$turn" \
+  '(everyOf Instruction (or (not (built Poll (is Notice) top top)) (and (dia top) (box (not (built Prepare (is Direct) top top))))))' \
+  '(Poll Notice On Auto)' 1
+"$cetta" --oslf "$turn" \
+  '(everyOf Instruction (or (not (built Response top)) (dia top)))' \
+  '(Response Length)' 1
+"$cetta" --oslf "$turn" \
+  '(everyOf Instruction (or (not (built Finish (is On) top)) (and (dia top) (box (is (Boundary Rest On On))))))' \
+  '(Finish On On)' 1
+```
+
+In order, a user task always takes focus and resets the clock, a notice
+can wake the loop without starting a user task, every classified provider
+reply has a next step, and a retained `nop` forces a fresh burst even at
+the limit. Each `dia top` requires a step. Each `box` checks every possible
+successor. Deleting a required rule cannot pass vacuously.
+
+The last argument gives one transition. The `everyOf` quantifier ranges
+over the whole instruction sort of the selected theory. On the recursive
+`Loop` that enumeration is unbounded, so OSLF reports `suspended`. The
+two paths above use explicit observations and remain checkable.
+
 ## Check the GSLT source and the running rules
 
 ```sh
@@ -148,10 +182,11 @@ as separate inputs.
 
 This covers 16 batch transitions and five examples of polling, retry,
 dispatch, requesting a check and charging a model call. The
-[OSLF example](../modes/README.md#executable-iter-controller) also asks
-directly whether the pacing rules can step after `nop` and whether
-**every** such step gives the right boundary. Requiring a step prevents
-a missing rule from passing vacuously.
+[shared path reader](Paths.metta) uses `guest:paths`. It checks the
+judgment premises within each rewrite without preparing a separate
+interface for querying judgments.
+The [proof test](../tests/unit/iter_proofs.metta) runs all six examples,
+including the revision experiment, with the supplied engine.
 
 The deployed [adapter](../src/iteration.metta) runs Transform. Relay
 and Lean are independent checks. The universal proofs apply to the

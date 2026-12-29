@@ -316,6 +316,7 @@
     ("tests/unit/intentions.metta" "UNIT_INTENTIONS_OK")
     ("tests/unit/iteration.metta" "UNIT_ITERATION_OK")
     ("tests/unit/iteration_module.metta" "UNIT_ITERATION_MODULE_OK")
+    ("tests/unit/iter_proofs.metta" "UNIT_ITER_PROOFS_OK")
     ("tests/unit/iteration_channel.metta" "UNIT_ITERATION_CHANNEL_OK")
     ("tests/unit/iteration_history.metta" "UNIT_ITERATION_HISTORY_OK")
     ("tests/unit/iteration_resume.metta" "UNIT_ITERATION_RESUME_OK")

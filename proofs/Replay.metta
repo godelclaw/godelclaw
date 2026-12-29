@@ -1,4 +1,4 @@
-!(include "Turn.metta")
+!(include "Paths.metta")
 !(include "GodelClaw.metta")
 !(import! &self theory)
 
@@ -25,7 +25,7 @@
         (runs $sort $from $to)))
 
 ; Compute the claimed outputs with the functions used by the induction proofs.
-!(bind! &iter (guest:open (document:text &source) "Loop"))
+!(bind! &iter (guest:paths (document:text &source) "Loop"))
 (= (both $test) (and ($test Off) ($test On)))
 (= (opposite Off) On)
 (= (opposite On) Off)
@@ -47,7 +47,7 @@
 
 ; The host imports the same source. Only GödelClaw keeps a checked task
 ; in focus and requests an independent check before releasing it.
-!(bind! &runtime (guest:open (Bundle (document:text &runtimeSource)
+!(bind! &runtime (guest:paths (Bundle (document:text &runtimeSource)
               (("../modes/iter/Iter.module" (document:text &source)))) "Recorded"))
 (= (boundary $n $f $checked $term)
    (let (Normal Decision (Boundary $pace $fresh $reset)) (type:normal $term)

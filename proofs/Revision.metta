@@ -1,5 +1,5 @@
 ; Two turns end at the same prompt. Which derivation survives a rule edit?
-!(include "Turn.metta")
+!(include "Paths.metta")
 
 (= (review (Guest $old $_ $before) (Guest $new $_1 $after) $reply)
    (let* (($from (start $reply Off))

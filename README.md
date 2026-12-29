@@ -1523,7 +1523,7 @@ matching model/protocol before using these skills.
 
 Iter retains its experience and transformations. Omega loads its NAL and PLN
 libraries and uses local text recall in standalone mode or the configured
-semantic-memory service under supervision. The [adapter ledger](modes/README.md#divergence-and-add-on-ledger)
+semantic-memory service under supervision. The [mode documentation](modes/README.md#production-modes)
 details these boundaries.
 
 ## Verification and development
