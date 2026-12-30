@@ -71,10 +71,12 @@
           ($hits (lpr:hits-line $faults)))
      (str:join "\n" (list:append ($import $rule $emit $preamble) (list:append $lines ($hits "!(probe:emit (lp:owner))" ""))))))
 ; The oracle's fixture settings, without those the scenario removed, with its own.
+; It had two places for model calls, one of them the chat's.
 (= (lpr:base-settings)
    (let $socket (tcf:socket)
      (("METTACLAW_INPUT_LEDGER_SOCKET" $socket) ("METTACLAW_LLM_POLICY" "managed") ("METTACLAW_LLM_POLICY_PATH" "")
-      ("METTACLAW_INSTANCE" "fixture-agent") ("METTACLAW_ACTIVITY_CALL_SCOPE" "work-fixture") ("METTACLAW_ACTIVE_LOOP_MODE" "godelclaw"))))
+      ("METTACLAW_INSTANCE" "fixture-agent") ("METTACLAW_ACTIVITY_CALL_SCOPE" "work-fixture") ("METTACLAW_ACTIVE_LOOP_MODE" "godelclaw")
+      ("METTACLAW_ACTIVITY_CALL_CAPACITY" "2") ("METTACLAW_ACTIVITY_INTERACTIVE_RESERVE" "1"))))
 (= (lpr:settings $settings $removed)
    (let* (($own (map-atom $settings $pair (let* ((($name $value) $pair) ($text (lpr:substitute $value))) ($name $text))))
           ($names (map-atom $own $named (car-atom $named)))
