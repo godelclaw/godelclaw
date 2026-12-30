@@ -419,10 +419,12 @@
         ($workspace (nq:path $world "workspace")) ($_ (fs:make-directories $workspace 448))
         ($session (cw:session $world "Continue the same investigation." $workspace "session"))
         ($_ (cwl:inbox $session ("FIRST_GUIDANCE: preserve uncertainty.")))
-        ($_ (cw:before $world 3 (str:join "" ("printf '%s\\n' " (repr (cw:text "SECOND_GUIDANCE: include verification limits.")) " >> " (repr (path:join $session "inbox.jsonl")) "\n"))))
+        ; The second message comes while the second command runs. One that comes
+        ; before a command runs holds it back (tests/unit/coding_beside.metta).
+        ($second-comes (str:join "" ("printf '%s\\n' " (repr (cw:text "SECOND_GUIDANCE: include verification limits.")) " >> " (repr (path:join $session "inbox.jsonl")))))
         ($_ (cw:script $world ((cw:tool-reply "First evidence." (("c1" "exec_command" (cwl:args (("cmd" "seq 1 30000"))))))
                                (cw:reply "FIRST_HANDOFF: inspected the first range; preserve uncertainty.")
-                               (cw:tool-reply "More evidence." (("c2" "exec_command" (cwl:args (("cmd" "seq 30001 60000"))))))
+                               (cw:tool-reply "More evidence." (("c2" "exec_command" (cwl:args (("cmd" (str:concat $second-comes "; seq 30001 60000")))))))
                                (cw:reply "SECOND_HANDOFF: inspected the next range; no extra verification.")
                                (cw:tool-reply "Final evidence." (("c3" "exec_command" (cwl:args (("cmd" "seq 60001 90000"))))))
                                (cw:reply "THIRD_HANDOFF: inspected all three ranges; verification remains limited.")

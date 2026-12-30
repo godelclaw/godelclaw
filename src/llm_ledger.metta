@@ -568,20 +568,23 @@
 ; ---- the verbs ----
 
 (= (llm-ledger:write $db $verb $fields $request-id $body)
-   (llm-ledger:settle $db $verb
+   (llm-ledger:write-to $db provider $verb $fields $request-id $body))
+; The same for any collection of the store.
+(= (llm-ledger:write-to $db $collection $verb $fields $request-id $body)
+   (llm-ledger:settle $db $collection $verb
      (input-ledger:request-digest $verb (str:sha256 (str:concat (input-ledger:field $verb) (input-ledger:fields $fields))))
      $request-id $body (input-ledger:attempts) none))
 
-(= (llm-ledger:settle $db $verb $operation $request-id $body $left $prior)
-   (case (db:transaction-result $db provider $request-id $operation $body)
+(= (llm-ledger:settle $db $collection $verb $operation $request-id $body $left $prior)
+   (case (db:transaction-result $db $collection $request-id $operation $body)
      (((db:committed $r $values) (superpose $values))
       ((db:replayed $r $values) (superpose $values))
       ((db:aborted $r) (empty))
       ((Error db:transaction (StoreRefused conflict))
-       (if (> $left 1) (llm-ledger:settle $db $verb $operation $request-id $body (- $left 1) $prior)
+       (if (> $left 1) (llm-ledger:settle $db $collection $verb $operation $request-id $body (- $left 1) $prior)
            (input-ledger:remember $prior (Error db:transaction (StoreRefused conflict)))))
       ((db:uncertain $r $c $o)
-       (if (> $left 1) (llm-ledger:settle $db $verb $operation $request-id $body (- $left 1) (db:uncertain $r $c $o))
+       (if (> $left 1) (llm-ledger:settle $db $collection $verb $operation $request-id $body (- $left 1) (db:uncertain $r $c $o))
            (Error $verb (db:uncertain $r $c $o))))
       ((Error $where $why) (input-ledger:remember $prior (Error $where $why)))
       ($other (Error $verb $other)))))

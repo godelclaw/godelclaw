@@ -86,6 +86,20 @@
            (((GuidanceOptions $options) (work:start-at $task $canonical $model $effort $options))
             ((GuidanceFailed $why) (str:concat "work: " $why)))))
         ((GuidanceFailed $why) (str:concat "work: " $why))))))
+; The conversation this turn answers; "" outside of one. Sessions of the same
+; conversation are told each other's tasks (src/coding_beside.metta).
+(= (work:chat)
+   (let $chat (turn:get "reply-chat" "")
+     (if (== (get-type $chat) String) $chat (if (== (get-type $chat) Number) (repr $chat) ""))))
+; Who is at work already, for the one that starts another session.
+(= (work:beside-line $id)
+   (case (catch (ledger-client:call (system:getenv-or-default "METTACLAW_INPUT_LEDGER_SOCKET" "") "room-read" ($id 0)))
+     (((News $count $entries $others)
+       (if (== $others ()) ""
+         (str:join "" (" Also at work: "
+           (str:join "; " (map-atom $others $other (let ($who $folder $space $since) $other (str:join "" ($who " in " $folder)))))
+           ". Each is told what the others change where it works, and they can write to each other."))))
+      ($none ""))))
 (= (work:start-at $task $workdir $model $effort $guidance)
    (let* (($stamp (system:format-time "%Y%m%d-%H%M%S" (system:wall-time) "local"))
           ($salt (str:char-slice (system:uuid4-hex) 0 4))
@@ -97,13 +111,14 @@
           ($task-json (JsonObject ((JsonPair "task" (JsonString $task)) (JsonPair "workdir" (JsonString $where))
                                    (JsonPair "requester" (JsonString $requester)) (JsonPair "effort" (JsonString $effort))
                                    (JsonPair "requester_space" (JsonString (system:getenv-or-default "METTACLAW_MAIL_SPACE" "agent-mail")))
+                                   (JsonPair "chat" (JsonString (work:chat)))
                                    (JsonPair "model" (JsonString $model)) (JsonPair "guidance" $guidance))))
           ($_ (fs:update-text (path:join $dir "task.json") "replace" (json-stringify $task-json) "" "")))
      (case (work:launch $id)
        (((WorkLaunched $launched)
          (str:join "" ("WORK_STARTED " $id ". It runs on its own and mails you its report when done; "
                        "(work-status \"" $id "\") shows its progress, (work-steer \"" $id "\" \"text\") guides it, "
-                       "(work-stop \"" $id "\") stops it.")))
+                       "(work-stop \"" $id "\") stops it." (work:beside-line $id))))
         ((WorkNotLaunched $why) (str:join "" ("work: session " $id " could not launch: " $why)))))))
 
 (= (work:launch $id)

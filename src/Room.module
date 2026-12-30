@@ -1,0 +1,66 @@
+-- What several thinkers share: topics, and the entries under each, counted.
+--
+-- A deed names what it rests on, each topic with the count its planner had
+-- read, and what it writes. It is done when nothing it rests on has moved
+-- since, and what it writes is entered in the same step. Otherwise it is
+-- given back with the topic that moved, for its planner to look again.
+-- No rule asks who planned it.
+--
+-- So a right that can be used once is a topic that a deed rests on and
+-- writes to. A question to three is settled for whoever rests on three
+-- answers to it. An entry under a topic holds back what was planned without it.
+--
+-- src/room_rules.metta is generated from this file
+-- (scripts/generate_room_rules.metta).
+Module Room {
+  Theory Room() {
+    Types { Count; Topic; Note; Deed; Basis; Entries; Row; Room; }
+    Terms {
+      Zero . |- "zero" : Count;
+      More . n:Count |- "more" n : Count;
+      Topic . n:Count |- "topic" n : Topic;
+      Note . n:Count |- "note" n : Note;
+      Deed . n:Count |- "deed" n : Deed;
+
+      -- What a deed rests on.
+      Bare . |- "bare" : Basis;
+      On . x:Topic, n:Count, b:Basis |- "on" x n b : Basis;
+      -- What it writes.
+      Mute . |- "mute" : Entries;
+      Write . x:Topic, e:Note, w:Entries |- "write" x e w : Entries;
+
+      Free . |- "free" : Row;
+      Now . x:Topic, n:Count |- "now" x n : Row;
+      Said . x:Topic, n:Count, e:Note |- "said" x n e : Row;
+      Want . d:Deed, b:Basis, w:Entries |- "want" d b w : Row;
+      Look . d:Deed, b:Basis, w:Entries |- "look" d b w : Row;
+      Did . d:Deed |- "did" d : Row;
+      Again . d:Deed, x:Topic |- "again" d x : Row;
+      RoomBag . rows:HashBag(Row) |- "{" rows.*sep(",") "}" : Room;
+    }
+    Judgments { contains(Room, Row); }
+    Inferences {
+      Member(row:Row, tail:HashBag(Row)): contains("RoomBag"({row, ...tail}), row);
+    }
+    Rewrites {
+      -- One deed at a time.
+      Begin(d:Deed, b:Basis, w:Entries, rest:HashBag(Row)):
+        {"Free", "Want"(d, b, w), ...rest} ~> {"Look"(d, b, w), ...rest};
+      -- What it rests on is as its planner read it.
+      Stands(d:Deed, x:Topic, n:Count, b:Basis, w:Entries, rest:HashBag(Row)):
+        {"Look"(d, "On"(x, n, b), w), "Now"(x, n), ...rest}
+        ~> {"Look"(d, b, w), "Now"(x, n), ...rest};
+      -- It is not.
+      Moved(d:Deed, x:Topic, n:Count, b:Basis, w:Entries, rest:HashBag(Row)):
+        if not contains("RoomBag"({"Look"(d, "On"(x, n, b), w), ...rest}), "Now"(x, n))
+        then {"Look"(d, "On"(x, n, b), w), ...rest} ~> {"Free", "Again"(d, x), ...rest};
+      -- Everything stood: what it writes is entered and counted.
+      Enter(d:Deed, x:Topic, n:Count, e:Note, w:Entries, rest:HashBag(Row)):
+        {"Look"(d, "Bare", "Write"(x, e, w)), "Now"(x, n), ...rest}
+        ~> {"Look"(d, "Bare", w), "Now"(x, "More"(n)), "Said"(x, "More"(n), e), ...rest};
+      Finish(d:Deed, rest:HashBag(Row)):
+        {"Look"(d, "Bare", "Mute"), ...rest} ~> {"Free", "Did"(d), ...rest};
+    }
+  }
+  theory Room()
+}

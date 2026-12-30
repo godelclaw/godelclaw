@@ -25,6 +25,7 @@
 !(import! &self ./src/coding_process.metta)
 !(import! &self ./src/coding_reads.metta)
 !(import! &self ./src/coding_delivery.metta)
+!(import! &self ./src/coding_beside.metta)
 !(import! &self ./src/process_identity_cetta.metta)
 
 (= (coding:run-token) (system:getenv-or-default "METTACLAW_CODING_RUN_TOKEN" ""))
@@ -68,23 +69,49 @@
       ("read_batch" (coding:read-batch $dir $workdir $args))
       ("apply_patch" (coding:patch $workdir (coding:text (coding:field $args "patch"))))
       ("update_plan" (coding:plan $dir $args))
+      ("tell" (beside:tell $dir $args (get-state &coding-read)))
       ($unknown (str:concat "Unknown tool: " $name)))))
 (= (coding:arguments $raw)
    (case (catch (json-parse (if (== $raw "") "{}" $raw)))
      (((Error $where $why) (JsonObject ())) ($parsed $parsed))))
-(= (coding:run-call $dir $workdir $call)
+; A call that can change something is decided on what the model has read: the
+; requester's messages up to READ, and what the others at work here did until
+; then. If more has come since, the call is not run, nor is any later one of
+; the same reply that can change something; each says so in its result, and the
+; model decides again with the news. The others keep running.
+; How far the model that decides has read the messages to this session.
+!(bind! &coding-read (new-state 0))
+(= (coding:can-change? $name) (is-member $name ("exec_command" "apply_patch" "tell")))
+(= (coding:news-came? $dir $read) (> (size-atom (coding:json-lines (coding:file $dir "inbox.jsonl"))) $read))
+; Answers (Ran TEXT) or (Held TEXT).
+(= (coding:run-changing $dir $workdir $read $name $args $held)
+   (if $held (Held "Not run: it was decided together with a call above that was not run.")
+     (if (coding:news-came? $dir $read)
+         (Held "Not run: a message came after this was decided. It follows below; decide again with it.")
+         (case (if (== $name "tell") (Go none 0) (beside:before $workdir $name $args))
+           (((Hold $text) (Held $text))
+            ((Go $start $since)
+              (let* (($live (coding:live-ids))
+                     ($output (coding:tool $dir $workdir $name $args))
+                     ($running (filter-atom (coding:live-ids) $id (not (is-member $id $live))))
+                     ($_ (if (== $name "tell") done (beside:after $workdir $name $args $start $since $running))))
+                (Ran $output))))))))
+(= (coding:live-ids)
+   (collapse (match &self (CodingProcess $id $handle $reader $decoder $dir $log $start) $id)))
+(= (coding:run-call $dir $workdir $read $call $held)
    (let* (($id (coding:text (coding:field $call "id")))
           ($function (coding:field $call "function"))
           ($name (coding:text (coding:field $function "name")))
           ($args (coding:arguments (coding:text (coding:field $function "arguments"))))
-          ($output (if (fs:is-file (coding:file $dir "stop"))
-                     "Cancelled before execution; this call was not run."
-                     (coding:tool $dir $workdir $name $args))))
-     (progn
-       (if (== $name "apply_patch")
-         (let $status (if (str:starts-with $output "Success.") "applied" "rejected")
-           (display:event "patch" $id $output $status "apply_patch")) 1)
-       (coding:record $dir (coding:tool-message $id $output)))))
+          (($how $output) (if (fs:is-file (coding:file $dir "stop"))
+                     (Ran "Cancelled before execution; this call was not run.")
+                     (if (coding:can-change? $name) (coding:run-changing $dir $workdir $read $name $args $held)
+                         (let $text (coding:tool $dir $workdir $name $args) (Ran $text)))))
+          ($_ (if (== $name "apply_patch")
+                (let $status (if (str:starts-with $output "Success.") "applied" "rejected")
+                  (display:event "patch" $id $output $status "apply_patch")) 1))
+          ($message (coding:record $dir (coding:tool-message $id $output))))
+     ($message (or $held (== $how Held)))))
 ; What a reply without text did, for the progress line, as Codex shows the
 ; commands it runs: the command, the patched files or the plan update.
 (= (coding:call-line $call)
@@ -109,10 +136,10 @@
      (let $lines (coding:call-lines $calls ())
        (let $joined (str:join " · " $lines)
          (if (<= (str:char-length $joined) 300) $joined (str:concat (str:char-slice $joined 0 300) " …"))))))
-(= (coding:run-calls $dir $workdir $calls $out)
+(= (coding:run-calls $dir $workdir $read $calls $held $out)
    (if (== $calls ()) (reverse $out)
-     (coding:run-calls $dir $workdir (cdr-atom $calls)
-       (cons-atom (coding:run-call $dir $workdir (car-atom $calls)) $out))))
+     (let ($message $since) (coding:run-call $dir $workdir $read (car-atom $calls) $held)
+       (coding:run-calls $dir $workdir $read (cdr-atom $calls) $since (cons-atom $message $out)))))
 
 (= (coding:tools) (json-parse (fs:read-text "identity/coding-tools.json")))
 (= (coding:output-limit)
@@ -129,7 +156,7 @@
    (if (== $fields ()) ()
      (let (JsonPair $key $value) (car-atom $fields)
        (let $rest (coding:wire-fields (cdr-atom $fields))
-         (if (or (== $key "_coding_guidance") (or (== $key "_coding_input") (== $key "_coding_handoff"))) $rest
+         (if (is-member $key ("_coding_guidance" "_coding_input" "_coding_handoff" "_coding_beside")) $rest
            (cons-atom (car-atom $fields) $rest))))))
 (= (coding:wire-messages $messages)
    (if (== $messages ()) ()
@@ -212,11 +239,13 @@
                        (if (and (>= $raw 4096) (not (math:isinf $raw))) (math:floor $raw) 256000)
                        256000)))
      (min $reported $ceiling)))
-(= (coding:steering $lines $index $out)
+(= (coding:steering $dir $lines $index $out)
    (if (== $lines ()) (reverse $out)
-     (let (JsonObject $fields) (coding:message "user" (str:concat "From the requester, mid-task: " (coding:text (car-atom $lines))))
-       (coding:steering (cdr-atom $lines) (+ $index 1)
-         (cons-atom (JsonObject (cons-atom (JsonPair "_coding_input" (JsonNumber (repr $index))) $fields)) $out)))))
+     (let* (($line (car-atom $lines)) ($told (beside:told $dir $line))
+            ((JsonObject $fields) (coding:message "user" (if (== $told "") (str:concat "From the requester, mid-task: " (coding:text $line)) $told)))
+            ($marked (if (== $told "") $fields (cons-atom (JsonPair "_coding_beside" (JsonBool True)) $fields))))
+       (coding:steering $dir (cdr-atom $lines) (+ $index 1)
+         (cons-atom (JsonObject (cons-atom (JsonPair "_coding_input" (JsonNumber (repr $index))) $marked)) $out)))))
 (= (coding:inbox-position $messages $consumed)
    (if (== $messages ()) $consumed
      (case (coding:field (car-atom $messages) "_coding_input")
@@ -227,7 +256,7 @@
           ($lines (coding:json-lines (coding:file $dir "inbox.jsonl")))
           ($new (coding:drop $lines $position)))
      (if (== $new ()) (Folded $messages $position)
-       (let* (($added (coding:record-all $dir (coding:steering $new $position ()) ()))
+       (let* (($added (coding:record-all $dir (coding:steering $dir $new $position ()) ()))
               ($_ (display:event "steering" (repr $position) "Requester guidance applied" "applied")))
          (Folded (append $messages $added) (+ $position (length $new)))))))
 
@@ -239,7 +268,8 @@
      (let $message (car-atom $messages)
        (coding:requester-messages (cdr-atom $messages)
          (if (and (== (coding:text (coding:field $message "role")) "user")
-                  (== (coding:field $message "_coding_handoff") JsonNull))
+                  (and (== (coding:field $message "_coding_handoff") JsonNull)
+                       (== (coding:field $message "_coding_beside") JsonNull)))
            (cons-atom $message $out) $out)))))
 (= (coding:summary-tool-free? $message)
    (and (== (coding:field $message "function_call") JsonNull)
@@ -253,7 +283,8 @@
                          (coding:summary-tool-free? $message))))
        (CompactionFailed "The handoff must be a complete, tool-free assistant summary.")
        (if (== (str:trim $summary) "") (CompactionFailed "The handoff summary was empty.")
-         (let* (($head (cons-atom (car-atom $messages) (coding:requester-messages (cdr-atom $messages) ())))
+         (let* (($_ (beside:forget-told))
+                ($head (cons-atom (car-atom $messages) (coding:requester-messages (cdr-atom $messages) ())))
                 ((JsonObject $fields) (coding:message "user" (str:concat
                   "Another model began this task and left this handoff summary; continue from it and do not restart from scratch.\n\n"
                   $summary)))
@@ -312,7 +343,8 @@
        "\n\nWorkspace changes:\n" (coding:workspace-evidence $workdir)
        "\n\nResume without replaying uncertain effects:\n(work-resume \"" $id "\")"))))
 (= (coding:finish $dir $status $text $steps $inbox)
-   (let* (($delivery-id (coding:delivery-id $dir $status $steps $text $inbox))
+   (let* (($_ (beside:leave))
+          ($delivery-id (coding:delivery-id $dir $status $steps $text $inbox))
           ($wrote (cio:worker-state $dir (coding:run-token) (process:owner)
                     $status $steps $text $inbox $delivery-id $text)))
      (if (== $wrote 0)
@@ -336,7 +368,8 @@
                                (coding:number (coding:field $state "inbox") 0))))
 (= (coding:loop $dir $workdir $effort $tools $messages $steps $inbox)
    (if (fs:is-file (coding:file $dir "stop")) (coding:finish $dir "stopped" "Stopped by the requester." $steps $inbox)
-     (let* (((Folded $steered $next) (coding:fold-inbox $dir $messages $inbox))
+     (let* (((Folded $guided $next) (coding:fold-inbox $dir $messages $inbox))
+            ($steered (beside:fold $dir $guided))
             ($size (coding:estimate $dir (coding:request $steered $effort $tools)))
             ($prepared (if (> $size (* 0.9 (coding:window))) (coding:compact $dir $steered $effort $tools) (Compacted $steered))))
        (case $prepared
@@ -344,7 +377,7 @@
             (coding:fail $dir $workdir (str:concat "The session could not compact its history: " $why) $steps $inbox))
           ((Compacted $current) (coding:turn $dir $workdir $effort $tools $current $steps $next)))))))
 (= (coding:turn $dir $workdir $effort $tools $current $steps $next)
-   (case (coding:ask $dir (coding:request $current $effort $tools) 0)
+   (case (let $_ (change-state! &coding-read $next) (coding:ask $dir (coding:request $current $effort $tools) 0))
          (((CallFailed $why) (coding:fail $dir $workdir (str:concat "The model call failed: " $why) $steps $next))
           ($ok
             (let* (($message (coding:record $dir (coding:field $ok "message")))
@@ -356,7 +389,7 @@
                 (if (== $calls ())
                   (coding:after-final $dir $workdir $effort $tools
                     (append $current ($message)) (+ $steps 1) $next $text)
-                  (let $results (coding:run-calls $dir $workdir $calls ())
+                  (let $results (coding:run-calls $dir $workdir $next $calls False ())
                     (coding:loop $dir $workdir $effort $tools
                       (append $current (cons-atom $message $results)) (+ $steps 1) $next)))))))))
 
@@ -386,7 +419,8 @@
            (((CodingPrepared $messages)
              (if (== (coding:state $dir "running" $steps "started" $inbox) 0)
                (CodingAborted "superseded")
-               (coding:loop $dir $canonical $effort (coding:tools) $messages $steps $inbox)))
+               (let $_ (beside:enter $dir $canonical)
+                 (coding:loop $dir $canonical $effort (coding:tools) $messages $steps $inbox))))
             ((GuidanceFailed $why) (coding:fail $dir $canonical $why $steps $inbox)))))
         ((GuidanceFailed $why) (coding:fail $dir (system:cwd) $why $steps $inbox))))))
 

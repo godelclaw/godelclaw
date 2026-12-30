@@ -5,6 +5,7 @@
 !(import! &self (library math))
 !(import! &self (library system))
 !(import! &self ./llm_ledger)
+!(import! &self ./room_ledger)
 !(import! &self ./notice_key)
 !(import! &self ./conversation_index_cetta)
 !(import! &self (library store))
@@ -64,10 +65,13 @@
 ; what the write does (see "writes" below), so that running it again replays
 ; the answer of the first commit instead of applying twice.
 
-; Both collections of the store: `inputs` here, `provider` in src/llm_ledger.metta.
+; The collections of the store: `inputs` here, `provider` in src/llm_ledger.metta,
+; `room` in src/room_ledger.metta.
 (= (input-ledger:ensure $db)
    (case (input-ledger:ensure-inputs $db)
-     ((True (llm-ledger:ensure $db))
+     ((True (case (llm-ledger:ensure $db)
+              ((True (room:ensure $db))
+               ($other $other))))
       ($other $other))))
 
 (= (input-ledger:ensure-inputs $db)
@@ -1710,7 +1714,7 @@
                                (input-ledger:inputs-of $view $request)))))
       (("task-call" ($serial $ticket))
        (input-ledger:task-read $db input-ledger:task-call (|-> ($view) (input-ledger:call-request $view $serial $ticket))))
-      ($other (llm-ledger:perform $db $verb $arguments)))))
+      ($other (room:perform $db $verb $arguments)))))
 
 (= (input-ledger:attempt $socket $verb $arguments)
    (case (db:connect $socket)

@@ -77,7 +77,7 @@
              (let* (($state (sf:object (coding:file $dir "state.json")))
                     ($consumed (coding:number (coding:field $state "inbox") 0)))
                (if (> (size-atom (coding:json-lines $inbox)) $consumed)
-                 "Requester steering is ready; this execution remains observable." ""))))))))
+                 "A message is ready; this execution remains observable." ""))))))))
 
 (= (coding:control-watch $dir $mode)
    (case $mode

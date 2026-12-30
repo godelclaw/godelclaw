@@ -67,7 +67,7 @@
         ($_ (proc:close $publisher))
         ((Folded $messages $cursor) (coding:fold-inbox $dir () 0))
         ($_ (nt:require steering-wakes-the-tool-with-its-owned-execution-retained
-              (and (nt:contains $wake "Requester steering is ready")
+              (and (nt:contains $wake "A message is ready")
                    (and (!= (coding:execution $id) ()) (== $cursor 1)))))
         ($_ (nt:require steering-remains-one-ordered-requester-message
               (and (== (size-atom $messages) 1)

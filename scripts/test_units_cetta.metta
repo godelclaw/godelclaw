@@ -457,6 +457,8 @@
     ("tests/unit/coding_estate_verbs.metta" "UNIT_CODING_ESTATE_VERBS_OK"
      (("METTACLAW_INPUT_LEDGER_SOCKET" "{home}/l.sock")))
     ("tests/unit/coding_estate_io.metta" "UNIT_CODING_ESTATE_IO_OK")
+    ("tests/unit/coding_beside.metta" "UNIT_CODING_BESIDE_OK"
+     (("NATIVE_TEST_HTTP_FIXTURE" "{run}/native-http-peer")))
     ("tests/unit/coding_work_loop.metta" "UNIT_CODING_WORK_LOOP_OK"
      (("NATIVE_TEST_HTTP_FIXTURE" "{run}/native-http-peer")
       ("XDG_RUNTIME_DIR" "{env}") ("DBUS_SESSION_BUS_ADDRESS" "{env}")))
@@ -478,6 +480,9 @@
       ("METTACLAW_ENGINE_STATE_PATH" "{home}/engine") ("METTACLAW_STRATEGY_PATH" "{home}/strategy")
       ("METTACLAW_OBSERVED_STRATEGY" "1") ("METTACLAW_CONTEXT_WINDOW_TOKENS" "100000")
       ("METTACLAW_LIFECYCLE_PATH" "{home}/lifecycle.json")))
+    ("tests/unit/room_rules.metta" "UNIT_ROOM_RULES_OK")
+    ("tests/unit/room_ledger.metta" "UNIT_ROOM_LEDGER_OK"
+     (("METTACLAW_INPUT_LEDGER_SOCKET" "{home}/l.sock")))
     ("tests/unit/task_context_ledger.metta" "UNIT_TASK_CONTEXT_LEDGER_OK"
      (("METTACLAW_INPUT_LEDGER_SOCKET" "{home}/l.sock")))
     ("tests/unit/turn_host_claims.metta" "UNIT_TURN_HOST_CLAIMS_OK"

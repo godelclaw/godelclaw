@@ -309,9 +309,17 @@
 (= (patch:names $steps)
    (if (== $steps ()) ()
      (let ($target $name) (patch:step-key (car-atom $steps)) (cons-atom $name (patch:names (cdr-atom $steps))))))
+; What the last patch wrote, as (TARGET STAMP): with it one can tell later
+; whether anybody has written there since. A stamp is a file and its last
+; writing. It changes with each write and not with a rename.
+!(bind! &patch-wrote (new-state ()))
+(= (patch:stamp $path)
+   (case (fs:metadata-v2 $path follow)
+     (((fs:info-v2 $kind $size $identity $modified $changed $permissions $blocks) ($identity $modified)) ($other gone))))
 (= (patch:commit $steps $staged $done)
    (if (== $steps ()) Committed
      (let* (($step (car-atom $steps))
+            ($stamp (case (car-atom $staged) (((Staged $temporary) (patch:stamp $temporary)) ($other gone))))
             ($result (case $step
                        (((Write $target $text $name $mode)
                          (case (car-atom $staged) (((Staged $temporary) (fs:rename $temporary $target)) ($other $other))))
@@ -322,17 +330,19 @@
            (str:join "" ("Patch partly applied: " (patch:why $result) "\nApplied: "
                          (if (== $done ()) "nothing" (str:join ", " (reverse $done)))
                          "\nNot applied: " (str:join ", " $rest))))
-         (let ($committed-target $committed-name) (patch:step-key $step)
+         (let* ((($committed-target $committed-name) (patch:step-key $step))
+                ($_ (change-state! &patch-wrote (cons-atom ($committed-target $stamp) (get-state &patch-wrote)))))
            (patch:commit (cdr-atom $steps) (cdr-atom $staged) (cons-atom $committed-name $done)))))))
 
 ; Apply the patch and answer a receipt: "Patch failed: reason" means nothing
 ; was written; "Patch partly applied" names what was and was not applied.
 (= (patch:apply $patch $workdir)
+   (let $_ (change-state! &patch-wrote ())
    (if (== (system:getenv-or-default "METTACLAW_CODING_CHECK" "") "1")
      "Patch failed: patches are refused while a checkpoint is checked"
      (case (patch:apply-checked $patch (system:expanduser $workdir))
        (((PatchFailed $why) (str:concat "Patch failed: " $why))
-        ($receipt $receipt)))))
+        ($receipt $receipt))))))
 (= (patch:apply-checked $patch $base)
    (case (patch:parse $patch)
      (((PatchFailed $why) (PatchFailed $why))
