@@ -15,9 +15,9 @@
 ; run: what others say once, and that their commands use a file twice, for they
 ; may have said in between that they are done with it. What they changed holds
 ; back each time, for a call could undo it unseen. So could a patch: it takes
-; lines for its own that differ in their indentation. And no two patches of one
-; file are applied at the same time. The requester's word holds back each time
-; too: it is the task.
+; lines for its own that differ in their indentation. And while one patch of a
+; file is being applied no other call goes at it, unless that takes longer than
+; a minute. The requester's word holds back each time too: it is the task.
 ;
 ; While nobody else is at work a call costs one read of
 ; the ledger before it and one after. An agent without a ledger has no room,
