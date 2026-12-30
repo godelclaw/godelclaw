@@ -469,7 +469,7 @@
           ($here (map-atom (filter-atom $others $other (beside:near? $folder (index-atom $other 1))) $other (car-atom $other)))
           ($named (if (== $to "all") $here (filter-atom (map-atom $others $other (car-atom $other)) $who (== $who $to)))))
      (if (and (== $named ()) (not (== $text "")))
-         (str:join "" ("Not told: " (if (== $to "all") "nobody" $to) " is at work beside you."
+         (str:join "" ("Not told: " (if (== $to "all") "nobody is" (str:concat $to " is not")) " at work beside you."
                        (if (or (== $here ()) (== $to "all")) "" (str:concat " At work: " (str:join ", " $here)))))
        (let* (($asks (if (and $wait (not (== $text ""))) (beside:request) ""))
               ($_ (if (== $text "") done (map-atom $named $who (beside:write $dir $who $text $asks))))

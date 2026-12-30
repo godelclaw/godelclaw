@@ -214,10 +214,11 @@
           (cb:all? $told ("Told work-other. Everyone asked has answered or ended." "From work-other, at work beside you: Go on.")))))
 !(let* (($world (cb:world "beside-gone")) ($session (cb:session $world))
         ($_ (cw:before $world 1 (cb:when-asked $world (cb:as-other $world "room-leave" ("work-other" (system:uuid4-hex))))))
-        ($_ (cw:script $world ((cw:tool-reply "Asking." ((cb:tell "c1" "all" "May I push?"))) (cw:tool-reply "And now?" ((cb:tell "c2" "all" "Anyone?"))) (cw:reply "Alone."))))
+        ($_ (cw:script $world ((cw:tool-reply "Asking." ((cb:tell "c1" "all" "May I push?"))) (cw:tool-reply "And now?" ((cb:tell "c2" "all" "Anyone?") (cb:tell "c3" "work-other" "And you?"))) (cw:reply "Alone."))))
         ($_ (cw:run $world $session ())) ($told (cb:told $world 2)) ($alone (cb:told $world 3)) ($_ (nq:close $world)))
    (nt:require nobody-waits-for-one-who-has-ended
-     (and (nt:contains $told "work-other ended without an answer.") (nt:contains $alone "Not told: nobody is at work beside you."))))
+     (and (nt:contains $told "work-other ended without an answer.")
+          (cb:all? $alone ("Not told: nobody is at work beside you." "Not told: work-other is not at work beside you.")))))
 
 ; A ledger that does not answer says nothing: neither that nobody is there nor
 ; that somebody has ended. It holds a call back once; the next runs. Once it
