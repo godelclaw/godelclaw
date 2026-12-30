@@ -86,4 +86,22 @@
           ; every verb read some candidates, none more than its bound
           (== (filter-atom $costs $cost (let ($verb $reads $most $failed) $cost (or $failed (or (< $reads 1) (> $reads $most))))) ()))))
 
-!(let* (($_ (tcf:stop)) ($_ (nt:all-ran 2))) (println! UNIT_TASK_CONTEXT_LEDGER_OK))
+; A request is cancelled after its commands were decided: the next one does not
+; begin, and the one under way still gets its result. Nor does anything begin
+; that was asked of the model before and decided after. What is asked later is
+; decided knowing of it, as the agent's own work is that goes on.
+(= (tcl:asked $request) (tcl:serial (tcf:capture $request "prompt" (tcl:router) "")))
+(= (tcl:decided $serial) (tcl:ticket (tcf:decide $serial "command" "batch" "synthetic")))
+(= (tcl:begins $ticket $position) (tcf:call "attempt-begin" ($ticket $position "command" (tcf:rid))))
+(= (tcl:cancelled $name $request $kind)
+   (let* (($_ (tcf:start $name)) ($_ (tcf:accept-kind $request "do two things" $kind)) ($_ (tcf:begin $request "operator-event" "" "research" none))
+          ($ticket (tcl:decided (tcl:asked $request))) ($first (tcl:begins $ticket 0)) ($pending (tcl:asked $request))
+          ($cancel (tcf:call "request-cancel" ($request (tcf:rid))))
+          ($result (tcf:call "attempt-result" ($ticket 0 "command" "done" (tcf:rid)))) ($second (tcl:begins $ticket 1))
+          ($late (tcl:begins (tcl:decided $pending) 0)) ($anew (tcl:begins (tcl:decided (tcl:asked $request)) 0)))
+     ($first $cancel $result $second $late $anew)))
+!(nt:require nothing-decided-before-the-cancellation-begins-after-it
+   (== ((tcl:cancelled "cancelled" "job" "message") (tcl:cancelled "own" "autonomous" "autonomous"))
+       ((created True True withheld withheld created) (created True True withheld withheld created))))
+
+!(let* (($_ (tcf:stop)) ($_ (nt:all-ran 3))) (println! UNIT_TASK_CONTEXT_LEDGER_OK))

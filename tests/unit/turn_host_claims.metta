@@ -235,6 +235,22 @@
    (nt:require a-batch-reserves-its-commands-in-order
      (and (== ($first $second) (1 1)) (and (== $positions (0 1)) (== $limit (JsonNumber "2"))))))
 
+; The request is cancelled while its commands run: the next one is not to run,
+; which is no failure of the turn. It reports what was done and ends as usual.
+!(let* (($_ (tcf:start "cancelled-meanwhile")) ($_ (lifecycle-native:start))
+        ($begun (turn:begin 1 "operator-event" "do two things" "[\"job\"]"))
+        ($_ (turn:context-presented "[]")) ($_ (turn:context-prepared (str:sha256 "turn one") 0)) ($_ (turn:capture "turn one" 0))
+        (($turn $ticket) (thc:open 1 (quote ((pin "note") (send "message"))) 2))
+        ($first (strategy:reserve $turn (pin "note")))
+        ($_ (turn:command-result $turn returned (pin "note") "pinned" 0))
+        ($cancelled (tcf:call "request-cancel" ((turn:focus) (tcf:rid))))
+        ($second (strategy:reserve $turn (send "message")))
+        ($ended (turn:broker-end $turn (quote ("pinned" "not run"))))
+        ($status (map-atom (tcf:actions) $action (index-atom $action 6))))
+   (nt:require a-command-of-a-cancelled-request-is-withheld-and-the-turn-ends-as-usual
+     (and (and (== ($begun $first $cancelled) (1 1 True)) (== $second (Withheld "the request it was for was cancelled")))
+          (and (== (turn:get "phase" "") "reported") (== $status ("returned"))))))
+
 ; A host fault re-enters the same iteration under a fresh broker identity:
 ; the faulted turn's number admits nothing more, the fresh one admits, and the
 ; recorded result is kept and carried into the next preparation.
@@ -339,4 +355,4 @@
    (nt:require a-failed-marking-never-fails-the-answered-turn
      (and (case $admitted (((1 $new) (not (== $new ""))) ($other False))) (== $observed 0))))
 
-!(let* (($_ (tcf:stop)) ($_ (nt:all-ran 18))) (println! UNIT_TURN_HOST_CLAIMS_OK))
+!(let* (($_ (tcf:stop)) ($_ (nt:all-ran 19))) (println! UNIT_TURN_HOST_CLAIMS_OK))

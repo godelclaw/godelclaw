@@ -73,6 +73,8 @@
        (((Error $where $reason)
          (dispatch:admission-failed (quote (COMMAND_NOT_RUN: ($command (Error $where $reason))))
                                     (quote ((command_admission_failed $command $reason)))))
+        ((Withheld $reason)
+         (dispatch:admission-failed (quote (COMMAND_NOT_RUN: ($command $reason))) (quote ())))
         ($accepted (dispatch:reserved-command $turn $command $claim))))))
 
 ;; A continuation has exactly one command and a fresh durable claim. Do not

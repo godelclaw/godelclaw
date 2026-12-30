@@ -45,7 +45,8 @@
        (let $_ (add-atom &strategy-batch (StrategyBatchV1 $turn $ticket 0)) True))))
 
 ; Records $command as the open batch's next attempt and shows its dispatch: 1,
-; or 0 when no batch is open for $turn.
+; or 0 when no batch is open for $turn. (Withheld WHY) when the batch's request
+; was cancelled: the command is not to run, and nothing has failed.
 (= (strategy:reserve $turn $command)
    (case (strategy:batch)
      ((none 0)
@@ -58,6 +59,7 @@
        (case (catch (ledger-client:call (system:getenv-or-default "METTACLAW_INPUT_LEDGER_SOCKET" "")
                       "attempt-begin" ($ticket $position $text (system:uuid4-hex))))
          ((created (strategy:attempted $turn $ticket $position $command))
+          (withheld (Withheld "the request it was for was cancelled"))
           ($refused (strategy:not-recorded $ticket $position $refused)))))))
 (= (strategy:attempted $turn $ticket $position $command)
    (let* (($_ (strategy:close-batch))

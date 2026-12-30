@@ -13,7 +13,8 @@
 (= (dispatch:rest-defer $claim $command)
    (let $_ (change-state! &probe-deferrals (+ (get-state &probe-deferrals) 1)) 1))
 (= (dispatch:reserve $turn $command)
-   (if (get-state &probe-admit) 1 (Error reservation (Incomplete receipt-unavailable))))
+   (case (get-state &probe-admit)
+     ((True 1) (withheld (Withheld "its request is cancelled")) ($no (Error reservation (Incomplete receipt-unavailable))))))
 (= (dispatch:argument-error $command) "")
 (= (dispatch:normalize $result) (repr $result))
 (= (dispatch:record $turn $status $command $result) 1)
@@ -24,6 +25,12 @@
 !(let* (($refused (run-command-batch-once 1 2 (quote ((probe-effect) (probe-effect)))))
         ($_ (nt:require refused-command-and-suffix-have-no-effect (== (get-state &probe-effects) 0)))
         ($_ (nt:require refusal-is-an-observable-record (nt:contains (repr (quote $refused)) "COMMAND_NOT_RUN")))
+        ; Its request was cancelled: neither runs, and that is no error.
+        ($_ (change-state! &probe-admit withheld))
+        ((dispatch:ran (quote $told) (quote $errors)) (dispatch:list 6 (quote ((probe-effect) (probe-effect)))))
+        ($_ (nt:require a-withheld-command-and-suffix-have-no-effect-and-are-no-error
+              (and (== (get-state &probe-effects) 0)
+                   (and (== $errors ()) (== (repr (quote $told)) "((COMMAND_NOT_RUN: ((probe-effect) \"its request is cancelled\")))")))))
         ($_ (change-state! &probe-admit True))
         ($accepted (run-command-batch-once 2 2 (quote ((probe-effect) (probe-effect)))))
         ($_ (nt:require admitted-occurrences-each-run-once (== (get-state &probe-effects) 2)))

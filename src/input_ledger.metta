@@ -578,7 +578,8 @@
    (input-ledger:flag-answer $verb
      (input-ledger:request-write $db $verb (input-ledger:field $id) $request-id
        (|-> ($space)
-         (let $moved (input-ledger:move-in $space $id $from $to)
+         (let* (($moved (input-ledger:move-in $space $id $from $to))
+                ($_ (if (and $moved (== $to "cancelled")) (input-ledger:cancelled-now $space $id) done)))
            (if (and $moved (== $to "addressed"))
              (let* (($now (system:wall-time)) ($_ (input-ledger:settle-in $space $id $now))
                     ($_ (input-ledger:record-all $space (input-ledger:inputs-of $space $id) $now))) $moved)
@@ -1766,6 +1767,8 @@
 ;                                  its rowid (the "attempts" counter)
 ;   (ledger:arrival <id> <position>)
 ;                                  the clock when a request was accepted
+;   (ledger:cancelled <id> <serial>)
+;                                  the first turn that could know a request was cancelled
 ;
 ; The clock replaces the events table, whose live readers wanted only the order of
 ; the deliveries and the captures. Indexes: the state, payload and arrival by their
@@ -2100,16 +2103,28 @@
 
 ; strategy_host's command attempts. A begin of a (ticket, position) already recorded is
 ; refused (exists), as the SQLite primary key refuses it; a result is recorded once,
-; for the same command.
+; for the same command. What was decided before its request was cancelled rests on a view
+; that no longer holds, so nothing new of it begins (withheld); what has begun still gets
+; its result. A turn captured afterwards decides anew, as the next one of work that has no
+; end does, the agent's own. request-retire withholds nothing: it is the agent's own act,
+; decided together with what follows it, so a late answer for the request can still begin.
 (= (input-ledger:attempts-at $space $ticket $position)
    (collapse (match $space (ledger:attempt $ticket $position $c $r $o) (ledger:attempt $ticket $position $c $r $o))))
 
 (= (input-ledger:attempt-begin-in $space $ticket $position $command)
    (if (== (input-ledger:attempts-at $space $ticket $position) ())
-       (let* (($order (input-ledger:count $space "attempts"))
-              ($_ (add-atom $space (ledger:attempt $ticket $position $command none $order))))
-         created)
+       (if (input-ledger:withheld? $space $ticket) withheld
+           (let* (($order (input-ledger:count $space "attempts"))
+                  ($_ (add-atom $space (ledger:attempt $ticket $position $command none $order))))
+             created))
        (empty)))
+(= (input-ledger:cancelled-now $space $request)
+   (let $next (input-ledger:state-of $space "next_sample") (add-atom $space (ledger:cancelled $request $next))))
+(= (input-ledger:withheld? $space $ticket)
+   (case (input-ledger:actions-of $space $ticket)
+     ((((ledger:action $t $request $serial $tool $c $st $o $rc))
+       (not (== (collapse (match $space (ledger:cancelled $request $next) (if (< $serial $next) $next (empty)))) ())))
+      ($other False))))
 
 (= (input-ledger:attempt-result-in $space $ticket $position $command $result)
    (case (input-ledger:attempts-at $space $ticket $position)
