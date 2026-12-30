@@ -10,6 +10,7 @@
 (= (cb:json $pairs) (json:stringify (JsonObject (map-atom $pairs $pair (let ($key $value) $pair (JsonPair $key $value))))))
 (= (cb:run $id $command) ($id "exec_command" (cb:json (("cmd" (JsonString $command))))))
 (= (cb:tell $id $to $text) ($id "tell" (cb:json (("to" (JsonString $to)) ("text" (JsonString $text)) ("wait" (JsonBool True))))))
+(= (cb:patch $id $lines) ($id "apply_patch" (cb:json (("patch" (JsonString (str:join "\n" (append (cons-atom "*** Begin Patch" $lines) ("*** End Patch")))))))))
 (= (cb:socket (NativeProviderTestWorldV1 $root $sdk $core $directory $socket $base $peer $server $env-base $io_fixture)) $socket)
 (= (cb:ledger $world $verb $arguments) (ledger-client:call (cb:socket $world) $verb $arguments))
 (= (cb:folder $world) (nq:path $world "workspace"))
@@ -37,6 +38,9 @@
 ; It begins a command that uses the file, after the end of the one before it.
 (= (cb:other-uses $world $before $start $name)
    (cb:other-does $world (("room" (End $before () 0)) ("room" (Start $start ((cb:whole $world $name)))))))
+; A line comes into the session's inbox: a word of work-other, or of the requester.
+(= (cb:comes $world $line) (str:join "" ("printf '%s\\n' " (cb:quoted $line) " >> " (cb:quoted (path:join (cb:session $world) "inbox.jsonl")) "\n")))
+(= (cb:other-says $world $text) (cb:comes $world (cb:json (("from" (JsonString "work-other")) ("text" (JsonString $text))))))
 (= (cb:whole $world $name) (cb:whole-path (cb:file $world $name)))
 (= (cb:whole-path $path) (case (fs:resolve-path $path non-strict) (((fs:resolved $whole) $whole) ($other $path))))
 ; What request N says after the model's last reply.
@@ -58,30 +62,87 @@
         ($session (cw:session $world "Count." (cb:folder $world) "session"))
         ($_ (cw:before $world 1 (str:join "" ("printf '%s\\n' " (repr (cw:text "Count in the other file.")) " > " (cb:quoted (path:join $session "inbox.jsonl")) "\n"))))
         ($_ (cw:script $world
-              ((cw:tool-reply "Counting." ((cb:run "c1" "echo 1 > count") ("c2" "update_plan" "{\"plan\": []}") (cb:tell "c3" "all" "Shall I count?")))
-               (cw:tool-reply "The other file." ((cb:run "c4" "echo 1 > other"))) (cw:reply "Counted in the other file."))))
+              ((cw:tool-reply "Counting." ((cb:run "c1" "echo 1 > count") ("c2" "update_plan" "{\"plan\": []}") (cb:tell "c3" "all" "Shall I count?") (cb:run "c4" "cat count; echo seen | tr e a")))
+               (cw:tool-reply "The other file." ((cb:run "c5" "echo 1 > other"))) (cw:reply "Counted in the other file."))))
         ($_ (cw:run $world $session ())) ($told (cb:told $world 2))
         ($files ((fs:read-text (cb:file $world "count")) (fs:exists (cb:file $world "other"))))
         ($_ (nq:close $world)))
    (nt:require a-message-that-comes-while-the-model-decides-holds-back-what-it-decided
      (and (and (== $files ("0\n" True)) (== (cw:report $session) "Counted in the other file."))
-          (cb:all? $told ("Not run: a message came after this was decided" "Not run: it was decided together with a call above"
+          (cb:all? $told ("Not run: a message came after this was decided" "Not run: it was decided together with a call above" "0\nsaan"
                           "From the requester, mid-task: Count in the other file.")))))
 
 ; Another changes the file while the model decides to write it: the write is
 ; not run and says why; the model looks, decides again, and is let through.
-; The other is told what the session changed.
+; The other is told what the session changed, and not of its looking.
 !(let* (($world (cb:world "beside-same-file")) ($session (cb:session $world))
         ($_ (cw:before $world 1 (str:join "" ("echo 5 > " (cb:quoted (cb:file $world "count")) "\n" (cb:other-changed $world "count")))))
-        ($_ (cw:script $world ((cw:tool-reply "Counting." ((cb:run "c1" "echo 1 > count"))) (cw:tool-reply "Again." ((cb:run "c2" "echo $(($(cat count) + 1)) > count")))
+        ($_ (cw:script $world ((cw:tool-reply "Counting." ((cb:run "c0" "sed -n 1p count") (cb:run "c1" "echo 1 > count"))) (cw:tool-reply "Again." ((cb:run "c2" "echo $(($(cat count) + 1)) > count")))
                                (cw:reply "Counted."))))
         ($_ (cw:run $world $session ())) ($held (cb:told $world 2)) ($ran (cb:told $world 3)) ($count (fs:read-text (cb:file $world "count")))
         ((News $entries-count $entries $here) (cb:ledger $world "room-read" ("work-other" 0)))
         ($files (collapse (let ($n $who $at (End $call $changed $more)) (superpose $entries) $changed)))
         ($expected (cb:whole $world "count")) ($_ (nq:close $world)))
    (nt:require a-change-by-another-holds-back-the-call-that-touches-it-once
-     (and (and (== $count "6\n") (cb:all? $held ("Not run. This was not known when the call was decided:" "- work-other changed count (")))
+     (and (and (== $count "6\n") (cb:all? $held ("Exit code: 0" "\n5\n" "Not run. This was not known when the call was decided:" "- work-other changed count (")))
           (and (and (nt:contains $ran "Exit code: 0") (not (nt:contains $ran "Not run"))) (== $files (($expected)))))))
+
+; Another writes whenever the model decides. That holds back every second
+; decision at most, so talk alone stalls nobody, and each word is told once.
+; The requester's words hold back each time, and do not use up a turn.
+!(let* (($world (cb:world "beside-talk")) ($session (cb:session $world))
+        ($_ (map-atom ((1 "w1") (2 "w2") (3 "w3") (6 "w4")) $one (let ($n $word) $one (cw:before $world $n (cb:other-says $world $word)))))
+        ($_ (map-atom ((4 "r1") (5 "r2")) $one (let ($n $word) $one (cw:before $world $n (cb:comes $world (cw:text $word))))))
+        ($first ((cb:patch "p" ("*** Update File: count" "@@" "-0" "+1")) ("t" "tell" (cb:json (("to" (JsonString "work-other")) ("text" (JsonString "I count.")))))))
+        ($then ((cb:run "c" "echo 2 >> count")))
+        ($_ (cw:script $world (append (map-atom (1 2) $n (cw:tool-reply "Counting." $first)) (append (map-atom (3 4 5 6) $n (cw:tool-reply "And on." $then)) ((cw:reply "Counted."))))))
+        ($_ (cw:run $world $session ())) ($told (map-atom (2 3 4 5 6 7) $n (cb:told $world $n)))
+        ($held (map-atom $told $one (nt:contains $one "Not run: a message came after this was decided."))) ($all (fs:read-text (nq:path $world "request-7.body")))
+        ($files (map-atom ((cb:file $world "count") (nq:path $world "work-other/inbox.jsonl")) $file (size-atom (str:split "\n" (fs:read-text $file))))) ($_ (nq:close $world)))
+   (nt:require talk-holds-back-no-two-decisions-in-a-row-and-the-requesters-words-each
+     (and (and (== $held (True False True True True False)) (== $files (3 2)))
+          (and (cb:all? (index-atom $told 1) ("Success. Updated the following files:" "Told work-other." "From work-other, at work beside you: w2"))
+               (== (map-atom ("w1" "w2" "w3" "w4" "r1" "r2") $word (size-atom (str:split (str:concat ": " $word) $all))) (2 2 2 2 2 2))))))
+
+; Another changes a line of the file whenever the model decides. A patch of
+; another line is held back once and then goes in beside it. What would undo
+; the change unseen, a deletion or a command, is held back for each.
+!(let* (($world (cb:world "beside-lines")) ($session (cb:session $world)) ($file (cb:quoted (cb:file $world "count"))) ($_ (fs:write (cb:file $world "count") "a\nb\nc\n"))
+        ($_ (map-atom (1 2 3 4 5) $n (cw:before $world $n (str:join "" ("sed -i '1s/.*/a" (repr $n) "/' " $file "\n" (cb:other-changed $world "count"))))))
+        ($_ (cw:before $world 6 (str:join "" ("cp " $file " " (cb:quoted (nq:path $world "kept")) "\n"))))
+        ($line (cb:patch "p" ("*** Update File: count" "@@" "-c" "+C"))) ($away (cb:patch "d" ("*** Delete File: count")))
+        ($_ (cw:script $world (append (map-atom ($line $line $away $away (cb:run "c" "rm count") (cb:run "c" "rm count")) $call (cw:tool-reply "Now." ($call))) ((cw:reply "Gone.")))))
+        ($_ (cw:run $world $session ())) ($told (map-atom (2 3 4 5 6 7) $n (cb:told $world $n)))
+        ($held (map-atom $told $one (nt:contains $one "Not run. This was not known when the call was decided:\n- work-other changed count (")))
+        ($seen ((fs:read-text (nq:path $world "kept")) (fs:exists (cb:file $world "count")))) ($_ (nq:close $world)))
+   (nt:require a-patch-is-held-back-once-and-what-could-undo-a-change-each-time
+     (and (and (== $held (True False True True True False)) (== $seen ("a5\nb\nC\n" False)))
+          (cb:all? (index-atom $told 1) ("Success. Updated the following files:" "From the sessions at work beside you:\n- work-other changed count (")))))
+
+; Another is just applying a patch to the file, twice. The session's own waits
+; for both, also in its turn.
+!(let* (($world (cb:world "beside-patching")) ($session (cb:session $world)) ($count (cb:whole $world "count"))
+        ($_ (cw:before $world 1 (cb:other-does $world (("room" (Start "patch-o1" ($count)))))))
+        ($_ (cw:before $world 2 (cb:other-does $world (("room" (End "patch-o1" ($count) 0)) ("room" (Start "patch-o2" ($count)))))))
+        ($_ (cw:before $world 3 (cb:other-does $world (("room" (End "patch-o2" ($count) 0))))))
+        ($line (cb:patch "p" ("*** Update File: count" "@@" "-0" "+1")))
+        ($_ (cw:script $world ((cw:tool-reply "Now." ($line)) (cw:tool-reply "Now." ($line)) (cw:tool-reply "Now." ($line)) (cw:reply "Counted."))))
+        ($_ (cw:run $world $session ())) ($told (map-atom (2 3 4) $n (cb:told $world $n))) ($text (fs:read-text (cb:file $world "count"))) ($_ (nq:close $world)))
+   (nt:require no-two-patches-of-one-file-are-applied-at-once
+     (and (== $text "1\n")
+          (== (map-atom $told $one (nt:contains $one "Not run. This was not known when the call was decided:\n- work-other is patching count, since ")) (True True False)))))
+
+; Which command lines surely only read. The rest counts as changing something.
+!(let* (($world (cw:world "beside-readers"))
+        ($reads ("cat a" "cat a; printf '\\n--- b ---\\n'; cat b" "sed -n '1,240p' a && ls -la 2>/dev/null | head -5" "git status --short && git diff -- a" "find . -type f -print | sort"
+                 "grep -rn \"foo\" src 2>&1 | head" "cd /x && git -C /y log --oneline -5" "rg -n mean ." "wc -l < a" "sort -u a | uniq -c" "date +%T; cat a" "grep -c x a || true"))
+        ($changes ("rm a" "cat a > b" "cat a >> b" "cat a >&1b" "cat a >/dev/nullb" "echo x | tee a" "echo x |& tee a" "find . -name a -delete" "find . '-delete'" "find . -exec rm {} ;" "find . -fprint a"
+                   "sed -i s/a/b/ a" "sed -n 'w b' a" "sed -n 1p a '-i'" "sort -o a a" "sort a \"-oa\"" "sort --output=a a" "uniq a b" "git commit -m x" "git diff --output=a" "git -c alias.x=!rm x" "git branch -D x"
+                   "cat $(rm a)" "cat `rm a`" "cat <(rm a)" "ls & rm a" "ls &" "ls && ./go.sh" "cat a | sh" "cat a\nrm a" "rg --pre ./x a" "FOO=1 rm a" "xargs rm < a" "(rm a)" "! rm a" "date -s 1" "python3 -m unittest"))
+        ($forms (str:join "" ("!(println! (reads (map-atom " (repr $reads) " $line (beside:only-reads? $line))))\n!(println! (changes (map-atom " (repr $changes) " $line (beside:only-reads? $line))))\n")))
+        ($out (cw:stdout (cw:probe $world $forms "coding_session.metta" (nq:path $world ".") ()))) ($_ (nq:close $world)))
+   (nt:require what-surely-only-reads
+     (cb:all? $out ((repr (cons-atom reads ((map-atom $reads $line True)))) (repr (cons-atom changes ((map-atom $changes $line False))))))))
 
 ; The session is alone when its command begins; the other comes while it runs,
 ; and is told afterwards what it changed.
@@ -141,7 +202,7 @@
         ($look (str:join "" ("cat count\n[ -e last ] || exit 0\n" (cb:other-does $world (("room" (End "o3" () 0)))))))
         ($_ (cw:script $world ((cw:tool-reply "Looking." ((cb:run "c1" $look))) (cw:tool-reply "Again." ((cb:run "c2" $look)))
                                (cw:tool-reply "And again." ((cb:run "c3" $look))) (cw:tool-reply "Away with it." ((cb:run "c4" "rm count")))
-                               (cw:tool-reply "Away with it." ((cb:run "c5" "rm count"))) (cw:tool-reply "Now then." ((cb:run "c6" "rm count"))) (cw:reply "Left it."))))
+                               (cw:tool-reply "Still there?" ((cb:run "c5" "cat count"))) (cw:tool-reply "Now then." ((cb:run "c6" "rm count"))) (cw:reply "Left it."))))
         ($_ (cw:run $world $session ())) ($told (map-atom (2 3 4 5 6 7) $n (cb:told $world $n)))
         ($report (cw:report $session)) ($there (fs:exists (cb:file $world "count"))) ($_ (nq:close $world)))
    (nt:require that-another-uses-a-file-holds-the-same-call-back-once-until-it-says-something
@@ -159,7 +220,7 @@
         ($_ (map-atom ("manual" "plan") $name (fs:write (cb:file $world $name) "0\n")))
         (($manual $count $plan $notes $far) (map-atom ("manual" "count" "plan" "notes" "../away/far") $name (cb:whole $world $name)))
         ($_ (cw:before $world 1 (cb:other-does $world (("room" (End "o0" ($plan $notes $far) 0)) ("room" (Start "o1" ($manual $count)))))))
-        ($_ (cw:script $world ((cw:tool-reply "Looking." ((cb:run "c1" "cat manual plan"))) (cw:tool-reply "Counting." ((cb:run "c2" "cat ../away/far > count")))
+        ($_ (cw:script $world ((cw:tool-reply "Looking." ((cb:run "c1" "cat manual plan > both"))) (cw:tool-reply "Counting." ((cb:run "c2" "cat ../away/far > count")))
                                (cw:tool-reply "Counting." ((cb:run "c3" "cat ../away/far > count"))) (cw:reply "Counted."))))
         ($_ (cw:run $world (cb:session $world) ())) (($first $second $third) (map-atom (2 3 4) $n (cb:told $world $n))) ($_ (nq:close $world)))
    (nt:require what-was-not-named-stays-news
@@ -177,7 +238,7 @@
         ($_ (cw:before $world 2 (str:join "" ("echo '1 λ' > " (cb:quoted $lost) "\n" (cb:other-does $world (("room" (End "o1" ($mine $lost) 0))))))))
         ($patch "*** Begin Patch\n*** Add File: mine\n+1 λ\n*** Add File: lost\n+1 λ\n*** End Patch")
         ($_ (cw:script $world ((cw:tool-reply "Writing." (("c1" "apply_patch" (cb:json (("patch" (JsonString $patch)))))))
-                               (cw:tool-reply "Checking." ((cb:run "c2" "cat mine lost"))) (cw:reply "Written."))))
+                               (cw:tool-reply "Checking." ((cb:run "c2" "cat mine lost > both"))) (cw:reply "Written."))))
         ($_ (cw:run $world (cb:session $world) ())) (($wrote $held) (map-atom (2 3) $n (cb:told $world $n))) ($_ (nq:close $world)))
    (nt:require what-nobody-wrote-since-the-own-patch-is-no-news
      (and (nt:contains $wrote "Success. Updated the following files:")
@@ -250,7 +311,7 @@
            "!(match &self (= (beside:patience) $n) (remove-atom &self (= (beside:patience) $n)))\n(= (beside:patience) 1)\n"
            "(= (answers) (proc:run (\"ln\" \"-s\" " (repr (cb:socket $world)) " " (repr $link) ") \"/\" inherit 5000 4096))\n"
            "(= (is-silent) (fs:remove " (repr $link) "))\n"
-           "(= (before) (beside:before " $call "))\n"
+           "(= (before) (beside:before " $call " ()))\n"
            "(= (other $end) (ledger-client:call " (repr (cb:socket $world)) " \"room-do\" (\"work-other\" 0 () ((\"room\" $end)) 1.0 (system:uuid4-hex))))\n"
            "!(println! (one (beside:enter " (repr (cb:session $world)) " " (repr $folder) ") (before) (car-atom (before))))\n"
            "!(let* (($_ (answers)) ($_ (other (End \"o0\" (" (repr (cb:whole $world "notes")) ") 0))) ($_ (beside:after " $call " none (system:wall-time) ()))\n"
@@ -301,7 +362,7 @@
         ($forms (str:join "" (
            "(= (at $file) (path:join " (repr $folder) " $file))\n"
            "(= (does $what) (case $what (((new $file) (fs:write (at $file) \"new\\n\")) ((gone $file) (fs:remove (at $file))))))\n"
-           "(= (call $name $key $text $all) (let* (($args (JsonObject ((JsonPair $key (JsonString $text))))) ((Go $start $since) (beside:before " (repr $folder) " $name $args))\n"
+           "(= (call $name $key $text $all) (let* (($args (JsonObject ((JsonPair $key (JsonString $text))))) ((Go $start $since) (beside:before " (repr $folder) " $name $args ()))\n"
            "      ($_ (map-atom $all $what (does $what)))) (beside:after " (repr $folder) " $name $args $start $since ())))\n"
            "!(println! (came (beside:enter " (repr (cb:session $world)) " " (repr $folder) ")))\n"
            "!(println! (ran (call \"exec_command\" \"cmd\" \"cd project && make\" ((new \"project/out\") (new \"project/built/part\") (new \"stray\")))))\n"
@@ -318,4 +379,4 @@
         ($searches (fs:read-text (nq:path $world "searches"))) ($_ (nq:close $world)))
    (nt:require what-a-call-changed-is-told-from-where-it-worked
      (and (== $ends $expected) (== $searches "workspace\n"))))
-!(let* (($_ (cw:remove-outside)) ($_ (nt:all-ran 15))) (println! UNIT_CODING_BESIDE_OK))
+!(let* (($_ (cw:remove-outside)) ($_ (nt:all-ran 19))) (println! UNIT_CODING_BESIDE_OK))

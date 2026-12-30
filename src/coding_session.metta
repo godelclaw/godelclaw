@@ -75,43 +75,46 @@
    (case (catch (json-parse (if (== $raw "") "{}" $raw)))
      (((Error $where $why) (JsonObject ())) ($parsed $parsed))))
 ; A call that can change something is decided on what the model has read: the
-; requester's messages up to READ, and what the others at work here did until
-; then. If more has come since, the call is not run, nor is any later one of
-; the same reply that can change something; each says so in its result, and the
-; model decides again with the news. The others keep running.
+; messages up to READ, and what the others at work here did until then. If more
+; has come since, the call is not run, nor is any later one of the same reply
+; that can change something; each says so in its result, and the model decides
+; again with the news. The others keep running. STANDING is Held after such a
+; call, else the kinds of calls whose turn it is (src/coding_beside.metta).
 ; How far the model that decides has read the messages to this session.
 !(bind! &coding-read (new-state 0))
-(= (coding:can-change? $name) (is-member $name ("exec_command" "apply_patch" "tell")))
+(= (coding:can-change? $name $args)
+   (if (== $name "exec_command") (not (beside:only-reads? (coding:text (coding:field $args "cmd"))))
+       (is-member $name ("apply_patch" "tell"))))
 (= (coding:news-came? $dir $read) (> (size-atom (coding:json-lines (coding:file $dir "inbox.jsonl"))) $read))
 ; Answers (Ran TEXT) or (Held TEXT).
-(= (coding:run-changing $dir $workdir $read $name $args $held)
-   (if $held (Held "Not run: it was decided together with a call above that was not run.")
-     (if (coding:news-came? $dir $read)
-         (Held "Not run: a message came after this was decided. It follows below; decide again with it.")
-         (case (if (== $name "tell") (Go none 0) (beside:before $workdir $name $args))
-           (((Hold $text) (Held $text))
+(= (coding:run-changing $dir $workdir $read $name $args $standing)
+   (let* (($kind (if (== $name "tell") say do)) ($why (beside:overtaken $dir $read $kind (if (== $standing Held) () $standing))))
+     (if (== $standing Held) (Held "Not run: it was decided together with a call above that was not run.")
+       (if (not (== $why "")) (Held $why)
+         (case (if (== $kind say) (Go none 0) (beside:before $workdir $name $args $standing))
+           (((Hold $text) (let $_ (beside:next-turn do) (Held $text)))
             ((Go $start $since)
-              (let* (($live (coding:live-ids))
+              (let* (($_ (beside:drop (Turn $kind))) ($live (coding:live-ids))
                      ($output (coding:tool $dir $workdir $name $args))
                      ($running (filter-atom (coding:live-ids) $id (not (is-member $id $live))))
-                     ($_ (if (== $name "tell") done (beside:after $workdir $name $args $start $since $running))))
-                (Ran $output))))))))
+                     ($_ (if (== $kind say) done (beside:after $workdir $name $args $start $since $running))))
+                (Ran $output)))))))))
 (= (coding:live-ids)
    (collapse (match &self (CodingProcess $id $handle $reader $decoder $dir $log $start) $id)))
-(= (coding:run-call $dir $workdir $read $call $held)
+(= (coding:run-call $dir $workdir $read $call $standing)
    (let* (($id (coding:text (coding:field $call "id")))
           ($function (coding:field $call "function"))
           ($name (coding:text (coding:field $function "name")))
           ($args (coding:arguments (coding:text (coding:field $function "arguments"))))
           (($how $output) (if (fs:is-file (coding:file $dir "stop"))
                      (Ran "Cancelled before execution; this call was not run.")
-                     (if (coding:can-change? $name) (coding:run-changing $dir $workdir $read $name $args $held)
+                     (if (coding:can-change? $name $args) (coding:run-changing $dir $workdir $read $name $args $standing)
                          (let $text (coding:tool $dir $workdir $name $args) (Ran $text)))))
           ($_ (if (== $name "apply_patch")
                 (let $status (if (str:starts-with $output "Success.") "applied" "rejected")
                   (display:event "patch" $id $output $status "apply_patch")) 1))
           ($message (coding:record $dir (coding:tool-message $id $output))))
-     ($message (or $held (== $how Held)))))
+     ($message (if (== $how Held) Held $standing))))
 ; What a reply without text did, for the progress line, as Codex shows the
 ; commands it runs: the command, the patched files or the plan update.
 (= (coding:call-line $call)
@@ -136,9 +139,9 @@
      (let $lines (coding:call-lines $calls ())
        (let $joined (str:join " · " $lines)
          (if (<= (str:char-length $joined) 300) $joined (str:concat (str:char-slice $joined 0 300) " …"))))))
-(= (coding:run-calls $dir $workdir $read $calls $held $out)
+(= (coding:run-calls $dir $workdir $read $calls $standing $out)
    (if (== $calls ()) (reverse $out)
-     (let ($message $since) (coding:run-call $dir $workdir $read (car-atom $calls) $held)
+     (let ($message $since) (coding:run-call $dir $workdir $read (car-atom $calls) $standing)
        (coding:run-calls $dir $workdir $read (cdr-atom $calls) $since (cons-atom $message $out)))))
 
 (= (coding:tools) (json-parse (fs:read-text "identity/coding-tools.json")))
@@ -422,7 +425,7 @@
                 (if (== $calls ())
                   (coding:after-final $dir $workdir $effort $tools
                     (append $current ($message)) (+ $steps 1) $next $text)
-                  (let $results (coding:run-calls $dir $workdir $next $calls False ())
+                  (let $results (coding:run-calls $dir $workdir $next $calls (beside:turns) ())
                     (coding:loop $dir $workdir $effort $tools
                       (append $current (cons-atom $message $results)) (+ $steps 1) $next)))))))))
 

@@ -6,7 +6,21 @@
 ; its model did not know when it decided on the call. What touches the files
 ; of the call holds it back: the call is not run, its result says what is
 ; new, and the model decides again. Sent again, it runs. Nothing is locked and
-; nobody has precedence. While nobody else is at work a call costs one read of
+; nobody has precedence. A command that only reads is no such call: it runs at
+; once and nobody hears of it.
+;
+; Nor does anybody have it by being quick or by talking much. A change that
+; holds a call back got somebody further, talk gets nobody further; and one
+; that needs a minute to decide would find a file changed each time that one
+; who needs a second works on it. So once held back it is a session's turn:
+; what it decides next is not held back for what others say, nor a patch for
+; what they changed or run, since a patch finds its lines in the file or
+; fails. Only a command, and a patch that deletes a file or moves one to its
+; place, is held back for each change of that file, for it could undo one
+; unseen; and no two patches of one file are applied at the same time. The
+; requester's word holds back each time: it is the task.
+;
+; While nobody else is at work a call costs one read of
 ; the ledger before it and one after. An agent without a ledger has no room,
 ; and its sessions work as if they were alone. A ledger that does not answer is
 ; something else: nothing is taken from its silence, neither that nobody is
@@ -33,6 +47,7 @@
 ;   (Outside <dir> <folder>)                       it has not come in yet
 ;   (Open <me> <folder>)                           it has come in
 ;   (Unseen)                                       a call was held back for want of a look
+;   (Turn <kind>)                                  what it does (do) or says (say) was held back: the next is its turn
 ;   (Seen <count>)                                 how many entries it has read
 ;   (Running <who> <start> <files> <at>)           a call of another, not ended
 ;   (Changed <start> <who> <files> <more> <at>)    a change its model was not told
@@ -182,10 +197,14 @@
                             (if (fs:is-file $path) (beside:whole $path) (empty))))))
 (= (beside:named $cwd $text)
    (let* (($words (beside:words $text)) ($folders (beside:folders $cwd $words))) (beside:files-in $folders $words)))
-(= (beside:patched $workdir $patch)
+; The files that a patch names after one of MARKS. What it deletes or moves
+; another file to goes, whatever stands there. Of the rest it finds the lines,
+; and a file that it adds must not be there.
+(= (beside:blind-marks) ("*** Delete File: " "*** Move to: "))
+(= (beside:patched $workdir $patch) (beside:patched $workdir $patch (append ("*** Add File: " "*** Update File: ") (beside:blind-marks))))
+(= (beside:patched $workdir $patch $marks)
    (let $lines (str:split "\n" $patch)
-   (collapse (let* (($line (superpose $lines))
-                    ($mark (superpose ("*** Add File: " "*** Update File: " "*** Delete File: " "*** Move to: "))))
+   (collapse (let* (($line (superpose $lines)) ($mark (superpose $marks)))
                (if (str:starts-with $line $mark)
                    (beside:whole (coding:within $workdir (str:trim (str:char-slice $line (str:char-length $mark) (str:char-length $line)))))
                    (empty))))))
@@ -207,6 +226,25 @@
 (= (beside:without $some $others) (filter-atom $some $file (not (is-member $file $others))))
 (= (beside:there $files) (filter-atom $files $file (fs:is-file $file)))
 
+; Whether a command line surely only reads: each of its commands is a known
+; reader, and it writes to no file. What is not surely one counts as changing.
+!(bind! &beside-nowhere (new-state (re:compile "[012&]?>>?[ ]*/dev/null(?=[\\s;|&)]|$)|[12]?>&[12](?=[\\s;|&)]|$)")))
+!(bind! &beside-writes (new-state (re:compile "[>`]|<[<(]|\\$\\(|(?:^|[^&])&(?:[^&]|$)|\\s['\"\\\\]?-(?:exec|execdir|ok|okdir|delete|fls|fprint0?|fprintf|-pre|-hostname-bin|-output|-ext-diff)(?:[='\"\\s]|$)")))
+!(bind! &beside-between (new-state (re:compile "&&|\\|\\|?|;")))
+!(bind! &beside-reader (new-state (re:compile (str:join "" (
+  "\\s*(?:(?:\\[|cat|cd|cmp|cut|df|diff|dirname|du|echo|basename|egrep|false|fgrep|find|grep|head|id|jq|ls|md5sum|nl|paste|printf|ps|pwd|readlink|realpath|rev|rg|seq|sha256sum|stat|tail|test|tr|true|uname|wc|which|whoami)(?:\\s.*)?"
+  "|git\\s+(?:-C\\s+\\S+\\s+)?(?:blame|diff|log|ls-files|rev-parse|show|status)(?:\\s.*)?"
+  "|sed\\s+-n\\s+['\"]?[0-9,$ ]+p['\"]?(?:\\s+[^-'\"\\\\\\s]\\S*)*\\s*"
+  "|sort(?:\\s+(?:[^-'\"\\\\\\s]\\S*|-[bdfghiMnRruVcCz]+|-k\\s*\\S+))*\\s*|uniq(?:\\s+-[cdiuDz]+)*\\s*|date(?:\\s+['\"]?\\+.*)?)")))))
+(= (beside:replaced $pattern $text $with)
+   (case (re:replace-literal $pattern $text $with) (((re:replaced $done $count) $done) ($done $done))))
+(= (beside:only-reads? $command)
+   (let $plain (beside:replaced (get-state &beside-nowhere) $command " ")
+     (if (re:is-match (get-state &beside-writes) $plain) False
+       (== (filter-atom (str:split "\n" (beside:replaced (get-state &beside-between) $plain "\n")) $part
+             (if (== (str:trim $part) "") False (case (re:full-match (get-state &beside-reader) $part) ((re:no-match True) ($match False)))))
+           ()))))
+
 ; ---- what is said to the model ----
 
 (= (beside:clock $at) (system:format-time "%H:%M:%S" $at "local"))
@@ -222,8 +260,9 @@
 (= (beside:line $parts) (str:join "" (cons-atom "- " $parts)))
 ; A patch is known to have changed its files, which its id says. Of a command
 ; it is known that they changed while it ran.
+(= (beside:patch? $start) (if (== (get-type $start) String) (str:starts-with $start "patch-") False))
 (= (beside:changed-line $start $who $files $more $at)
-   (let $patch (if (== $start none) False (str:starts-with $start "patch-"))
+   (let $patch (beside:patch? $start)
      (beside:line (append (if $patch ($who " changed " (beside:list-files $files $more)) ((beside:list-files $files $more) " changed while " $who " ran a command"))
                           (" (" (beside:clock $at) ")")))))
 
@@ -234,26 +273,27 @@
 (= (beside:is-told $news)
    (let $_ (beside:drop-all (map-atom $news $one (car-atom $one)))
      (map-atom $news $one (map-atom (index-atom $one 2) $row (add-atom &beside $row)))))
-; What is new, touches FILES and holds CALL back, as (ROW LINE REST KNOWN).
+; What is new, touches MINDS and holds CALL back, as (ROW LINE REST KNOWN);
+; FILES are all those of the call, for a patch that is being applied to them.
 ; Each thing does so once: then it is told. That commands of another use a file
 ; holds the same call back once, however many of them run one after the other,
 ; until that one writes or ends. One more of them is told at the next step, if
 ; it still runs then.
-(= (beside:reasons $call $files $others)
+(= (beside:reasons $call $files $minds $others)
    (let* (($here (map-atom $others $other (car-atom $other)))
           ($changed (collapse (let* (((Changed $start $who $theirs $more $at) (match &beside (Changed $start $who $theirs $more $at) (Changed $start $who $theirs $more $at)))
-                                     ($common (beside:common $files $theirs)) ($rest (beside:without $theirs $common)))
+                                     ($common (beside:common $minds $theirs)) ($rest (beside:without $theirs $common)))
                                 (if (== $common ()) (empty)
                                   ((Changed $start $who $theirs $more $at) (beside:changed-line $start $who $common (if (== $rest ()) $more 0) $at)
                                    (if (== $rest ()) () ((Changed $start $who $rest $more $at))) ())))))
           ($running (collapse (let* (((Running $who $start $theirs $at) (match &beside (Running $who $start $theirs $at) (Running $who $start $theirs $at)))
-                                     ($common (beside:common $files $theirs)) ($rest (beside:without $theirs $common)))
+                                     ($patch (beside:patch? $start)) ($common (beside:common (if $patch $files $minds) $theirs)) ($rest (beside:without $theirs $common)))
                                 (if (or (== $common ()) (not (is-member $who $here))) (empty)
                                   (if (not (beside:runs? $start)) (empty)
                                     ((Running $who $start $theirs $at)
-                                     (beside:line ($who " is running a command that uses " (beside:list-files $common 0) ", since " (beside:clock $at)))
+                                     (beside:line ($who (if $patch " is patching " " is running a command that uses ") (beside:list-files $common 0) ", since " (beside:clock $at)))
                                      (if (== $rest ()) () ((Running $who $start $rest $at)))
-                                     (let $used (collapse (match &beside (Uses $who $file $call) $file))
+                                     (let $used (if $patch () (collapse (match &beside (Uses $who $file $call) $file)))
                                        (map-atom (beside:without $common $used) $file (Uses $who $file $call)))))))))
           ($again (filter-atom $running $one (== (index-atom $one 3) ())))
           ($_ (map-atom $again $one (let ((Running $who $start $theirs $at) $line $rest $none) $one (add-atom &beside (Aside $who $start $line)))))
@@ -263,7 +303,7 @@
    (let* (($_ (beside:is-told $reasons)) ($_ (map-atom $reasons $reason (map-atom (index-atom $reason 3) $use (add-atom &beside $use))))
           ($lines (map-atom $reasons $reason (index-atom $reason 1))))
      (str:join "\n" ("Not run. This was not known when the call was decided:" (str:join "\n" $lines)
-                     "Look again, for which read_batch is never held back, and decide anew. Sent again, the call runs, unless something else is new by then."))))
+                     "Look again, for which read_batch and commands that only read are never held back, and decide anew. Sent again, the call runs, unless something else is new by then."))))
 ; No look at the others: that holds a call back once too. The next one runs
 ; without, and so do those after it until one has been entered again.
 (= (beside:unseen $why)
@@ -273,18 +313,34 @@
        (Go none (system:wall-time))))
 (= (beside:no-answer) (if (== (beside:socket) "") "This agent has no ledger." "The agent's ledger does not answer."))
 
+; Whose turn it is. The kinds of calls, do and say, that were held back last.
+(= (beside:turns) (collapse (match &beside (Turn $kind) $kind)))
+(= (beside:next-turn $kind) (let $_ (beside:drop (Turn $kind)) (add-atom &beside (Turn $kind))))
+; What came since the model read its messages up to READ, as why its call is
+; not run, or "".
+(= (beside:overtaken $dir $read $kind $turns)
+   (let $come (coding:drop (coding:json-lines (coding:file $dir "inbox.jsonl")) $read)
+     (if (== $come ()) ""
+       (if (not (== (filter-atom $come $line (== (coding:text (coding:field $line "from")) "")) ()))
+           "Not run: a message came after this was decided. It follows below; decide again with it."
+         (if (is-member $kind $turns) ""
+           (let $_ (beside:next-turn $kind)
+             "Not run: a message came after this was decided. It follows below; decide again with it. What you decide then is not held back for messages from other sessions."))))))
+
 ; Before a call that can change something: (Go START SINCE), or (Hold TEXT).
-(= (beside:before $workdir $name $args)
+(= (beside:before $workdir $name $args $turns)
    (if (beside:apart?) (Go none 0)
      (let* (($_ (beside:come-in)) ($others (if (== (beside:me) none) Unread (beside:read))))
        (if (== $others Unread) (beside:unseen (beside:no-answer))
          ; What one changed who has ended since is news all the same.
          (if (and (== $others ()) (== (collapse (match &beside (Changed $start $who $files $more $at) $start)) ()))
              (let $_ (beside:drop (Unseen)) (Go none (system:wall-time)))
-           (let* ((($folders $files) (beside:scope $workdir $name $args)) ($_ (beside:works-in $folders)))
-             (beside:try (json-stringify $args) $folders $files $others 20)))))))
-(= (beside:try $call $folders $files $others $left)
-   (let $reasons (beside:reasons $call $files $others)
+           (let* ((($folders $files) (beside:scope $workdir $name $args)) ($_ (beside:works-in $folders))
+                  ($minds (if (and (== $name "apply_patch") (is-member do $turns))
+                              (beside:patched $workdir (coding:text (coding:field $args "patch")) (beside:blind-marks)) $files)))
+             (beside:try (json-stringify $args) $folders $files $minds $others 20)))))))
+(= (beside:try $call $folders $files $minds $others $left)
+   (let $reasons (beside:reasons $call $files $minds $others)
      (if (or (not (== $reasons ())) (== $others ()))
          (if (== $reasons ()) (let $_ (beside:drop (Unseen)) (Go none (system:wall-time))) (Hold (beside:hold $reasons)))
        (let* (($seen (beside:seen)) ($start (str:concat (if (== $folders ()) "patch-" "") (beside:request))) ($since (system:wall-time)))
@@ -294,7 +350,7 @@
                     ($_ (add-atom &beside (Mine $start () $since $folders $there)))) (Go $start $since)))
             (((Again $topic) (News $count $entries $here))
              (let $_ (beside:take-in $count $entries)
-               (if (> $left 0) (beside:try $call $folders $files $here (- $left 1))
+               (if (> $left 0) (beside:try $call $folders $files $minds $here (- $left 1))
                    (beside:unseen "Too much happened here at once for the call to be entered."))))
             (Alone (let $_ (beside:drop (Unseen)) (Go none $since)))
             ; It may stand there as begun; it is taken back once the ledger answers.
