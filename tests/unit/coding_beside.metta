@@ -121,18 +121,21 @@
      (and (and (== $held (False True True False)) (nt:contains (index-atom $told 0) "Not run: a message came after this was decided."))
           (and (== $text "if on:\n    a(1)\nb(2)\n") (nt:contains (index-atom $told 3) "Success. Updated the following files:")))))
 
-; Another is just applying a patch to the file, twice, and each time it fails.
-; The session's own waits for both, also in its turn.
+; Another is applying a patch to the file during two decisions and one more
+; during a third, and both fail. The session's own waits for them, also in its
+; turn. One that began long ago and has not ended holds it back only once.
 !(let* (($world (cb:world "beside-patching")) ($session (cb:session $world)) ($count (cb:whole $world "count"))
         ($_ (cw:before $world 1 (cb:other-does $world (("room" (Start "patch-o1" ($count)))))))
-        ($_ (cw:before $world 2 (cb:other-does $world (("room" (End "patch-o1" () 0)) ("room" (Start "patch-o2" ($count)))))))
-        ($_ (cw:before $world 3 (cb:other-does $world (("room" (End "patch-o2" () 0))))))
-        ($line (cb:patch "p" ("*** Update File: count" "@@" "-0" "+1")))
-        ($_ (cw:script $world ((cw:tool-reply "Now." ($line)) (cw:tool-reply "Now." ($line)) (cw:tool-reply "Now." ($line)) (cw:reply "Counted."))))
-        ($_ (cw:run $world $session ())) ($told (map-atom (2 3 4) $n (cb:told $world $n))) ($text (fs:read-text (cb:file $world "count"))) ($_ (nq:close $world)))
+        ($_ (cw:before $world 3 (cb:other-does $world (("room" (End "patch-o1" () 0)) ("room" (Start "patch-o2" ($count)))))))
+        ($_ (cw:before $world 4 (cb:other-does $world (("room" (End "patch-o2" () 0))))))
+        ($long-ago (- (system:wall-time) 100))
+        ($_ (cw:before $world 5 (cb:as-other $world "room-do" ("work-other" 0 () (("room" (Start "patch-o3" ($count)))) $long-ago (system:uuid4-hex)))))
+        ($line (cw:tool-reply "Now." ((cb:patch "p" ("*** Update File: count" "@@" "-0" "+1"))))) ($more (cw:tool-reply "More." ((cb:patch "q" ("*** Update File: count" "@@" "-1" "+2")))))
+        ($_ (cw:script $world ($line $line $line $line $more $more (cw:reply "Counted."))))
+        ($_ (cw:run $world $session ())) ($told (map-atom (2 3 4 5 6 7) $n (cb:told $world $n))) ($text (fs:read-text (cb:file $world "count"))) ($_ (nq:close $world)))
    (nt:require no-two-patches-of-one-file-are-applied-at-once
-     (and (== $text "1\n")
-          (== (map-atom $told $one (nt:contains $one "Not run. This was not known when the call was decided:\n- work-other is patching count, since ")) (True True False)))))
+     (and (== $text "2\n")
+          (== (map-atom $told $one (nt:contains $one "Not run. This was not known when the call was decided:\n- work-other is patching count, since ")) (True True True False True False)))))
 
 ; The other speaks and begins a new command on the file during each decision,
 ; and changes nothing. It holds the session back for a word, and twice for a
@@ -408,4 +411,4 @@
         ($searches (fs:read-text (nq:path $world "searches"))) ($_ (nq:close $world)))
    (nt:require what-a-call-changed-is-told-from-where-it-worked
      (and (== $ends $expected) (== $searches "workspace\n"))))
-!(let* (($_ (cw:remove-outside)) ($_ (nt:all-ran 20))) (println! UNIT_CODING_BESIDE_OK))
+!(let* (($_ (cw:remove-outside)) ($_ (nt:all-ran 21))) (println! UNIT_CODING_BESIDE_OK))

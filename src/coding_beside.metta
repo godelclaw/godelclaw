@@ -278,7 +278,9 @@
 ; until that one writes or ends. One more of them is told at the next step, if
 ; it still runs then; so is each that uses a file of which the model was told
 ; twice, since a call of its own ran, that it is in use. A patch that another is
-; applying holds back always: it takes no time.
+; applying holds back each time until it has ended, for it takes no time. One
+; that has not after a minute is like a command: who began it hangs, or died and
+; is here again.
 (= (beside:reasons $call $files $others)
    (let* (($here (map-atom $others $other (car-atom $other)))
           ($changed (collapse (let* (((Changed $start $who $theirs $more $at) (match &beside (Changed $start $who $theirs $more $at) (Changed $start $who $theirs $more $at)))
@@ -287,14 +289,15 @@
                                   ((Changed $start $who $theirs $more $at) (beside:changed-line $start $who $common (if (== $rest ()) $more 0) $at)
                                    (if (== $rest ()) () ((Changed $start $who $rest $more $at))) ())))))
           ($running (collapse (let* (((Running $who $start $theirs $at) (match &beside (Running $who $start $theirs $at) (Running $who $start $theirs $at)))
-                                     ($patch (beside:patch? $start)) ($common (beside:common $files $theirs)) ($rest (beside:without $theirs $common)))
+                                     ($patch (beside:patch? $start)) ($now (and $patch (< (- (system:wall-time) $at) 60)))
+                                     ($common (beside:common $files $theirs)) ($rest (if $now $theirs (beside:without $theirs $common))))
                                 (if (or (== $common ()) (not (is-member $who $here))) (empty)
                                   (if (not (beside:runs? $start)) (empty)
                                     ((Running $who $start $theirs $at)
                                      (beside:line ($who (if $patch " is patching " " is running a command that uses ") (beside:list-files $common 0) ", since " (beside:clock $at)))
                                      (if (== $rest ()) () ((Running $who $start $rest $at)))
-                                     (let $new (if $patch $common (filter-atom $common $file (not (beside:knows-use? $who $file $call))))
-                                       (append (map-atom $new $file (Uses $who $file $call)) (if $patch () (map-atom $new $file (Warned $file)))))))))))
+                                     (let $new (if $now $common (filter-atom $common $file (not (beside:knows-use? $who $file $call))))
+                                       (append (map-atom $new $file (Uses $who $file $call)) (if $now () (map-atom $new $file (Warned $file)))))))))))
           ($again (filter-atom $running $one (== (index-atom $one 3) ())))
           ($_ (map-atom $again $one (let ((Running $who $start $theirs $at) $line $rest $none) $one (add-atom &beside (Aside $who $start $line)))))
           ($_ (beside:is-told $again)))
