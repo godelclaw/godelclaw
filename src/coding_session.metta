@@ -189,6 +189,30 @@
           (((Error $a $b) (repr $where))
            ($message (format-args "{}: {}" (cons-atom $type (cons-atom $message ())))))))
       ($other (str:join " " ((repr $where) (repr $why)))))))
+; The background sessions of an agent share its places for model calls. One
+; that finds none free waits, however long that takes: the ledger lets whoever
+; has waited longest go first. A stop ends the wait, and a message that comes
+; meanwhile goes into the request. Answers Free, News, Stopped, or NoneTaken
+; when the call was refused for another reason than a missing place.
+(= (coding:its-turn)
+   (case (nl:capacity)
+     (((NativeCapacity $capacity $reserve)
+       (lp:native "llm-turn" ((system:getenv-or-default "METTACLAW_ACTIVITY_CALL_SCOPE" "")
+                              (system:getenv-or-default "METTACLAW_ACTIVITY_CALL_LANE" "")
+                              $capacity $reserve (system:wall-time) (lp:request-id))))
+      ($invalid free))))
+(= (coding:await-turn $dir $purpose $waited)
+   (if (fs:is-file (coding:file $dir "stop")) Stopped
+     (if (and (== $purpose "coding") (coding:news-came? $dir (get-state &coding-read))) News
+       (case (coding:its-turn)
+         ((wait (let* (($_ (if (== $waited 0) (display:event "maintenance" "model-turn" "Waiting for a free model call" "running") done))
+                       ($_ (coding:harvest)) ($_ (sleep 1)))
+                  (coding:await-turn $dir $purpose (+ $waited 1))))
+          (go Free)
+          ($other NoneTaken))))))
+(= (coding:no-place? $text)
+   (case (str:find $text "AdmissionDenied") (((TextNotFound $missing) False) ($at True))))
+
 ; Failed calls are retried with a growing wait, as Codex retries five times.
 ; A request the provider rejected would only be rejected again: the session
 ; stops at once, and its report names the status.
@@ -198,9 +222,15 @@
    (case (catch (coding:ask-once $dir $request $purpose))
      (((Error $where $why)
         (let* (($text (coding:error-text $where $why))
-               ($_ (println! (CodingCallFailed attempt $attempt $text))))
-          (if (or (>= $attempt 4) (coding:rejected? $text)) (CallFailed $text)
-            (let* (($wait (* 2 (+ $attempt 1))) ($_ (sleep $wait))) (coding:ask $dir $request (+ $attempt 1) $purpose)))))
+               ($turn (if (coding:no-place? $text) (coding:await-turn $dir $purpose 0) NoneTaken)))
+          (case $turn
+            ((Free (coding:ask $dir $request $attempt $purpose))
+             (News (AskAgain))
+             (Stopped (CallFailed "stopped while waiting for a model call"))
+             (NoneTaken
+               (let $_ (println! (CodingCallFailed attempt $attempt $text))
+                 (if (or (>= $attempt 4) (coding:rejected? $text)) (CallFailed $text)
+                   (let* (($wait (* 2 (+ $attempt 1))) ($_ (sleep $wait))) (coding:ask $dir $request (+ $attempt 1) $purpose)))))))))
       ($reply (case (coding:field $reply "message")
                 ((JsonNull (if (>= $attempt 4) (CallFailed "no message in the reply")
                              (coding:ask $dir $request (+ $attempt 1) $purpose)))
@@ -378,7 +408,10 @@
           ((Compacted $current) (coding:turn $dir $workdir $effort $tools $current $steps $next)))))))
 (= (coding:turn $dir $workdir $effort $tools $current $steps $next)
    (case (let $_ (change-state! &coding-read $next) (coding:ask $dir (coding:request $current $effort $tools) 0))
-         (((CallFailed $why) (coding:fail $dir $workdir (str:concat "The model call failed: " $why) $steps $next))
+         (((CallFailed $why)
+            (if (fs:is-file (coding:file $dir "stop")) (coding:finish $dir "stopped" "Stopped by the requester." $steps $next)
+              (coding:fail $dir $workdir (str:concat "The model call failed: " $why) $steps $next)))
+          ((AskAgain) (coding:loop $dir $workdir $effort $tools $current $steps $next))
           ($ok
             (let* (($message (coding:record $dir (coding:field $ok "message")))
                    ($calls (coding:items (coding:field $message "tool_calls")))

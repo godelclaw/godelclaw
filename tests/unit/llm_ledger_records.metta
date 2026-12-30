@@ -104,6 +104,45 @@
           (and (and (== $full (changed False)) (== $bad-capacity (error ValueError)))
                (and (== $bad-purpose (error ValueError)) (llr:derived-ok?))))))
 
+; One place for background calls, and three sessions that want it. Who is
+; refused stands in line, and the place goes to whoever has waited longest; the
+; one that had it cannot take it again before them. One that asks no more is
+; out of the line after ten seconds. The interactive call does not wait in it.
+(= (llr:want $activity $now)
+   (let* (($ticket (str:join "" ($activity "-" (repr $now)))) ($_ (lp:admit $ticket "anthropic" 100 "" $now))
+          ($answer (llr:answer (nl:claim (llr:meta $ticket "e" $activity "background" "coding" False) $now)))
+          ($_ (if (== $answer (changed True)) kept (lp:fail $ticket False JsonNull JsonNull $now))))
+     (== $answer (changed True))))
+(= (llr:done $activity $at $now) (lp:fail (str:join "" ($activity "-" (repr $at))) False JsonNull JsonNull $now))
+(= (llr:turn $activity $now) (lp:native "llm-turn" ($activity "background" 2 1 $now (lp:request-id))))
+!(let* (($_ (tcf:start "turns"))
+        ($taken ((llr:want "work-a" 1000.0) (llr:want "work-b" 1001.0) (llr:want "work-c" 1002.0)))
+        ($waits ((llr:turn "work-c" 1003.0) (llr:turn "work-b" 1003.0)))
+        ($_ (llr:done "work-a" 1000.0 1004.0))
+        ($overtaking ((llr:want "work-a" 1004.0) (llr:want "work-c" 1004.0) (llr:turn "work-c" 1004.0)))
+        ($next ((llr:turn "work-b" 1005.0) (llr:want "work-b" 1005.0)))
+        ($_ (llr:done "work-b" 1005.0 1006.0))
+        ($chat (llr:answer (let $_ (lp:admit "chat" "anthropic" 100 "" 1006.0) (nl:claim (llr:meta "chat" "e" "agent" "interactive" "turn" False) 1006.0))))
+        ; work-c asks no more: at 1016 only work-a, which asks, is in the line
+        ($later ((llr:want "work-a" 1012.0) (llr:want "work-a" 1016.0)))
+        ($unnoted (llr:turn "work-d" 1040.0)))
+   (nt:require background-calls-go-to-whoever-has-waited-longest
+     (and (and (and (== $taken (True False False)) (== $waits (wait wait))) (== $overtaking (False False wait)))
+          (and (and (== $next (go True)) (== $chat (changed True))) (and (== $later (False True)) (== $unnoted wait))))))
+
+; The clock is set back while work-b waits, and later forward. It may cost
+; work-b its place, but whoever goes on asking gets the call after one other.
+!(let* (($_ (tcf:start "clock"))
+        ($taken ((llr:want "work-a" 1000.0) (llr:want "work-b" 1001.0)))
+        ($_ (llr:done "work-a" 1000.0 100.0))
+        ($newcomer (llr:want "work-c" 100.0))
+        ($back (llr:turn "work-b" 101.0)) ($_ (llr:done "work-c" 100.0 102.0))
+        ($overtaking (llr:want "work-c" 102.0)) ($then (llr:want "work-b" 103.0))
+        ($line (llr:want "work-c" 104.0)) ($_ (llr:done "work-b" 103.0 5000.0))
+        ($again (llr:want "work-c" 5000.0)))
+   (nt:require a-clock-set-anew-costs-a-place-in-the-line-and-blocks-nobody
+     (== ($taken $newcomer $back $overtaking $then $line $again) ((True False) True wait False True False True))))
+
 !(let* (($_ (tcf:start "callers"))
         ($_ (lp:native "llm-admit" ("p-dead" "anthropic" 100 "fp" "managed" "godelclaw" "999999999:1" "{\"provider\":\"anthropic\"}" 100.0 "rq1.seed-p-dead")))
         ($usage (json:parse "{\"input_tokens\": 7, \"output_tokens\": 3}"))
@@ -207,4 +246,4 @@
    (nt:require capacity-is-shared-by-the-agent-and-its-coding-sessions
      (== $lines ("(CLAIMED (LedgerChanged true))" "(CLAIMED (LedgerChanged false))" "(CLAIMED (LedgerChanged true))" "(CLAIMED (LedgerChanged false))"))))
 
-!(let* (($_ (tcf:stop)) ($_ (nt:all-ran 6))) (println! UNIT_LLM_LEDGER_RECORDS_OK))
+!(let* (($_ (tcf:stop)) ($_ (nt:all-ran 8))) (println! UNIT_LLM_LEDGER_RECORDS_OK))

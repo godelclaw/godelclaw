@@ -19,7 +19,8 @@
 ;                                                     admission_recovery, kept as evidence; nothing writes it
 ;   (llm:state <key> <value>)                         "selected": the ledger's selection (below);
 ;                                                     "event-tail": the last history sequence;
-;                                                     "recent-turn": the newest turn call, or none
+;                                                     "recent-turn": the newest turn call, or none;
+;                                                     "waiting": who waits for a background call
 ;
 ; A NULL column is the symbol none; text columns are strings, numbers are numbers. The
 ; history keeps one event per (call, event): the first write of a pair wins, as INSERT OR
@@ -210,7 +211,7 @@
 
 (= (llm-ledger:recover-call $space (llm:call $i $e $pid $s $c $u $st $g $t $so $b $q $r $a $l $pu $n) $now)
    (let $request (llm-ledger:request-status $space $i)
-     (if (and (llm-ledger:terminal-status $request) (>= (- $now $u) 2))
+     (if (and (llm-ledger:terminal-status $request) (or (>= $now (+ $u 2)) (<= $now (- $u 2))))
          (let ($outcome $reason)
               (if (== $pu "compaction") ("abandoned" "compaction-publication-not-completed")
                 (if (== $request "completed") ("completed" "request-completed-before-lifetime-settlement")
@@ -312,6 +313,45 @@
           (and (< (size-atom $active) $capacity)
                (or (not (== $lane "background")) (< (size-atom $background) (- $capacity $reserve)))))))
 
+; Background calls take turns. One that finds no free place goes to the end of
+; a line, and a free place goes to the first in it. The line is the value of
+; (llm:state "waiting"), (<activity> <asked>) each, the first one first. Who
+; stands in it keeps asking; who has not asked for ten seconds is out of it. A
+; clock that is set anew can cost somebody the place, or keep one that is gone
+; for ten seconds more, but it never blocks the line.
+(= (llm-ledger:line $space $now)
+   (let $notes (llm-ledger:state-of $space "waiting" ())
+     (filter-atom $notes $note (let $asked (index-atom $note 1) (and (>= $asked (- $now 10)) (<= $asked (+ $now 10)))))))
+; Those before ACTIVITY; all, when it does not stand in the line.
+(= (llm-ledger:before $line $activity)
+   (if (== $line ()) ()
+     (let $first (car-atom $line)
+       (if (== (index-atom $first 0) $activity) ()
+         (let $rest (llm-ledger:before (cdr-atom $line) $activity) (cons-atom $first $rest))))))
+(= (llm-ledger:its-turn $space $activity $lane $now)
+   (or (not (== $lane "background")) (== (llm-ledger:before (llm-ledger:line $space $now) $activity) ())))
+(= (llm-ledger:in-line? $line $activity) (not (== (filter-atom $line $note (== (index-atom $note 0) $activity)) ())))
+(= (llm-ledger:note-waiting $space $activity $lane $now)
+   (if (not (== $lane "background")) done
+     (let* (($line (llm-ledger:line $space $now))
+            ($notes (if (llm-ledger:in-line? $line $activity)
+                        (map-atom $line $note (if (== (index-atom $note 0) $activity) ($activity $now) $note))
+                        (append $line (($activity $now))))))
+       (llm-ledger:state-put $space "waiting" $notes))))
+(= (llm-ledger:note-served $space $activity $lane $now)
+   (if (or (not (== $lane "background")) (== (llm-ledger:state-of $space "waiting" ()) ())) done
+     (let $others (filter-atom (llm-ledger:line $space $now) $note (not (== (index-atom $note 0) $activity)))
+       (llm-ledger:state-put $space "waiting" $others))))
+; What ACTIVITY, refused a call, is to do: wait; go, its turn has come; or
+; free, it did not stand in the line, so no place was missing.
+(= (llm-ledger:turn-in $space $activity $lane $capacity $reserve $now)
+   (let* (($_ (llm-ledger:recover-calls-in $space $now))
+          ($waited (llm-ledger:in-line? (llm-ledger:line $space $now) $activity)))
+     (if (and (llm-ledger:eligible $space False True $activity $lane $capacity $reserve)
+              (llm-ledger:its-turn $space $activity $lane $now))
+         (if $waited go free)
+         (let $_ (llm-ledger:note-waiting $space $activity $lane $now) wait))))
+
 (= (llm-ledger:valid-purpose $purpose)
    (or (== $purpose "turn") (or (== $purpose "coding") (== $purpose "compaction"))))
 
@@ -320,8 +360,9 @@
    (let $_ (llm-ledger:recover-calls-in $space $now)
      (if (not (== $check ok))
          (LedgerClaimRefused $check)
-         (if (not (llm-ledger:eligible $space $unscoped $textual $activity $lane $capacity $reserve))
-             (LedgerChanged False)
+         (if (not (and (llm-ledger:eligible $space $unscoped $textual $activity $lane $capacity $reserve)
+                       (or $unscoped (llm-ledger:its-turn $space $activity $lane $now))))
+             (let $_ (if $unscoped done (llm-ledger:note-waiting $space $activity $lane $now)) (LedgerChanged False))
              (if (not (llm-ledger:valid-purpose $purpose))
                  (LedgerClaimRefused invalid-purpose)
                  (if (not (== (llm-ledger:call-of $space $id) ()))
@@ -329,6 +370,7 @@
                      (let* (($_ (add-atom $space (llm:call $id $epoch $pid $start $now $now "claimed" $guard none 0 0 0
                                                            none $activity $lane $purpose 0)))
                             ($_ (if (== $purpose "turn") (llm-ledger:recent-insert $space $id $now) done))
+                            ($_ (if $unscoped done (llm-ledger:note-served $space $activity $lane $now)))
                             ($_ (llm-ledger:event-in $space $id "claimed" $now $detail)))
                        (LedgerChanged True))))))))
 
@@ -654,6 +696,9 @@
          ($id $epoch $pid $start $guard $activity $lane $purpose $unscoped $textual $capacity $reserve $check $detail $now) $rq
          (|-> ($space) (llm-ledger:claim-in $space $id $epoch $pid $start $guard $activity $lane $purpose $unscoped $textual
                                             $capacity $reserve $check $detail $now))))
+      (("llm-turn" ($activity $lane $capacity $reserve $now $rq))
+       (llm-ledger:selected-write $db llm-turn ($activity $lane $capacity $reserve $now) $rq
+         (|-> ($space) (llm-ledger:turn-in $space $activity $lane $capacity $reserve $now))))
       (("llm-recover" ($now $rq))
        (llm-ledger:quiet-write $db llm-recover ($now) $rq 0
          (|-> ($space) (llm-ledger:recover-calls-in $space $now))))
