@@ -212,18 +212,25 @@
    (nt:require who-asks-and-waits-goes-on-with-the-answer
      (and (cb:all? $asked ("\"from\":\"session\"" "\"text\":\"May I push?\""))
           (cb:all? $told ("Told work-other. Everyone asked has answered or ended." "From work-other, at work beside you: Go on.")))))
-; Two that wait for each other hear of it, and the one that writes ends it.
+; Two that wait for each other hear of it. Neither goes on waiting without a
+; word, and an empty text is no answer.
 !(let* (($world (cb:world "beside-both-wait")) ($session (cb:session $world))
         ($_ (cw:before $world 1 (cb:when-asked $world (str:join "" ("printf '{\"from\":\"work-other\",\"text\":\"\",\"asks\":\"q9\",\"answers\":[]}\\n' > "
                                                                     (cb:quoted (path:join $session "inbox.jsonl")) "\n")))))
         ($_ (cw:script $world ((cw:tool-reply "Waiting." ((cb:tell "c1" "work-other" "")))
-                               (cw:tool-reply "It waits too." (("c2" "tell" (cb:json (("to" (JsonString "work-other")) ("text" (JsonString "Go on.")))))))
+                               (cw:tool-reply "Still waiting." ((cb:tell "c2" "work-other" "") (cb:tell "c3" "all" "") ("c4" "tell" (cb:json (("to" (JsonString "work-other")) ("text" (JsonString " ")))))))
+                               (cw:tool-reply "It waits too." (("c5" "tell" (cb:json (("to" (JsonString "work-other")) ("text" (JsonString "Go on.")))))))
                                (cw:reply "Done."))))
-        ($_ (cw:run $world $session ())) ($told (cb:told $world 2)) ($asked (fs:read-text (nq:path $world "work-other/inbox.jsonl")))
-        ($_ (nq:close $world)))
+        ($_ (cw:run $world $session ())) ($told (cb:told $world 2)) ($again (cb:told $world 3))
+        ($asked (str:split "\n" (str:trim (fs:read-text (nq:path $world "work-other/inbox.jsonl"))))) ($_ (nq:close $world)))
    (nt:require two-that-wait-for-each-other-hear-of-it
-     (and (cb:all? $told ("Told work-other that you wait. Not answered yet: work-other." "From work-other, at work beside you: it waits until you write to it: use tell."))
-          (cb:all? $asked ("\"text\":\"\"" "\"text\":\"Go on.\",\"asks\":\"\",\"answers\":[\"q9\"]")))))
+     (and (and (cb:all? $told ("Told work-other that you wait. Not answered yet: work-other. What came follows below."
+                               "From work-other, at work beside you: it waits until you write to it: use tell."))
+               (not (nt:contains $told "To go on waiting")))
+          (and (and (== (size-atom (str:split "Not waiting: your answer to work-other is still due. Write it first." $again)) 3) (nt:contains $again "Not told: the text is empty."))
+               (and (== (size-atom $asked) 2)
+                    (and (cb:all? (index-atom $asked 0) ("\"text\":\"\"" "\"answers\":[]"))
+                         (nt:contains (index-atom $asked 1) "\"text\":\"Go on.\",\"asks\":\"\",\"answers\":[\"q9\"]")))))))
 !(let* (($world (cb:world "beside-gone")) ($session (cb:session $world))
         ($_ (cw:before $world 1 (cb:when-asked $world (cb:as-other $world "room-leave" ("work-other" (system:uuid4-hex))))))
         ($_ (cw:script $world ((cw:tool-reply "Asking." ((cb:tell "c1" "all" "May I push?"))) (cw:tool-reply "And now?" ((cb:tell "c2" "all" "Anyone?") (cb:tell "c3" "work-other" "And you?"))) (cw:reply "Alone."))))

@@ -459,7 +459,8 @@
 ; whose folder is this session's, lies in it or around it, whichever
 ; conversation they work for. An empty text with wait goes on waiting for what
 ; was asked; if nothing was, it asks for a word, so whoever is waited for
-; always knows of it.
+; always knows of it. While somebody waits for this session's answer it does not
+; wait like that: it is told who, so nobody waits in a circle.
 (= (beside:tell $dir $args $read)
    (let* (($to (coding:text (coding:field $args "to"))) ($text (str:trim (coding:text (coding:field $args "text"))))
           ($wait (== (coding:field $args "wait") (JsonBool True))) ($_ (beside:come-in))
@@ -473,14 +474,17 @@
 (= (beside:tell $dir $to $text $wait $writes $read $others)
    (let* (($folder (beside:folder))
           ($here (map-atom (filter-atom $others $other (beside:near? $folder (index-atom $other 1))) $other (car-atom $other)))
-          ($named (if (== $to "all") $here (filter-atom (map-atom $others $other (car-atom $other)) $who (== $who $to)))))
+          ($named (if (== $to "all") $here (filter-atom (map-atom $others $other (car-atom $other)) $who (== $who $to))))
+          ($owed (filter-atom (map-atom $others $other (car-atom $other)) $who (not (== (collapse (match &beside (Owed $who $question) $question)) ())))))
+     (if (and (== $text "") (or (not $wait) (not (== $owed ()))))
+         (if $wait (str:join "" ("Not waiting: your answer to " (str:join ", " $owed) " is still due. Write it first.")) "Not told: the text is empty.")
      (if (and (== $named ()) $writes)
          (str:join "" ("Not told: " (if (== $to "all") "nobody is" (str:concat $to " is not")) " at work beside you."
                        (if (or (== $here ()) (== $to "all")) "" (str:concat " At work: " (str:join ", " $here)))))
        (let* (($asks (if (and $wait $writes) (beside:request) ""))
               ($_ (if $writes (map-atom $named $who (beside:write $dir $who $text $asks)) done))
               ($told (if $writes (str:join "" ("Told " (str:join ", " $named) (if (== $text "") " that you wait. " ". "))) "")))
-         (if $wait (str:concat $told (beside:wait $dir $read 600)) (str:trim $told))))))
+         (if $wait (str:concat $told (beside:wait $dir $read 600)) (str:trim $told)))))))
 
 ; Waits until each that was asked has answered or ended, up to so many
 ; seconds. Anything else that comes, a stop, the requester or another's
@@ -496,7 +500,8 @@
                                           (if (is-member ($who $question) $answered) (empty) $who)))))
           ($gone (if $unread () (filter-atom $open $who (not (is-member $who $here)))))
           ($left (if $unread $open (filter-atom $open $who (is-member $who $here))))
-          ($other (filter-atom $lines $line (or (== (coding:items (coding:field $line "answers")) ()) (not (== (coding:text (coding:field $line "asks")) "")))))
+          ($asks (filter-atom $lines $line (not (== (coding:text (coding:field $line "asks")) ""))))
+          ($other (if (== $asks ()) (filter-atom $lines $line (== (coding:items (coding:field $line "answers")) ())) $asks))
           ($ended (if (== $gone ()) "" (str:concat (str:join ", " $gone) " ended without an answer. ")))
           ($below (if (== $lines ()) "" "What came follows below. ")))
      (if (== $left ())
@@ -505,5 +510,5 @@
        (if (or (or $unread (fs:is-file (coding:file $dir "stop"))) (or (not (== $other ())) (<= $seconds 0)))
            (str:trim (str:join "" ("Not answered yet: " (str:join ", " $left) ". " $ended
                                    (if $unread (str:concat (beside:no-answer) " Whether they are still at work is not known just now. ") "") $below
-                                   "To go on waiting, call tell with wait and an empty text.")))
+                                   (if (== $asks ()) "To go on waiting, call tell with wait and an empty text." ""))))
          (let $_ (sleep 1) (beside:wait $dir $read (- $seconds 1)))))))
