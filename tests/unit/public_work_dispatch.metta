@@ -20,6 +20,7 @@
      (map-atom (("METTACLAW_GOALS_PATH" "goals.metta") ("METTACLAW_CONTROL_PATH" "control.json")
                 ("METTACLAW_CHANNEL_PATH" "channel.metta") ("METTACLAW_FUEL_PATH" "fuel") ("METTACLAW_LOG_PATH" "runtime.log")
                 ("METTACLAW_STREAM_DIR" "observer") ("METTACLAW_ACTIVE_QUERIES_PATH" "queries.json")
+                ("METTACLAW_JOBS_DIR" "jobs")
                 ("METTACLAW_COMMITMENT_STATE_PATH" "commitment.json") ("METTACLAW_TASK_PHASE_PATH" "task-phase.json")
                 ("METTACLAW_STRATEGY_PATH" "strategy") ("METTACLAW_LLM_POLICY_PATH" "llm-policy.json")
                 ("METTACLAW_MODEL_STATE_PATH" "model") ("METTACLAW_COGNITIVE_HEALTH_PATH" "health.json")

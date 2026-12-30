@@ -58,6 +58,7 @@
                     ("METTACLAW_TELEGRAM_SERVICE_SOCKET" (path:join $home "s")) ("METTACLAW_INPUT_LEDGER_SOCKET" (path:join $home "l"))
                     ("METTACLAW_OBSERVED_STRATEGY" "1") ("METTACLAW_INPUT_ACK_SECONDS" "0.1") ("METTACLAW_TELEGRAM_CHAT_ID" "42")
                     ("METTACLAW_ENGINE_STATE_PATH" (path:join $home "state/engine")) ("METTACLAW_LIFECYCLE_PATH" (path:join $home "state/lifecycle.json"))
+                    ("METTACLAW_LOOP_MODE_PATH" (path:join $home "state/loop_mode.json"))
                     ("METTACLAW_WAKE_REQUEST_PATH" (path:join $home "state/wake"))))
         ($service (proc:spawn ((path:join (nt:required-env "NATIVE_TEST_CORE") "cetta") "--lang" "petta" "--profile" "extended"
                                "--import-mode" "ancestor-walk" "--quiet" "channels/telegram_control_main.metta")

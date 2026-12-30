@@ -24,7 +24,9 @@
                 ("src/utils.metta" "src/weak_process_core.metta" "src/open_assemblage.metta" "src/loop_policy.metta" "src/loop.metta" "src/skills.metta" "src/command_dispatch_core.metta")
                 $file (str:join "" ("!(import! &self " (path:join $root $file) ")\n")))) $forms)))))
      (case (proc:run ((system:executable) "--lang" "petta" "--import-mode" "ancestor-walk" $program) $root
-                     (cons-atom ("METTACLAW_GOALS_PATH" $goals) (nt:environment $home)) 60000 1048576)
+                     (cons-atom ("METTACLAW_GOALS_PATH" $goals)
+                       (cons-atom ("METTACLAW_WORKING_SET_PATH" (path:join $home "working.json"))
+                         (nt:environment $home))) 60000 1048576)
        (((proc:exited 0 $out $err) $out) ($bad (repr $bad))))))
 (= (rc:touch $name) (str:join "" ("(fs:write " (repr (path:join (path:join (nt:required-env "HOME") $name) "touched")) " \"early\")")))
 (= (rc:touched? $name) (fs:exists (path:join (path:join (nt:required-env "HOME") $name) "touched")))
