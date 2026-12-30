@@ -19,8 +19,9 @@
     (GrowthCheck "linear-control" "tests/growth/linear_control.metta" 20000 (growth:linear))
     (GrowthCheck "model-selection" "tests/growth/model_selection.metta" 20000 (growth:linear))
     (GrowthCheck "journal-append" "tests/growth/loop_host.metta" 20000 (growth:linear))
-    ; Rewriting copies the prompt a fixed number of times: linear, with a larger constant.
-    (GrowthCheck "commentary-rewrite" "tests/growth/commentary_contract.metta" 40000 (GrowthBounds 6 2000000 4 8192))
+    ; Rewriting copies the prompt a fixed number of times: linear, with a larger
+    ; constant. A smaller first size would fit partly into what loading left free.
+    (GrowthCheck "commentary-rewrite" "tests/growth/commentary_contract.metta" 160000 (GrowthBounds 6 2000000 4 8192))
     (GrowthCheck "native-call-owners" "tests/growth/native_call.metta" 500 (growth:linear))
     ; The heap takes one step of its own between 400 and 1600 messages; from
     ; there on the memory of a message stays the same (35 to 43 KiB up to 12800).
