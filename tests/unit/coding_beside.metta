@@ -104,33 +104,48 @@
           (and (cb:all? (index-atom $told 1) ("Success. Updated the following files:" "Told work-other." "From work-other, at work beside you: w2"))
                (== (map-atom ("w1" "w2" "w3" "w4" "r1" "r2") $word (size-atom (str:split (str:concat ": " $word) $all))) (2 2 2 2 2 2))))))
 
-; Another changes a line of the file whenever the model decides. A patch of
-; another line is held back once and then goes in beside it. What would undo
-; the change unseen, a deletion or a command, is held back for each.
-!(let* (($world (cb:world "beside-lines")) ($session (cb:session $world)) ($file (cb:quoted (cb:file $world "count"))) ($_ (fs:write (cb:file $world "count") "a\nb\nc\n"))
-        ($_ (map-atom (1 2 3 4 5) $n (cw:before $world $n (str:join "" ("sed -i '1s/.*/a" (repr $n) "/' " $file "\n" (cb:other-changed $world "count"))))))
-        ($_ (cw:before $world 6 (str:join "" ("cp " $file " " (cb:quoted (nq:path $world "kept")) "\n"))))
-        ($line (cb:patch "p" ("*** Update File: count" "@@" "-c" "+C"))) ($away (cb:patch "d" ("*** Delete File: count")))
-        ($_ (cw:script $world (append (map-atom ($line $line $away $away (cb:run "c" "rm count") (cb:run "c" "rm count")) $call (cw:tool-reply "Now." ($call))) ((cw:reply "Gone.")))))
-        ($_ (cw:run $world $session ())) ($told (map-atom (2 3 4 5 6 7) $n (cb:told $world $n)))
+; A session was held back for a word, so now it is its turn. The other takes a
+; line out of its block meanwhile, and changes the file once more after that.
+; Each change is shown first: the patch, decided on the old file, would find the
+; line all the same and put it back into the block.
+!(let* (($world (cb:world "beside-lines")) ($session (cb:session $world)) ($file (cb:quoted (cb:file $world "count"))) ($_ (fs:write (cb:file $world "count") "if on:\n    a()\n    b()\n"))
+        ($_ (cw:before $world 1 (cb:other-says $world "I shall change count.")))
+        ($_ (cw:before $world 2 (str:join "" ("printf 'if on:\\n    a()\\nb()\\n' > " $file "\n" (cb:other-changed $world "count")))))
+        ($_ (cw:before $world 3 (str:join "" ("printf 'if on:\\n    a(1)\\nb()\\n' > " $file "\n" (cb:other-changed $world "count")))))
+        ($old (cb:patch "p" ("*** Update File: count" "@@" "-    b()" "+    b(2)"))) ($new (cb:patch "p" ("*** Update File: count" "@@" "-b()" "+b(2)")))
+        ($_ (cw:script $world (append (map-atom ($old $old $new $new) $call (cw:tool-reply "Now." ($call))) ((cw:reply "Changed.")))))
+        ($_ (cw:run $world $session ())) ($told (map-atom (2 3 4 5) $n (cb:told $world $n)))
         ($held (map-atom $told $one (nt:contains $one "Not run. This was not known when the call was decided:\n- work-other changed count (")))
-        ($seen ((fs:read-text (nq:path $world "kept")) (fs:exists (cb:file $world "count")))) ($_ (nq:close $world)))
-   (nt:require a-patch-is-held-back-once-and-what-could-undo-a-change-each-time
-     (and (and (== $held (True False True True True False)) (== $seen ("a5\nb\nC\n" False)))
-          (cb:all? (index-atom $told 1) ("Success. Updated the following files:" "From the sessions at work beside you:\n- work-other changed count (")))))
+        ($text (fs:read-text (cb:file $world "count"))) ($_ (nq:close $world)))
+   (nt:require each-change-is-shown-before-a-patch-can-undo-it
+     (and (and (== $held (False True True False)) (nt:contains (index-atom $told 0) "Not run: a message came after this was decided."))
+          (and (== $text "if on:\n    a(1)\nb(2)\n") (nt:contains (index-atom $told 3) "Success. Updated the following files:")))))
 
-; Another is just applying a patch to the file, twice. The session's own waits
-; for both, also in its turn.
+; Another is just applying a patch to the file, twice, and each time it fails.
+; The session's own waits for both, also in its turn.
 !(let* (($world (cb:world "beside-patching")) ($session (cb:session $world)) ($count (cb:whole $world "count"))
         ($_ (cw:before $world 1 (cb:other-does $world (("room" (Start "patch-o1" ($count)))))))
-        ($_ (cw:before $world 2 (cb:other-does $world (("room" (End "patch-o1" ($count) 0)) ("room" (Start "patch-o2" ($count)))))))
-        ($_ (cw:before $world 3 (cb:other-does $world (("room" (End "patch-o2" ($count) 0))))))
+        ($_ (cw:before $world 2 (cb:other-does $world (("room" (End "patch-o1" () 0)) ("room" (Start "patch-o2" ($count)))))))
+        ($_ (cw:before $world 3 (cb:other-does $world (("room" (End "patch-o2" () 0))))))
         ($line (cb:patch "p" ("*** Update File: count" "@@" "-0" "+1")))
         ($_ (cw:script $world ((cw:tool-reply "Now." ($line)) (cw:tool-reply "Now." ($line)) (cw:tool-reply "Now." ($line)) (cw:reply "Counted."))))
         ($_ (cw:run $world $session ())) ($told (map-atom (2 3 4) $n (cb:told $world $n))) ($text (fs:read-text (cb:file $world "count"))) ($_ (nq:close $world)))
    (nt:require no-two-patches-of-one-file-are-applied-at-once
      (and (== $text "1\n")
           (== (map-atom $told $one (nt:contains $one "Not run. This was not known when the call was decided:\n- work-other is patching count, since ")) (True True False)))))
+
+; The other speaks and begins a new command on the file during each decision,
+; and changes nothing. It holds the session back for a word, and twice for a
+; command, whatever call the session decides on. Then one runs.
+!(let* (($world (cb:world "beside-busy")) ($session (cb:session $world))
+        ($_ (map-atom (1 2 3 4 5 6) $n (cw:before $world $n (str:concat (cb:other-says $world "Still here.")
+               (cb:other-uses $world (str:concat "o" (repr (- $n 1))) (str:concat "o" (repr $n)) "count")))))
+        ($calls (map-atom ("rm count" "rm -f count" "rm -fv count" "rm -fv ./count" "rm -v -f count" "rm -v -f ./count") $line (cw:tool-reply "Away with it." ((cb:run "c" $line)))))
+        ($_ (cw:script $world (append $calls ((cw:reply "Gone."))))) ($_ (cw:run $world $session ()))
+        ($told (map-atom (2 3 4 5) $n (cb:told $world $n))) ($there (fs:exists (cb:file $world "count"))) ($_ (nq:close $world)))
+   (nt:require one-who-is-only-busy-holds-back-three-decisions-at-most
+     (and (== (map-atom $told $one (nt:contains $one "Not run")) (True True True False))
+          (and (== (map-atom $told $one (nt:contains $one "- work-other is running a command that uses count, since ")) (False True True True)) (not $there)))))
 
 ; Which command lines surely only read. The rest counts as changing something.
 !(let* (($world (cw:world "beside-readers"))
@@ -325,7 +340,7 @@
            "!(match &self (= (beside:patience) $n) (remove-atom &self (= (beside:patience) $n)))\n(= (beside:patience) 1)\n"
            "(= (answers) (proc:run (\"ln\" \"-s\" " (repr (cb:socket $world)) " " (repr $link) ") \"/\" inherit 5000 4096))\n"
            "(= (is-silent) (fs:remove " (repr $link) "))\n"
-           "(= (before) (beside:before " $call " ()))\n"
+           "(= (before) (beside:before " $call "))\n"
            "(= (other $end) (ledger-client:call " (repr (cb:socket $world)) " \"room-do\" (\"work-other\" 0 () ((\"room\" $end)) 1.0 (system:uuid4-hex))))\n"
            "!(println! (one (beside:enter " (repr (cb:session $world)) " " (repr $folder) ") (before) (car-atom (before))))\n"
            "!(let* (($_ (answers)) ($_ (other (End \"o0\" (" (repr (cb:whole $world "notes")) ") 0))) ($_ (beside:after " $call " none (system:wall-time) ()))\n"
@@ -376,7 +391,7 @@
         ($forms (str:join "" (
            "(= (at $file) (path:join " (repr $folder) " $file))\n"
            "(= (does $what) (case $what (((new $file) (fs:write (at $file) \"new\\n\")) ((gone $file) (fs:remove (at $file))))))\n"
-           "(= (call $name $key $text $all) (let* (($args (JsonObject ((JsonPair $key (JsonString $text))))) ((Go $start $since) (beside:before " (repr $folder) " $name $args ()))\n"
+           "(= (call $name $key $text $all) (let* (($args (JsonObject ((JsonPair $key (JsonString $text))))) ((Go $start $since) (beside:before " (repr $folder) " $name $args))\n"
            "      ($_ (map-atom $all $what (does $what)))) (beside:after " (repr $folder) " $name $args $start $since ())))\n"
            "!(println! (came (beside:enter " (repr (cb:session $world)) " " (repr $folder) ")))\n"
            "!(println! (ran (call \"exec_command\" \"cmd\" \"cd project && make\" ((new \"project/out\") (new \"project/built/part\") (new \"stray\")))))\n"
