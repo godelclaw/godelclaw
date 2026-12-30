@@ -30,7 +30,8 @@
       (tools:command ("write-file" (tools:quoted (tools:file "written")) (tools:quoted "first")))
       (tools:command ("append-file" (tools:quoted (tools:file "written")) (tools:quoted " second")))
       (tools:command ("shell" (tools:quoted "sleep 6; printf SIX_SECOND_COMMAND")))
-      (tools:command ("shell" (tools:quoted "printf PARTIAL_OUTPUT; sleep 2") "1"))
+      ; It must still run at the next step, on a slow machine too.
+      (tools:command ("shell" (tools:quoted "printf PARTIAL_OUTPUT; sleep 20") "1"))
       (tools:command ("shell" (tools:quoted "printf FINAL_COMMAND"))))) ")")))
 !(scripted:answer 2 "((help \"shell\"))")
 !(initMemory)
