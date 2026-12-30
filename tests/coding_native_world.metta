@@ -56,13 +56,15 @@
           ($_ (fs:write (path:join $bin "systemctl")
                 (str:join "" ("#!/bin/sh\nif [ \"$1\" = \"--user\" ] && [ \"$2\" = \"is-active\" ]; then\n"
                               "  if [ -f \"$FIXTURE_SCOPE_ACTIVE\" ]; then exit 0; fi\n  exit 3\nfi\nexit " (repr $others) "\n"))))
-          ($start (if $starts "set -C\n( : > \"$FIXTURE_SCOPE_ACTIVE\" ) 2>/dev/null || exit 1\nset +C\n" ""))
+          ; Whoever sees the scope active finds the launch recorded.
+          ($start (if $starts "exec 9> \"$FIXTURE_SCOPE_ACTIVE.lock\"\nflock 9\n[ ! -e \"$FIXTURE_SCOPE_ACTIVE\" ] || exit 1\n" ""))
+          ($begun (if $starts ": > \"$FIXTURE_SCOPE_ACTIVE\"\nexec 9>&-\n" ""))
           ($finish (if (> $delay 0) (str:join "" ("sleep " (repr $delay) "\nrm -f \"$FIXTURE_SCOPE_ACTIVE\"\n")) ""))
           ($_ (fs:write (path:join $bin "systemd-run")
                 (str:join "" ("#!/bin/sh\n" $start
                               "printf '%s' \"${METTACLAW_INPUT_LEDGER_SOCKET:-}\" > \"$FIXTURE_SCOPE_LAUNCHES.socket\"\n"
                               "{ if [ -f \"$FIXTURE_SCOPE_LAUNCHES\" ]; then cat \"$FIXTURE_SCOPE_LAUNCHES\"; fi; printf 'LAUNCH\\n'; env; for argument in \"$@\"; do printf 'ARG %s\\n' \"$argument\"; done; } > \"$FIXTURE_SCOPE_LAUNCHES.partial\" && mv -f \"$FIXTURE_SCOPE_LAUNCHES.partial\" \"$FIXTURE_SCOPE_LAUNCHES\"\n"
-                              $finish "exit 0\n"))))
+                              $begun $finish "exit 0\n"))))
           ($env (nt:environment (nt:required-env "HOME")))
           ($_ (proc:run ("chmod" "755" (path:join $bin "systemctl") (path:join $bin "systemd-run")) "/" $env 10000 4096))
           ($path (str:concat $bin (str:concat ":" (system:getenv-or-default "PATH" "/usr/bin:/bin")))))
