@@ -86,6 +86,19 @@
           ; every verb read some candidates, none more than its bound
           (== (filter-atom $costs $cost (let ($verb $reads $most $failed) $cost (or $failed (or (< $reads 1) (> $reads $most))))) ()))))
 
+; A question waits for its person. What they write in the same chat, or where
+; no chat is named, is the reply; a notice, or what is said in another, is not.
+(= (tcl:reply $name $source $chat)
+   (let* (($_ (tcf:start $name)) ($_ (tcf:accept-kind "question" "which folder?" "message"))
+          ($_ (tcf:begin "question" "operator-event" "" "research" none)) ($_ (tcf:dispose "question" "waiting-user" "which folder?"))
+          ($_ (tcf:accept-kind "next" "this one" (if (== $source "operator-event") "message" "notification")))
+          ($_ (tcf:begin "next" $source "question" $chat none)))
+     (tcf:call "task-family" ("next"))))
+!(nt:require neither-a-notice-nor-another-chat-answers-a-question
+   (== ((tcl:reply "same" "operator-event" "research") (tcl:reply "console" "operator-event" "")
+        (tcl:reply "other" "operator-event" "elsewhere") (tcl:reply "notice" "channel-event" "research"))
+       ((family "question" ("question" "next")) (family "question" ("question" "next")) (family "next" ("next")) (family "next" ("next")))))
+
 ; A request is cancelled after its commands were decided: the next one does not
 ; begin, and the one under way still gets its result. Nor does anything begin
 ; that was asked of the model before and decided after. What is asked later is
@@ -104,4 +117,4 @@
    (== ((tcl:cancelled "cancelled" "job" "message") (tcl:cancelled "own" "autonomous" "autonomous"))
        ((created True True withheld withheld created) (created True True withheld withheld created))))
 
-!(let* (($_ (tcf:stop)) ($_ (nt:all-ran 3))) (println! UNIT_TASK_CONTEXT_LEDGER_OK))
+!(let* (($_ (tcf:stop)) ($_ (nt:all-ran 4))) (println! UNIT_TASK_CONTEXT_LEDGER_OK))

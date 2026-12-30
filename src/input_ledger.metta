@@ -2322,7 +2322,14 @@
 (= (input-ledger:no-parent $parent) (or (== $parent none) (== $parent "")))
 
 ; task_context.begin: a frame (kept if the request has one), coverage, and the focus. A
-; request that follows one awaiting the user's reply is its child; a named parent must exist.
+; request that follows one awaiting the user's reply is its child when a person wrote it: a
+; notice is no reply, nor is what is said in another chat. What names no chat, as at the
+; console, may be one. A named parent must exist.
+(= (input-ledger:replies? $space $trigger $previous $chat)
+   (and (== $trigger "operator-event")
+        (or (== $chat "")
+            (case (input-ledger:frame-of $space $previous)
+              (((frame $_ $_ $asked) (== $chat $asked)) ($other True))))))
 (= (input-ledger:begin-in $space $request $trigger $previous $chat $parent)
    (let* (($inferred
            (if (and (== $parent none)
@@ -2330,7 +2337,9 @@
                          (and (not (== $previous "autonomous"))
                               (not (and (== (get-type $previous) String) (str:starts-with $previous "goal:"))))))
                (case (input-ledger:request-fields $space $previous)
-                 ((($q $k $c "waiting-user") $previous) ($other none)))
+                 ((($q $k $c "waiting-user")
+                   (if (input-ledger:replies? $space $trigger $previous $chat) $previous none))
+                  ($other none)))
                $parent))
           ($own (if (== $inferred $request) none $inferred)))
      (if (and (not (input-ledger:no-parent $own)) (== (input-ledger:request-fields $space $own) none))
