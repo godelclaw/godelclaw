@@ -127,19 +127,18 @@
    (nt:require a-completed-request-releases-its-lease-after-the-grace
      (and (and $claimed $completed) (== $state "completed"))))
 
-; Capacity 2 with an interactive reserve of 1: one background call, then an
-; interactive one; neither an unscoped call nor a second call of an active
-; activity fits until that call settles.
+; Unless set otherwise, three background calls and one of the chat: neither a
+; fourth background call, an unscoped one, nor a second call of an active
+; activity fits until one of them settles.
 !(let* (($_ (tcf:start "reserve"))
-        ($first (mcl:claim (mcl:plan-as "long-work" "background" "turn")))
-        ($second (mcl:claim (mcl:plan-as "more-work" "background" "turn")))
+        ($work (map-atom (list:range 0 4) $n (mcl:claim (mcl:plan-as (str:concat "work-" (repr $n)) "background" "turn"))))
         ($reply-plan (mcl:plan-as "conversation" "interactive" "turn")) ($reply (mcl:claim $reply-plan))
         ($unscoped (mcl:claim (mcl:plan)))
         ($duplicate-plan (mcl:plan-as "conversation" "interactive" "turn")) ($duplicate (mcl:claim $duplicate-plan))
         ($settled (mcl:settle $reply-plan "completed" "owned reply" JsonNull))
         ($after (mcl:claim $duplicate-plan)))
    (nt:require scoped-calls-reserve-interactive-capacity
-     (and (and (and $first (not $second)) (and $reply (not $unscoped))) (and (and (not $duplicate) $settled) $after))))
+     (and (and (== $work (True True True False)) (and $reply (not $unscoped))) (and (and (not $duplicate) $settled) $after))))
 
 !(let* (($_ (tcf:start "transport-uncertainty"))
         ($_ (mcl:policy "managed"))

@@ -22,9 +22,11 @@
      (and (> (str:char-length $text) 0)
        (and (<= (str:char-length $text) 64)
          (and (or (ue:equal $lane "interactive") (ue:equal $lane "background")) (nl:ascii-id $text))))))
+; How many calls of an agent's sessions a model answers at once, and how many of
+; these places are kept for the chat.
 (: nl:capacity (-> %Undefined%))
 (= (nl:capacity)
-   (case (lp:python-int (lp:env "METTACLAW_ACTIVITY_CALL_CAPACITY" "2"))
+   (case (lp:python-int (lp:env "METTACLAW_ACTIVITY_CALL_CAPACITY" "4"))
      (((PythonException $class $message) (lp:python-error $class $message))
       ($capacity
         (case (lp:python-int (lp:env "METTACLAW_ACTIVITY_INTERACTIVE_RESERVE" "1"))
