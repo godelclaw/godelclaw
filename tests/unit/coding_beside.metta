@@ -252,17 +252,31 @@
            "!(let* (((Go $start $since) (before)) ($_ (fs:write " (repr (cb:file $world "count")) " \"1\\n\")) ($_ (add-atom &beside (Asked \"work-other\" \"q1\"))) ($_ (is-silent))\n"
            "        ($_ (beside:after " $call " $start $since ())) ($waited (beside:wait " (repr (cb:session $world)) " 0 600)))\n"
            "   (println! (three $waited (beside:fold " (repr (cb:session $world)) " ()) (collapse (match &beside (Asked $who $question) $who)) (before))))\n"
+           "(= (tell $to $text) (beside:tell " (repr (cb:session $world)) " (JsonObject ((JsonPair \"to\" (JsonString $to)) (JsonPair \"text\" (JsonString $text)) (JsonPair \"wait\" (JsonBool True)))) 0))\n"
+           "!(println! (tells (tell \"work-third\" \"\") (tell \"work-third\" \"Go on.\") (tell \"work-other\" \"\") (collapse (match &beside (Asked $who $question) $who))))\n"
+           "!(let $_ (beside:drop (Asked \"work-other\" $question)) (println! (tells-all (tell \"all\" \"\"))))\n"
+           "!(add-atom &beside (Asked \"work-other\" \"q1\"))\n"
            "!(let* (($_ (answers)) ($told (beside:fold " (repr (cb:session $world)) " ()))) (println! (four $told (collapse (match &beside (Mine $s $r $t $c $f) $s)))))\n")))
         ($out (cw:stdout (cw:probe $world $forms "coding_session.metta" $folder (("METTACLAW_INPUT_LEDGER_SOCKET" $link)))))
         ((News $n $entries $here) (cb:ledger $world "room-read" ("work-other" 0))) ($expected (cb:whole $world "count")) ($_ (nq:close $world))
-        ($ends (collapse (let ($at $who $when (End $start $files $more)) (superpose $entries) ($who $files)))))
+        ($ends (collapse (let ($at $who $when (End $start $files $more)) (superpose $entries) ($who $files))))
+        ($unknown "\"Not told: The agent's ledger does not answer. Who is at work beside you is not known just now.\""))
    (nt:require a-silent-ledger-holds-a-call-back-once-and-ends-nobody
      (and (and (cb:all? $out ("(one Unread (Hold \"Not run. The agent's ledger does not answer." "Sent again, the call runs.\") Go)"
                               "- work-other is at work in the same folder, since " "- count changed while work-other ran a command ("))
           (and (== (size-atom (str:split "- notes changed while work-other ran a command (" $out)) 2)
                (cb:all? $out ("(three \"Not answered yet: work-other. The agent's ledger does not answer. Whether they are still at work is not known just now."
-                              "\" () (\"work-other\") (Hold \"Not run. The agent's ledger does not answer." "(four () ())"))))
+                              "\" () (\"work-other\") (Hold \"Not run. The agent's ledger does not answer." "(four () ())"
+                              (str:join "" ("(tells " $unknown " " $unknown " \"Not answered yet: work-other. The agent's ledger does not answer."))
+                              (str:join "" ("(tells-all " $unknown ")"))))))
           (== $ends (("session" ($expected)))))))
+; An agent without a ledger cannot know who is at work.
+!(let* (($world (cb:world "beside-none")) ($folder (cb:folder $world))
+        ($forms (str:join "" ("!(beside:enter " (repr (cb:session $world)) " " (repr $folder) ")\n"
+                              "!(println! (beside:tell " (repr (cb:session $world)) " (JsonObject ((JsonPair \"to\" (JsonString \"all\")) (JsonPair \"text\" (JsonString \"May I push?\")) (JsonPair \"wait\" (JsonBool True)))) 0))\n")))
+        ($out (cw:stdout (cw:probe $world $forms "coding_session.metta" $folder (("METTACLAW_INPUT_LEDGER_SOCKET" ""))))) ($_ (nq:close $world)))
+   (nt:require without-a-ledger-nobody-is-said-to-be-absent
+     (nt:contains $out "Not told: This agent has no ledger. Who is at work beside you is not known just now.")))
 ; Both work in a folder that takes too long to search, as a home folder does,
 ; and a command in a project there. What changed in the project is told,
 ; without what git ignores; a folder that git ignores is not even searched, and
@@ -297,4 +311,4 @@
         ($searches (fs:read-text (nq:path $world "searches"))) ($_ (nq:close $world)))
    (nt:require what-a-call-changed-is-told-from-where-it-worked
      (and (== $ends $expected) (== $searches "workspace\n"))))
-!(let* (($_ (cw:remove-outside)) ($_ (nt:all-ran 14))) (println! UNIT_CODING_BESIDE_OK))
+!(let* (($_ (cw:remove-outside)) ($_ (nt:all-ran 15))) (println! UNIT_CODING_BESIDE_OK))

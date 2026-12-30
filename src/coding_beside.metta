@@ -271,7 +271,7 @@
        (let $_ (add-atom &beside (Unseen))
          (Hold (str:join "" ("Not run. " $why " What the others at work here do now is not known. Sent again, the call runs."))))
        (Go none (system:wall-time))))
-(= (beside:no-answer) "The agent's ledger does not answer.")
+(= (beside:no-answer) (if (== (beside:socket) "") "This agent has no ledger." "The agent's ledger does not answer."))
 
 ; Before a call that can change something: (Go START SINCE), or (Hold TEXT).
 (= (beside:before $workdir $name $args)
@@ -463,17 +463,17 @@
 (= (beside:tell $dir $args $read)
    (let* (($to (coding:text (coding:field $args "to"))) ($text (str:trim (coding:text (coding:field $args "text"))))
           ($wait (== (coding:field $args "wait") (JsonBool True))) ($_ (beside:come-in))
-          ($others (if (beside:apart?) () (if (== (beside:me) none) Unread (beside:read)))))
-     (if (and (== $others Unread) (not (== $text "")))
-         (str:join "" ("Not told: " (beside:no-answer) " Who is at work beside you is not known just now."))
-       (beside:tell $dir $to $text $wait $read (if (== $others Unread) () $others)))))
-(= (beside:tell $dir $to $text $wait $read $others)
-   (let* (($folder (beside:folder))
-          ($here (map-atom (filter-atom $others $other (beside:near? $folder (index-atom $other 1))) $other (car-atom $other)))
-          ($named (if (== $to "all") $here (filter-atom (map-atom $others $other (car-atom $other)) $who (== $who $to))))
+          ($others (if (== (beside:me) none) Unread (beside:read)))
           ($open (collapse (match &beside (Asked $who $question) $who)))
           ($goes-on (if (== $to "all") (not (== $open ())) (is-member $to $open)))
           ($writes (or (not (== $text "")) (and $wait (not $goes-on)))))
+     (if (and (== $others Unread) $writes)
+         (str:join "" ("Not told: " (beside:no-answer) " Who is at work beside you is not known just now."))
+       (beside:tell $dir $to $text $wait $writes $read (if (== $others Unread) () $others)))))
+(= (beside:tell $dir $to $text $wait $writes $read $others)
+   (let* (($folder (beside:folder))
+          ($here (map-atom (filter-atom $others $other (beside:near? $folder (index-atom $other 1))) $other (car-atom $other)))
+          ($named (if (== $to "all") $here (filter-atom (map-atom $others $other (car-atom $other)) $who (== $who $to)))))
      (if (and (== $named ()) $writes)
          (str:join "" ("Not told: " (if (== $to "all") "nobody is" (str:concat $to " is not")) " at work beside you."
                        (if (or (== $here ()) (== $to "all")) "" (str:concat " At work: " (str:join ", " $here)))))
@@ -487,7 +487,7 @@
 ; question, ends the wait too: two that wait for each other hear each other.
 ; So does a ledger that does not answer; what was asked stays open then.
 (= (beside:wait $dir $read $seconds)
-   (let* (($_ (coding:harvest)) ($others (if (beside:apart?) () (beside:read))) ($unread (== $others Unread))
+   (let* (($_ (coding:harvest)) ($others (beside:read)) ($unread (== $others Unread))
           ($here (if $unread () (map-atom $others $other (car-atom $other))))
           ($lines (coding:drop (coding:json-lines (coding:file $dir "inbox.jsonl")) $read))
           ($answered (collapse (let* (($line (superpose $lines)) ($given (coding:items (coding:field $line "answers")))
