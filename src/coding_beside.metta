@@ -7,7 +7,7 @@
 ; of the call holds it back: the call is not run, its result says what is
 ; new, and the model decides again. Sent again, it runs. Nothing is locked and
 ; nobody has precedence. A command that only reads is no such call: it runs at
-; once and nobody hears of it.
+; once and nobody hears of it, but its session is told who else works there.
 ;
 ; Nor does anybody have it by being quick or by talking much. A change that
 ; holds a call back got somebody further, talk gets nobody further; and one
@@ -244,6 +244,9 @@
        (== (filter-atom (str:split "\n" (beside:replaced (get-state &beside-between) $plain "\n")) $part
              (if (== (str:trim $part) "") False (case (re:full-match (get-state &beside-reader) $part) ((re:no-match True) ($match False)))))
            ()))))
+
+(= (beside:looks $workdir $args)
+   (if (beside:apart?) done (let ($folders $files) (beside:scope $workdir "exec_command" $args) (let $_ (beside:works-in $folders) done))))
 
 ; ---- what is said to the model ----
 

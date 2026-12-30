@@ -258,6 +258,20 @@
      (and (is-member ($built) $ends)
           (cb:all? $told ("From the sessions at work beside you:" (str:join "" ("- work-other changed " $built ", " $other " (")))))))
 
+; Where it only reads it works too, though it says so to nobody: who is there
+; and what changes there is told before the session changes anything itself.
+!(let* (($world (cb:world "beside-looks")) ($away (nq:path $world "away")) ($_ (fs:make-directories $away 448)) ($_ (fs:write (path:join $away "plan") "0\n"))
+        ($plan (cb:whole-path (path:join $away "plan"))) ($third (nq:path $world "work-third")) ($_ (fs:make-directories $third 448))
+        ($_ (cb:ledger $world "room-come" ("work-third" $away (process:owner) "" (system:wall-time) (system:uuid4-hex))))
+        ($_ (cw:before $world 2 (cb:other-does $world (("room" (End "patch-o1" ($plan) 0))))))
+        ($_ (cw:script $world ((cw:tool-reply "Looking." ((cb:run "c1" (str:join "" ("cd " (cb:quoted $away) " && cat plan")))))
+                               (cw:tool-reply "Planning." (("c2" "update_plan" "{\"plan\": []}"))) (cw:reply "Seen."))))
+        ($_ (cw:run $world (cb:session $world) ())) (($first $second $last) (map-atom (1 2 3) $n (cb:told $world $n)))
+        ((News $n $entries $here) (cb:ledger $world "room-read" ("work-other" 0))) ($_ (nq:close $world)))
+   (nt:require where-a-session-reads-it-hears-of-the-others
+     (and (and (not (nt:contains $first "work-third")) (cb:all? $second ("Exit code: 0" "- work-third is at work in ")))
+          (and (nt:contains $last (str:join "" ("- work-other changed " $plan " ("))) (== (collapse (let ($at "session" $when $what) (superpose $entries) $what)) ())))))
+
 ; A question that is waited for: what rests on it answers it. While the
 ; session waits, the question lies in the other's inbox.
 (= (cb:when-asked $world $then)
@@ -379,4 +393,4 @@
         ($searches (fs:read-text (nq:path $world "searches"))) ($_ (nq:close $world)))
    (nt:require what-a-call-changed-is-told-from-where-it-worked
      (and (== $ends $expected) (== $searches "workspace\n"))))
-!(let* (($_ (cw:remove-outside)) ($_ (nt:all-ran 19))) (println! UNIT_CODING_BESIDE_OK))
+!(let* (($_ (cw:remove-outside)) ($_ (nt:all-ran 20))) (println! UNIT_CODING_BESIDE_OK))
