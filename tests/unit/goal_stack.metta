@@ -456,7 +456,7 @@
 ; Whether the kept tanks read TEXT, in the stack's order.
 (= (gs:tanks $path $text)
    (str:join "" ("(== " (gs:lit $text) " (let (JsonObject $tanks) (sv:field (gk:state " (gs:lit $path) ") \"tanks\" (JsonObject ())) (str:join \", \" (map-atom $tanks $tank (let (JsonPair $root $level) $tank (str:join \" \" ($root (gv:r-number $level))))))))")))
-(= (gs:shares $text) (str:concat "Roots (share of recent work reported helpful): " $text))
+(= (gs:shares $text) (str:concat "Roots (share of recent work that helped): " $text))
 (= (gs:said? $out $lower $upper) (or (nt:contains $out (str:join "" ("(OUT " $lower ")"))) (nt:contains $out (str:join "" ("(OUT " $upper ")")))))
 
 !(let* (($repo (nt:required-env "TEST_REPOSITORY")) ($home (nt:required-env "HOME"))

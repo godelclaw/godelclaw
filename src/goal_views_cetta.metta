@@ -303,7 +303,7 @@
          (let $label (case (sv:field $state "relevance" JsonNull)
                         (((JsonObject $scores) (gv:sparse-line $state $roots $scores))
                          ($no-report (str:concat "; intent: " $said))))
-           (cons-atom (str:join "" ("Roots (share of recent work reported helpful): " $shares $label)) ()))))))
+           (cons-atom (str:join "" ("Roots (share of recent work that helped): " $shares $label)) ()))))))
 ; How much was counted fades as well: it says how many recent results the shares
 ; rest on, for all the roots at once unless they differ. No result is not 0%.
 (= (gv:shares $state $roots)
