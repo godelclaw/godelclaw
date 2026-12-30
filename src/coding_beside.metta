@@ -442,8 +442,9 @@
               ($_ (map-atom (coding:items (coding:field $line "answers")) $answer
                     (let $question (coding:text $answer) (beside:drop (Asked $who $question))))))
          (str:join "" ("From " $who ", at work beside you" (beside:elsewhere $dir (coding:text (coding:field $line "chat"))) ": "
-                       (coding:text (coding:field $line "text"))
-                       (if (== $asks "") "" "\n(It waits for your answer: use tell.)")))))))
+                       (case (coding:text (coding:field $line "text"))
+                         (("" "it waits until you write to it: use tell.")
+                          ($text (str:concat $text (if (== $asks "") "" "\n(It waits for your answer: use tell.)")))))))))))
 (= (beside:write $dir $who $text $asks)
    (let* (($owed (collapse (match &beside (Owed $who $question) $question)))
           ($line (json-stringify (JsonObject (
@@ -456,7 +457,9 @@
 
 ; The tool. READ is how far the model has read its messages. "all" are those
 ; whose folder is this session's, lies in it or around it, whichever
-; conversation they work for.
+; conversation they work for. An empty text with wait goes on waiting for what
+; was asked; if nothing was, it asks for a word, so whoever is waited for
+; always knows of it.
 (= (beside:tell $dir $args $read)
    (let* (($to (coding:text (coding:field $args "to"))) ($text (str:trim (coding:text (coding:field $args "text"))))
           ($wait (== (coding:field $args "wait") (JsonBool True))) ($_ (beside:come-in))
@@ -467,13 +470,16 @@
 (= (beside:tell $dir $to $text $wait $read $others)
    (let* (($folder (beside:folder))
           ($here (map-atom (filter-atom $others $other (beside:near? $folder (index-atom $other 1))) $other (car-atom $other)))
-          ($named (if (== $to "all") $here (filter-atom (map-atom $others $other (car-atom $other)) $who (== $who $to)))))
-     (if (and (== $named ()) (not (== $text "")))
+          ($named (if (== $to "all") $here (filter-atom (map-atom $others $other (car-atom $other)) $who (== $who $to))))
+          ($open (collapse (match &beside (Asked $who $question) $who)))
+          ($goes-on (if (== $to "all") (not (== $open ())) (is-member $to $open)))
+          ($writes (or (not (== $text "")) (and $wait (not $goes-on)))))
+     (if (and (== $named ()) $writes)
          (str:join "" ("Not told: " (if (== $to "all") "nobody is" (str:concat $to " is not")) " at work beside you."
                        (if (or (== $here ()) (== $to "all")) "" (str:concat " At work: " (str:join ", " $here)))))
-       (let* (($asks (if (and $wait (not (== $text ""))) (beside:request) ""))
-              ($_ (if (== $text "") done (map-atom $named $who (beside:write $dir $who $text $asks))))
-              ($told (if (== $text "") "" (str:join "" ("Told " (str:join ", " $named) ". ")))))
+       (let* (($asks (if (and $wait $writes) (beside:request) ""))
+              ($_ (if $writes (map-atom $named $who (beside:write $dir $who $text $asks)) done))
+              ($told (if $writes (str:join "" ("Told " (str:join ", " $named) (if (== $text "") " that you wait. " ". "))) "")))
          (if $wait (str:concat $told (beside:wait $dir $read 600)) (str:trim $told))))))
 
 ; Waits until each that was asked has answered or ended, up to so many

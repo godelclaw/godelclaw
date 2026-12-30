@@ -212,6 +212,18 @@
    (nt:require who-asks-and-waits-goes-on-with-the-answer
      (and (cb:all? $asked ("\"from\":\"session\"" "\"text\":\"May I push?\""))
           (cb:all? $told ("Told work-other. Everyone asked has answered or ended." "From work-other, at work beside you: Go on.")))))
+; Two that wait for each other hear of it, and the one that writes ends it.
+!(let* (($world (cb:world "beside-both-wait")) ($session (cb:session $world))
+        ($_ (cw:before $world 1 (cb:when-asked $world (str:join "" ("printf '{\"from\":\"work-other\",\"text\":\"\",\"asks\":\"q9\",\"answers\":[]}\\n' > "
+                                                                    (cb:quoted (path:join $session "inbox.jsonl")) "\n")))))
+        ($_ (cw:script $world ((cw:tool-reply "Waiting." ((cb:tell "c1" "work-other" "")))
+                               (cw:tool-reply "It waits too." (("c2" "tell" (cb:json (("to" (JsonString "work-other")) ("text" (JsonString "Go on.")))))))
+                               (cw:reply "Done."))))
+        ($_ (cw:run $world $session ())) ($told (cb:told $world 2)) ($asked (fs:read-text (nq:path $world "work-other/inbox.jsonl")))
+        ($_ (nq:close $world)))
+   (nt:require two-that-wait-for-each-other-hear-of-it
+     (and (cb:all? $told ("Told work-other that you wait. Not answered yet: work-other." "From work-other, at work beside you: it waits until you write to it: use tell."))
+          (cb:all? $asked ("\"text\":\"\"" "\"text\":\"Go on.\",\"asks\":\"\",\"answers\":[\"q9\"]")))))
 !(let* (($world (cb:world "beside-gone")) ($session (cb:session $world))
         ($_ (cw:before $world 1 (cb:when-asked $world (cb:as-other $world "room-leave" ("work-other" (system:uuid4-hex))))))
         ($_ (cw:script $world ((cw:tool-reply "Asking." ((cb:tell "c1" "all" "May I push?"))) (cw:tool-reply "And now?" ((cb:tell "c2" "all" "Anyone?") (cb:tell "c3" "work-other" "And you?"))) (cw:reply "Alone."))))
@@ -285,4 +297,4 @@
         ($searches (fs:read-text (nq:path $world "searches"))) ($_ (nq:close $world)))
    (nt:require what-a-call-changed-is-told-from-where-it-worked
      (and (== $ends $expected) (== $searches "workspace\n"))))
-!(let* (($_ (cw:remove-outside)) ($_ (nt:all-ran 13))) (println! UNIT_CODING_BESIDE_OK))
+!(let* (($_ (cw:remove-outside)) ($_ (nt:all-ran 14))) (println! UNIT_CODING_BESIDE_OK))

@@ -59,7 +59,7 @@
     "description": "Write to the sessions at work beside you: a question, an answer, or what they should know. They read it before their next change. With wait, this returns once everyone asked has answered or ended, or when something else needs you. Ask this way before what cannot be undone and concerns them too, such as a push or removing what they use. Nobody has precedence: go by what is said, not by who says it. Another session may work for another conversation, which does not know yours: say what the work in the folder needs and no more.",
     "parameters": {"type": "object", "properties": {
       "to": {"type": "string", "description": "The session's name, or \"all\": everyone at work in the same folder, inside it or around it, whichever conversation they work for."},
-      "text": {"type": "string", "description": "The message. Empty with wait: go on waiting for earlier answers."},
+      "text": {"type": "string", "description": "The message. Empty with wait: wait until they write, or go on waiting for earlier answers."},
       "wait": {"type": "boolean", "description": "Wait for the answers; false by default."}},
       "required": ["to", "text"]}}}
 ]
