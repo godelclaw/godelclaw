@@ -154,6 +154,31 @@ over the whole instruction sort of the selected theory. On the recursive
 `Loop` that enumeration is unbounded, so OSLF reports `suspended`. The
 two paths above use explicit observations and remain checkable.
 
+## Check a prompt and an edit
+
+These are one-step checks on two concrete inputs to
+[`Iter.module#Context`](../modes/iter/Iter.module). The first asks whether
+an overflow selects the filename index and inserts a capacity warning.
+The second asks whether a failed transformation keeps the previous
+request and still visits the remaining plugin.
+
+```sh
+context=modes/iter/Iter.module#Context
+"$cetta" --oslf "$context" \
+  '(and (dia top) (box (built Recipe (is (Add Project (Add PromptFile (Add Channels (Add Descriptions (Add Names (Add Skills EndSections))))))) (is (Splice Base (AsUser Hint (AsUser ToolErrors (AsUser ToolLimit (AsUser TransformLimit (AsUser MemoryLimit (AsUser SkillLimit EndRows)))))))) top top)))' \
+  '(Compose On)' 1
+"$cetta" --oslf "$context" \
+  '(and (dia top) (box (is (Applied Keep (RunEdit NoEdits)))))' \
+  '(AfterEdit Off (Plugin NoEdits))' 1
+```
+
+Both should return `established`. The [test](../tests/unit/iteration_module.metta)
+changes `Names` to `Contents` in the overflow rule and requires the first
+answer to become `refuted`. These checks assume the host reports the
+overflow and validation bits correctly. They cover the plan. The
+[request comparison](../modes/README.md#read-iter-as-a-petta-program)
+checks actual rendered messages on a fixture.
+
 ## Check the GSLT source and the running rules
 
 ```sh
@@ -167,8 +192,9 @@ two paths above use explicit observations and remain checkable.
 
 Expect `ITER_RULES_CURRENT` followed by nine groups reporting `True`.
 The first command recompiles the source in memory and compares the
-result byte for byte with the [shipped program](../src/iteration_rules.metta).
-[Replay.metta](Replay.metta) uses the source texts and that program
+results byte for byte with the [live program](../src/iteration_rules.metta)
+and [prompt program and phrases](../modes/iter/context_rules.metta).
+[Replay.metta](Replay.metta) uses the source texts and the live program
 as separate inputs.
 
 1. For every pair of flags to `Tally` and `Finish`, Relay evaluates the

@@ -127,6 +127,17 @@ To run a whole turn **inside Transform**, [compile and replay the
 observations](modes/README.md#run-a-turn-in-transform). Change the retained call
 from an ordinary tool to `nop` to switch the next prompt from `Continue` to `Select`.
 
+To see **what the model receives**, [print three requests](modes/README.md#how-iter-builds-a-prompt).
+The `Context` theory in [Iter.module](modes/iter/Iter.module) chooses the
+sections, message roles, retry notices and sequence of context edits. The
+[MeTTa renderer](modes/iter/context.metta) fills the slots with actual data.
+There is also a [comparison with the original MeTTa inner loop](modes/README.md#read-iter-as-a-petta-program).
+
+To run the rules **without a MeTTa process**, try the [native Iter
+example](examples/iter_native/README.md). CeTTa reads `Session.module`
+and its `Iter.module` import directly. You can supply observations on
+standard input or use the Python host for model requests, tools and files.
+
 ### What GödelClaw adds
 
 [AgentRuntime.module](src/AgentRuntime.module) imports Iter's `Loop`.
@@ -139,8 +150,9 @@ with no reply marks the reserved effect uncertain and the next call unissued.
 ./.runtime/cetta/cetta --lang petta --no-results examples/iter_host.metta
 ```
 
-In a live session, [`ih:start`](src/iter_session.metta) hands control to
-the `Live` theory. A [five-line Transform driver](src/iter_driver.tcalc)
+In `./run.sh --mode iter`, the MeTTa host starts the live session.
+[`ih:start`](src/iter_session.metta) hands control to the `Live` theory.
+A [five-line Transform driver](src/iter_driver.tcalc)
 keeps running the rules until they yield an operation. For example, an
 `AskProvider` request carries the function that will handle its reply.
 MeTTa sends the request, keeps the prompt and tools while it waits, and

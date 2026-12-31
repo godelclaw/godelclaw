@@ -1,0 +1,27 @@
+; Same observations as the PeTTa LLMLoop fixture. No channels or skills
+; section on that branch. The first request fits, the next two overflow.
+!(import! &self ../iter/context.metta)
+!(import! &self (library json))
+!(import! &self (library system))
+
+(= (probe:user $text) (JsonObject ((JsonPair "role" "user") (JsonPair "content" $text))))
+(= (probe:edit add (JsonArray $rows) $tools)
+   (let $edited (list:append $rows ((probe:user "edited")))
+     (ComponentTransformedV1 (JsonArray $edited) $tools)))
+(= (probe:edit fail $ms $ts) (EditFailureV1 "edit failed"))
+(= (probe:attempt $base $memory $hint)
+   (let* (($excess (- (str:char-length $memory) 3))
+          ($draft (context:draft $base $hint (ToolNotes "bad tool" 1) 0
+                    (MemoryRows (("memory/note" $memory)) $excess) (SkillNotes none 0)))
+          ((PreparedV1 $_ $messages $after)
+             (context:build $draft "" "Explore." none "rotate" ((probe:user "goal"))))
+          ((ComponentRequestV1 $edited $_ $why)
+             (context:transform (add fail) $messages (JsonArray ()) probe:edit)))
+     (context:finish $after "" $edited $why)))
+(= (probe:hint $call)
+   (let ("Handle" $answer) (iteration:response $call) (context:hint $answer JsonNull)))
+!(let* (($base (context:begin ("Direct") ("base") (|-> ($s) $s)))
+        ($requests ((probe:attempt $base "čaj" "")
+                    (probe:attempt $base "čaj!" (probe:hint ("Length")))
+                    (probe:attempt $base "čaj!" (probe:hint ("Empty"))))))
+   (system:write stdout (str:concat (json:stringify (JsonArray $requests)) "\n")))

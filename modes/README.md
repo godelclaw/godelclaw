@@ -94,6 +94,17 @@ a separate one-million-character window and drops orphaned tool results.
 Reaching the fast-step limit preserves the task. A retained call named
 `nop` signals that the agent is finished, even if dispatch fails.
 
+By default the character window counts the full JSON representation of
+each message, including inline Base64 images. Set `ITER_IMAGE_PAYLOAD_CHARS`
+to a nonnegative integer to cap the charge for each `data:image/…;base64,`
+payload in an `image_url` part. For example, with `4096`, a longer payload
+counts as 4,096 characters. The URL header, captions, detail and other
+metadata still count in full. An ordinary URL or text that looks like an
+image gets no discount. The image sent and saved stays intact. The separate
+`IMAGE_PRESERVE_MESSAGES` cleanup still retires old images. Unset the
+allowance to restore upstream accounting. Choose it for the model and
+resolution in use. This estimate cannot guarantee a token budget.
+
 From a project directory you can give Iter a file and an independent check.
 
 ```sh
@@ -224,6 +235,106 @@ A distinct backup can be tried once per request. `Tally` remembers
 whether any retained call was named `nop`. The host separately records
 the outcome of each issued call as `Returned`, `Fault` or `Uncertain`.
 
+### How Iter builds a prompt
+
+The `Context` theory in [Iter.module](iter/Iter.module) extends `Loop`.
+Its `Assemble` rule returns a request in four parts. The words in
+[phrases.json](iter/phrases.json) supply the labels and notices.
+
+```text
+sections    project, prompt, channels, transformations, memory, skills
+temporary   base notes, current hint, tool and capacity notices
+before      system header, history, temporary
+after       routing context, edited messages, transformation errors
+```
+
+An absent field contributes nothing. `Fits` selects memory contents,
+including at the exact limit. `Overflow` selects names and adds a warning.
+The host measures the files. It supplies channel names, the tool snapshot,
+the clock and the values for the slots. Message text never becomes a rule.
+
+Run this example from the repository root with the pinned CeTTa. It
+prints three JSON arrays without sending a request.
+
+```sh
+./.runtime/cetta/cetta --lang petta --profile extended --no-results modes/conformance/iter_prompt.metta
+```
+
+The [fixture](conformance/iter_prompt.metta) follows the MeTTa branch of
+Iter, which has no channels or skills section. The first request includes
+the three characters `čaj`. A fourth character pushes memory over the
+fixture limit on both retries. A length limit adds the concise-call hint.
+The next reply has no tool call, so its hint replaces the first. Each
+attempt keeps the same goal and base note. An edit appends `edited`, the
+next fails, and `edit failed` goes last. Neither notice enters history.
+
+The [renderer](iter/context.metta) resolves slots and walks the captured
+transformation list. `SelectEdit` requests the next plugin or ends the pass.
+`AfterEdit` uses `Fold` to install a valid pair of messages and tools or
+keep the previous pair. Each plugin runs outside the search. The host
+decides which files are available and validates their return values.
+[Check two decisions directly with OSLF](../proofs/README.md#check-a-prompt-and-an-edit).
+
+### Read Iter as a PeTTa program
+
+The reverse experiment starts with [Patrick Hammer's MeTTa
+implementation](https://github.com/patham9/iter/blob/62f3b96ef89a4ad1f5abefc479d21435861d4d3a/iter.metta#L202-L249).
+The language definition is [PeTTa.module](https://github.com/godelclaw/CeTTa/blob/b450f5c69517e7dcb17b71eff373e366fe7584a9/langdef/basis/PeTTa.module).
+Iter supplies equations to that evaluator. This optional comparison needs a
+built CeTTa source tree at that revision, newer than the GödelClaw runtime pin.
+Set `CETTA_SRC` to that tree and `ITER_REPO` to a Git checkout of patham9/iter.
+
+```sh
+python3 modes/conformance/check_iter_theory.py --cetta-source "$CETTA_SRC" --upstream "$ITER_REPO"
+```
+
+The [checker](conformance/check_iter_theory.py) extracts the unchanged
+`LLMLoop` equation and helpers from a digest-checked file. [Scripted
+ports](conformance/iter_ports.metta) stand in for imports, configuration,
+text primitives, tools and the provider. It compares all three ordered
+message lists with the example above and checks the final retained call
+and history. It then compares ordinary PeTTa with execution through the
+language definition. The four programs use fixed equations. They cover
+the inner loop, leading tool results and the retained-name test,
+[our plain controller](conformance/iter_plain.metta) and a version with
+a competing rule. The checker requires four matches and zero refusals.
+
+**What if the equations change during a call sequence?** The
+[edit](conformance/iter_edit.metta) adds a second answer for a retained
+`nop` at the pace limit and then removes it. Ordinary PeTTa and the
+whole-file specialization both give one, two, then one possible decisions.
+The specialization leaves the changeable function with the live space.
+At `b450f5c69` the separate PeTTa step evaluator misses the extra answer
+when the rule is added in place. Starting it on the new set of equations
+recovers both answers. The test compares the available alternatives,
+without requiring the same enumeration order.
+
+Run the edit alone to see the difference. The first command is expected
+to fail at that revision. The second requires a more recent tree with
+[HE.module](https://github.com/godelclaw/CeTTa/blob/3e0f2db911be38326ce804ef441e186d581baac3/langdef/basis/HE.module)
+and checks the same plain equations under HE's own semantics.
+
+```sh
+python3 modes/conformance/check_iter_theory.py --cetta-source "$CETTA_SRC" --live-steps petta
+python3 modes/conformance/check_iter_theory.py --cetta-source "$HE_SRC" --live-steps he
+```
+
+To inspect an entire file, set `SOURCE` to its absolute path. Keep the
+`--` separator so CeTTa reads the file as data. Add `emit` after the path
+to print the specialized program.
+
+```sh
+reader="$PWD/modes/conformance/iter_space.metta"
+(cd "$CETTA_SRC" && ./cetta --lang petta --profile extended --no-results "$reader" -- "$SOURCE")
+```
+
+At `b450f5c69`, the [reader](conformance/iter_space.metta) reports 47
+equations in the pinned MeTTa file. Five stay with the host. Four use
+`translatePredicate` and the outer `Loop` uses `cut`. Four import directives
+also stay with the host. This static inspection does not run the imports,
+the outer loop or any real I/O. Agreement on the scripted requests leaves
+the full agent and arbitrary inputs unverified.
+
 ### Run a turn in Transform
 
 [IterTrace.module](conformance/IterTrace.module) imports the same `Loop`.
@@ -275,6 +386,11 @@ in a single native invocation. Each pair starts a new task, retries
 a truncated reply, then names an ordinary tool and `nop` on successive turns.
 
 ### Run the live loop in Transform
+
+In `--mode iter`, GödelClaw starts in MeTTa and runs Transform between
+operations. The [native example](../examples/iter_native/README.md)
+loads the same Iter rules through CeTTa’s C library and uses a separate
+session with terminal input or a Python host.
 
 The [scripted host](conformance/live.tcalc) replaces the network, clock
 and filesystem with a list of expected requests and replies. The controller
@@ -349,6 +465,7 @@ to compare a return with an interrupted call.
 | Decision | Owner of the evidence | What the step can do |
 |---|---|---|
 | Start a cycle | Captured channel events and the saved clock | Follow a new task, continue the current one, select another or continue autonomous work |
+| Assemble a request | Current memory size, direction, last reply and captured sources | Choose sections, warning positions and which messages each edit sees |
 | Edit a request | One captured transformation | Install a valid result or keep the preceding version |
 | Issue work | Caller holding a grant and a matching credit | Spend one credit of the named kind and record one reservation |
 | Close a tool reservation | The pending occurrence | Record a returned value, fault or uncertain effect once |
@@ -471,7 +588,10 @@ and backup attempts, against any operator budget.
 The [generator](../scripts/generate_iteration.metta) calls
 `gslt:compile-transform` on `Live` in [AgentRuntime.module](../src/AgentRuntime.module),
 including its import of [Iter.module](iter/Iter.module). It appends the
-[driver](../src/iter_driver.tcalc) and writes one [Transform program](../src/iteration_rules.metta).
+[driver](../src/iter_driver.tcalc) and writes the [live program](../src/iteration_rules.metta).
+It also compiles `Iter.module#Context` and packages the prompt phrases in
+[context_rules.metta](iter/context_rules.metta). Layout queries use a separate
+sort and have no authority to issue work.
 [The adapter](../src/iteration.metta) uses `tcalc:outcomes-with` and the
 same `outcomes=turn` profile for live resumptions and individual receipts.
 CeTTa can reuse the parsed program. Each search has its own input and
@@ -482,8 +602,8 @@ The two-file Iter demo compiles its source directly.
 The host example and live sessions use the generated program.
 
 Use the engine selected by [CETTA_REF](../CETTA_REF). To check the
-generated file, run the command below. After editing a module, prefix
-it with `WRITE_ITER_RULES=1` to regenerate the file.
+generated files, run the command below. After editing a module or the phrases,
+prefix it with `WRITE_ITER_RULES=1` to regenerate both files.
 
 ```sh
 "$CETTA_BIN" --lang petta --profile extended --import-mode ancestor-walk \
@@ -517,7 +637,7 @@ time "$CETTA_BIN" --lang petta --no-results scripts/benchmark_iteration.metta li
 `--mode iter` uses GSLT. The [plain MeTTa reference](conformance/iter_plain.metta)
 is a separate implementation of the decisions for comparison. Its
 [test adapter](conformance/iter_plain_host.metta) keeps the same GödelClaw
-host, tool admission, credits and receipts. To run the same benchmark
+host, prompt rules, tool admission, credits and receipts. To run the same benchmark
 with each controller and compare both against the pinned Python source,
 set `ITER_REPO` to an Iter checkout containing the pin. Use the compiled
 `loop.tcalc` from the [replay](#run-a-turn-in-transform) to include the
