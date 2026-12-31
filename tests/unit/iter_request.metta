@@ -162,7 +162,7 @@
 
 ; Real skills/ and transformations/ directories under MAX_SKILLS and
 ; MAX_CONTEXT_TRANSFORMATIONS from the environment: verifies ih:skills,
-; ih:skill-limit, ih:transformations, ih:transform-limit, and the resulting
+; ih:transformations, the module's notices, and the resulting
 ; request body (including non-execution of omitted transformations).
 !(let $case-dir (system:getenv-or-default "ITER_SKILLS_CASE" "")
    (if (== $case-dir "") (println! UNIT_ITER_SKILLS_LIMIT_SKIPPED)
@@ -194,10 +194,10 @@
                   "        ($_ (nt:require plain-iter-can-send-again (== (get-state &iter-refused) \"\")))\n"
                   "        ($s-omitted (ih:get $skills \"omitted\"))\n"
                   "        ($s-surface (ih:get $skills \"surface\"))\n"
-                  "        ($s-notice (ih:skill-limit $s-omitted))\n"
+                  "        ($s-notice (context:limit \"SkillLimit\" $s-omitted))\n"
                   "        ($transforms (ih:transformations))\n"
                   "        ($t-omitted (ih:get $transforms \"omitted\"))\n"
-                  "        ($t-notice (ih:transform-limit $t-omitted))\n"
+                  "        ($t-notice (context:limit \"TransformLimit\" $t-omitted))\n"
                   "        ($_ (nt:require env-max-skills-omitted (== $s-omitted 1)))\n"
                   "        ($_ (nt:require env-skill-limit-text (== $s-notice \"[SKILL LIMIT REACHED: 1 Markdown skills are omitted. Consolidate or remove skills if they are needed.]\")))\n"
                   "        ($_ (nt:require env-skill-alpha-listed (nt:contains $s-surface \"./skills/01-alpha.md: DESCRIPTION=\\\"Alpha \\\\\\\"quoted\\\\\\\" skill\\\"\")))\n"
@@ -207,10 +207,11 @@
                   "        ($_ (nt:require env-skill-non-md-excluded (not (nt:contains $s-surface \"notes.txt\"))))\n"
                   "        ($_ (nt:require env-max-transforms-omitted (== $t-omitted 1)))\n"
                   "        ($_ (nt:require env-transform-limit-text (== $t-notice \"[CONTEXT TRANSFORMATION LIMIT REACHED: 1 transformations are omitted and will not execute. Consolidate or remove transformations if they are needed.]\")))\n"
-                  "        ($temp (ih:empty-list))\n"
-                  "        ($_ (ih:append $temp (ih:message \"user\" $t-notice)))\n"
-                  "        ($_ (ih:append $temp (ih:message \"user\" $s-notice)))\n"
-                  "        ((IterRequestV1 $body $_ $_ $_) (ih:request-plan-full (ih:list) $temp (ih:tools) $transforms $s-surface \"[3000 CHARACTERS BELOW MAXIMUM]\\n./memory/:\\n\"))\n"
+                  "        ($tools (ih:tools))\n"
+                  "        ($draft (iter:draft (ih:list) \"\" $tools $transforms (ih:memory) $skills))\n"
+                  "        ((IterRequestV1 $body $_ $_ $_) (ih:request-plan (ih:list) $tools $transforms $draft))\n"
+                  "        ((JsonArray ($_ $tn $sn $ran)) (sf:get $body \"messages\" none))\n"
+                  "        ($_ (nt:require limits-before-edits (== ((sf:get $tn \"content\" \"\") (sf:get $sn \"content\" \"\") (sf:get $ran \"content\" \"\")) ($t-notice $s-notice \"RAN-01\"))))\n"
                   "        ($wire (turn:json $body))\n"
                   "        ($_ (nt:require wire-carries-skills-and-omitted-notice (and (nt:contains $wire \"./skills/01-alpha.md\") (nt:contains $wire \"SKILL LIMIT REACHED: 1 Markdown skills are omitted\"))))\n"
                   "        ($_ (nt:require wire-ran-first-transform-only (and (nt:contains $wire \"RAN-01\") (not (nt:contains $wire \"MUST-NOT-RUN-02\")))))\n"

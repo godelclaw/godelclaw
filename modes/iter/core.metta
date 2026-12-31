@@ -1,6 +1,5 @@
 ; Host data operations for the Iter loop at patham9/iter d207c43.
-; Keep prompts, message history and tool snapshots out of the control term.
-!(import! &self ../../src/iteration.metta)
+!(import! &self ./context.metta)
 !(import! &self ./events.metta)
 
 ; Older hosts also report Boolean values as text.
@@ -21,6 +20,35 @@
                          (JsonObject ((JsonPair "type" "text") (JsonPair "text" "[IMAGE TRUNCATED]"))) $part))
             (ih:put $item "content" (ih:box (JsonArray $kept)))))
         ($other True)))))
+; Cost view only. Keep the MIME header, detail, captions and the rest of the
+; message. A payload allowance never changes the saved or transmitted image.
+(= (iter:priced-url $url $cap)
+   (if (!= (get-type $url) String) $url
+     (case (str:find $url ",")
+       (((TextNotFound $_) $url)
+        ($comma (let $header (str:lower (str:byte-slice $url 0 $comma))
+           (if (and (str:starts-with $header "data:image/") (str:ends-with $header ";base64"))
+             (str:char-slice $url 0 (+ (+ (str:char-length $header) 1) $cap))
+             $url)))))))
+(= (iter:priced-part $part $cap)
+   (if (!= (sf:get $part "type" "") "image_url") $part
+     (case (sf:get $part "image_url" none)
+       (((JsonObject $pairs)
+         (let* (($obj (JsonObject $pairs)) ($url (sf:get $obj "url" none)))
+           (if (== $url none) $part
+             (sf:put $part "image_url" (sf:put $obj "url" (iter:priced-url $url $cap))))))
+        (none $part)
+        ($url (sf:put $part "image_url" (iter:priced-url $url $cap)))))))
+(= (iter:priced $item $cap)
+   (if (< $cap 0) $item
+     (case (sf:get $item "content" none)
+       (((JsonArray $parts)
+         (let $view (map-atom $parts $part (iter:priced-part $part $cap))
+           (sf:put $item "content" (JsonArray $view))))
+        ($other $item)))))
+(= (iter:charge $item $cap)
+   (str:char-length (json:stringify-python-with (iter:priced $item $cap) ((ensure-ascii False)))))
+
 ; The character allowance counts each JSON message with Unicode preserved.
 ; Keep the newest even when it is large, then drop orphaned tool results.
 (= (iter:skip $sizes $excess $n)
@@ -31,10 +59,11 @@
      (if (== (ih:get (ih:get $history $i) "role") "tool")
        (iter:skip-tools $history (+ $i 1)) $i)))
 (= (iter:trim $history)
-   (let* (($sizes (map-atom (ih:values $history) $item
-                    (str:char-length (json:stringify-python-with (ih:wire $item) ((ensure-ascii False))))))
+   (iter:trim-at $history (ih:cfg-max-experience-chars) (ih:cfg-image-payload-chars)))
+(= (iter:trim-at $history $limit $cap)
+   (let* (($sizes (map-atom (ih:values $history) $item (iter:charge (ih:wire $item) $cap)))
           ($total (foldl-atom $sizes 0 $sum $size (+ $sum $size)))
-          ($omit (iter:skip $sizes (- $total (ih:cfg-max-experience-chars)) 0))
+          ($omit (iter:skip $sizes (- $total $limit) 0))
           ($drop (iter:skip-tools $history $omit)))
      (if (== $drop 0) $history (ih:range $history $drop (- (ih:size $history) $drop)))))
 (= (iter:clean $history $bucket)
@@ -52,18 +81,8 @@
                      (math:floor (/ (ih:size $pruned) $interval)) (max $current $bucket))))
      (iter:cleaned (iter:trim $pruned) $next)))
 
-(= (iter:direction ("Select"))
-   "[TASK COMPLETED. DO NOT RE-SEND THE COMPLETED RESPONSE BUT SEND IN CASE YOU FORGOT. NOW QUERY FOR AND PICK A TASK BASED ON YOUR GOALS, PREFERABLY MEMORY CONSOLIDATION: FINDING EPISODES WHICH SUPPORT / CONTRADICT LTM ITEMS, LINKING EPISODES, PROMOTING USEFUL MEMORIES]")
-(= (iter:direction ("Explore"))
-   "[NO NEW USER INPUT. CONTINUE AUTONOMOUS WORK. DO NOT REPEAT THE PREVIOUS RESPONSE. ONLY USE send FOR GENUINELY NEW INFORMATION OR WHEN USER INPUT IS NEEDED.]")
-(= (iter:direction ("Continue")) "[NO ADDITIONAL USER INPUT. CONTINUE THE CURRENT USER TASK.]")
 (= (iter:temporary $direction $errors)
-   (let* (($base (ih:empty-list))
-          ($_ (if (== $direction ("Direct")) True
-                 (ih:append $base (ih:message "user" (ih:step (iter:direction $direction))))))
-          ($_ (if (== $errors ()) True
-                 (ih:append $base (ih:message "user" (str:join "\n" (unique-atom $errors)))))))
-     $base))
+   (let $items (context:begin $direction $errors ih:step) (ih:box (JsonArray $items))))
 
 ; The input checkpoint survives a failed request. The turn owns its
 ; temporary messages and the counter to commit after the tool batch.
@@ -77,41 +96,28 @@
      (IterBase $base $post (if $reset 0 (+ $steps 1)))))
 
 ; Every attempt loads the current tools. Only this snapshot may act on its reply.
+(= (iter:draft $base $hint $tools $transforms $memory $skills)
+   (let* (((JsonArray $items) (ih:json $base))
+          ($over (- (ih:get $memory "length") (ih:cfg-max-memory-chars))))
+     (context:draft $items $hint (ToolNotes (ih:get $tools "errors") (ih:get $tools "omitted"))
+       (ih:get $transforms "omitted") (MemoryRows (ih:get $memory "contents") $over)
+       (SkillNotes (ih:get $skills "surface") (ih:get $skills "omitted")))))
 (= (iter:request $history $base $retry)
-   (let* (($temporary (ih:take $base (ih:size $base)))
-          ($_ (if (iter:true (ih:not-equal $retry ""))
-                  (ih:append $temporary (ih:message "user" $retry)) True))
-          ($tools (ih:tools))
-          ($errors (ih:get $tools "errors"))
-          ($_ (if (iter:true (ih:not-equal $errors ""))
-                  (ih:append $temporary (ih:message "user" $errors)) True))
-          ($omitted (ih:get $tools "omitted"))
-          ($_ (if (> $omitted 0)
-                  (ih:append $temporary (ih:message "user" (ih:tool-limit $omitted))) True))
+   (let* (($tools (ih:tools))
           ($transforms (ih:transformations))
-          ($omitted-transforms (ih:get $transforms "omitted"))
-          ($_ (if (> $omitted-transforms 0)
-                  (ih:append $temporary (ih:message "user" (ih:transform-limit $omitted-transforms))) True))
-          ($memory (ih:memory))
-          ($max-memory (ih:cfg-max-memory-chars))
-          ($length (ih:get $memory "length"))
-          ($_ (if (> $length $max-memory)
-                  (ih:append $temporary (ih:message "user" (ih:memory-overflow $length))) True))
-          ($surface (ih:memory-surface $memory (<= $length $max-memory)))
-          ($response (ih:provider $history $temporary $tools $transforms $surface)))
+          ($draft (iter:draft $base $retry $tools $transforms (ih:memory) (ih:skills)))
+          ($response (ih:provider $history $tools $transforms $draft)))
      (IterSubmission $tools $response)))
 
 (= (iter:reply $response)
    (let* (($message (ih:get $response "message"))
           ($content (ih:optional $message "content"))
           ($_ (if (iter:true (ih:truth $content))
-                 (ih:put $message "content" (ih:concat $content "\n[NOT DELIVERED TO ANY CHANNEL. IF THIS WAS INTENDED AS COMMUNICATION, USE send.]")) True)))
+                 (ih:put $message "content" (ih:concat $content (context:phrase "Undelivered"))) True)))
      (if (iter:true (ih:truth (ih:optional $message "tool_calls"))) ("Calls")
        (if (iter:true (ih:equal (ih:get $response "finish") "length")) ("Length") ("Empty")))))
-(= (iter:hint ("Shorter") $reply)
-   "[OUTPUT TOKEN LIMIT REACHED. CALL THE REQUIRED TOOL CONCISELY.]")
-(= (iter:hint ("Retry") $reply)
-   (ih:retry-no-tool (ih:optional (ih:get $reply "message") "content")))
+(= (iter:hint $answer $reply)
+   (context:hint $answer (ih:optional (ih:get $reply "message") "content")))
 
 ; Dispatch the whole retained batch, including calls after nop.
 (= (iter:tools $history $tools $reply)

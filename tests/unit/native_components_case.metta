@@ -1,8 +1,12 @@
 !(import! &self ../native_test_support.metta)
 !(import! &self ../../src/iter_host_cetta.metta)
 !(fs:write "prompt.txt" "Native structured request regression.")
+(= (nt:request)
+   (let* (($tools (ih:tools)) ($edits (ih:transformations))
+          ($draft (iter:draft (ih:list) "" $tools $edits (ih:memory) (ih:skills))))
+     (ih:request-plan (ih:list) $tools $edits $draft)))
 !(nt:require actual-request-preparation-is-one-value
-   (== (size-atom (collapse (ih:request-plan (ih:list) (ih:list) (ih:tools) "memory"))) 1))
+   (== (size-atom (collapse (nt:request))) 1))
 !(nt:require tagged-provider-values-enter-native-cells
    (== (ih:get (ih:box (JsonObject ((JsonPair "name" (JsonString "nop"))))) "name") "nop"))
 !(let* (($xs (ih:box (JsonArray ((JsonObject ((JsonPair "content" "old")))))))
@@ -67,6 +71,6 @@
         ($_ (nt:require skills-cap-omitted-count (== $skill-omitted-1 1)))
         ($_ (nt:require skills-cap-excludes-tail (not (nt:contains $skill-capped "03-beta.md"))))
         ; System prompt embeds ./skills/: after ./memory/:
-        ((IterRequestV1 $plan-body $_ $_ $_) (ih:request-plan (ih:list) (ih:list) (ih:tools) "[3000 CHARACTERS BELOW MAXIMUM]\n./memory/:\n"))
+        ((IterRequestV1 $plan-body $_ $_ $_) (nt:request))
         ($_ (nt:require request-plan-includes-skills (nt:contains (turn:json $plan-body) "./skills/01-alpha.md"))))
    (println! UNIT_NATIVE_COMPONENTS_OK))

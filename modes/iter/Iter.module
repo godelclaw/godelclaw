@@ -104,5 +104,69 @@ Module Iter {
     }
   }
 
-  theory Loop()
+  -- Plans refer to fragments of one snapshot. Neither user text nor tool
+  -- results are syntax. A host renders sections, roles and splices in order.
+  Theory Context {
+    Loop
+    Types { Layout; Section; Sections; Text; Group; Rows; Edits; }
+    Terms {
+      Section ::= "Project" | "PromptFile" | "Channels" | "Descriptions"
+                | "Contents" | "Names" | "Skills";
+      Sections ::= "EndSections";
+      Add . Sections ::= "add" Section Sections;
+      Text ::= "Header" | "NextTask" | "Autonomous" | "CurrentTask" | "ChannelErrors"
+             | "Concise" | "NoCall" | "Hint" | "ToolErrors" | "ToolLimit"
+             | "TransformLimit" | "MemoryLimit" | "SkillLimit" | "Routing" | "EditErrors";
+      Group ::= "History" | "Base" | "Temporary" | "Edited";
+      Rows ::= "EndRows";
+      AsUser . Rows ::= "user" Text Rows;
+      AsSystem . Rows ::= "system" Text Rows;
+      Splice . Rows ::= "splice" Group Rows;
+
+      BeginPrompt . Layout ::= "begin-prompt" Direction;
+      Notes . Layout ::= "notes" Rows;
+      Advice . Layout ::= "advice" Answer;
+      HintText . Layout ::= "hint-text" Text;
+      Compose . Layout ::= "compose" overflow:Bit;
+      Recipe . Layout ::= "recipe" Sections temporary:Rows before:Rows after:Rows;
+
+      Edits ::= "NoEdits";
+      Plugin . Edits ::= "plugin" Edits;
+      SelectEdit . Layout ::= "select-edit" Edits;
+      RunEdit . Layout ::= "run-edit" Edits;
+      Layout ::= "SubmitRequest";
+      AfterEdit . Layout ::= "after-edit" valid:Bit Edits;
+      Applied . Layout ::= "applied" Instruction Layout;
+    }
+    -- Choose a view and prepend any capacity warning to the remaining rows.
+    Judgments { memory(Bit, Rows) -> (Section, Rows); }
+    Inferences {
+      Fits(rest:Rows): memory(Off, rest, Contents, rest);
+      Overflow(rest:Rows): memory(On, rest, Names, (AsUser MemoryLimit rest));
+    }
+    Rewrites {
+      -- These notes survive a retry. Only the current hint is added below.
+      NewTask: (BeginPrompt Direct) ~> (Notes (AsUser ChannelErrors EndRows));
+      Choose: (BeginPrompt Select) ~> (Notes (AsUser NextTask (AsUser ChannelErrors EndRows)));
+      ExploreMore: (BeginPrompt Explore) ~> (Notes (AsUser Autonomous (AsUser ChannelErrors EndRows)));
+      CarryOn: (BeginPrompt Continue) ~> (Notes (AsUser CurrentTask (AsUser ChannelErrors EndRows)));
+      Brief: (Advice Shorter) ~> (HintText Concise);
+      RequireCall: (Advice Retry) ~> (HintText NoCall);
+
+      Assemble: if memory(b, (AsUser SkillLimit EndRows), view, tail) then (Compose b) ~> (Recipe
+        (Add Project (Add PromptFile (Add Channels (Add Descriptions (Add view (Add Skills EndSections))))))
+        (Splice Base (AsUser Hint (AsUser ToolErrors (AsUser ToolLimit (AsUser TransformLimit tail)))))
+        (AsSystem Header (Splice History (Splice Temporary EndRows)))
+        (AsSystem Routing (Splice Edited (AsUser EditErrors EndRows))));
+
+      -- Consume one captured transformation at a time, even on failure.
+      NoMore: (SelectEdit NoEdits) ~> SubmitRequest;
+      OneMore: (SelectEdit (Plugin rest)) ~> (RunEdit rest);
+      AdvanceEdit(choice:Instruction, next:Layout):
+        if (Fold b) ~> choice, (SelectEdit rest) ~> next
+        then (AfterEdit b rest) ~> (Applied choice next);
+    }
+  }
+
+  theory Context()
 }

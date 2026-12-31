@@ -63,5 +63,29 @@
                                      (JsonPair "iter_receipt" $part)))))
    (nt:require only-top-level-bookkeeping-is-private
      (and (== (ih:wire $tagged) $plain) (== (ih:wire (ih:box $tagged)) $plain))))
-!(nt:all-ran 11)
+; A character cap prices the payload of each inline image separately. It
+; cannot erase captions, change the wire data or discount ordinary text.
+!(let* (($url "data:image/png;base64,QUJDREVGR0hJSktMTU5PUA==")
+        ($image (JsonObject ((JsonPair "type" "image_url")
+                  (JsonPair "image_url" (JsonObject ((JsonPair "url" $url) (JsonPair "detail" "high")))))))
+        ($text (JsonObject ((JsonPair "type" "text") (JsonPair "text" $url))))
+        ($msg (JsonObject ((JsonPair "role" "user") (JsonPair "content" (JsonArray ($image $text $image))))))
+        ($goal (JsonObject ((JsonPair "role" "user") (JsonPair "content" "čaj"))))
+        ($saved (JsonArray ($goal $msg)))
+        ($history (ih:box $saved))
+        ($wire (str:char-length (json:stringify-python-with $msg ((ensure-ascii False)))))
+        ($budget (+ (iter:charge $goal -1) (- $wire 40)))
+        ($_ (nt:require no-allowance-counts-every-character (== (iter:charge $msg -1) $wire)))
+        ($_ (nt:require only-inline-payloads-are-discounted
+              (and (== (iter:charge $msg 4) (- $wire 40)) (== (iter:charge $msg 50) $wire))))
+        ($_ (nt:require regular-urls-cost-their-length
+              (and (== (iter:priced-url "https://example.test/a,b" 0) "https://example.test/a,b")
+                   (== (iter:priced-url "data:text/plain;base64,QQ==" 0) "data:text/plain;base64,QQ=="))))
+        ($_ (nt:require full-cost-drops-the-goal
+              (== (ih:json (iter:trim-at $history $budget -1)) (JsonArray ($msg)))))
+        ($_ (nt:require cap-keeps-goal-and-whole-images
+              (== (ih:json (iter:trim-at $history $budget 4)) $saved))))
+   (nt:require budget-still-binds-one-character-later
+     (== (ih:json (iter:trim-at $history (- $budget 1) 4)) (JsonArray ($msg)))))
+!(nt:all-ran 17)
 !(println! UNIT_ITERATION_HISTORY_OK)

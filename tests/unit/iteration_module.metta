@@ -9,7 +9,10 @@
      (nt:exit-ok $run)))
 ; Check the same source independently. A missing transition must also fail.
 (= (demo:law $dir $law $subject)
-   (let* (($argv ((system:executable) "--oslf" "Iter.module#TurnDecisions" $law $subject "1"))
+   (demo:check $dir "TurnDecisions" $law $subject))
+(= (demo:check $dir $theory $law $subject)
+   (let* (($target (str:concat "Iter.module#" $theory))
+          ($argv ((system:executable) "--oslf" $target $law $subject "1"))
           ($run (proc:run $argv $dir (nt:environment $dir) 60000 65536)))
      (json:get (json:parse (nt:exit-ok $run)) "answer")))
 (= (demo:expected $end)
@@ -60,6 +63,19 @@
         ($split (str:split "Boundary Rest On On" $original))
         ($_ (nt:require one-nop-rule (== (size-atom $split) 2)))
         ($_ (nt:require nop-rests-at-either-pace (== (demo:law $here $nop "(Finish On On)") "established")))
+        ($overflow (str:join "" (
+          "(and (dia top) (box (built Recipe "
+          "(is (Add Project (Add PromptFile (Add Channels (Add Descriptions (Add Names (Add Skills EndSections))))))) "
+          "(is (Splice Base (AsUser Hint (AsUser ToolErrors (AsUser ToolLimit (AsUser TransformLimit (AsUser MemoryLimit (AsUser SkillLimit EndRows)))))))) "
+          "top top)))")))
+        ($_ (nt:require overflow-indexes-and-warns
+              (== "established" (demo:check $here "Context" $overflow "(Compose On)"))))
+        ($_ (nt:require failed-edit-still-visits-next
+              (== "established" (demo:check $here "Context"
+                "(and (dia top) (box (is (Applied Keep (RunEdit NoEdits)))))" "(AfterEdit Off (Plugin NoEdits))"))))
+        ($_ (fs:write $file (str:join "memory(On, rest, Contents," (str:split "memory(On, rest, Names," $original))))
+        ($_ (nt:require exposing-the-contents-breaks-the-law
+              (== "refuted" (demo:check $here "Context" $overflow "(Compose On)"))))
         ($_ (fs:write $file (str:join "Boundary Rest Off On" $split)))
         ($_ (nt:require changed-nop-refutes-the-law (== (demo:law $here $nop "(Finish On On)") "refuted")))
         ($edited (demo:expected "Finish On On -> Boundary Rest Off On\nPoll Quiet Off Focus -> Prepare Continue Focus Advance\n")))
@@ -105,7 +121,14 @@
 ; Run the shipped loop with a scripted host. An incorrect expectation
 ; leaves the request suspended with the rest of the script.
 !(import! &self ../../src/iteration_rules.metta)
+!(import! &self ../../modes/iter/context_rules.metta)
 !(let* (($repo (nt:required-env "TEST_REPOSITORY"))
+        ($iter (nt:join $repo "modes/iter"))
+        ((Compiled $_ $_ $context) (gslt:compile-transform (nt:join $iter "Iter.module") "Context" LNil))
+        ((JsonObject $pairs) (json:parse (fs:read-text (nt:join $iter "phrases.json"))))
+        ($_ (nt:require prompt-program-is-current (== (context:program) $context)))
+        ($_ (nt:require prompt-phrases-are-current
+              (== (filter-atom $pairs $pair (let (JsonPair $key $value) $pair (!= (context:phrase $key) $value))) ())))
         ($file (nt:join (nt:required-env "HOME") "live.tcalc"))
         ((Compiled $_ $_ $rules) (gslt:compile-transform (nt:join $repo "src/AgentRuntime.module") "Live" LNil))
         ($driver (fs:read-text (nt:join $repo "src/iter_driver.tcalc")))
@@ -120,5 +143,5 @@
                    (nt:contains $done "(finished true) (cycle false)")))))
    (nt:require a-failed-check-keeps-focus-despite-nop
      (nt:contains $waiting "(turn (\"Yield\" (\"AskProvider\" (\"Continue\") (\"Focus\")")))
-!(nt:all-ran 23)
+!(nt:all-ran 28)
 !(println! UNIT_ITERATION_MODULE_OK)

@@ -1,6 +1,6 @@
 ; Captured native components: metadata, schemas and invocation share one record.
 !(import! &self ./tool_io_cetta.metta)
-!(import! &self ../src/iteration.metta)
+!(import! &self ./iter/context.metta)
 !(import! &self ../src/tool_output_cetta.metta)
 !(import! &self ../src/semantic_memory_cetta.metta)
 !(import! &self ./history_cetta.metta)
@@ -172,7 +172,12 @@
        (((NativeComponentV1 $name $description $_ $_ $_) (str:concat $name (str:concat ": " $description)))
         ($bad "[DESCRIPTION MISSING]"))))))
 (= (component:transform $value $messages $tools)
-   (component:transform-next (component:transform-refs $value) $messages $tools ()))
+   (context:transform (component:transform-refs $value) $messages $tools component:try-transform))
+(= (component:try-transform $ref $messages $tools)
+   (case (component:one-transform $ref $messages $tools)
+     (((ComponentTransformedV1 $m $t) (ComponentTransformedV1 $m $t))
+      ($error (EditFailureV1 (str:join "" ("[RUNTIME ERROR in transformation: "
+                 (diagnostic:text $error 400) ". Repair the component if needed.]")))))))
 ; Index Markdown skills by path and exact first-line DESCRIPTION="..." only.
 ; Stream only through the first newline (\n, \r\n, or \r) so large Markdown
 ; skill bodies are never loaded into memory just to index line 1.
@@ -233,17 +238,6 @@
           ($entries (map-atom $active $p (str:join "" ("./" $p ": " (component:skill-description $p)))))
           ($surface (str:concat "./skills/:\n" (str:join "\n" $entries))))
      (SkillSetV1 $surface (max 0 (- (size-atom $paths) $cap)))))
-(= (component:transform-next $refs $messages $tools $reverse-errors)
-   (if (== $refs ())
-     (let $errors (str:join "\n" (list:reverse $reverse-errors)) (ComponentRequestV1 $messages $tools $errors))
-     (let $result (component:one-transform (car-atom $refs) $messages $tools)
-       (let $valid (case $result (((ComponentTransformedV1 $_ $_) True) ($other False)))
-         (case (iteration:edit $valid)
-           ((("Install") (let (ComponentTransformedV1 $next-messages $next-tools) $result
-                            (component:transform-next (cdr-atom $refs) $next-messages $next-tools $reverse-errors)))
-            (("Keep") (component:transform-next (cdr-atom $refs) $messages $tools
-              (cons-atom (str:join "" ("[RUNTIME ERROR in transformation: "
-                 (diagnostic:text $result 400) ". Repair the component if needed.]")) $reverse-errors)))))))))
 (= (component:one-transform $ref $messages $tools)
    (case $ref
      (((NativeComponentV1 $_ $_ $_ (ComponentModuleV1 $source) $_)

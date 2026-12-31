@@ -141,6 +141,7 @@
           ($retain (max 0 (fix:env-int "RETAIN_EXPERIENCE_SIZE" 30))))
      (if (< $retain $max-exp) $retain (- $max-exp 1))))
 (= (ih:cfg-max-experience-chars) (max 0 (fix:env-int "MAX_EXPERIENCE_CHARS" 1000000)))
+(= (ih:cfg-image-payload-chars) (fix:env-int "ITER_IMAGE_PAYLOAD_CHARS" -1))
 (= (ih:cfg-image-preserve-messages) (max 0 (fix:env-int "IMAGE_PRESERVE_MESSAGES" 10)))
 (= (ih:cfg-max-fast-steps) (max 0 (fix:env-int "MAX_FAST_STEPS" 20)))
 (= (ih:cfg-slow-step-delay) (max 0 (fix:env-int "SLOW_STEP_DELAY" 1)))
@@ -344,9 +345,6 @@
           ($_ (ih:put $loaded "omitted" (max 0 (- (size-atom $all) $limit)))))
      $loaded))
 
-(= (ih:tool-limit $count)
-   (format-args "[TOOL LIMIT REACHED: {} tools are currently omitted. Consolidate or remove tools if they are needed.]" ($count)))
-
 (= (ih:transformations)
    (let* (($limit (ih:cfg-max-context-transformations))
           ($all (fix:py-files "transformations"))
@@ -355,9 +353,6 @@
           ($_ (ih:put $out "files" $active))
           ($_ (ih:put $out "omitted" (max 0 (- (size-atom $all) $limit)))))
      $out))
-(= (ih:transform-limit $count)
-   (format-args "[CONTEXT TRANSFORMATION LIMIT REACHED: {} transformations are omitted and will not execute. Consolidate or remove transformations if they are needed.]" ($count)))
-
 (= (fix:line-break-byte $bytes)
    (let* (($nl (str:find $bytes "\n"))
           ($cr (str:find $bytes "\r")))
@@ -418,9 +413,6 @@
           ($_ (ih:put $out "surface" $surface))
           ($_ (ih:put $out "omitted" (max 0 (- (size-atom $paths) $limit)))))
      $out))
-(= (ih:skill-limit $count)
-   (format-args "[SKILL LIMIT REACHED: {} Markdown skills are omitted. Consolidate or remove skills if they are needed.]" ($count)))
-
 (= (fix:memory-walk $directory $prefix)
    (if (not (fs:exists $directory)) ()
      (fix:memory-names $directory $prefix (sort-atom (fs:entries $directory)))))
@@ -443,16 +435,6 @@
           ($length (foldl-atom $rows 0 $total $row (+ $total (str:char-length (index-atom $row 1)))))
           ($result (ih:object)) ($_ (ih:put $result "contents" $rows)) ($_ (ih:put $result "length" $length)))
      $result))
-(= (ih:memory-surface $memory $contents)
-   (let* (($rows (ih:get $memory "contents")) ($length (ih:get $memory "length"))
-          ($max-chars (ih:cfg-max-memory-chars)))
-     (if $contents
-       (str:join "" ("[" (repr (- $max-chars $length)) " CHARACTERS BELOW MAXIMUM]\n./memory/:\n"
-         (str:join "\n\n" (map-atom $rows $row (str:join "" ((index-atom $row 0) ":\n" (index-atom $row 1)))))))
-       (str:concat "./memory/:\n" (str:join "\n" (map-atom $rows $row (index-atom $row 0)))))))
-(= (ih:memory-overflow $length)
-   (format-args "[MEMORY FOLDER TOTAL CHARACTER CAPACITY BY FILES NOT BEGINNING WITH _ EXCEEDED BY {} CHARS. FIX THIS FIRST.]" ((- $length (ih:cfg-max-memory-chars)))))
-
 (= (fix:transform-descriptions $files)
    (str:join "\n" (map-atom $files $file
      (let* (($rel (path:join "transformations" $file))
@@ -461,20 +443,14 @@
          (str:join "" ((fix:stem $file) ": " (sf:get $res "result" "")))
          (str:join "" ((fix:stem $file) ": [DESCRIPTION MISSING]")))))))
 
-(= (fix:apply-transforms $files $messages $tools $errors)
-   (if (== $files ())
-     (FixTransformV1 $messages $tools (str:join "\n" (list:reverse $errors)))
-     (let* (($file (car-atom $files))
-            ($rel (path:join "transformations" $file))
-            ($res (fix:invoke-dynamic $rel "transform" ($messages $tools) (JsonObject ()))))
-       (if (== (sf:get $res "ok" False) True)
-         (case (sf:get $res "result" JsonNull)
-           (((JsonArray ($next-m $next-t))
-             (fix:apply-transforms (cdr-atom $files) $next-m $next-t $errors))
-            ($bad (let $err (str:join "" ("[RUNTIME ERROR in " $rel ": ValueError: invalid transform return. Repair " $rel " if needed.]"))
-                    (fix:apply-transforms (cdr-atom $files) $messages $tools (cons-atom $err $errors))))))
-         (let $err (str:join "" ("[RUNTIME ERROR in " $rel ": RuntimeError: " (sf:get $res "error" "error") ". Repair " $rel " if needed.]"))
-           (fix:apply-transforms (cdr-atom $files) $messages $tools (cons-atom $err $errors)))))))
+(= (fix:one-transform $file $messages $tools)
+   (let* (($rel (path:join "transformations" $file))
+          ($res (fix:invoke-dynamic $rel "transform" ($messages $tools) (JsonObject ()))))
+     (if (== (sf:get $res "ok" False) True)
+       (case (sf:get $res "result" JsonNull)
+         (((JsonArray ($next-m $next-t)) (ComponentTransformedV1 $next-m $next-t))
+          ($bad (EditFailureV1 (str:join "" ("[RUNTIME ERROR in " $rel ": ValueError: invalid transform return. Repair " $rel " if needed.]"))))))
+       (EditFailureV1 (str:join "" ("[RUNTIME ERROR in " $rel ": RuntimeError: " (sf:get $res "error" "error") ". Repair " $rel " if needed.]"))))))
 
 (= (fix:reply-refusal? $boxed)
    (case $boxed
@@ -515,25 +491,16 @@
               ($_ (ih:put $resp "finish" $fin)))
          $resp))))
 
-(= (ih:provider $experience $temporary $loaded $transforms $surface)
-   (let $skills (ih:skills)
-     (ih:provider-full $experience $temporary $loaded $transforms (ih:get $skills "surface") $surface)))
-
-(= (ih:provider-full $experience $temporary $loaded $transforms-box $skills-surface $surface)
+(= (ih:provider $experience $loaded $transforms-box $draft)
    (let* (($tfiles (ih:get $transforms-box "files"))
           ($tdescs (fix:transform-descriptions $tfiles))
           ($prompt (str:trim (fs:read-text "prompt.txt")))
-          ($system (str:join "" ("prompt.txt:\n" $prompt "\n\n./transformations/:\n" $tdescs "\n\n" $surface "\n\n" $skills-surface)))
           ((JsonArray $hist) (ih:json $experience))
-          ((JsonArray $temp) (ih:json $temporary))
-          ($base-msgs (JsonArray (cons-atom (JsonObject ((JsonPair "role" "system") (JsonPair "content" $system)))
-                                            (list:append $hist $temp))))
+          ((PreparedV1 $_ $base-msgs $after) (context:build $draft "" $prompt none $tdescs $hist))
           ($base-tools (ih:json (ih:get $loaded "schemas")))
-          ((FixTransformV1 $after-msgs $after-tools $terr) (fix:apply-transforms $tfiles $base-msgs $base-tools ()))
-          ($final-msgs (if (== $terr "") $after-msgs
-                         (case $after-msgs
-                           (((JsonArray $items)
-                             (JsonArray (list:append $items ((JsonObject ((JsonPair "role" "user") (JsonPair "content" $terr)))))))))))
+          ((ComponentRequestV1 $after-msgs $after-tools $terr)
+           (context:transform $tfiles $base-msgs $base-tools fix:one-transform))
+          ($final-msgs (context:finish $after "" $after-msgs $terr))
           ($model (system:getenv-or-default "LLM_MODEL" "mlx-community/gemma-4-26b-a4b-it-4bit"))
           ($backup-raw (ih:cfg-backup-model))
           ($use-backup (and (!= $backup-raw "") (!= $backup-raw $model)))
@@ -545,9 +512,6 @@
        (if (or (not $use-backup) (not (fix:reply-refusal? $primary)))
          $primary
          (fix:call-model $backup-raw $final-msgs $after-tools)))))
-
-(= (ih:retry-no-tool $content)
-   (str:join "" ("[YOUR PREVIOUS RESPONSE CONTAINED NO TOOL CALL AND WAS NOT DELIVERED. CALL AT LEAST ONE TOOL NOW. IF YOU INTENDED THIS CONTENT AS COMMUNICATION, USE send: " (if (== $content JsonNull) "None" (str:python-repr $content)) "]")))
 
 (= (fix:py-json-error $text)
    (let $ran (proc:run ((fix:python) "-c" "import json,sys\ntry: json.loads(sys.argv[1])\nexcept Exception as e: print(e, end='')\n" $text)

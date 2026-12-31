@@ -1,0 +1,17 @@
+{
+  "PromptFile": "prompt.txt:\n{}",
+  "Channels": "\n\n./channels/:\n{}",
+  "Descriptions": "\n\n./transformations/:\n{}",
+  "Contents": "[{} CHARACTERS BELOW MAXIMUM]\n./memory/:\n",
+  "Names": "./memory/:\n",
+  "NextTask": "[TASK COMPLETED. DO NOT RE-SEND THE COMPLETED RESPONSE BUT SEND IN CASE YOU FORGOT. NOW QUERY FOR AND PICK A TASK BASED ON YOUR GOALS, PREFERABLY MEMORY CONSOLIDATION: FINDING EPISODES WHICH SUPPORT / CONTRADICT LTM ITEMS, LINKING EPISODES, PROMOTING USEFUL MEMORIES]",
+  "Autonomous": "[NO NEW USER INPUT. CONTINUE AUTONOMOUS WORK. DO NOT REPEAT THE PREVIOUS RESPONSE. ONLY USE send FOR GENUINELY NEW INFORMATION OR WHEN USER INPUT IS NEEDED.]",
+  "CurrentTask": "[NO ADDITIONAL USER INPUT. CONTINUE THE CURRENT USER TASK.]",
+  "Concise": "[OUTPUT TOKEN LIMIT REACHED. CALL THE REQUIRED TOOL CONCISELY.]",
+  "NoCall": "[YOUR PREVIOUS RESPONSE CONTAINED NO TOOL CALL AND WAS NOT DELIVERED. CALL AT LEAST ONE TOOL NOW. IF YOU INTENDED THIS CONTENT AS COMMUNICATION, USE send: {}]",
+  "ToolLimit": "[TOOL LIMIT REACHED: {} tools are currently omitted. Consolidate or remove tools if they are needed.]",
+  "TransformLimit": "[CONTEXT TRANSFORMATION LIMIT REACHED: {} transformations are omitted and will not execute. Consolidate or remove transformations if they are needed.]",
+  "MemoryLimit": "[MEMORY FOLDER TOTAL CHARACTER CAPACITY BY FILES NOT BEGINNING WITH _ EXCEEDED BY {} CHARS. FIX THIS FIRST.]",
+  "SkillLimit": "[SKILL LIMIT REACHED: {} Markdown skills are omitted. Consolidate or remove skills if they are needed.]",
+  "Undelivered": "\n[NOT DELIVERED TO ANY CHANNEL. IF THIS WAS INTENDED AS COMMUNICATION, USE send.]"
+}
