@@ -15,10 +15,12 @@ OPS = set("Prune Sleep Read Capture Recapture AssemblePrompt TransformNext Dispo
           "RunTools Invoke Save Rollback".split())
 
 
-def command(engine, program, rules=RULES):
+def command(engine, program, rules=RULES, **sources):
     args = [engine, "--quiet", "--lang", "relay"]
     if rules is not None:
         args += ["--relay-text", "driver", "Driver.module", "--relay-text", "rules", rules]
+    for label, path in sources.items():
+        args += ["--relay-text", label, path]
     return [*args, program]
 
 

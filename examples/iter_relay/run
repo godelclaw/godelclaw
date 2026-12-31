@@ -41,6 +41,9 @@ def variant(mode, folder):
     elif mode == "swapped":
         old = "RunCalls: (Follow Dispatch) ~> (Execute ^n.^f.(Finish n f));"
         new = old.replace("Finish n f", "Finish f n")
+    elif mode == "forget":
+        old = "OtherCall: (Tally p Off) ~> (Burst p);"
+        new = old.replace("(Burst p)", "(Burst Off)")
     elif mode == "conflict":
         old = "Nop: (Finish On full) ~> (Boundary Rest On On);"
         new = old + "\n      Also: (Finish On On) ~> (Boundary Fast Off Off);"
@@ -93,20 +96,23 @@ def foundations(engine, mettapedia):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("mode", choices=[*PROGRAMS, "operations", "foundations", "test", *JOBS],
+    parser.add_argument("mode", choices=[*PROGRAMS, "operations", "foundations", "handoff", "test", *JOBS],
                         nargs="?", default="study")
     parser.add_argument("path", nargs="?", type=Path,
                         help="Iter checkout for metta, python or compare. Prepared directory for live. "
-                             "Optional MeTTapedia checkout for foundations.")
+                             "Optional MeTTapedia checkout for foundations or handoff.")
     args = parser.parse_args()
     mode = args.mode
-    if mode != "foundations" and (args.path is not None) != (mode in JOBS):
+    if mode not in ("foundations", "handoff") and (args.path is not None) != (mode in JOBS):
         parser.error("supply one directory for metta, python, compare or live")
     engine = engine_path()
     if mode in PROGRAMS:
         relay(engine, mode)
     elif mode == "foundations":
         foundations(engine, args.path)
+    elif mode == "handoff":
+        import handoff
+        handoff.check(engine, variant, args.path)
     elif mode == "operations":
         bridge.compare_ports(engine)
     elif mode == "test":

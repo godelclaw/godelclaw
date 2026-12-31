@@ -115,6 +115,76 @@ task. Otherwise the current mode matters too. Across 144 ordered pairs
 of states, 40 reuses agree with a fresh evaluation. Reusing the direction
 still requires capturing new input and rebuilding the request.
 
+### Resuming after a rule change
+
+A sender stops at `RunTools`. It also saves a second example midway through
+`[nop, other]`, with the clock full and the last result outstanding. The
+[test harness](handoff.py) passes those two printed values to fresh CeTTa
+processes. [Relay](Handoff.metta) resumes them under each edited theory,
+using scripted tool results. No model requests or actual agent tools run.
+
+```sh
+./run handoff
+# Optional independent check. METTAPEDIA points to the repository root.
+./run handoff "$METTAPEDIA"
+```
+
+The second command uses the Lean toolchain in the
+[matching MeTTapedia checkout](https://github.com/godelclaw/MeTTapedia/tree/97b7bfae1b917681b4eb156a234333699e3f57c8).
+It builds the small controller dependency chain in a temporary directory.
+The [Lean reader](../../modes/conformance/IterRevision.lean) gets the
+observed tables without Relay's verdicts and computes its own witnesses.
+
+| Receiving rule edit | What happens? |
+|---|---|
+| Swap the two arguments passed to `Finish` in `RunCalls` | The old function keeps the old order. A newly produced function gives different answers. |
+| Select a new task at any pause | The change is visible only with a full clock and no retained `nop`. The outstanding result still gives a fresh burst. |
+| Remember only the last name | From a clear start, every one-call test passes. The shortest failure is `[nop, other]`. The saved mid-batch example now pauses without starting a fresh burst. |
+| Give two conflicting answers for `nop` at the limit | The full-clock table is unresolved. The pending invocation stops without a save. |
+
+The received function captures its argument order. It still uses the
+receiver's rules to tally calls and interpret `Finish`. For each clock
+flag, Relay checks all four tally entries and both endings and replays
+their derivations. When these yield a deterministic table, it tries
+suffixes in order of length against the dependent functions. For two
+deterministic one-bit tables, agreement on the empty suffix, two single
+calls and four pairs implies agreement on every finite suffix.
+[The proof](https://github.com/godelclaw/MeTTapedia/blob/97b7bfae1b917681b4eb156a234333699e3f57c8/lean/mettapedia/Mettapedia/Machines/IterRevision.lean)
+allows changes to both tally and finish.
+A first difference longer than the remaining call allowance is unreachable.
+An immediate difference has length zero. For instance, with one slot left
+the last-name edit preserves a clear start. It can already lose a
+previously retained `nop` on the next ordinary call.
+
+### Checking the open stream
+
+[BatchStream.module](BatchStream.module) has two reading states
+(`Clear`, `Seen`) and three saved outcomes (`More`, `Limited`, `Fresh`).
+[Stream.metta](Stream.metta) checks the eight named edges against the
+loaded rules and continuation. CeTTa and Relay replay evidence for each
+verdict. To run just this check directly from this directory, use
+
+```sh
+"$CETTA_BIN" --quiet --lang relay \
+  --relay-text driver Driver.module --relay-text rules ../../modes/iter/Iter.module \
+  --relay-text page BatchStream.module prefixes.metta
+```
+
+Once a `nop` is seen, every later save starts a fresh burst. That claim
+fails from `Clear`, although a fresh burst remains possible. An unlimited
+source could keep sending calls forever, so unconditional completion fails
+in this open model. The real batch has a call cap. The last-name edit
+changes one edge, invalidates the old safety certificate and produces a
+refutation on the updated graph.
+
+[The Lean projection](https://github.com/godelclaw/MeTTapedia/blob/97b7bfae1b917681b4eb156a234333699e3f57c8/lean/mettapedia/Mettapedia/Machines/IterStream.lean)
+preserves steps in both directions for arbitrary finite prefixes. It
+transfers safety, possible reachability and forced reachability for
+properties visible in the five states. The proof concerns the batch
+decision. A recipient that also needs to issue a fixed list of calls
+must retain the remaining work. These checks do not certify external
+effects, arbitrary edits to the host, or crash recovery.
+
 ### What carries over to GödelClaw?
 
 Check the effect of resuming the function that the running loop actually

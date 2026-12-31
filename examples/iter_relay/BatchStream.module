@@ -1,0 +1,18 @@
+-- The stream accepts a retained name or closes with a clock observation.
+-- A tool invocation and its I/O are outside this finite view.
+Module BatchStream {
+  Theory Prefixes {
+    Types { State; }
+    Terms { State ::= "Clear" | "Seen" | "More" | "Limited" | "Fresh"; }
+    Rewrites {
+      ReadClear: Clear ~> Clear;
+      NopClear: Clear ~> Seen;
+      CloseClear: Clear ~> More;
+      LimitClear: Clear ~> Limited;
+      ReadSeen: Seen ~> Seen;
+      NopSeen: Seen ~> Seen;
+      CloseSeen: Seen ~> Fresh;
+      LimitSeen: Seen ~> Fresh;
+    }
+  }
+}

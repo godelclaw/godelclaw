@@ -56,5 +56,12 @@
       ("[(TallyAndFinish True)]" "[(Poll True)]" "[(Retry True)]" "[(Dispatch True)]"
        "[(HostBoundary True)]" "[(CheckTask True)]" "[(Debit True)]"
        "[(Verification True True)]" "[(Continuation True True)]")))
-!(nt:all-ran 8)
+!(nt:require saved-batch-stream
+   (proof:run "examples/iter_relay/prefixes.metta"
+     ("--relay-text" "driver" "examples/iter_relay/Driver.module"
+      "--relay-text" "rules" "modes/iter/Iter.module"
+      "--relay-text" "page" "examples/iter_relay/BatchStream.module")
+     ("[(Review (Clock Off (Tally Off On On On) (Boundary Fast Off Off) (Boundary Rest On On) Same Same) (Clock On (Tally Off On On On) (Boundary Rest Off On) (Boundary Rest On On) Same Same))]"
+      "[(Stream (Edges True) (SeenStaysFresh established) (ClearStaysFresh refuted) (CanFinishFresh established) (MustEnd refuted))]")))
+!(nt:all-ran 9)
 !(println! UNIT_ITER_PROOFS_OK)

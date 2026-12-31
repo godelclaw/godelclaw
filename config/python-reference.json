@@ -62,6 +62,10 @@
    "fate": "port-test",
    "phase": 4
   },
+  "examples/iter_relay/handoff.py": {
+   "fate": "port-test",
+   "phase": 4
+  },
   "examples/iter_relay/references.py": {
    "fate": "port-test",
    "phase": 4

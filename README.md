@@ -144,6 +144,10 @@ there. The second experiment exchanges two arguments in a continuation.
 The same mathematical proof still checks, but the executed decision changes.
 Run `./run foundations` to check [Iter in dependent types and sets](proofs/README.md#two-proofs-of-the-same-turn),
 including what happens when a new user task and a retained `nop` share a turn.
+Run [`./run handoff`](examples/iter_relay/README.md#resuming-after-a-rule-change)
+to resume a saved batch in a fresh process after changing a rule.
+An edit that forgets earlier calls passes every single-call test from
+a clear start. The pair `[nop, other]` exposes it.
 
 ### What GödelClaw adds
 

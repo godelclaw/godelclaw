@@ -116,6 +116,28 @@ tables would miss it. [The handoff check](../examples/iter_relay/Law.metta)
 runs actual batches until the controller proposes saving the decision.
 These are finite checks connecting the implementation to the induction.
 
+### Which edits preserve a suspended batch?
+
+Run [the handoff experiment](../examples/iter_relay/README.md#resuming-after-a-rule-change)
+to compare a saved function with one created after an edit.
+The [Lean reader](../modes/conformance/IterRevision.lean) checks whether
+the receiver agrees with the original pace, fresh-burst flag and clock
+reset for every remaining list of retained names up to a given cap.
+It takes a deterministic one-bit transition table and two final
+observations at a fixed clock flag.
+
+* [`difference_none` and `difference_shortest`](https://github.com/godelclaw/MeTTapedia/blob/97b7bfae1b917681b4eb156a234333699e3f57c8/lean/mettapedia/Mettapedia/Machines/IterRevision.lean)
+  give a complete comparison and a shortest counterexample of at most
+  two names whenever the tables differ from the chosen starting states.
+* [`safe_iff`, `may_iff` and `must_iff`](https://github.com/godelclaw/MeTTapedia/blob/97b7bfae1b917681b4eb156a234333699e3f57c8/lean/mettapedia/Mettapedia/Machines/IterStream.lean)
+  transfer the three [open-stream checks](../examples/iter_relay/README.md#checking-the-open-stream)
+  between finite prefixes of arbitrary length and a five-state graph.
+  Relay separately checks the actual graph edges and finite evidence.
+
+The bridge from the running program to these mathematical inputs is a
+test. Neither the Relay evaluator nor its serialization is verified by
+the Lean theorems.
+
 ### Two proofs of the same turn
 
 A user arrives when the counter is one step from its limit. Iter
