@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Can a pause explain a decision? · Iter in Relay</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:light;--text:#172f2c;--muted:#415f5a;--line:#c5d2ca;--green:#006757}
+body{margin:0 auto;padding:32px 24px 64px;max-width:950px;background:#faf8f1;color:var(--text);font:16px/1.5 system-ui,sans-serif}
+header{display:flex;justify-content:space-between;font:600 12px/1.3 monospace;letter-spacing:1px;color:var(--muted)}
+h1,h2{font:400 clamp(32px,5vw,52px)/1.07 Georgia,serif;letter-spacing:-.03em;margin:28px 0 12px}
+h2{font-size:clamp(25px,4vw,36px)}p{max-width:74ch;margin:12px 0 18px}
+section{border-top:1px solid var(--line);margin-top:30px}
+label,button,select{cursor:pointer;font:inherit;color:inherit}
+select,button{padding:.44em .73em;border:1px solid #90a9a4;border-radius:6px;background:#fffefa;max-width:100%}
+button:hover,select:hover{border-color:var(--green)}
+:focus-visible{outline:3px solid #b74904;outline-offset:3px}
+input{accent-color:var(--green);transform:scale(1.16);margin-right:9px}
+fieldset{margin:16px 0 5px;padding:0;border:none}legend{font-weight:620;font-size:.95em;padding:0;color:var(--muted)}
+.row{display:flex;gap:12px 20px;align-items:center;flex-wrap:wrap;margin:10px 0}
+article{display:flex;align-items:center;gap:20px;margin-top:18px;background:#e2eee8;border-left:4px solid var(--green);padding:15px 20px;border-radius:4px}
+#score{font:400 44px/1.2 Georgia;white-space:nowrap}table{width:100%;margin:16px 0;border-collapse:collapse;line-height:1.26}
+td,th{text-align:left;padding:.6em .5em;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}
+th{font-size:14px;color:var(--muted)}td:last-child{font-weight:650}tr.warn{background:#ffead0}
+.hint{color:var(--muted);font-size:14px}
+#result{color:var(--green);font-size:1.1em;font-weight:625;margin:18px 0 8px}
+code{font:.97em monospace}details{margin-top:22px}summary{cursor:pointer;color:var(--green)}
+@media(max-width:600px){
+ body{padding:21px 14px}td,th{font-size:13px;padding:8px 3px}
+ article{padding:12px;gap:12px}#score{font-size:32px}header{font-size:11px}
+}
+</style>
+</head>
+<body>
+<header><span>ITER &nbsp; / &nbsp; RELAY</span><span>RECORDED TRACES</span></header>
+<main>
+<h1>Can a pause explain a decision?</h1>
+<p>Iter pauses when it reaches the fast-step limit or keeps a tool call named <code>nop</code>.
+After a pause it can resume the same task or start a fresh burst. Which observations let you tell the two apart?</p>
+<div class="row"><label for="model">Rule set</label>
+<select id="model">
+<option value="0">Original Iter</option>
+<option value="1">Start fresh at the limit too</option>
+<option value="2">Swap the two inputs on resume</option>
+</select></div>
+<fieldset><legend>What can the predictor see?</legend>
+<div class="row">
+<label><input id="nop" type="checkbox">Retained nop</label>
+<label><input id="full" type="checkbox">Limit reached</label>
+<label><input id="rest" type="checkbox" checked>Paused</label>
+</div></fieldset>
+<article aria-live="polite"><span id="score"></span><span id="why"></span></article>
+<table aria-label="Four decisions and the observations visible to the predictor">
+<thead><tr><th>Case</th><th>Retained nop</th><th>Limit reached</th><th>Paused</th><th>Fresh burst?</th></tr></thead>
+<tbody id="matrix"></tbody></table>
+<p class="hint">A dash hides an observation. Amber rows look identical to the predictor but include conflicting answers. The last column is for scoring.</p>
+<div class="row"><button id="misuse">Try the inverted rule</button><button id="reset">Reset</button></div>
+<p id="bad" role="status"></p><p id="law" aria-live="polite"></p>
+<details>
+<summary>What if two rules apply at once?</summary>
+<p>In case B, Iter has both retained a <code>nop</code> and reached the limit.
+The conflict experiment adds a second rule for this exact input.</p>
+<ul>
+<li><code>Boundary Rest On On</code> pauses and starts a fresh burst.</li>
+<li><code>Boundary Fast Off Off</code> continues without resetting the clock.</li>
+</ul>
+<p>Relay can replay both derivations. There is no single decision to score.
+The controller stops before saving. The tool has already returned.
+Run <code>./run conflict</code> to inspect both witnesses.</p>
+</details>
+<section><h2>Does a new message change the plan?</h2>
+<p>Start with a quiet poll, no fresh burst and a task in focus. Iter plans to continue.
+Change what arrives before the next request. This example uses Python Iter’s distinction between notices and user tasks.</p>
+<div class="row">
+<label>Input <select id="event"><option>Quiet</option><option>Notice</option><option>User</option></select></label>
+<label>Fresh <select id="fresh"><option>Off</option><option>On</option></select></label>
+<label>Mode <select id="mode"><option>Focus</option><option>Auto</option></select></label>
+</div>
+<div id="result" role="status"></div><div id="observations"></div>
+<p class="hint">A notice still enters the transcript. Reusing the direction never authorizes reuse of an answer or a tool call.
+The guard reused 40 of 144 directions. All agreed with a fresh evaluation.</p></section>
+<details><summary>Where the numbers come from</summary>
+<p>For each visible pattern the best fixed rule picks its most frequent answer. Adding those counts gives the best possible score here.
+Each case counts once. The pause is a retrospective clue, available after the step.</p>
+<p>The direction table uses three facts. Relay tested all eight subsets for each state. A sufficient subset has to distinguish every case with a different required direction.</p>
+<p>This page uses recorded tables. Run <code>./run test</code> to check them against the executable rules.
+No model or service is required.</p></details>
+</main>
+<script>
+const data={"batches":[[[false,false,false,false],[true,true,true,true],[false,true,true,false],[true,false,true,true]],[[false,false,false,false],[true,true,true,true],[false,true,true,true],[true,false,true,true]],[[false,false,false,false],[true,true,true,true],[false,true,true,true],[true,false,true,false]]],"routes":[["Notice","Off","Auto","Explore","Task Fresh Mode"],["Notice","Off","Focus","Continue","Task Fresh Mode"],["Notice","On","Auto","Select","Task Fresh"],["Notice","On","Focus","Select","Task Fresh"],["Quiet","Off","Auto","Explore","Task Fresh Mode"],["Quiet","Off","Focus","Continue","Task Fresh Mode"],["Quiet","On","Auto","Select","Task Fresh"],["Quiet","On","Focus","Select","Task Fresh"],["User","Off","Auto","Direct","Task"],["User","Off","Focus","Direct","Task"],["User","On","Auto","Direct","Task"],["User","On","Focus","Direct","Task"]]};
+const $ = id => document.getElementById(id);
+const names = ['nop','full','rest'];
+const explanations = [
+  'For the original decision table, Relay proved that the retained nop determines freshness even if you split and resume the batch anywhere. The executable passes the handoff checks.',
+  'Changing the limit rule makes a pause sufficient. Relay still checks the original mathematical proof, but the new rule disagrees with its decision table.',
+  'The two primitive rules still agree with the proof. Only the continuation has changed. Testing the returned function reveals that the clock now decides freshness.'
+];
+
+function draw() {
+  const model = +$('model').value, rows = data.batches[model];
+  const visible = names.map(id => $(id).checked);
+  const key = row => row.slice(0,3).map((bit,i) => visible[i] ? Number(bit) : '-').join('');
+  const groups = {};
+  for (const row of rows) {
+    const counts = groups[key(row)] ??= [0,0];
+    counts[Number(row[3])]++;
+  }
+  const best = Object.values(groups).reduce((n,g) => n + Math.max(...g), 0);
+  $('score').textContent = best + ' / 4';
+  $('why').textContent = best === 4
+    ? 'A perfect rule is possible. Which rule you use still matters.'
+    : 'Best possible score. At least two cases look identical and need different answers.';
+  $('matrix').replaceChildren();
+  rows.forEach((row,j) => {
+    const tr = $('matrix').insertRow();
+    tr.classList.toggle('warn', groups[key(row)].every(Boolean));
+    tr.insertCell().textContent = 'ABCD'[j];
+    row.forEach((value,i) => {
+      tr.insertCell().textContent = i === 3 || visible[i] ? (value ? 'Yes' : 'No') : '—';
+    });
+  });
+  $('law').textContent = explanations[model];
+  $('bad').textContent = '';
+}
+
+function route() {
+  const row = data.routes.find(r => r[0] === $('event').value &&
+    r[1] === $('fresh').value && r[2] === $('mode').value);
+  const titles = {Task:'user task present', Fresh:'fresh burst', Mode:'current mode'};
+  $('result').textContent = (row[3] === 'Continue' ? 'Keep the direction · ' : 'Recompute · ') + row[3];
+  $('observations').textContent = 'Smallest sufficient view here — ' +
+    row[4].split(' ').map(k => titles[k]).join(', ') + '.';
+}
+
+function initial(visible) {
+  $('model').value = '0';
+  names.forEach(id => $(id).checked = id === visible);
+  draw();
+}
+for (const id of [...names,'model']) $(id).onchange = draw;
+for (const id of ['event','fresh','mode']) $(id).onchange = route;
+$('misuse').onclick = () => {
+  initial('nop');
+  const hits = data.batches[0].filter(r => !r[0] === r[3]).length;
+  $('bad').textContent = 'Invert the visible bit and the score is ' + hits + '/4. Copy it and the score is 4/4. The inputs are identical.';
+};
+$('reset').onclick = () => {
+  initial('rest');
+  for (const id of ['event','fresh','mode']) $(id).selectedIndex = 0;
+  route();
+};
+draw();
+route();
+</script>
+</body></html>

@@ -1,0 +1,22 @@
+; One decision table. Infer checks the derivation against the same
+; guest that later receives a request to replay a proof.
+!(import! &self guest)
+(= (machine $text)
+   (guest:open (Bundle (document:text &driver) (("../../modes/iter/Iter.module" $text))) "Driver"))
+!(bind! &machine (machine (document:text &rules)))
+
+(= (derive (Guest $id $_ $ask) $verb $input $budget)
+   (case ($ask (quote (Query Infer ($verb $input) $budget)))
+     (((Inferred $key ($relation $source $answer) $proof)
+       (if (and (== $id $key) (and (== $relation $verb) (== $source $input)))
+           (Step $answer $proof) (Invalid source)))
+      ($other $other))))
+(= (infer $machine $input $budget) (derive $machine next $input $budget))
+(= (candidates $verb $input)
+   (answers:values (collapse (derive &machine $verb $input 60000))))
+(= (single $verb $input)
+   (case (candidates $verb $input)
+     ((((Step $answer $_)) $answer)
+      ($_ (Undecided $input)))))
+(= (read-step $input) (single next $input))
+(= (layout $input) (single lay $input))

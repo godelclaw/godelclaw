@@ -1,0 +1,7 @@
+!(include "Iter.metta")
+!(include "Evidence.metta")
+!(inspect (Finish On Off) (Boundary Rest On On))
+!(inspect (Finish Off On) (Boundary Rest On On))
+!(inspect (Finish Off On) (Boundary Rest Off On))
+!(inspect (Finish Off Off) (Boundary Fast Off Off))
+!(inspect (Finish On On) (Boundary Rest On On))

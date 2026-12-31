@@ -1,0 +1,52 @@
+; Adapt the tiny stepper to the existing native Iter host protocol.
+; Host messages contain constructor tags only. Payloads stay in the host.
+!(include "Iter.metta")
+
+(= (boot) (cycle (read-step StartCycle)))
+(= (cycle $instruction)
+   (case $instruction
+     (((Clean $k) (Ticket (Prune) (Running $k)))
+      ((Delay $k) (Ticket (Sleep) (Running $k)))
+      (ReadInput (Ticket (Read) Inbox))
+      ($other (NoOperation $other)))))
+(= (present (Ticket $op $k)) $op)
+(= (forms Done) ())
+(= (forms (Retained On $tail)) (cons-atom Nop (forms $tail)))
+(= (forms (Retained Off $tail)) (cons-atom Other (forms $tail)))
+
+(= (show-port $port)
+   (case $port
+     (((Port (AskFor $d First) (Await $phase $clock $_))
+       (let (Notes $notes) (layout (BeginPrompt $d))
+         (Ticket (Capture $phase $clock $notes) (Build $port))))
+      ((Port (AskFor $_d $hint) $_state)
+       (let (HintText $text) (layout (Advice $hint))
+         (Ticket (Recapture $text) (Build $port))))
+      ((Port RunTools $_) (Ticket (RunTools) (Collecting $port)))
+      ((Port (Invoke $_call) $_) (Ticket (Invoke) (Invoking $port)))
+      ((Port (Save $speed $fresh $reset) $_) (Ticket (Save $speed $fresh $reset) Restart))
+      ((Port Rollback $_) (Ticket (Rollback) Restart))
+      ($problem (NoOperation $problem)))))
+
+(= (walk (RunEdit $rest) $port) (Ticket (TransformNext) (Review $rest $port)))
+(= (walk SubmitRequest $port) (Ticket (AskProvider) (Model $port)))
+
+(= (reply (Running $k) ()) (cycle $k))
+(= (reply Inbox ($s $fresh $phase))
+   (show-port (advance (Port Poll (Ready $fresh $phase)) (Input $s))))
+(= (reply (Build $port) ($overflow $edits))
+   (let (Recipe $sections $temporary $before $after) (layout (Compose $overflow))
+     (Ticket (AssemblePrompt $sections $temporary $before $after) (Edits $edits $port))))
+(= (reply (Edits $edits $port) ()) (walk (layout (SelectEdit $edits)) $port))
+(= (reply (Review $rest $port) ($ok))
+   (let (Applied $choice $next) (layout (AfterEdit $ok $rest))
+     (Ticket (Disposition $choice) (Apply $next $port))))
+(= (reply (Apply $next $port) ()) (walk $next $port))
+(= (reply (Model $port) ($tag)) (show-port (advance $port $tag)))
+(= (reply (Collecting $port) ($xs $full))
+   (show-port (advance $port (Retained (forms $xs) $full))))
+(= (reply (Invoking $port) ()) (show-port (advance $port (Result Recorded))))
+(= (reply Restart ()) (boot))
+
+(= (continue (Ticket $_ $k) $event)
+   (if (== $event ErrorReply) (Ticket (Rollback) Restart) (reply $k $event)))

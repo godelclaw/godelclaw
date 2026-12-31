@@ -1,0 +1,13 @@
+-- Expose each kind of step as a judgment with replayable evidence.
+import "../../modes/iter/Iter.module" as iter
+Module Machine {
+  Theory Driver {
+    iter.Context()
+    Judgments { next(Instruction) -> (Instruction); lay(Layout) -> (Layout); }
+    Inferences {
+      Step(i:Instruction, j:Instruction): if [Instruction] i ~> j then next(i,j);
+      LayoutStep(i:Layout, j:Layout): if [Layout] i ~> j then lay(i,j);
+    }
+  }
+  theory Driver()
+}

@@ -1,0 +1,12 @@
+; Inspect the two derivations, then try the host handoff with a rejected nop.
+!(include "Ports.metta")
+!(include "Evidence.metta")
+!(Choices (alternatives (Finish On On)))
+!(read-step (Finish On On))
+!(bind! &turn (advance (start) (Input User)))
+!(bind! &tools (advance &turn Calls))
+!(bind! &last (advance &tools (Retained (Nop) On)))
+!(AtLimit (show-port (advance &last (Result Rejected))))
+!(Control (advance (advance &tools (Retained (Nop) Off)) (Result Rejected)))
+!(advance (start) (Input Other))
+!(advance (start) Saved)

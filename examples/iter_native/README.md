@@ -30,6 +30,10 @@ library. At runtime it reads the two module files directly. The build
 uses CeTTa's grammar sources, including MeTTa files. The regular
 `./run.sh --mode iter` launcher still uses a MeTTa host.
 
+The [Relay example](../iter_relay/README.md) uses the same operations,
+provider fixture and Python I/O host. It can also replay derivations
+and test the returned continuation against an induction proof.
+
 ## Run the controller
 
 Start in this directory. Set `CETTA_SRC` to a checkout of

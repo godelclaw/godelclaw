@@ -335,6 +335,18 @@ also stay with the host. This static inspection does not run the imports,
 the outer loop or any real I/O. Agreement on the scripted requests leaves
 the full agent and arbitrary inputs unverified.
 
+### Run a turn in Relay
+
+The [Relay example](../examples/iter_relay/README.md) asks for derivations
+of the same instruction and layout steps. A suspended request accepts
+alternative replies without invoking a tool. In the conflict experiment
+two different boundaries have replayable witnesses. Neither is committed.
+
+Its [branch comparisons](../examples/iter_relay/README.md#compare-both-upstream-branches)
+keep MeTTa Iter's text input and 50-step clock separate from Python Iter's
+background notices and 20-step default. The Python I/O host is shared with
+the native example. This is a standalone experiment outside the live mode.
+
 ### Run a turn in Transform
 
 [IterTrace.module](conformance/IterTrace.module) imports the same `Loop`.

@@ -105,6 +105,17 @@ only tool results makes no difference. [`focus_since_task`][focus] assumes
 no newer user input. [`fast_bound`][pace] bounds completed cycles without
 a pause or new task, with no bound on provider calls or wall time.
 
+### Does the returned function use the proved arguments?
+
+[Iter in Relay](../examples/iter_relay/README.md#what-relay-proves) checks
+the general split-batch result and the limits of observing pace alone.
+Run `./run swapped` in that directory. The experiment keeps `Tally` and
+`Finish` intact but changes `RunCalls` to return a function that passes
+the clock where the retained-name bit belongs. Checking just the two
+tables would miss it. [The handoff check](../examples/iter_relay/Law.metta)
+runs actual batches until the controller proposes saving the decision.
+These are finite checks connecting the implementation to the induction.
+
 ## Proofs about GödelClaw
 
 [AgentRuntime.module](../src/AgentRuntime.module) imports

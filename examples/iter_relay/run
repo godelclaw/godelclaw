@@ -1,0 +1,101 @@
+#!/usr/bin/env python3
+"""Run the Relay Iter example or compare it with Patrick Hammer's two Iter branches."""
+
+import argparse
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import bridge
+
+HERE = bridge.HERE
+PROGRAMS = {"study": "study", "changed": "study", "swapped": "study", "conflict": "conflict",
+            "steps": "smoke", "proofs": "proofs", "impossible": "no-decoder",
+            "claims": "claims", "routes": "routes", "repl": "--repl"}
+JOBS = ("metta", "python", "compare", "live")
+
+
+def engine_path():
+    root = os.getenv("CETTA_ROOT")
+    local = HERE.parents[1] / ".runtime/cetta/cetta"
+    name = os.getenv("CETTA_BIN") or (Path(root) / "cetta" if root else None)
+    if name and not Path(name).is_file():
+        name = shutil.which(name) or name
+    engine = Path(name or (local if local.exists() else shutil.which("cetta") or local)).resolve()
+    if not engine.is_file():
+        raise SystemExit("Set CETTA_BIN to a CeTTa executable with the matching lib/ beside it.")
+    return engine
+
+
+def variant(mode, folder):
+    if mode == "impossible":
+        return None
+    if mode == "changed":
+        old = "Limit: (Finish Off On) ~> (Boundary Rest Off On);"
+        new = old.replace("Rest Off On", "Rest On On")
+    elif mode == "swapped":
+        old = "RunCalls: (Follow Dispatch) ~> (Execute ^n.^f.(Finish n f));"
+        new = old.replace("Finish n f", "Finish f n")
+    elif mode == "conflict":
+        old = "Nop: (Finish On full) ~> (Boundary Rest On On);"
+        new = old + "\n      Also: (Finish On On) ~> (Boundary Fast Off Off);"
+    else:
+        return bridge.RULES
+    source = bridge.RULES.read_text()
+    if source.count(old) != 1:
+        raise ValueError(f"{mode}: the rule to edit has changed")
+    path = Path(folder) / "Iter.module"
+    path.write_text(source.replace(old, new))
+    return path
+
+
+def relay(engine, mode, capture=False):
+    program = PROGRAMS[mode]
+    if program != "--repl":
+        program += ".metta"
+    with tempfile.TemporaryDirectory() as folder:
+        result = subprocess.run(bridge.command(engine, program, variant(mode, folder)),
+                                cwd=HERE, env=bridge.environment(engine),
+                                stdout=subprocess.PIPE if capture else None, text=True)
+        if result.returncode:
+            if capture:
+                print(result.stdout, file=sys.stderr)
+            raise SystemExit(result.returncode)
+        return result.stdout
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("mode", choices=[*PROGRAMS, "operations", "test", *JOBS],
+                        nargs="?", default="study")
+    parser.add_argument("path", nargs="?", type=Path,
+                        help="Iter checkout for metta, python or compare. Prepared directory for live.")
+    args = parser.parse_args()
+    mode = args.mode
+    if (args.path is not None) != (mode in JOBS):
+        parser.error("supply one directory only for metta, python, compare or live")
+    engine = engine_path()
+    if mode in PROGRAMS:
+        relay(engine, mode)
+    elif mode == "operations":
+        bridge.compare_ports(engine)
+    elif mode == "test":
+        import check
+        check.local(engine, lambda name: relay(engine, name, capture=True))
+    elif mode == "live":
+        bridge.live(engine, args.path.resolve())
+    else:
+        import references
+        if mode in ("metta", "compare"):
+            references.metta(engine, args.path.resolve(), compare_python=mode == "compare")
+        if mode in ("python", "compare"):
+            references.python(engine, args.path.resolve())
+
+
+if __name__ == "__main__":
+    main()

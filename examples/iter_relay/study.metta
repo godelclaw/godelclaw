@@ -1,0 +1,5 @@
+!(include "Batches.metta")
+!(include "Evidence.metta")
+!(include "Law.metta")
+!(include "Learning.metta")
+!(run (start) (Lab () None) 24)

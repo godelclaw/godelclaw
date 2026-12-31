@@ -138,6 +138,11 @@ example](examples/iter_native/README.md). CeTTa reads `Session.module`
 and its `Iter.module` import directly. You can supply observations on
 standard input or use the Python host for model requests, tools and files.
 
+To ask the controller **why it chose to pause**, try [Iter in
+Relay](examples/iter_relay/README.md). Run `./run study` and `./run swapped`
+there. The second experiment exchanges two arguments in a continuation.
+The same mathematical proof still checks, but the executed decision changes.
+
 ### What GödelClaw adds
 
 [AgentRuntime.module](src/AgentRuntime.module) imports Iter's `Loop`.
