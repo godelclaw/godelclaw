@@ -42,12 +42,40 @@
    ],
    "used_by": 6
   },
+  "examples/iter_native/compare.py": {
+   "fate": "port-test",
+   "phase": 4
+  },
+  "examples/iter_native/host.py": {
+   "fate": "port-tool",
+   "phase": 6
+  },
+  "examples/iter_native/prepare.py": {
+   "fate": "port-tool",
+   "phase": 6
+  },
+  "examples/iter_relay/bridge.py": {
+   "fate": "port-tool",
+   "phase": 6
+  },
+  "examples/iter_relay/check.py": {
+   "fate": "port-test",
+   "phase": 4
+  },
+  "examples/iter_relay/references.py": {
+   "fate": "port-test",
+   "phase": 4
+  },
   "modes/conformance/check_iter.py": {
    "fate": "port-test",
    "phase": 4,
    "native": [
     "modes/conformance/iter_boundaries.metta"
    ]
+  },
+  "modes/conformance/check_iter_theory.py": {
+   "fate": "port-test",
+   "phase": 4
   },
   "modes/tool_protocol.py": {
    "fate": "port-tool",
