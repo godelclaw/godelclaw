@@ -49,7 +49,7 @@
 
 ; The same question finds the fault in a table that does not look: a deed
 ; whose view is old stands all the same.
-!(let* (($blind (str:join "(take (Look $d (On $x $m $b) $w) (Now $x $n))" (str:split "(take (Look $d (On $x $n $b) $w) (Now $x $n))" (rt:table))))
+!(let* (($blind (str:join "(read (Now $x $n)) (take (Look $d (On $x $m $b) $w))" (str:split "(read (Now $x $n)) (take (Look $d (On $x $n $b) $w))" (rt:table))))
         ($three (rt:ends $blind (rt:three))))
    (nt:require a-table-that-ignores-the-view-is-told-apart
      (and (not (== $blind (rt:table))) (not (== (filter-atom $three $end (> (index-atom $end 0) 1)) ())))))
