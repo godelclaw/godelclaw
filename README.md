@@ -142,6 +142,8 @@ To ask the controller **why it chose to pause**, try [Iter in
 Relay](examples/iter_relay/README.md). Run `./run study` and `./run swapped`
 there. The second experiment exchanges two arguments in a continuation.
 The same mathematical proof still checks, but the executed decision changes.
+Run `./run foundations` to check [Iter in dependent types and sets](proofs/README.md#two-proofs-of-the-same-turn),
+including what happens when a new user task and a retained `nop` share a turn.
 
 ### What GödelClaw adds
 

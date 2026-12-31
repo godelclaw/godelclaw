@@ -30,6 +30,24 @@
 !(nt:require history-cut-law
    (proof:run "proofs/History.metta" ()
       ("[(Normal (History Row) (Message Row Call (Result Row Reply (End Row))))]" "[(Checked exact-cut)]")))
+!(nt:require iter-dependent-laws
+   (proof:run "proofs/Foundations.metta" ()
+      ("[(Verified Counting 5)]" "[(Verified Truth 5)]"
+       "[(Verified Rows 5)]" "[(Verified Pairing 3)]"
+       "[(Verified Cleanup 5)]" "[(Verified Startup 5)]"
+       "[(Verified Checkpoints 5)]" "[(Verified Pacing 7)]"
+       "[(Verified Caps 5)]" "[(Verified Transcript 3)]"
+       "[(Verified Window 4)]" "[(Verified Fallback 6)]"
+       "[(Refuted InputMasksNop)]" "[(Refuted PauseMeansDone)]"
+       "[(Refuted LoseFirstError)]" "[(Refuted KeepAllAtZero)]"
+       "[(Refuted KeepSpeculative)]")))
+!(nt:require iter-set-laws
+   (proof:run "proofs/IterSets.metta" ()
+      ("[(SetLaw Retained (Checked HOTG) (Rejected article))]"
+       "[(SetLaw InputAndNop (Checked HOTG) (Rejected article))]"
+       "[(SetLaw Masked (Checked HOTG) (Rejected article))]"
+       "[(SetLaw Pause (Checked HOTG) (Rejected article))]"
+       "[(SetLaw Rollback (Checked HOTG) (Rejected article))]")))
 !(nt:require source-and-compiled-rules-agree
    (proof:run "proofs/Replay.metta"
       ("--relay-text" "source" "modes/iter/Iter.module"
@@ -38,5 +56,5 @@
       ("[(TallyAndFinish True)]" "[(Poll True)]" "[(Retry True)]" "[(Dispatch True)]"
        "[(HostBoundary True)]" "[(CheckTask True)]" "[(Debit True)]"
        "[(Verification True True)]" "[(Continuation True True)]")))
-!(nt:all-ran 6)
+!(nt:all-ran 8)
 !(println! UNIT_ITER_PROOFS_OK)

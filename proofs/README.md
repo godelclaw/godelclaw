@@ -116,6 +116,78 @@ tables would miss it. [The handoff check](../examples/iter_relay/Law.metta)
 runs actual batches until the controller proposes saving the decision.
 These are finite checks connecting the implementation to the induction.
 
+### Two proofs of the same turn
+
+A user arrives when the counter is one step from its limit. Iter
+resets the counter, asks the model and gets a retained `nop`. Does
+it wait? **Yes.** Resetting the counter only clears the clock as a
+reason to wait. The call still ends this burst.
+
+```sh
+./examples/iter_relay/run foundations
+# Also check the Megalodon sources in a separate MeTTapedia checkout.
+./examples/iter_relay/run foundations "$METTAPEDIA"
+```
+
+The first command runs these two files directly under Relay. To see the
+proofs without the Python launcher, run them from the repository root.
+
+```sh
+"$cetta" --quiet --lang relay proofs/Foundations.metta
+"$cetta" --quiet --lang relay proofs/IterSets.metta
+```
+
+For concrete values, run [Pacing.metta](Pacing.metta),
+[Checkpoints.metta](Checkpoints.metta) or [Truth.metta](Truth.metta)
+in place of `Foundations.metta`. The examples evaluate three turns,
+recover a committed user, assistant and tool row after a partial turn,
+and count two successes and four failures in opposite orders.
+
+1. **Dependent types.** [Pacing.metta](Pacing.metta) defines a countdown
+   for a positive limit. At limit 50 the initial countdown is 49.
+   `same-turn` covers a retained `nop` anywhere in the batch on a user
+   turn. `bounded-fast-run` counts the autonomous turns before the wait
+   if input and `nop` stay absent. Its index counts completed turns.
+2. **Sets.** [IterSets.metta](IterSets.metta) treats entire sets of
+   turns at once. Let N mark retained `nop` calls, U new user tasks
+   and L turns that would hit the old limit. The wait set is
+   **N ∪ (L ∖ U)**. On U, waiting is equivalent to membership in N.
+   For quiet turns, the same nonempty pause set L can arise with
+   N empty or N = L. The two interpretations give different fresh
+   bursts. Each of five HOTG proof articles must replay at its own
+   conclusion and fail at `Falsehood`.
+
+The connection is pointwise. `turn-marks` proves that the decision made
+by the typed function has the predicted wait and fresh bits for every
+input, countdown and retained-name bit. The set proof works with arbitrary
+sets of turns. Neither proof assumes the other as an axiom.
+
+The [dependent checks](Foundations.metta) name 58 results, including
+supporting lemmas and the existing `exact-cut`. Five deliberately wrong
+predictions must fail specifically because the endpoints differ.
+
+| What else does Relay check? | What is represented? |
+|---|---|
+| [Evidence](Truth.metta) | Rational odds coordinates round-trip and negating twice is the identity. Processing two batches of binary observations in either order gives the same exact counts. The historical four-decimal scorer can distinguish them. |
+| [Cleanup](Cleanup.metta) and [startup](Startup.metta) | An untouched recent suffix survives. After removing orphan results, a length-based cleanup is stable across a second startup if the two cleaners are idempotent. This is a pure policy. The running loops schedule cleanup by buckets. |
+| [History](Rows.metta), [pairing](Pairing.metta) and [checkpoints](Checkpoints.metta) | A saved user row or complete assistant and tool block survives rollback of an arbitrary appended suffix. Pairing concerns adjacent roles. Tool IDs and filesystem durability are outside this model. The set proof uses indexed occurrences, while the list proof also preserves order. |
+| [Caps](Caps.metta) and [windows](Window.metta) | Kept and omitted lengths sum to the original. A count cut retains at most its allowance and drops leading orphan results. At zero allowance this is different from Python's `[-0:]`. |
+| [Transcript](Transcript.metta) | Keeping the last k rows after each chunk agrees with keeping them after concatenation, including k = 0. Rows are represented newest first in this file. |
+| [Provider fallback](Fallback.metta) | At most two attempts per request. A refusal with a distinct backup uses the second result. If both calls throw, the first exception survives. The input already classifies the two providers as distinct or unavailable for fallback. |
+
+With a [MeTTapedia checkout][iter-egal], the optional third check reads
+all five Megalodon documents in Relay. CeTTa's Megalodon kernel checks
+321 theorems over the Egal preamble. Relay builds additional closed proof
+terms and checks the expected conclusions, including a contradiction from
+each of the two wrong answers to the user-plus-`nop` example. The DTT and
+HOTG files above independently cover selected properties. They share
+CeTTa and do not translate every arithmetic lemma.
+
+[Compare the programs](../examples/iter_relay/README.md#compare-both-upstream-branches)
+for the finite checks linking these models to upstream behavior.
+
+[iter-egal]: https://github.com/godelclaw/MeTTapedia/tree/fba6558a71d2966a642b1ca261aa1b6ee032bd06/megalodon/iter
+
 ## Proofs about GödelClaw
 
 [AgentRuntime.module](../src/AgentRuntime.module) imports

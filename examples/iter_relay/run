@@ -69,19 +69,44 @@ def relay(engine, mode, capture=False):
         return result.stdout
 
 
+def foundations(engine, mettapedia):
+    """Check both presentations. Relay may report rejection with exit code zero."""
+    counts = dict(Counting=5, Truth=5, Rows=5, Pairing=3, Cleanup=5, Startup=5,
+                  Checkpoints=5, Pacing=7, Caps=5, Transcript=3, Window=4, Fallback=6)
+    refuted = "InputMasksNop PauseMeansDone LoseFirstError KeepAllAtZero KeepSpeculative".split()
+    sets = "Retained InputAndNop Masked Pause Rollback".split()
+    expected = {
+        "Foundations": ([f"[(Verified {name} {n})]" for name, n in counts.items()]
+                        + [f"[(Refuted {name})]" for name in refuted]),
+        "IterSets": [f"[(SetLaw {name} (Checked HOTG) (Rejected article))]" for name in sets]}
+    for source, rows in expected.items():
+        path = HERE.parents[1] / "proofs" / f"{source}.metta"
+        result = subprocess.check_output(bridge.command(engine, path, rules=None),
+                                         env=bridge.environment(engine), text=True)
+        print(result, end="", flush=True)
+        if result.splitlines() != rows:
+            raise SystemExit(f"{source} returned missing or unexpected evidence")
+    if mettapedia is not None:
+        script = mettapedia.resolve() / "megalodon" / "iter" / "check_relay.sh"
+        subprocess.run([script], env=dict(bridge.environment(engine), CETTA_BIN=str(engine)), check=True)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("mode", choices=[*PROGRAMS, "operations", "test", *JOBS],
+    parser.add_argument("mode", choices=[*PROGRAMS, "operations", "foundations", "test", *JOBS],
                         nargs="?", default="study")
     parser.add_argument("path", nargs="?", type=Path,
-                        help="Iter checkout for metta, python or compare. Prepared directory for live.")
+                        help="Iter checkout for metta, python or compare. Prepared directory for live. "
+                             "Optional MeTTapedia checkout for foundations.")
     args = parser.parse_args()
     mode = args.mode
-    if (args.path is not None) != (mode in JOBS):
-        parser.error("supply one directory only for metta, python, compare or live")
+    if mode != "foundations" and (args.path is not None) != (mode in JOBS):
+        parser.error("supply one directory for metta, python, compare or live")
     engine = engine_path()
     if mode in PROGRAMS:
         relay(engine, mode)
+    elif mode == "foundations":
+        foundations(engine, args.path)
     elif mode == "operations":
         bridge.compare_ports(engine)
     elif mode == "test":

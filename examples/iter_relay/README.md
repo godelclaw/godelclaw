@@ -79,6 +79,11 @@ To run the study directly, set `CETTA_BIN` to the executable and use
 
 ## What Relay proves
 
+* `./run foundations` checks [dependent types and HOTG sets](../../proofs/README.md#two-proofs-of-the-same-turn)
+  side by side. Both cover a new user task followed by a retained `nop`
+  in the same turn. Add a [MeTTapedia](https://github.com/godelclaw/MeTTapedia/tree/fba6558a71d2966a642b1ca261aa1b6ee032bd06/megalodon/iter)
+  checkout as the next argument to check the original five Megalodon
+  documents and the additional Relay conclusions.
 * `./run proofs` checks the [batch proofs](../../proofs/Iter.metta) and
   [two extensions](Law.metta). For every finite list of retained names,
   split anywhere, one bit records whether the prefix contained a `nop`.
@@ -149,6 +154,25 @@ input and batch decisions on eight input cases and 24 batches, including
 against the unchanged `LLMLoop` with [scripted ports](../../modes/conformance/iter_ports.metta).
 The outer MeTTa loop, its foreign calls and its restart policy are outside
 this fixture.
+
+Eight more trials join input, clock update and retained call before
+observing the next quiet poll. They compare the running Relay ports
+against the dependent decision and counter, then the two upstream
+branches at a common limit of 50. With their own defaults the branches
+differ on four of the original 24 batch cases.
+
+The [provider check](Providers.metta) compares six guest decisions
+with Relay's typed routing function. Both upstream branches handle
+fallback in `utils.py`. With scripted transport, each goes through
+27 combinations of primary status, backup status and configuration.
+The host comparison also checks which payload survives two exceptions.
+
+Six count cuts exercise the MeTTa drop functions with supplied lengths
+and the [dependent window](../../proofs/Window.metta). Python agrees on
+the five positive cuts. For four user rows and zero retention it keeps
+all four because `experience[-0:]` selects the whole list. The mathematical
+cut keeps none. The test records the difference. Its small text rows
+fit comfortably within the Python character budget.
 
 The Python comparison needs the OpenAI client. It runs both loops with
 a local scripted streaming provider, using the [same test](../iter_native/compare.py).
