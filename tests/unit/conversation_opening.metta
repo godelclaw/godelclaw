@@ -42,14 +42,30 @@
 !(nt:require so-does-one-with-a-model-spoken-to-in-another-form
    (let* (($_ (tools:begin "deepseek:deepseek-flash")) (($beginning $end) (co:sends "[earlier]\nWe went on." "You are Ada.\nCall your tools.")))
      (and (== $beginning (co:opening "You are Ada.\nCall your tools.")) (== $end (co:plain-end)))))
-!(nt:require the-tools-offered-stay-as-well
-   (let* (($then (opening:tools)) ($_ (change-state! &tool-list-text "[]")) ($_ (co:sends "[earlier]\nWe went on." "You are Ada.")) ($still (opening:tools))
-          ; The process after this one, which has the file alone.
-          ($_ (change-state! &opening none)) ($_ (co:sends "[earlier]\nWe went on." "You are Ada.")) ($next (opening:tools))
-          ($_ (co:sends "[earlier]\nAnother day." "You are Ada.")) ($today (opening:tools)))
-     (and (nt:contains $then "\"shell\"") (and (== $still $then) (and (== $next $then) (== $today "[]"))))))
-; The tools stay as they were, so what today's are like is told.
+; TOOLS are today's from here on, as in the process after this one, which has the
+; file alone.
+(= (co:later $tools) (let* (($_ (change-state! &tool-list-text $tools)) ($_ (change-state! &opening none)) ($_ (co:sends "[earlier]\nWe went on." "You are Ada."))) (opening:tools)))
+(= (co:tools $several) (str:join "" ("[" (str:join "," $several) "]")))
 (= (co:tool $name $about) (json-stringify (tools:function $name $about () ())))
+(= (co:taking $name $about $argument $means)
+   (json-stringify (tools:function $name $about ((JsonPair $argument (JsonObject ((tools:text "type" "string") (tools:text "description" $means))))) ())))
+!(nt:require the-tools-offered-stay-while-they-take-the-same
+   (let* (($then (opening:tools)) ($first (co:tools ((co:taking "rest" "Rest." "duration" "seconds") (co:tool "walk" "Go.")))) ($_ (co:later $first))
+          ($described (co:later (co:tools ((co:taking "rest" "Rest a while." "duration" "how many seconds") (co:tool "walk" "Go on.")))))
+          ($told (opening:tools-changed (opening:tools))))
+     (and (nt:contains $then "\"shell\"") (and (== $described $first) (nt:contains $told "how many seconds")))))
+!(nt:require they-are-todays-once-they-take-something-else
+   (let* (($first (co:tools ((co:taking "rest" "Rest." "duration" "seconds") (co:tool "walk" "Go.")))) ($_ (co:later $first))
+          ($argument (co:tools ((co:taking "rest" "Rest." "helped" "seconds") (co:tool "walk" "Go.")))) ($_1 (co:later $argument)) ($said (opening:tools-changed (opening:tools)))
+          ; A parameter may be called description.
+          ($called (co:tools ((co:taking "rest" "Rest." "description" "seconds") (co:tool "walk" "Go.")))) ($_2 (co:later $called)) ($after (opening:tools))
+          ($fewer (co:tools ((co:tool "walk" "Go."))))
+          (($beginning $end) (let $_ (co:later $fewer) (co:sends "[earlier]\nWe went on." "You are Ada."))))
+     (and (== $_1 $argument) (and (== $said "") (and (== $after $called) (and (== (opening:tools) $fewer) (== $beginning (co:opening "You are Ada.\nCall your tools."))))))))
+!(nt:require a-new-conversation-has-the-tools-of-its-day
+   (let* (($today (co:tools ((co:tool "walk" "Go slowly.")))) ($_ (co:later $today)) ($before (opening:tools)) ($_ (co:sends "[earlier]\nAnother day." "You are Ada.")))
+     (and (== $before (co:tools ((co:tool "walk" "Go.")))) (== (opening:tools) $today))))
+; Where the tools stay as they were, what today's are like is told.
 !(nt:require what-changed-in-the-tools-is-told
    (let* (($_ (change-state! &tool-list-text (str:join "" ("[" (co:tool "look" "Look far.") "," (co:tool "walk" "Go.") "]"))))
           ($then (str:join "" ("[" (co:tool "look" "Look.") "," (co:tool "walk" "Go.") "," (co:tool "swim" "Swim.") "]")))
@@ -63,4 +79,4 @@
           ($unwritten (get-state &opening-written)) ($_ (change-state! &co-file $good)) (($second $e2) (co:sends "[earlier]\nA full disk." "You are Ada.\nBe quick."))
           ($_ (change-state! &opening none)) (($next $e3) (co:sends "[earlier]\nA full disk." "You are Ada.\nBe quick.")))
      (and (== $unwritten False) (and (== $first (co:opening "You are Ada.\nBe calm.")) (and (== $second $first) (== $next $first))))))
-!(let* (($_ (tools:begin "syn:large:text")) ($_ (nt:all-ran 9))) (println! UNIT_CONVERSATION_OPENING_OK))
+!(let* (($_ (tools:begin "syn:large:text")) ($_ (nt:all-ran 11))) (println! UNIT_CONVERSATION_OPENING_OK))

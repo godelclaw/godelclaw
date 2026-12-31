@@ -4,7 +4,9 @@
 ; valid, only behind the very same beginning. What has changed there since is
 ; told at the end, like everything else that stands
 ; (src/standing_facts_cetta.metta). After a fold, or with a model spoken to in
-; another form, a conversation begins anew, with the texts of that day.
+; another form, a conversation begins anew, with the texts of that day. The tools
+; are today's as soon as they take something else: what a tool doesn't take, a
+; model can't say, however often it is told.
 !(import! &self (library fs))
 !(import! &self (library json))
 !(import! &self (library list))
@@ -51,8 +53,22 @@
      (case $kept
        (((OpeningV1 $opened $was $offered)
           (if (!= $opened $key) (opening:keep $key $text $tools)
-            (let $_ (if (get-state &opening-written) True (opening:write $opened $was $offered)) $kept)))
+            (if (opening:take-otherwise? $offered $tools) (opening:keep $key $was $tools)
+              (let $_ (if (get-state &opening-written) True (opening:write $opened $was $offered)) $kept))))
         ($none (opening:keep $key $text $tools))))))
+; Whether the tools of TODAY take something else than those OFFERED: another tool,
+; or another argument of one. How they are described doesn't count.
+(= (opening:take-otherwise? $offered $today)
+   (if (or (== $offered $today) (or (== $offered "") (== $today ""))) False
+     (!= (opening:undescribed (catch (json-parse $offered))) (opening:undescribed (catch (json-parse $today))))))
+(= (opening:undescribed $json)
+   (case $json
+     (((JsonObject $pairs)
+         (JsonObject (map-atom (filter-atom $pairs $pair (not (opening:description? $pair))) $pair
+                       (let (JsonPair $name $value) $pair (JsonPair $name (opening:undescribed $value))))))
+      ((JsonArray $items) (JsonArray (map-atom $items $item (opening:undescribed $item))))
+      ($other $other))))
+(= (opening:description? $pair) (case $pair (((JsonPair "description" (JsonString $text)) True) ($other False))))
 (= (opening:tools)
    (case (get-state &opening) (((OpeningV1 $key $text $tools) (if (== $tools "") (tools:list-text) $tools)) ($none (tools:list-text)))))
 
