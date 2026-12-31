@@ -297,8 +297,8 @@ class ProtocolError(RuntimeError):
     pass
 
 
-def drive(io):
-    with closing(operations()) as port:
+def drive(io, connect=operations):
+    with closing(connect()) as port:
         action = next(port)
         while True:
             reply = ""
@@ -379,19 +379,24 @@ def drive(io):
             action = port.send(reply)
 
 
-if __name__ == "__main__":
-    if len(sys.argv) != 2:
-        raise SystemExit("usage: host.py WORKING_DIRECTORY")
-    if not ENGINE.is_file():
-        raise SystemExit("build iter-effects with build.sh first")
-    os.chdir(sys.argv[1])
+def run(directory, connect=operations):
+    """Keep the upstream I/O and data identical when comparing controllers."""
+    os.chdir(directory)
     if not Path("iter_io.py").is_file():
         raise SystemExit("use prepare.py to create the agent directory")
     sys.path.insert(0, str(Path.cwd()))
     import iter_io
 
     try:
-        drive(iter_io)
+        drive(iter_io, connect)
     except KeyboardInterrupt:
         # A stop can also arrive between a checkpoint and the next yield.
         iter_io.tui.stopped()
+
+
+if __name__ == "__main__":
+    if len(sys.argv) != 2:
+        raise SystemExit("usage: host.py WORKING_DIRECTORY")
+    if not ENGINE.is_file():
+        raise SystemExit("build iter-effects with build.sh first")
+    run(sys.argv[1])

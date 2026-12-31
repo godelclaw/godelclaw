@@ -15,6 +15,13 @@ REV = "62f3b96ef89a4ad1f5abefc479d21435861d4d3a"  # patham9/iter, metta
 DIGEST = "a475bdfb9b7dbb51780f287d8fba384bef685e44d172637d93874ae331c96db4"
 
 
+def upstream_text(upstream):
+    raw = subprocess.check_output(["git", "-C", upstream, "show", f"{REV}:iter.metta"])
+    if hashlib.sha256(raw).hexdigest() != DIGEST:
+        raise ValueError("unexpected upstream source")
+    return raw.decode("utf-8")
+
+
 def equation(text, name):
     """The pinned file indents every continuation line of these equations."""
     start = text.index("\n(= (" + name) + 1
@@ -159,10 +166,7 @@ def main():
 
 
 def fixed(upstream, root, folder, work):
-    raw = subprocess.check_output(["git", "-C", upstream, "show", f"{REV}:iter.metta"])
-    if hashlib.sha256(raw).hexdigest() != DIGEST:
-        raise ValueError("unexpected upstream source")
-    text = raw.decode("utf-8")
+    text = upstream_text(upstream)
     cli = [root / "cetta", "--lang", "petta", "--profile", "extended"]
     requests = json.loads(subprocess.check_output([*cli, "--no-results", HERE / "iter_prompt.metta"]))
     if len(requests) != 3:

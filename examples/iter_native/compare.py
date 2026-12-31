@@ -153,21 +153,27 @@ def exercise(root, stock, script):
                              json.dumps([server.requests, snapshots])))
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("upstream", type=Path, help=f"local patham9/iter repository containing {PIN[:10]}")
-    args = parser.parse_args()
+def compare(upstream, entry):
+    """Run the same channel, tools and provider with the supplied controller."""
     image_allowance()
     with tempfile.TemporaryDirectory() as work:
         root = Path(work)
         stock = root / "stock"
-        install(args.upstream, stock, fixture=True)
+        install(upstream, stock, fixture=True)
         reference = exercise(root / "reference", stock, [stock / "iter.py"])
-        work = root / "native"
-        observed = exercise(work, stock, [HERE / "host.py", work])
-        if observed != reference:
-            raise SystemExit("The requests or saved states differed")
+        work = root / "candidate"
+        observed = exercise(work, stock, [*entry, work])
+        for label, got, wanted in zip(("request", "checkpoint"), observed, reference):
+            if len(got) != len(wanted):
+                raise SystemExit(f"{label} count differs from upstream")
+            for i, (actual, expected) in enumerate(zip(got, wanted), 1):
+                if actual != expected:
+                    raise SystemExit(f"{label} {i} differs from upstream")
         requests, _ = observed
+        notices = [i for i, req in enumerate(requests, 1)
+                   if any("new observation" in str(m.get("content")) for m in req["messages"])]
+        if notices != [6, 7, 8, 9]:
+            raise SystemExit(f"unexpected notice visibility in requests {notices}")
         if ("memory/start:\nčaj" not in requests[0]["messages"][0]["content"] or
                 "memory/lesson\nmemory/start" not in requests[3]["messages"][0]["content"] or
                 "MEMORY FOLDER TOTAL" not in str(requests[3]["messages"])):
@@ -176,4 +182,6 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("upstream", type=Path, help=f"local patham9/iter repository containing {PIN[:10]}")
+    compare(parser.parse_args().upstream, [HERE / "host.py"])
