@@ -157,6 +157,18 @@
                  "   (progn (assert (>= (- $after $before) 0.07)) (println! $answer)))"
                  "!(assert (jobs:pending?))"
                  "!(println! JOBS_OK)" "")))))
+         ; A start that came between the loop's look at the latch and this wait
+         ; lost its wake request with the older ones. The latch still tells.
+         ($begun (nj:dir $home "begun"))
+         ($_ (nt:require a-start-that-came-as-the-wait-began-ends-it
+               (nj:guest-with $repo $home $begun (("METTACLAW_LIFECYCLE_PATH" (path:join $begun "lifecycle.json"))
+                                                  ("METTACLAW_WAKE_REQUEST_PATH" (path:join $begun "wake")))
+                 (str:join "\n" (
+                 "!(lifecycle-native:stop)"
+                 "!(assert (== (tg:sleep-until-message 0.08 False) \"rested 0.08s\"))"
+                 "!(lifecycle-native:start)"
+                 "!(let $_ (fs:write (tg:wake-file) \"/start\") (assert (== (tg:sleep-until-message 3 False) \"woken by /start\")))"
+                 "!(println! JOBS_OK)" "")))))
          ; A restart reports an unknown exit and keeps old ids and evidence.
          ($old (nj:dir $home "old")) ($log (path:join $old "12.log"))
          ($_ (fs:write $log "retained evidence"))
@@ -195,5 +207,5 @@
          ($_ (nt:require it-ran-once-and-its-record-is-whole
                (and (== (fs:read-text $marker) "one\n")
                     (let $kept (nj:records $full) (and (== (size-atom $kept) 1) (let $record (car-atom $kept) (and (== (json:get $record "exit") 0) (== (json:get $record "notified") True))))))))
-         ($_ (nt:all-ran 18)))
+         ($_ (nt:all-ran 19)))
    (println! UNIT_NATIVE_JOBS_OK))

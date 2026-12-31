@@ -38,6 +38,7 @@
 !(import! &self ./src/mail)
 ; The native idle provider initializes native memory.
 !(import! &self ./src/idle_cetta)
+!(import! &self ./src/lifecycle_cetta.metta)
 !(import! &self ./src/text_cetta.metta)
 
 ;; ---------------------------------------------------------------- lists
@@ -1111,7 +1112,10 @@
      (let $reason (tg:get wake-reason "")
        (if (not (== $reason "")) (format-args "woken by {}" ($reason))
          (if (>= (tg:now) $deadline) (format-args "rested {}s" ($seconds))
-           idle:waiting)))))))))))
+           ; A start may have come as this wait began: its request went with
+           ; the older ones, but the latch tells.
+           (if (if $enabled False (== (catch (lifecycle-native:enabled)) 1)) "woken by /start"
+             idle:waiting))))))))))))
 
 ;; ----------------------------------------------------------------- send
 
