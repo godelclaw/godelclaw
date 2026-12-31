@@ -1,0 +1,36 @@
+
+
+("User") ("On") ("Auto")
+("Off") ("NoEdits")
+
+("Length")
+("On") ("NoEdits")
+
+("Empty")
+("Off") ("Plugin" ("Plugin" ("Plugin" ("NoEdits"))))
+
+("On")
+
+("Off")
+
+("On")
+
+("Calls")
+("Retained" ("Off") ("Retained" ("On") ("Done"))) ("Off")
+
+
+
+
+
+("Quiet") ("On") ("Focus")
+("Off") ("NoEdits")
+
+("Failed")
+
+
+
+("Notice") ("Off") ("Focus")
+("Off") ("NoEdits")
+
+("Calls")
+("Done") ("On")

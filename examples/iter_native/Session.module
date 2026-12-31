@@ -1,0 +1,67 @@
+-- Supply observations to Iter and ask which operation it needs next.
+import "../../modes/iter/Iter.module" as iter
+Module Session {
+  Theory Ports {
+    iter.Context()
+    Types { Effect; Batch; }
+    Terms {
+      Batch ::= "Done";
+      Retained . Batch ::= "retained" nop:Bit Batch;
+      Pending . Instruction ::= "pending" Instruction Batch nop:Bit full:Bit;
+      Draft . Instruction ::= "draft" overflow:Bit Edits Instruction;
+      Walk . Instruction ::= "walk" Layout Instruction;
+      Review . Instruction ::= "review" valid:Bit Edits Instruction;
+
+      Prune . Effect ::= "prune" Instruction;
+      Sleep . Effect ::= "sleep" Instruction;
+      Read . Effect ::= "read" ^s:Signal.^fresh:Bit.^phase:Phase.Instruction;
+      Capture . Effect ::= "capture" Phase Clock Rows ^overflow:Bit.^edits:Edits.Instruction;
+      Recapture . Effect ::= "recapture" Text ^overflow:Bit.^edits:Edits.Instruction;
+      AssemblePrompt . Effect ::= "assemble" Sections Rows Rows Rows Instruction;
+      TransformNext . Effect ::= "transform" ^valid:Bit.Instruction;
+      Disposition . Effect ::= "disposition" Instruction Instruction;
+      AskProvider . Effect ::= "request" ^r:Call.Instruction;
+      RunTools . Effect ::= "tools" ^calls:Batch.^full:Bit.Instruction;
+      Invoke . Effect ::= "invoke" Instruction;
+      Save . Effect ::= "save" Speed fresh:Bit reset:Bit Instruction;
+      Rollback . Effect ::= "rollback" Instruction;
+    }
+    Judgments {
+      drive(Instruction) -> (Effect);
+    }
+    Inferences {
+      Step(i:Instruction, j:Instruction, e:Effect):
+        if [Instruction] i ~> j, drive(j, e) then drive(i, e);
+      CleanUp(k:Instruction): drive((Clean k), (Prune k));
+      Wait(k:Instruction): drive((Delay k), (Sleep k));
+      PollNow: drive(ReadInput, (Read ^s.^n.^p.(StartTurn s n p)));
+      First(d:Direction, p:Phase, c:Clock, k:Instruction, notes:Rows):
+        if [Layout] (BeginPrompt d) ~> (Notes notes)
+        then drive((Prompt d p c k), (Capture p c notes ^b.^xs.(Draft b xs k)));
+      Again(a:Answer, k:Instruction, hint:Text):
+        if [Layout] (Advice a) ~> (HintText hint)
+        then drive((AskAgain a k), (Recapture hint ^b.^xs.(Draft b xs k)));
+      Build(b:Bit, xs:Edits, k:Instruction, head:Sections, temp:Rows, before:Rows, after:Rows, next:Layout):
+        if [Layout] (Compose b) ~> (Recipe head temp before after), [Layout] (SelectEdit xs) ~> next
+        then drive((Draft b xs k), (AssemblePrompt head temp before after (Walk next k)));
+      Edit(xs:Edits, k:Instruction):
+        drive((Walk (RunEdit xs) k), (TransformNext ^b.(Review b xs k)));
+      UseEdit(b:Bit, xs:Edits, k:Instruction, choice:Instruction, next:Layout):
+        if [Layout] (AfterEdit b xs) ~> (Applied choice next)
+        then drive((Review b xs k), (Disposition choice (Walk next k)));
+      Send(k:Instruction):
+        drive((Walk SubmitRequest k), (AskProvider ^r.(Received k r)));
+      DispatchNow(k:Bit -> Bit -> Instruction):
+        drive((Execute ^n.^f.?k[n,f]), (RunTools ^b.^l.(Pending (Execute ^x.^y.?k[x,y]) b Off l)));
+      -- One invocation per retained call, in order. Even a rejected nop counts.
+      Next(k:Instruction, n:Bit, rest:Batch, p:Bit, q:Bit, limit:Bit):
+        if [Instruction] (Tally p n) ~> (Burst q)
+        then drive((Pending k (Retained n rest) p limit), (Invoke (Pending k rest q limit)));
+      FinishBatch(k:Instruction, n:Bit, limit:Bit, e:Effect):
+        if drive((AfterTools k n limit), e) then drive((Pending k Done n limit), e);
+      Commit(p:Speed, b:Bit, z:Bit): drive((Boundary p b z), (Save p b z StartCycle));
+      FailedTurn: drive(FailureStep, (Rollback StartCycle));
+    }
+  }
+  theory Ports()
+}
