@@ -832,6 +832,10 @@ work, and before its first result a root has no share. The shares tell the
 agent what came of its work; they choose nothing for it
 (`CognitiveArchitecture/OutcomeStrength.lean`).
 
+[When should an agent try again?](experiments/recurring/README.md)
+follows a compiler failure across restarts and compares one model
+call with five workers. These are isolated experiments.
+
 `(goal-drop "name" "reason")` retires a
 goal separately from achievement (reason `solved`, which needs a verified date) and
 keeps it in the compost log across restart. A delivered answer

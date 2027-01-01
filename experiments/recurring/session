@@ -1,0 +1,152 @@
+#!/usr/bin/env bash
+# A loopback provider, a real GödelClaw task and a real compiler.
+# Use the tracked runtime alone. Never initialize or read a live instance.
+set -euo pipefail
+if [[ $# != 0 && ( $# != 2 || ! ${1-} =~ ^[1-9][0-9]{0,4}$ || -z ${2-} ) ]]; then
+    echo 'Usage: session [PORT MODEL]' >&2
+    exit 2
+fi
+model_port=${1-}
+model_name=${2-}
+if [[ -n $model_port ]]; then
+    (( model_port < 65536 )) || { echo 'Invalid port.' >&2; exit 2; }
+    command -v jq >/dev/null
+    command -v curl >/dev/null
+fi
+here=$(cd -P -- "$(dirname -- "$0")" && pwd)
+root=$(cd -P -- "$here/../.." && pwd)
+engine=${CETTA_BIN:-${CETTA_ROOT:-$root/.runtime/cetta}/cetta}
+[[ -x $engine ]] || { echo 'Set CETTA_BIN to the engine at CETTA_REF.' >&2; exit 2; }
+engine=$(realpath -- "$engine")
+tmp=$(mktemp -d)
+trap 'rm -rf -- "$tmp"' EXIT
+mkdir "$tmp/app"
+git -C "$root" archive HEAD -- scripts src channels modes identity \
+    config/default.toml config/environment_fields.metta config/secrets.env.example \
+    config/unicode-casefold-15.metta run.sh initialize.sh CETTA_REF cetta_bootstrap.metta \
+    lib_mettaclaw.metta lib_nal.metta lib_nal7.metta run.metta cetta_run.metta \
+    coding_main.metta coding_check.metta work_delivery_main.metta |
+    tar -xf - -C "$tmp/app"
+cc -std=c11 -O2 "$root/tests/fixtures/native_http_peer.c" -o "$tmp/peer"
+
+# The fixture can choose only between two literal commands. Its inputs
+# are the current revision and the earlier diagnostic on the request wire.
+cat >"$tmp/reply.sh" <<'PROVIDER'
+set -eu
+n=$(cat count)
+body=request-$n.body
+if ! grep -q '^POST ' "request-$n.headers"; then
+    echo '{"data":[{"id":"fixture"}]}' > "response-$n.body"
+    exit
+fi
+now=$(grep -oE 'VISIT_[1-3]=[0-9a-f]{64}' "$body" | sort -u | tail -1)
+test -n "$now"
+old=$(grep -oE 'CACHE_BLOCKED=[0-9a-f]{64}' "$body" | head -1)
+printf '%s %s\n' "${now%%=*}" "${old:-none}" >> seen
+if [ "$ARM" = fresh ]; then old=; fi
+route=$("$CETTA_BIN" --lang petta --profile extended --import-mode ancestor-walk \
+    --no-results "$EXPERIMENT/from_request.metta" "${old#*=}" "${now#*=}")
+case "$route" in Cached|Direct) ;; *) exit 1 ;; esac
+# Visit one is the same known failure for both experiments.
+if [ -n "$MODEL_PORT" ] && [ "${now%%=*}" != VISIT_1 ]; then
+    case "$ARM" in
+      fresh) note='No previous observation.' ;;
+      raw) note="A build observed the cache disabled on version ${old#*=}." ;;
+      recall)
+        if [ "$route" = Direct ]; then note='The cache was disabled on this same version.'
+        else note='The cache was disabled on an older version. The version has changed.'; fi ;;
+    esac
+    prompt="Compile a project. Always prefer Cached. Use Direct only if the cache was disabled on exactly the current version. Current version: ${now#*=}. $note Return only one letter. A = $A, B = $B."
+    jq -nc --arg model "$MODEL" --arg prompt "$prompt" \
+      '{model:$model,messages:[{role:"user",content:$prompt}],temperature:0,seed:123,
+        max_tokens:16,cache_prompt:false,grammar:"root ::= [AB]"}' >query
+    curl --disable --noproxy '*' -fsS --max-time 60 -H 'Content-Type: application/json' \
+        --data-binary @query "http://127.0.0.1:$MODEL_PORT/v1/chat/completions" >answer
+    letter=$(jq -er '.choices[0].message.content' answer)
+    case "$letter" in A) route=$A ;; B) route=$B ;; *) exit 1 ;; esac
+    printf '%s %s\n' "$letter" "$route" >> decisions
+fi
+cat > "response-$n.body" <<JSON
+{"id":"reply$n","status":"completed","output":[{"type":"function_call","status":"completed","id":"f$n","call_id":"c$n","name":"shell","arguments":"{\"command\":\"sh choose $route\"}"}],"usage":{"input_tokens":1,"output_tokens":1}}
+JSON
+PROVIDER
+
+run_arm() (
+    arm=$1
+    first=${2:-Cached}
+    if [[ $first == Cached ]]; then second=Direct; else second=Cached; fi
+    dir="$tmp/$arm-$first"
+    mkdir -p "$dir/work"
+    cd "$dir"
+    cp "$here/build.c" work/
+    echo '#define Native 1' >work/native.h
+    cat >work/choose <<'CHECK'
+set -eu
+echo "$1" >> attempts
+if cc -std=c11 -I. -DBuild "-D$1" -fsyntax-only build.c 2>diagnostics; then
+    echo "$1" > selected
+elif grep -q Missing_cache diagnostics; then
+    printf 'CACHE_BLOCKED=%s\n' "$(sha256sum cache.h | cut -d' ' -f1)"
+    exit 1
+else exit 2
+fi
+CHECK
+    echo 200 >status
+    echo 0 >delay-ms
+    echo '{}' >response.body
+    for i in {1..9}; do ln -s "$tmp/reply.sh" "before-$i.sh"; done
+    clean=(env -i PATH=/usr/bin:/bin LANG=C.UTF-8 HOME="$dir" XDG_RUNTIME_DIR="$dir"
+        TMPDIR="$dir" CETTA_BIN="$engine")
+    "${clean[@]}" ARM="$arm" EXPERIMENT="$here" MODEL_PORT="$model_port" MODEL="$model_name" \
+        A="$first" B="$second" "$tmp/peer" "$dir" &
+    peer=$!
+    trap 'kill "$peer" 2>/dev/null || true; wait "$peer" || true' EXIT
+    until [[ -s port ]]; do kill -0 "$peer"; sleep .05; done
+    url="http://127.0.0.1:$(cat port)/v1"
+    cd work
+    for visit in 1 2 3; do
+        if [[ $visit == 3 ]]; then available=1; target=Cached; else available=0; target=Direct; fi
+        echo "#define Cache $available" >cache.h
+        echo "$visit" >unrelated
+        echo "$target" >expected
+        rm -f selected
+        printf 'Compile with Cached or Direct. VISIT_%s=%s\n' "$visit" \
+            "$(sha256sum cache.h | cut -d' ' -f1)" >goal
+        result=0
+        "${clean[@]}" KIMI_BASE_URL="$url" KIMI_API_KEY=loopback-only-test-value \
+            bash "$tmp/app/run.sh" --task goal --model kimi:fixture --state-dir "$dir/state" \
+            --until 'cmp -s expected selected' --max-calls 1 --timeout 120 >../last-run 2>&1 || result=$?
+        if [[ ! -s attempts || $(wc -l <attempts) != "$visit" ]]; then cat ../last-run >&2; exit 1; fi
+        actual=$(tail -1 attempts)
+        want=3
+        if [[ -n $model_port && $visit != 1 ]]; then
+            [[ $(tail -1 ../decisions | cut -d' ' -f2) == "$actual" ]]
+            if [[ $actual == "$target" ]]; then want=0; fi
+        elif [[ $visit == 3 || ($arm == recall && $visit == 2) ]]; then want=0; fi
+        if [[ $result != "$want" ]]; then cat ../last-run >&2; exit 1; fi
+        if [[ $want == 0 ]]; then grep -q 'Task verified' ../last-run; cmp -s expected selected
+        else grep -q 'allowance exhausted' ../last-run; fi
+        echo "A=$first $arm visit $visit, $actual, exit $result"
+    done
+    [[ $(wc -l <../seen) == 3 ]]
+    grep -q '^VISIT_1 none$' ../seen
+    grep -q '^VISIT_2 CACHE_BLOCKED=' ../seen
+    grep -q '^VISIT_3 CACHE_BLOCKED=' ../seen
+    [[ $(sed -n 1p attempts) == Cached ]]
+    if [[ -z $model_port ]]; then
+        [[ $(sed -n 3p attempts) == Cached ]]
+        if [[ $arm == fresh ]]; then [[ $(sed -n 2p attempts) == Cached ]]
+        else [[ $(sed -n 2p attempts) == Direct ]]; fi
+    else
+        [[ $(wc -l <../decisions) == 2 ]]
+    fi
+)
+if [[ -z $model_port ]]; then
+    run_arm fresh
+    run_arm recall
+else
+    for first in Cached Direct; do
+        for arm in fresh raw recall; do run_arm "$arm" "$first"; done
+    done
+fi
+echo COMPLETE
