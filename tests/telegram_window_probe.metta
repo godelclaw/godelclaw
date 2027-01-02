@@ -43,7 +43,7 @@
 (= (window:empty)
    (let* (($_ (if (fs:exists (tg:ledger)) (fs:remove (tg:ledger)) ()))
           ($window (window))
-          ($_ (assertEqual (== $window "(send \"...\") goes to your main Telegram chat (id 42); (send-telegram-chat \"id\" \"...\") goes to any other.") True)))
+          ($_ (assertEqual (== $window "Main Telegram chat (id 42). Use (send \"telegram:id\" \"...\") for an explicit chat.") True)))
      (println! WINDOW_EMPTY_OK)))
 
 ; Through the client's own intake and batch: what was said before is shown,
@@ -66,7 +66,7 @@
           ($_ (assertEqual (contains? $window "current correction") False))
           ($_ (assertEqual (contains? $window "future input") False))
           ; The route line comes first, and her own answer reads as hers.
-          ($_ (assertEqual (str:starts-with $window "(send \"...\") goes to ") True))
+          ($_ (assertEqual (str:starts-with $window "Main Telegram chat") True))
           ($_ (assertEqual (contains? $window "[you wrote, in Room, 2026-08-15 12:00, message 11]\nprior answer") True))
           ($_ (assertEqual (< (str:find $window "prior human") (str:find $window "prior answer")) True))
           ($_ (tg:forget-items (tg:pending-items))))
@@ -156,7 +156,7 @@
           ($_ (fresh))
           ($_ (say-many 300 359 (repeat "y" 900)))
           ($full (tg:conversation-window 64))
-          ($_ (assertEqual (str:starts-with $full "(send \"...\") goes to ") True))
+          ($_ (assertEqual (str:starts-with $full "Main Telegram chat") True))
           ($_ (assertEqual (<= (str:char-length $full) 30000) True))
           ($_ (assertEqual (> (str:char-length $full) 28000) True))
           ($_ (assertEqual (contains? $full "y 359") True))
