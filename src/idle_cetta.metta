@@ -94,7 +94,7 @@
    (cons-atom io:ids (append (append (idle:ids $subscriptions) (idle:extra-ids))
                          (if $enabled (append (jobs:handles) (semantic:io-ids)) ()))))
 (= (idle:wait $subscriptions $milliseconds $enabled)
-   (io:wait-ready (idle:interest $subscriptions $enabled) $milliseconds))
+   (io:wait-ready (idle:interest $subscriptions $enabled) (if (and $enabled (watch:again?)) 0 $milliseconds)))
 (= (idle:finish $subscriptions)
    (if (== $subscriptions ()) ()
      (let ($role $id) (car-atom $subscriptions)

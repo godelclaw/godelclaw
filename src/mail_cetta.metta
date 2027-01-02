@@ -69,9 +69,12 @@
 ; "terminal" is the terminal beside this agent.
 (= (mail:route $called)
    (let $to (if (== $called "terminal") (mail:terminal) $called)
-     (case (str:split "/" $to)
-       ((($account $agent) (mail:route-to (str:join "" ("mail@" $account)) $agent))
-        ($other (mail:route-to (mail:space) $to))))))
+     (if (and (== $called "terminal") (== $to "")) NoTerminal
+       (case (str:split "/" $to)
+         ((($account $agent) (if (or (== (str:trim $account) "") (== (str:trim $agent) "")) InvalidMail
+                              (mail:route-to (str:join "" ("mail@" $account)) $agent)))
+          (($bare) (if (== (str:trim $bare) "") InvalidMail (mail:route-to (mail:space) $bare)))
+          ($other InvalidMail))))))
 (= (mail:send $to $body)
    (if (mail:enabled?)
      (let $id
@@ -85,7 +88,8 @@
 (= (mail:send-id $to $body $id)
    (if (mail:enabled?)
      (case (mail:route $to)
-       (((mail:route-to $_ "") "MAIL_UNAVAILABLE: no local terminal")
+       ((NoTerminal "MAIL_UNAVAILABLE: no local terminal")
+        (InvalidMail "MAIL_UNAVAILABLE: expected NAME or ACCOUNT/AGENT")
         ((mail:route-to $space $recipient)
          (case (mailbox:send (mail:socket) $space $id $recipient (mail:name) (heard:text $body))
            (((mailbox:sent $sent $status) (str:join "" ("MAILED " $to " id=" $sent)))

@@ -395,27 +395,29 @@
    (if (!= $position 0) ()
      (let* (($now (turn:get "now" "")) ($answer (turn:get "answer" JsonNull)) ($_ (turn:put "now" "")) ($_ (turn:put "answer" JsonNull)) ($_ (turn:put "aside" ())))
        (append (if (== $now "") () ((JsonPair "now" (JsonString $now)))) (if (== $answer JsonNull) () ((JsonPair "answer" $answer)))))))
+; Read the recipient from the completed effect. Old receipts without a
+; recipient keep their explicit chat or the legacy primary-chat selection.
+(= (turn:receipt-chat $command $result)
+   (if (str:starts-with $result "MAILED terminal id=") "terminal"
+     (if (not (str:starts-with $result "sent message ")) ""
+       (case (str:split " to chat " $result)
+         ((($_ $tail) (car-atom (str:split " " $tail)))
+          ($legacy (if (== (turn:text (car-atom $command)) "send-telegram-chat")
+                     (turn:text (index-atom $command 1)) (tg:reply-target ""))))))))
 (: turn:close-answered (-> Atom String %Undefined%))
 (= (turn:close-answered $command $result)
    (if (or (!= (turn:get "context-incomplete" 1) 0) (== $command ())) 0
      (let $name (turn:text (car-atom $command))
-       (if (not (and (or (== $name "send") (== $name "send-telegram-chat"))
-                     (or (str:starts-with $result "sent message ") (str:starts-with $result "MAILED terminal id=")))) 0
-         (let $focus (turn:focus)
-           (case (state:ledger "request-get" ($focus head))
-             (((got $_ $kind $_ $_ $_ $_ $_)
-               (if (not (or (== $kind "message") (== $kind "notification"))) 0
-                 (case (state:ledger "request-context" ($focus))
-                   (((context $chat $ids)
-                     (if (and (== (size-atom $ids) 1) (!= $chat ""))
-                       (let $target (if (str:starts-with $result "MAILED terminal id=") "terminal"
-                          (tg:reply-target (if (== $name "send-telegram-chat") (turn:text (index-atom $command 1))
-                         (if (== (size-atom $command) 3)
-                           (let $place (turn:text (index-atom $command 1))
-                             (if (str:starts-with $place "telegram:") (str:char-slice $place 9 (str:char-length $place)) "")) ""))))
-                         (if (== $target $chat) (turn:write "request-answered" ($focus)) 0)) 0))
-                    ($other 0)))))
-              ($other 0))))))))
+       (if (not (or (== $name "send") (== $name "send-telegram-chat"))) 0
+         (let* (($focus (turn:focus)) ($target (turn:receipt-chat $command $result)))
+           (if (== $target "") 0
+             (case (state:ledger "request-get" ($focus head))
+               (((got $_ $kind $_ $_ $_ $_ $_)
+                 (if (not (or (== $kind "message") (== $kind "notification"))) 0
+                   (case (state:ledger "request-context" ($focus))
+                     (((context $chat ($one)) (if (== $chat $target) (turn:write "request-answered" ($focus)) 0))
+                      ($other 0)))))
+                ($other 0)))))))))
 (= (turn:recover-actions)
    (let $actions (state:ledger "actions" ((status "uncertain")))
      (if (turn:failed? $actions) $actions (turn:recover-rows $actions 0))))

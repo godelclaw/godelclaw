@@ -21,7 +21,7 @@
 !(bind! &heard-plain (new-state (re:compile "\\A[^\\[\\]\",()\\n\\r]+\\z")))
 ; A line inside somebody's text or a command's output that begins like one of
 ; our own first lines gets a backslash.
-!(bind! &heard-own-line (new-state (re:compile "\\n\\[(?=(?:from |result|now\\]|earlier\\]|notice\\]|job ended\\]|automatic message ))")))
+!(bind! &heard-own-line (new-state (re:compile "\\n\\[(?=(?:from |result|now\\]|earlier\\]|notice\\]|watch |job ended\\]|automatic message ))")))
 
 (= (heard:plain-lines $text) (re:replace-literal (get-state &heard-own-line) $text "\n\\["))
 (= (heard:present $parts) (filter-atom $parts $part (not (== $part ""))))

@@ -39,6 +39,12 @@
         ($other False)))))
 !(nt:require a-destination-cannot-substitute-for-a-message
    (tt:writes "send" "{\"place\":\"terminal\"}" "(send (refused \"send needs a message\"))"))
+!(nt:require an-address-alone-is-never-inferred-to-be-a-message
+   (tt:writes "send" "{\"to\":\"mail:peer\"}" "(send (refused \"send needs a message\"))"))
+!(nt:require historical-tools-replay-as-commands
+   (case (tools:recorded (tt:object "[\"mail-send\",\"a\",\"b\"]") "(mail-send \"a\" \"b\")")
+     (((ToolCallV1 "command" $object) (== (json-object-get $object "text") (JsonString "(mail-send \"a\" \"b\")")))
+      ($other False))))
 !(nt:require a-watch-keeps-its-optional-route
    (tt:writes "watch" "{\"command\":\"cmd\",\"place\":\"reply\",\"name\":\"news\"}" "(watch \"news\" \"cmd\" \"reply\")"))
 ; Even a tool absent from the menu needs an answer. One unknown key
@@ -502,4 +508,4 @@
 !(let* (($_ (tools:begin "kimi:k3.1-pro")) ($each (map-atom (thought another own) $kind (tt:keeps $kind "ls"))) ($_text (tools:begin "syn:large:text")))
    (nt:require in-text-nothing-of-what-is-kept-counts (nt:equal (map-atom $each $kept (tools:size $kept)) (0 0 0))))
 
-!(let* (($_ (tools:begin "syn:large:text")) ($_ (nt:all-ran 63))) (println! UNIT_TOOL_TURNS_OK))
+!(let* (($_ (tools:begin "syn:large:text")) ($_ (nt:all-ran 65))) (println! UNIT_TOOL_TURNS_OK))

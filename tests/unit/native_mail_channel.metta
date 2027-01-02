@@ -31,7 +31,11 @@
   "!(assert (== (channel:default) \"telegram:1001\"))"
   "!(assert (== (channel:route \"telegram:-2002\") (ViaTelegram \"-2002\")))"
   "!(assert (str:starts-with (send \"no-such-place\" \"nowhere\") \"send failed:\"))"
-  "!(change-state! &console-replies True)"
+  "!(tg:remember-person ((1 0 \"41\" \"a\" False \"full\" \"1\") (2 0 \"-42\" \"b\" False \"full\" \"2\")))"
+  "!(assert (== (channel:default) \"telegram:41\"))"
+  "!(assert (not (channel:known? \"mail:account/\")))"
+  "!(assert (not (channel:known? \"telegram:   \")))"
+  "!(change-state! &mail-console-input True)"
   "(= (mc:heard $expected)"
   "   (let (mail:route-to $space $who) (mail:route \"terminal\")"
   "     (case (mailbox:next (mail:socket) $space $who)"
@@ -45,6 +49,8 @@
   "!(assert (mail:pending?))"
   "!(tg:set last-human 1)"
   "!(assert (came-from-sender? (receive) \"native λ\"))"
+  "!(assert (== (channel:default) \"telegram:41\"))"
+  "!(change-state! &mail-console-input True)"
   "!(assert (== (channel:default) \"terminal\"))"
   "!(assert (str:starts-with (send \"ordinary\") \"MAILED terminal id=\"))"
   "!(assert (mc:heard \"ordinary\"))"
@@ -66,6 +72,7 @@
   "!(assert (== (channel:sleep-until-message 30 True) \"woken by mail\"))"
   "!(assert (came-from-sender? (receive) \"native wake\"))"
   "!(assert (== (settleActivityBatch) 1))"
+  "!(change-state! &mail-console-input True)"
   "!(println! (watch \"news\" \"echo same; echo diagnostic >&2; echo same; sleep 6\" \"reply\"))"
   "!(channel:sleep-until-message 1 True)"
   "!(assert (mc:heard \"same\"))"
@@ -98,7 +105,7 @@
             ("METTACLAW_ENGINE" "cetta") ("METTACLAW_ACTIVE_ENGINE" "cetta") ("CETTA_BIN" (path:join $core "cetta"))
             ("METTACLAW_SKIP_INITIALIZE" "1") ("METTACLAW_TELEGRAM_CLIENT" "metta") ("METTACLAW_OBSERVED_STRATEGY" "0")
             ("METTACLAW_MAIL_SOCKET" $socket) ("METTACLAW_MAIL_NAME" "receiver") ("METTACLAW_MAIL_SPACE" "agent-mail")
-            ("USER" (str:trim (nt:exit-ok (proc:run ("id" "-un") $home (nt:environment $home) 10000 1024))))
+            ("USER" "wrong-local-alias")
             ("METTACLAW_ENGINE_STATE_PATH" (path:join $work "engine-state"))
             ("METTACLAW_JOBS_DIR" (path:join $work "jobs"))
             ("TMPDIR" $work))))

@@ -357,7 +357,7 @@
      (if (if (nt:contains (car-atom $words) "|") True (== (ca:plain (car-atom $words)) (ca:plain (car-atom $names)))) (ca:same? (cdr-atom $words) (cdr-atom $names)) False))))
 (= (ca:other-words $text)
    (filter-atom (map-atom (ca:found (re:find-all (get-state &ca-form) $text)) $match
-       (let* (($command (re:group-text $match $text 1)) ($words (ca:words (re:group-text $match $text 2))) ($names (if (== (size-atom $words) 2) (tools:send-order $command (ca:names $command)) (ca:names $command))))
+       (let* (($command (re:group-text $match $text 1)) ($words (ca:words (re:group-text $match $text 2))) ($names (arity:text-order $command (size-atom $words) (ca:names $command))))
          (if (or (== $names ()) (or (is-alpha-member $command ("task-history" "context-policy")) (ca:same? $words $names))) "" ($command $words))))
      $one (!= $one "")))
 (= (ca:usage-lines) (str:join "\n" (filter-atom (str:split "\n" (str:join "\n" (map-atom (help:page-rows) $row (let (HelpPageV1 $name $text) $row $text)))) $line (str:starts-with $line "usage:"))))

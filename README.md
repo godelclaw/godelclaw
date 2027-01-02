@@ -1290,17 +1290,17 @@ outgoing queue does not establish that somebody read the message.
 
 A watch runs a foreground command in the project. Flush each report as
 one newline-terminated UTF-8 line on standard output. Put diagnostics on
-standard error. By default a line wakes the agent with an observation.
+standard error. By default the agent sees new lines together as an observation.
 For direct reporting, supply a destination as for `send`. The special
 destination `reply` binds the person's address when the watch starts.
-A line then goes there without a model call. Only select direct reporting
+The loop forwards each line there when it next checks jobs, without a model call. Only select direct reporting
 for output intended for that recipient.
 
 Reusing a name replaces the watch. The agent resumes registered watches
 on restart, so the program should retain any source position it needs.
 An observed exit ends the watch and reports its status. Use `jobs` to
 find the job ID, `job-output` to inspect output and the latest receipt,
-and `job-stop` to withdraw it. An ordinary `background` job runs once.
+and `job-stop` to withdraw it. Both accept the watch name or job ID. An ordinary `background` job runs once.
 
 ### Provider calls and tools
 

@@ -71,8 +71,9 @@
 (= (addition-strategy-begin $turn $source $message)
    (let* (($_ (turn:put "reply-chat"
             (if (get-state &mail-console-input) "terminal"
-              (if (or (mail:active?) (jobs:active?)) ""
-                (if (and (== (commchannel) telegram) (lastMessageIsHuman)) (tg:get reply-chat "") "")))))
+              (if (jobs:active?) (watch:reply-chat)
+                (if (and (== (commchannel) telegram) (lastMessageIsHuman))
+                  (case (tg:get batch-person "") (("" (tg:get reply-chat "")) ("multiple" "") ($chat $chat))) "")))))
           ($_ (turn:put "begin-failure" ""))
           ($receipt
        (if (input-scope:known?)

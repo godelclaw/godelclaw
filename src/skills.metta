@@ -14,7 +14,7 @@
     ""
     "## Shell and files"
     "(shell \"command\" [timeout])  Run a command and wait for it, 120 seconds unless you say otherwise; 0 waits to the end. What takes longer goes on in the background, and you are woken when it ends."
-    "(watch \"name\" \"command\" [\"place\"])  Start or replace a job that returns after restart. Each stdout line wakes you as an observation, or goes straight to the named place (reply for this person). Flush lines. Stop with job-stop."
+    "(watch \"name\" \"command\" [\"place\"])  Start or replace a job that returns after restart. See new lines together, or send each to a place (reply for this person) without another model call. Flush lines. Use job-stop with the name."
     "(background \"command\")  Run something long; you are woken when it ends, with its exit status and last output. (jobs) lists what runs, (job-output \"id\") shows the end of one's output, (job-stop \"id\") stops it."
     "(read-file \"path\" [max-bytes])  The whole file, up to 2000000 bytes; 0 sets no limit. A picture (PNG, JPEG, GIF, WebP) is shown to you. (read-lines \"path\" start count) reads a part."
     "(write-file \"path\" \"content\")  Write a whole file; the earlier one is kept as a backup. (append-file \"path\" \"line\") adds a line. (edit-file \"path\" \"old string\" \"new string\") replaces a text that occurs exactly once."

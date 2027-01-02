@@ -48,6 +48,18 @@
    (nt:require an-answer-closes-only-its-own-single-input-message-in-its-own-chat
      (== ($arrival $elsewhere $own $still) ("active" "active" "addressed" "active"))))
 
+!(let* (($_ (tcf:accept-kind "other-chat" "question" "message"))
+        ($_ (tcf:begin "other-chat" "operator-event" none "-22" none))
+        ($_ (tcf:link-inputs "other-chat" ("telegram:22")))
+        ($_ (turn:put "focus" "other-chat"))
+        ($_ (tg:set reply-chat "-22"))
+        ($_ (turn:close-answered ("send" "ok") "sent message 7 to chat 11"))
+        ($before (thc:status "other-chat"))
+        ($_ (tg:set reply-chat "11"))
+        ($_ (turn:close-answered ("send" "telegram:-22" "ok") "sent message 8 to chat -22 (in 2 parts: 8, 9)")))
+   (nt:require delivery-receipt-identifies-the-actual-conversation
+     (== ($before (thc:status "other-chat")) ("active" "addressed"))))
+
 !(let* (($_ (tcf:accept-kind "terminal-task" "question" "message"))
         ($_ (tcf:begin "terminal-task" "operator-event" none "terminal" none))
         ($_ (tcf:link-inputs "terminal-task" ("mail:local")))
@@ -366,4 +378,4 @@
    (nt:require a-failed-marking-never-fails-the-answered-turn
      (and (case $admitted (((1 $new) (not (== $new ""))) ($other False))) (== $observed 0))))
 
-!(let* (($_ (tcf:stop)) ($_ (nt:all-ran 20))) (println! UNIT_TURN_HOST_CLAIMS_OK))
+!(let* (($_ (tcf:stop)) ($_ (nt:all-ran 21))) (println! UNIT_TURN_HOST_CLAIMS_OK))

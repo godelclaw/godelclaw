@@ -7,6 +7,8 @@
         ($_ (fs:write (path:join $jobs "running.json") "{\"state\":\"running\",\"pid\":0}"))
         ($_ (fs:write (path:join $jobs "done.json") "{\"state\":\"completed\"}"))
         ($_ (nt:require uncertainty-defers-recycling (== (housekeeping:blocked $jobs) 2)))
+        ($_ (fs:write (path:join $jobs "watch.json") "{\"state\":\"running\",\"watch\":\"news\",\"pid\":1}"))
+        ($_ (nt:require resumable-watches-do-not-defer-recycling (== (housekeeping:blocked $jobs) 2)))
         ($bad (path:join $root "not-a-job-directory")) ($_ (fs:write $bad "data"))
         ($_ (nt:require unavailable-job-domain-is-not-empty (== (housekeeping:blocked $bad) 1)))
         (($id $body $receipt) (housekeeping:review-intent "daily" 1700000000))

@@ -12,7 +12,8 @@
            (if (== $record (JsonObject ())) 1
              (let $state (sf:get $record "state" "")
                (if (or (== $state "uncertain") (== $state "starting")) 1
-                 (if (!= $state "running") 0
+                 (if (or (!= $state "running")
+                       (and (!= (sf:get $record "watch" "") "") (not (sf:get $record "stop_requested" False)))) 0
                    (let $pid (sf:get $record "pid" 0)
                      (if (or (!= (get-type $pid) Number) (<= $pid 0)) 1
                        (case (system:signal-probe $pid)

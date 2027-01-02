@@ -143,7 +143,7 @@
            (let $name (repr $head)
              (case (unique-atom (collapse (match &self (CommandArgumentsV1 $name $found) $found)))
                ((($declared)
-                 (let $text (cargs:first-problem $name $declared (cdr-atom $command))
+                 (let $text (cargs:first-problem $name (arity:text-order $name (- (size-atom $command) 1) $declared) (cdr-atom $command))
                    (if (== $text "") CargsAcceptedV1 (CargsProblemV1 $name $text))))
                 ($undeclared CargsAcceptedV1)))))))))
 

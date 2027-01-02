@@ -9,20 +9,27 @@
 
 ; The address of the terminal beside this agent, "" without one.
 (= (shared-mail:terminal)
-   (let* (($user (system:getenv-or-default "USER" ""))
+   (let* (($socket (system:getenv-or-default "METTACLAW_MAIL_SOCKET" ""))
           ($state (system:getenv-or-default "METTACLAW_ENGINE_STATE_PATH" "")))
-     (if (or (== $user "") (== $state "")) ""
+     (if (or (== $socket "") (== $state "")) ""
        (case (fs:try-canonical-path (path:join (path:dirname $state) "terminal-client"))
          (((FS:CanonicalPath $dir)
-           (str:join "" ($user "/console-" (str:byte-slice (str:sha256 $dir) 0 24))))
+           (case (shared-mail:identity $socket)
+             (((shared-mail:account $_ $user $_)
+               (str:join "" ($user "/console-" (str:byte-slice (str:sha256 $dir) 0 24))))
+              ($error ""))))
           ($missing ""))))))
-
-; A terminal is local to the agent instance. An address outside that
-; instance, including an explicit socket for another bus, has no such alias.
+(= (shared-mail:same? $a $b)
+   (if (or (== $a "") (== $b "")) False
+     (if (== $a $b) True
+       (case (fs:try-canonical-path $a)
+         (((FS:CanonicalPath $path) (== (fs:try-canonical-path $b) (FS:CanonicalPath $path)))
+          ($missing False))))))
 (= (shared-mail:destination $socket $name)
-   (if (and (== $name "terminal") (and (not (== $socket ""))
-        (== $socket (system:getenv-or-default "METTACLAW_MAIL_SOCKET" ""))))
-     (shared-mail:terminal) $name))
+   (if (== $name "terminal")
+     (if (shared-mail:same? $socket (system:getenv-or-default "METTACLAW_MAIL_SOCKET" ""))
+       (shared-mail:terminal) $name)
+     $name))
 
 ; The owner can use the durable mailbox identity check. A restricted member
 ; must use the shaped append path, which does not require reading other mail;

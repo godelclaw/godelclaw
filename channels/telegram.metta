@@ -574,6 +574,15 @@
          (let $rest (tg:update-ids $tail)
            (if (== $uid "") $rest (cons-atom $uid $rest)))))))
 
+; A later group message can arm the turn without displacing a personal reply.
+(= (tg:batch-person $items)
+   (let $people (unique-atom (collapse (let ($_ $_ $chat $_ $bot $_ $_) (superpose $items)
+          (if (or $bot (or (== $chat "runtime") (not (tg:private? $chat)))) (empty) $chat))))
+     (case $people ((() "") (($one) $one) ($many "multiple")))))
+(= (tg:remember-person $items)
+   (let* (($chat (tg:batch-person $items)) ($_ (tg:set batch-person $chat)))
+     (if (== $chat "") () (tg:set personal-chat (if (== $chat "multiple") "" $chat)))))
+
 ; Reply routing and arming follow the newest human message, else the newest
 ; message; a batch of runtime events only arms a burst.
 (= (tg:route-batch $items $human $newest $runtime)
@@ -628,7 +637,7 @@
                      (let $published-2 (tg:publish-all (("context_frontier" $frontier-2) ("batch_update_ids" "")
                                                       ("context_epoch" $epoch-2))) ""))))))))
            (let $routed (tg:route-batch $items () () ())
-             (let $applied (tg:apply-route $routed)
+             (let* (($applied (tg:apply-route $routed)) ($_ (tg:remember-person $items)))
                (let $published-3 (tg:publish-counts)
                  (str:join "\n" (tg:list (tg:texts $items)))))))))))
 
@@ -1108,7 +1117,7 @@
    (let $_ (if $enabled (semantic:maintain) True)
    (if (== (boot-state:recycle) True) "recycle requested"
    (if (and $enabled (mail:pending?)) "woken by mail"
-   (if (and $enabled (jobs:pending?)) "woken by job"
+   (if (if $enabled (jobs:pending?) False) "woken by job"
    (let $polled (tg:poll)
     (let $_ (progress:phase "channel-wait" (+ 5 (/ $milliseconds 1000)))
     (let $requested (tg:take-wake-request)
@@ -1398,10 +1407,10 @@
      (if (not (== $primary ""))
        (let $known (tg:chat-title $primary)
          (let $title (if (== $known $primary) "your main Telegram chat" (str:join "" ("the Telegram chat " $known)))
-           (format-args "(send \"...\") goes to {} (id {}); (send \"telegram:id\" \"...\") goes to any other." ($title $primary))))
+           (format-args "Main Telegram chat {} (id {}). Use (send \"telegram:id\" \"...\") for an explicit chat." ($title $primary))))
        (let $current (tg:get personal-chat "")
          (if (== $current "") ""
-           (format-args "(send \"...\") goes to your last personal Telegram chat (id {}); (send \"telegram:id\" \"...\") goes to any other." ($current)))))))
+           (format-args "Last personal Telegram chat (id {}). Use (send \"telegram:id\" \"...\") for an explicit chat." ($current)))))))
 
 (= (tg:conversation-window $max-events)
    (tg:conversation-window-for $max-events ""))

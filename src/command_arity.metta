@@ -124,6 +124,10 @@
 (ArityBaseV1 "tmux-peek" 2 2)
 (ArityBaseV1 "tmux-send" 2 2)
 
+; Only send puts its optional destination before its required message in text.
+(= (arity:text-order $name $n $args)
+   (if (and (== $name "send") (== $n 2)) (reverse $args) $args))
+
 ; Argument kinds by position; src/command_arguments.metta defines each kind
 ; as the values that command's own reader accepts and refuses any other
 ; literal before the command runs. An argument without a kind, or beyond the

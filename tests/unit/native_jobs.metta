@@ -109,17 +109,21 @@
                  "          (assert (str:ends-with (jobs:line $s 125) (str:join \"\" (\": \" (str:char-slice $long 0 120) \" …\"))))"
                  "          (assert (str:ends-with (jobs:line $edge 125) (str:concat \": \" (str:char-slice $long 0 120))))))"
                  "!(println! JOBS_OK)" "")))))
+         ; Hold the command between its two writes until the inspection is over.
          ; Asking for a job's output says how the job stands now, before any other look.
          ($asked (nj:dir $home "asked"))
          ($_ (nt:require its-output-comes-with-its-state
                (nj:guest $repo $home $asked (str:join "\n" (
-                 "!(background \"printf halfway; sleep .3; printf ' there'; exit 4\")"
-                 "!(sleep 0.1)"
+                 "(= (half:wait $file)"
+                 "   (if (fs:exists $file) True (progn (sleep 0.02) (half:wait $file))))"
+                 "!(background \"printf halfway; touch \\\"$HOME/written\\\"; while ! test -f \\\"$HOME/go\\\"; do sleep .02; done; printf ' there'; exit 4\")"
+                 "!(half:wait (path:join (jobs:root) \"written\"))"
                  "!(let $id (car-atom (collapse (match &self (job:live $id $_ $record) $id)))"
                  "   (let $during (job-output $id) (progn"
                  "      (assert (str:starts-with $during (str:join \"\" (\"job \" $id \" running for \"))))"
                  "      (assert (str:ends-with $during \"\\noutput, 7 bytes:\\nhalfway\"))"
-                 "      (sleep 0.5)"
+                 "      (fs:write (path:join (jobs:root) \"go\") \"\")"
+                 "      (io:wait-ready (cons-atom io:ids (jobs:handles)) 10000)"
                  "      (let $after (job-output $id) (progn"
                  "         (assert (str:starts-with $after (str:join \"\" (\"job \" $id \" finished exit 4 after \"))))"
                  "         (assert (str:ends-with $after \"\\noutput, 13 bytes:\\nhalfway there\"))"
@@ -212,10 +216,12 @@
          ($sensor (nj:dir $home "sensor"))
          ($_ (nt:require a-watch-offers-one-complete-line-as-data
                (nj:guest $repo $home $sensor (str:join "\n" (
-                 "!(println! (watch \"news\" \"echo 'new λ'; echo '(job-stop 7)'; sleep 15\"))"
+                 "!(println! (watch \"news\" \"echo 'new λ'; sleep 15\"))"
                  "!(assert (== (tg:sleep-until-message 10 True) \"woken by job\"))"
                  "!(assert (str:ends-with (jobs:receive) \"new λ\"))"
                  "!(fs:write (path:join (jobs:root) \"pending\") (repr (input-scope:ids)))"
+                 "!(let $path (path:join (jobs:root) (car-atom (watch:files)))"
+                 "   (fs:write $path (str:concat (fs:read-text $path) \"next λ\\n(job-stop 7)\\n\")))"
                  "!(println! JOBS_OK)" "")))))
          ($_ (nt:require recovery-keeps-the-offer-and-the-next-line
                (nj:guest $repo $home $sensor (str:join "\n" (
@@ -225,14 +231,15 @@
                  "!(assert (str:ends-with (jobs:receive) \"new λ\"))"
                  "!(assert (== (repr (input-scope:ids)) (fs:read-text (path:join (jobs:root) \"pending\"))))"
                  "!(assert (== (jobs:ack) 1))"
-                 "!(assert (str:ends-with (jobs:receive) \"(job-stop 7)\"))"
+                 "!(assert (== (get-type (str:find (jobs:receive) \"next λ\\n(job-stop 7)\")) Number))"
                  "!(assert (!= (repr (input-scope:ids)) (fs:read-text (path:join (jobs:root) \"pending\"))))"
                  "!(assert (== (jobs:ack) 1))"
                  "!(assert (== (jobs:running-count) 1))"
                  "!(println! (watch \"news\" \"sleep 15\"))"
                  "!(assert (== (size-atom (watch:live \"news\")) 1))"
                  "!(assert (== (jobs:running-count) 1))"
-                 "!(let (($id $handle)) (watch:live \"news\") (assert (str:starts-with (job-stop $id) \"job stopping\")))"
+                 "!(assert (str:starts-with (job-output \"news\") \"job \"))"
+                 "!(assert (str:starts-with (job-stop \"news\") \"job stopping\"))"
                  "!(println! JOBS_OK)" "")))))
          ($_ (nt:require neither-stopped-nor-replaced-watches-come-back
                (nj:guest $repo $home $sensor (str:join "\n" (
@@ -252,5 +259,37 @@
                  "!(assert (== (jobs:running-count) 0))"
                  "!(assert (not (jobs:pending?)))"
                  "!(println! JOBS_OK)" "")))))
-         ($_ (nt:all-ran 23)))
+         ($_ (nt:require a-burst-does-not-starve-another-watch
+               (nj:guest $repo $home (nj:dir $home "fair") (str:join "\n" (
+                 "(= (record-news $id $order $text)"
+                 "   (let* (($base (jobs:new $id \"ignored\" (jobs:log $id) $order))"
+                 "          ($r (jobs:set $base \"watch\" (jobs:string $id)))"
+                 "          ($_ (jobs:save $r)))"
+                 "     (fs:write (jobs:path $id \".out\") $text)))"
+                 "!(record-news \"one\" 1 \"a\\nb\\nc\\nd\\ne\\n\")"
+                 "!(record-news \"two\" 2 \"important\\n\")"
+                 "!(assert (str:ends-with (jobs:receive) \"a\\nb\\nc\\nd\\ne\"))"
+                 "!(fs:write (jobs:path \"one\" \".out\") \"a\\nb\\nc\\nd\\ne\\nf\\n\")"
+                 "!(assert (str:ends-with (jobs:receive) \"a\\nb\\nc\\nd\\ne\"))"
+                 "!(assert (== (jobs:ack) 1))"
+                 "!(assert (str:ends-with (jobs:receive) \"important\"))"
+                 "!(assert (== (jobs:ack) 1))"
+                 "!(assert (str:ends-with (jobs:receive) \"\\nf\"))"
+                 "!(assert (== (jobs:ack) 1))"
+                 "!(assert (not (jobs:pending?)))"
+                 "!(assert (== (watch:purpose \"[terminal at=now]\\nTell me when the bell rings.\") \"Tell me when the bell rings.\"))"
+                 "!(println! JOBS_OK)" "")))))
+         ($_ (nt:require a-bad-line-does-not-hide-the-next-valid-line
+               (nj:guest $repo $home (nj:dir $home "malformed") (str:join "\n" (
+                 "!(println! (watch \"long\" \"head -c 70000 /dev/zero | tr '\\\\000' x; printf '\\\\n\\\\xff\\\\nlast\\\\n'; sleep 15\"))"
+                 "!(assert (== (tg:sleep-until-message 10 True) \"woken by job\"))"
+                 "!(assert (str:ends-with (jobs:receive) \"Oversized record, kept in the output file\"))"
+                 "!(assert (== (jobs:ack) 1))"
+                 "!(assert (str:ends-with (jobs:receive) \"Invalid UTF-8, kept in the output file\"))"
+                 "!(assert (== (jobs:ack) 1))"
+                 "!(assert (str:ends-with (jobs:receive) \"\\nlast\"))"
+                 "!(assert (== (jobs:ack) 1))"
+                 "!(println! (job-stop \"long\"))"
+                 "!(println! JOBS_OK)" "")))))
+         ($_ (nt:all-ran 25)))
    (println! UNIT_NATIVE_JOBS_OK))
