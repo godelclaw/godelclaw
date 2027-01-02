@@ -3,16 +3,39 @@
 !(import! &self json)
 !(import! &self str)
 
+!(import! &self (library system))
+!(import! &self (library fs))
+!(import! &self (library path))
+
+; The address of the terminal beside this agent, "" without one.
+(= (shared-mail:terminal)
+   (let* (($user (system:getenv-or-default "USER" ""))
+          ($state (system:getenv-or-default "METTACLAW_ENGINE_STATE_PATH" "")))
+     (if (or (== $user "") (== $state "")) ""
+       (case (fs:try-canonical-path (path:join (path:dirname $state) "terminal-client"))
+         (((FS:CanonicalPath $dir)
+           (str:join "" ($user "/console-" (str:byte-slice (str:sha256 $dir) 0 24))))
+          ($missing ""))))))
+
+; A terminal is local to the agent instance. An address outside that
+; instance, including an explicit socket for another bus, has no such alias.
+(= (shared-mail:destination $socket $name)
+   (if (and (== $name "terminal") (and (not (== $socket ""))
+        (== $socket (system:getenv-or-default "METTACLAW_MAIL_SOCKET" ""))))
+     (shared-mail:terminal) $name))
+
 ; The owner can use the durable mailbox identity check. A restricted member
 ; must use the shaped append path, which does not require reading other mail;
 ; the service then keeps one message per id under the grant's uniqueness
 ; rule. In its own inbox a member holds every right, and the same identity
 ; check keeps one message per id there.
 (= (shared-mail:post $socket $name $id $to $agent $body)
-   (case (str:split "/" $to)
-     ((($account $recipient)
-       (shared-mail:post-in $socket (str:concat "mail@" $account) $id $recipient $agent $body))
-      ($bare (shared-mail:post-in $socket $name $id $to $agent $body)))))
+   (let $target (shared-mail:destination $socket $to)
+     (if (== $target "") (MailboxFailure terminal-unavailable)
+       (case (str:split "/" $target)
+         ((($account $recipient)
+           (shared-mail:post-in $socket (str:concat "mail@" $account) $id $recipient $agent $body))
+          ($bare (shared-mail:post-in $socket $name $id $target $agent $body)))))))
 (= (shared-mail:post-in $socket $name $id $to $agent $body)
    (case (space:whoami $socket)
      (((reply $rid ok (principal $account owner))

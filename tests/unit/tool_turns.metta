@@ -31,6 +31,16 @@
 
 ; ------------------------------------------------- what the model called, in our words
 (= (tt:writes $name $arguments $command) (let ($got $count) (tools:written $name $arguments) (if (== $got $command) True (let $_ (println! (WROTE $got)) False))))
+!(nt:require sending-and-replaying-keep-the-address-and-body
+   (and (tt:writes "send" "{\"place\":\"mail:peer\",\"message\":\"body\"}" "(send \"mail:peer\" \"body\")")
+     (case (tools:recorded (tt:object "[\"send\",\"mail:peer\",\"body\"]") "")
+       (((ToolCallV1 "send" $args) (and (== (json-object-get $args "place") (JsonString "mail:peer"))
+                                      (== (json-object-get $args "message") (JsonString "body"))))
+        ($other False)))))
+!(nt:require a-destination-cannot-substitute-for-a-message
+   (tt:writes "send" "{\"place\":\"terminal\"}" "(send (refused \"send needs a message\"))"))
+!(nt:require a-watch-keeps-its-optional-route
+   (tt:writes "watch" "{\"command\":\"cmd\",\"place\":\"reply\",\"name\":\"news\"}" "(watch \"news\" \"cmd\" \"reply\")"))
 ; Even a tool absent from the menu needs an answer. One unknown key
 ; used to drop the whole turn while looking up an arity it did not have.
 !(nt:require an-unknown-call-reaches-command-validation
@@ -492,4 +502,4 @@
 !(let* (($_ (tools:begin "kimi:k3.1-pro")) ($each (map-atom (thought another own) $kind (tt:keeps $kind "ls"))) ($_text (tools:begin "syn:large:text")))
    (nt:require in-text-nothing-of-what-is-kept-counts (nt:equal (map-atom $each $kept (tools:size $kept)) (0 0 0))))
 
-!(let* (($_ (tools:begin "syn:large:text")) ($_ (nt:all-ran 60))) (println! UNIT_TOOL_TURNS_OK))
+!(let* (($_ (tools:begin "syn:large:text")) ($_ (nt:all-ran 63))) (println! UNIT_TOOL_TURNS_OK))

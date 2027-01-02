@@ -34,7 +34,7 @@ ARITY = {
     "mode-set": (1, 1),
     "iter-transformations": (0, 0), "iter-transform-write": (2, 2),
     "iter-transform-disable": (1, 1), "iter-transform-enable": (1, 1),
-    "shell": (1, 2), "background": (1, 2), "jobs": (0, 1),
+    "shell": (1, 2), "background": (1, 2), "watch": (2, 3), "jobs": (0, 1),
     "job-output": (1, 2), "job-stop": (1, 2), "vitals": (0, 0),
 
 
@@ -42,7 +42,7 @@ ARITY = {
     "mail-send": (2, 3), "mail-receive": (0, 0),
     "append-file": (2, 2), "read-lines": (1, 3), "edit-file": (3, 3),
     "ls-tree": (1, 4), "grep-files": (2, 4),
-    "send": (1, 1), "send-telegram-chat": (2, 2),
+    "send": (1, 2), "send-telegram-chat": (2, 2),
     "send-file": (1, 2), "send-image": (1, 2),
     "delete-my-recent": (2, 2), "delete-message-exact": (2, 2),
     "recent-messages": (2, 2),

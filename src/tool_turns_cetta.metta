@@ -80,7 +80,8 @@
      (tools:function $name (tools:about $name) (map-atom $specs $spec (tools:property $spec))
        (map-atom (list:take $least $specs) $needed (let $key (tools:key (tools:spec-name $needed)) (JsonString $key))))))
 (= (tools:named)
-   (cons-atom "nop" (filter-atom (arity:names) $name (not (== (tools:specs $name) ())))))
+   (cons-atom "nop" (filter-atom (arity:names) $name
+     (and (not (is-alpha-member $name ("mail-send" "send-telegram-chat"))) (not (== (tools:specs $name) ()))))))
 !(bind! &tool-list (new-state ToolsUnbuiltV1))
 (= (tools:list)
    (let $built (get-state &tool-list)
@@ -133,12 +134,15 @@
 (= (tools:placed $command $pairs)
    (let* (($specs (tools:specs $command)) ($keys (map-atom $specs $spec (let $declared (tools:spec-name $spec) (tools:key $declared))))
           ($given (filter-atom $pairs $pair (let (JsonPair $name $value) $pair (!= $value JsonNull)))) ($strange (tools:strange $given $keys)))
+     (if (and (== $command "send") (and (== (tools:given $given "message") JsonNull)
+              (!= (tools:given $given "place") JsonNull)))
+       (tools:refused "send needs a message")
      (if (== $strange ()) (tools:ordered $command $specs $given)
        (let* (((JsonPair $named $meant) (car-atom $strange))
               ($place (if (or (> (size-atom $strange) 1) (is-alpha-member $named $keys)) "" (tools:only-place $command $keys $given))))
          (if (!= $place "") (tools:ordered $command $specs (cons-atom (JsonPair $place $meant) $given))
            (if (and (== $specs ()) (== (size-atom $given) 1)) (let $alone (tools:value any $meant) ($alone))
-             (tools:refused (tools:takes $command $keys $given))))))))
+             (tools:refused (tools:takes $command $keys $given)))))))))
 ; The given ones with a name the command does not have, or has only once.
 (= (tools:strange $given $keys)
    (if (== $given ()) ()
@@ -165,7 +169,12 @@
 (= (tools:refused $why) (let $reason (str:join "" ("(refused " (repr $why) ")")) ($reason)))
 (= (tools:left-out $command $name)
    (case (collapse (once (match &self (ArgumentLeftOutV1 $command $name $value) $value))) ((($value) $value) ($none "missing"))))
-(= (tools:command $name $given) (str:join "" ("(" (str:join " " (cons-atom $name $given)) ")")))
+; Native send keeps message required. The two-argument text form names the place first.
+(= (tools:send-order $name $given)
+   (if (and (== $name "send") (== (size-atom $given) 2)) (reverse $given) $given))
+(= (tools:command $name $given)
+   (let $ordered (tools:send-order $name $given)
+     (str:join "" ("(" (str:join " " (cons-atom $name $ordered)) ")"))))
 ; What a call asks for: (TEXT COUNT), the commands it holds as they are written,
 ; and how many. A tool of its own is one command; the tool named command has
 ; those that stand in its text.
@@ -347,7 +356,7 @@
             (((JsonString $name)
                (let* (($specs (tools:specs $name)) ($given (cdr-atom $items)))
                  (if (and (and (or (== $name "nop") (!= $specs ())) (<= (size-atom $given) (size-atom $specs))) (tools:plain? $given))
-                   (ToolCallV1 $name (JsonObject (tools:named-arguments $specs $given)))
+                   (ToolCallV1 $name (JsonObject (tools:named-arguments $specs (tools:send-order $name $given))))
                    (tools:as-command $words))))
              ($computed (tools:as-command $words))))))
       ($other (tools:as-command $words)))))

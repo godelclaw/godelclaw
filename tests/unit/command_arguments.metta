@@ -87,6 +87,7 @@
 (= (ca:valid)
    ("(shell \"printf hi\")" "(shell \"printf hi\" 5)" "(shell \"printf hi\" \"5\")" "(shell \"printf hi\" 0.5)"
     "(shell \"printf hi\" \"1e1\")" "(shell \"printf hi\" (* 2 3))" "(shell printf)" "(shell \"printf hi\" -1)"
+    "(watch \"news\" \"cmd\")" "(watch \"news\" \"cmd\" \"reply\")" "(send \"terminal\" \"hello\")"
     "(background \"true\")" "(background \"true\" 5)" "(jobs)" "(jobs 5)"
     "(job-output \"7\")" "(job-output 7 100)" "(job-output \"7\" \"100\")" "(job-stop \"7\")" "(job-stop \"7\" 9)"
     "(read-file \"notes.txt\")" "(read-file notes.txt)" "(read-file \"notes.txt\" 100)" "(read-file \"notes.txt\" \"100\")"
@@ -356,7 +357,7 @@
      (if (if (nt:contains (car-atom $words) "|") True (== (ca:plain (car-atom $words)) (ca:plain (car-atom $names)))) (ca:same? (cdr-atom $words) (cdr-atom $names)) False))))
 (= (ca:other-words $text)
    (filter-atom (map-atom (ca:found (re:find-all (get-state &ca-form) $text)) $match
-       (let* (($command (re:group-text $match $text 1)) ($names (ca:names $command)) ($words (ca:words (re:group-text $match $text 2))))
+       (let* (($command (re:group-text $match $text 1)) ($words (ca:words (re:group-text $match $text 2))) ($names (if (== (size-atom $words) 2) (tools:send-order $command (ca:names $command)) (ca:names $command))))
          (if (or (== $names ()) (or (is-alpha-member $command ("task-history" "context-policy")) (ca:same? $words $names))) "" ($command $words))))
      $one (!= $one "")))
 (= (ca:usage-lines) (str:join "\n" (filter-atom (str:split "\n" (str:join "\n" (map-atom (help:page-rows) $row (let (HelpPageV1 $name $text) $row $text)))) $line (str:starts-with $line "usage:"))))
@@ -366,7 +367,7 @@
 
 !(let* (($rows (collapse (match &self (CommandArgumentsV1 $n $s) (DeclV1 $n $s))))
         ($names (map-atom $rows $row (let (DeclV1 $name $specs) $row $name)))
-        ($_ (nt:require every-declaration-was-loaded (== (size-atom $rows) 46)))
+        ($_ (nt:require every-declaration-was-loaded (== (size-atom $rows) 47)))
         ($_ (nt:require each-command-is-declared-once (== (size-atom (unique-atom $names)) (size-atom $names))))
         ($_ (nt:require declarations-name-known-commands-and-fit-their-arity
               (== (filter-atom $rows $row (not (ca:declaration-ok? $row))) ())))

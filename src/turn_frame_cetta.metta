@@ -400,7 +400,7 @@
    (if (or (!= (turn:get "context-incomplete" 1) 0) (== $command ())) 0
      (let $name (turn:text (car-atom $command))
        (if (not (and (or (== $name "send") (== $name "send-telegram-chat"))
-                     (str:starts-with $result "sent message "))) 0
+                     (or (str:starts-with $result "sent message ") (str:starts-with $result "MAILED terminal id=")))) 0
          (let $focus (turn:focus)
            (case (state:ledger "request-get" ($focus head))
              (((got $_ $kind $_ $_ $_ $_ $_)
@@ -408,7 +408,11 @@
                  (case (state:ledger "request-context" ($focus))
                    (((context $chat $ids)
                      (if (and (== (size-atom $ids) 1) (!= $chat ""))
-                       (let $target (tg:reply-target (if (== $name "send-telegram-chat") (turn:text (index-atom $command 1)) ""))
+                       (let $target (if (str:starts-with $result "MAILED terminal id=") "terminal"
+                          (tg:reply-target (if (== $name "send-telegram-chat") (turn:text (index-atom $command 1))
+                         (if (== (size-atom $command) 3)
+                           (let $place (turn:text (index-atom $command 1))
+                             (if (str:starts-with $place "telegram:") (str:char-slice $place 9 (str:char-length $place)) "")) ""))))
                          (if (== $target $chat) (turn:write "request-answered" ($focus)) 0)) 0))
                     ($other 0)))))
               ($other 0))))))))

@@ -69,7 +69,10 @@
 
 !(import! &self ./src/input_scope_cetta.metta)
 (= (addition-strategy-begin $turn $source $message)
-   (let* (($_ (turn:put "reply-chat" (if (== (commchannel) telegram) (tg:get reply-chat "") "")))
+   (let* (($_ (turn:put "reply-chat"
+            (if (get-state &mail-console-input) "terminal"
+              (if (or (mail:active?) (jobs:active?)) ""
+                (if (and (== (commchannel) telegram) (lastMessageIsHuman)) (tg:get reply-chat "") "")))))
           ($_ (turn:put "begin-failure" ""))
           ($receipt
        (if (input-scope:known?)

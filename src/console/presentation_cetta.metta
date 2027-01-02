@@ -564,7 +564,8 @@
 (= (cc:emit-tool $rec $prime)
    (let (ConsoleToolItemV1 $epoch $sid $attempt $item $kind $name $command $started $dispatched $updated $raw-status $has-code $code $raw-text $artifact $terminal) $rec
      (let* (($state (cc:classify $raw-status $terminal $has-code $code False $raw-text)))
-       (if (or (== $state "proposed") (and (== $state "ok") (cc:answer? $command))) True
+       (if (or (== $state "proposed") (and (== $state "ok")
+                 (or (cc:answer? $command) (and (== $name "send") (str:starts-with $raw-text "MAILED terminal id="))))) True
          (let* (($maint-ok (and (== $kind "maintenance")
                             (and $terminal (is-alpha-member (str:lower $raw-status) ("stop" "tool_calls" "finished" "completed" "done")))))
                 ($state2 (if (and (== $kind "maintenance") $terminal) (if $maint-ok "ok" "failed") $state))

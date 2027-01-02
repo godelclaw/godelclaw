@@ -12,6 +12,8 @@
 !(import! &self ./input_scope_cetta.metta)
 !(import! &self ./text_cetta.metta)
 
+!(import! &self ./watch_cetta.metta)
+
 (= (jobs:root) (system:getenv-or-default "METTACLAW_JOBS_DIR" "memory/jobs"))
 (= (jobs:path $id $suffix) (path:join (jobs:root) (str:concat $id $suffix)))
 (= (jobs:text $value) (format-args "{}" (cons-atom $value ())))
@@ -133,7 +135,9 @@
 (= (jobs:finish $record $handle $state $code)
    (let $id (jobs:field $record "id" "")
      (if (not (jobs:acquire $id $handle)) ()
-       (let* (($with-state (jobs:set $record "state" (jobs:string $state)))
+       (let* (($latest (if (== (watch:name $record) "") $record
+                        (case (jobs:load $id) (((JsonObject $pairs) (JsonObject $pairs)) ($bad $record)))))
+              ($with-state (jobs:set $latest "state" (jobs:string $state)))
               ($with-code (jobs:set $with-state "exit" (jobs:number $code)))
               ($with-time (jobs:set $with-code "ended" (jobs:number (system:wall-time))))
               ($stopped (if (jobs:stop-requested? $id) (jobs:set $with-time "stop_requested" (JsonBool True)) $with-time))
@@ -154,7 +158,7 @@
 (= (job-output $id $bytes)
    (let* (($_ (jobs:harvest)) ($record (jobs:load (jobs:text $id))))
      (case $record
-       (((JsonObject $_) (str:join "" ((jobs:line $record (system:wall-time)) "\n" (jobs:printed $record $bytes))))
+       (((JsonObject $_) (str:join "" ((jobs:line $record (system:wall-time)) "\n" (jobs:printed $record $bytes) (watch:output $record $bytes))))
         ($other (str:concat "job-output: no job " (jobs:text $id)))))))
 (= (jobs:printed $record $bytes)
    (case (jobs:tail $record $bytes)
@@ -170,7 +174,7 @@
            (((())
              (progn
                (if (and (> $signal 0) (not (jobs:stop-requested? $name)))
-                 (add-atom &self (job:stop-requested $name)) ())
+                 (progn (add-atom &self (job:stop-requested $name)) (watch:withdraw (jobs:load $name))) ())
                (str:concat "job stopping; completion remains observable: " $name)))
             ($error (str:join "" ("job-stop: signal failed for " $name ": " (repr $error))))))))))
 (= (jobs:stop-requested? $id)
@@ -199,7 +203,8 @@
    (let* (($id (jobs:field $record "id" ""))
           ($state (jobs:field $record "state" "unknown"))
           ($description (jobs:description $record $id $state)))
-     (str:join "" ("job " $id " " $description " " (jobs:timing $record $description $now)
+     (str:join "" ("job " $id " "
+       (if (== (watch:name $record) "") "" (str:join "" ("watch " (watch:name $record) " "))) $description " " (jobs:timing $record $description $now)
        ": " (jobs:headline (str:trim (jobs:field $record "command" "")))))))
 ; A command by its first line, at most 120 characters of it.
 (= (jobs:headline $command)
@@ -223,7 +228,7 @@
      ((() NoJobV1)
       (($record)
        (let* (($id (jobs:field $record "id" ""))
-              ($decision (input-scope:inspect ("Job") (str:concat "job:" $id) $id jobs:ack-list)))
+              ($decision (input-scope:inspect ("Job") (watch:identity $id $record) $id jobs:ack-list)))
          (case $decision
            ((InputRetiredV1 (jobs:next))
             ((InputOfferV1 $identity) (JobOfferV1 $id $identity $record))
@@ -242,8 +247,10 @@
 (= (jobs:unnotified $records)
    (if (== $records ()) ()
      (let $record (car-atom $records)
-       (if (jobs:field $record "notified" True)
-         (jobs:unnotified (cdr-atom $records)) ($record)))))
+       (case (if (== (watch:name $record) "") () (watch:pending $record))
+         ((() (if (jobs:field $record "notified" True)
+                (jobs:unnotified (cdr-atom $records)) ($record)))
+          ($event $event))))))
 (= (jobs:active?) (!= (jobs:prepared) ()))
 (= (jobs:reset)
    (progn (jobs:recover (jobs:records))
@@ -256,8 +263,10 @@
             ($live (collapse (match &self (job:live $id $_ $kept) True))))
        (progn
          (if (and (== $live ()) (or (== $state "running") (== $state "starting")))
-           (jobs:save (jobs:set (jobs:set $record "state" (JsonString "interrupted; exit unknown"))
-                               "notified" (JsonBool False))) ())
+           (if (and (watch:active? $record) (== (watch:live (watch:name $record)) ()))
+             (watch:start $record)
+             (jobs:save (jobs:set (jobs:set $record "state" (JsonString "interrupted; exit unknown"))
+                                 "notified" (JsonBool False)))) ())
          (jobs:recover (cdr-atom $records))))))
 (= (jobs:forget-prepared $ids)
    (if (== $ids ()) ()
@@ -271,17 +280,19 @@
       ((JobOfferV1 $id $identity $record)
        (let* (($_ (if (jobs:active?) () (add-atom &self (job:prepared $id))))
               ($_ (input-scope:prepare ($identity))))
-         (str:join "" ("[job ended] " (jobs:line $record (system:wall-time)) "\n" (jobs:printed $record 1500)))))
+         (if (watch:offered? $record) (watch:notice $record)
+           (str:join "" ("[job ended] " (jobs:line $record (system:wall-time)) "\n" (jobs:printed $record 1500))))))
       ($fault "JOB_ERROR: input settlement observation unavailable"))))
 ; A record that is gone has nothing more to tell.
 (= (jobs:told $id)
-   (case (jobs:load $id) (((JsonObject $pairs) (jobs:save (jobs:set (JsonObject $pairs) "notified" (JsonBool True)))) ($gone ("written" gone gone gone gone)))))
+   (case (jobs:load $id) (((JsonObject $pairs) (if (watch:offered? (JsonObject $pairs)) (watch:ack (JsonObject $pairs))
+     (jobs:save (jobs:set (JsonObject $pairs) "notified" (JsonBool True))))) ($gone ("written" gone gone gone gone)))))
 (= (jobs:ack)
    (jobs:ack-list (jobs:prepared)))
 (= (jobs:ack-list $ids)
    (if (== $ids ()) 1
      (let $id (car-atom $ids)
-       (let $identity (str:concat "job:" $id)
+       (let $identity (watch:identity $id (jobs:load $id))
         (if (not (input-scope:acknowledgeable $identity)) 0
          (case (jobs:told $id)
          ((("written" $_ $_ $_ $_)

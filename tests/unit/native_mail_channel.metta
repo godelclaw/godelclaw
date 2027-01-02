@@ -18,6 +18,26 @@
   "!(import! &self ./lib_mettaclaw)"
   "!(remove-atom &self (= (commchannel) (empty)))"
   "!(add-atom &self (= (commchannel) telegram))"
+  "!(assert (== (mail:terminal) \"\"))"
+  "!(assert (str:starts-with (send \"terminal\" \"nowhere\") \"MAIL_UNAVAILABLE:\"))"
+  "!(fs:make-directories (path:join (path:dirname (system:getenv-or-default \"METTACLAW_ENGINE_STATE_PATH\" \"\")) \"terminal-client\") 448)"
+  "!(assert (!= (mail:terminal) \"\"))"
+  "!(assert (== (shared-mail:destination (mail:socket) \"terminal\") (mail:terminal)))"
+  "!(assert (== (shared-mail:destination \"a-different-bus\" \"terminal\") \"terminal\"))"
+  "!(assert (not (mail:local-console? (from (account 1 \"someone\") \"console-peer\"))))"
+  "!(tg:apply-route (\"1001\" False \"full\"))"
+  "!(tg:apply-route (\"-2002\" False \"full\"))"
+  "!(tg:apply-route (\"3003\" True \"full\"))"
+  "!(assert (== (channel:default) \"telegram:1001\"))"
+  "!(assert (== (channel:route \"telegram:-2002\") (ViaTelegram \"-2002\")))"
+  "!(assert (str:starts-with (send \"no-such-place\" \"nowhere\") \"send failed:\"))"
+  "!(change-state! &console-replies True)"
+  "(= (mc:heard $expected)"
+  "   (let (mail:route-to $space $who) (mail:route \"terminal\")"
+  "     (case (mailbox:next (mail:socket) $space $who)"
+  "       (((mailbox:delivery $id $_ $body)"
+  "         (let $_ (mailbox:ack (mail:socket) $space $who $id) (== $body $expected)))"
+  "        ($other False)))))"
   ; what was sent, under a line saying who sent it and when
   "(= (came-from-sender? $text $words) (and (str:starts-with $text \"[mail from=\\\"sender\\\" at=\\\"\") (str:ends-with $text (str:concat \"]\\n\" $words))))"
   "!(assert (mail:pending?))"
@@ -25,6 +45,12 @@
   "!(assert (mail:pending?))"
   "!(tg:set last-human 1)"
   "!(assert (came-from-sender? (receive) \"native λ\"))"
+  "!(assert (== (channel:default) \"terminal\"))"
+  "!(assert (str:starts-with (send \"ordinary\") \"MAILED terminal id=\"))"
+  "!(assert (mc:heard \"ordinary\"))"
+  "!(assert (str:starts-with (send \"terminal\" \"addressed\") \"MAILED terminal id=\"))"
+  "!(assert (mc:heard \"addressed\"))"
+  "!(assert (== (mailbox:next (mail:socket) (mail:space) \"terminal\") (mailbox:idle)))"
   "!(assert (not (lastMessageIsHuman)))"
   "!(assert (mail:active?))"
   "!(mail:reset)"
@@ -40,6 +66,13 @@
   "!(assert (== (channel:sleep-until-message 30 True) \"woken by mail\"))"
   "!(assert (came-from-sender? (receive) \"native wake\"))"
   "!(assert (== (settleActivityBatch) 1))"
+  "!(println! (watch \"news\" \"echo same; echo diagnostic >&2; echo same; sleep 6\" \"reply\"))"
+  "!(channel:sleep-until-message 1 True)"
+  "!(assert (mc:heard \"same\"))"
+  "!(assert (mc:heard \"same\"))"
+  "!(let (mail:route-to $space $who) (mail:route \"terminal\")"
+  "   (assert (== (mailbox:next (mail:socket) $space $who) (mailbox:idle))))"
+  "!(println! WATCH_TERMINAL_OK)"
   "!(println! NATIVE_WAKE_OK)"
   "!(remove-atom &self (= (mail:socket) (system:getenv-or-default \"METTACLAW_MAIL_SOCKET\" \"\")))"
   "!(add-atom &self (= (mail:socket) \"missing-native-mail-fixture.socket\"))"
@@ -65,6 +98,9 @@
             ("METTACLAW_ENGINE" "cetta") ("METTACLAW_ACTIVE_ENGINE" "cetta") ("CETTA_BIN" (path:join $core "cetta"))
             ("METTACLAW_SKIP_INITIALIZE" "1") ("METTACLAW_TELEGRAM_CLIENT" "metta") ("METTACLAW_OBSERVED_STRATEGY" "0")
             ("METTACLAW_MAIL_SOCKET" $socket) ("METTACLAW_MAIL_NAME" "receiver") ("METTACLAW_MAIL_SPACE" "agent-mail")
+            ("USER" (str:trim (nt:exit-ok (proc:run ("id" "-un") $home (nt:environment $home) 10000 1024))))
+            ("METTACLAW_ENGINE_STATE_PATH" (path:join $work "engine-state"))
+            ("METTACLAW_JOBS_DIR" (path:join $work "jobs"))
             ("TMPDIR" $work))))
          ($agent (proc:spawn ("bash" "./run.sh" $program)
                              ((cwd $repo) (env $environment) (mode stream) (max-bytes 1048576) (timeout-ms 75000) (lifetime owner))))
@@ -83,6 +119,7 @@
          ($_ (nt:require wake-mail-accepted $woke-sent))
          ($_ (nt:require agent-program-completed (== $code 0)))
          ($_ (nt:require mail-sent-through-the-dispatcher (nt:contains $output "MAILED sender id=outgoing")))
+         ($_ (nt:require personal-replies-and-watch-lines-arrived (nt:contains $output "WATCH_TERMINAL_OK")))
          ($_ (nt:require woken-by-mail-during-a-sleep (nt:contains $output "NATIVE_WAKE_OK")))
          ($_ (nt:require every-channel-claim-held (nt:contains $output "NATIVE_MAIL_INSTANCE_OK")))
          ($_ (nt:require no-command-errors

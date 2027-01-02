@@ -48,6 +48,17 @@
    (nt:require an-answer-closes-only-its-own-single-input-message-in-its-own-chat
      (== ($arrival $elsewhere $own $still) ("active" "active" "addressed" "active"))))
 
+!(let* (($_ (tcf:accept-kind "terminal-task" "question" "message"))
+        ($_ (tcf:begin "terminal-task" "operator-event" none "terminal" none))
+        ($_ (tcf:link-inputs "terminal-task" ("mail:local")))
+        ($_ (turn:put "focus" "terminal-task"))
+        ($_ (turn:close-answered ("send" "mail:worker" "status") "MAILED worker id=a"))
+        ($_ (turn:close-answered ("send" "retry") "MAIL_UNAVAILABLE: no local terminal"))
+        ($before (thc:status "terminal-task"))
+        ($_ (turn:close-answered ("send" "ok") "MAILED terminal id=b")))
+   (nt:require only-a-terminal-receipt-addresses-its-request
+     (== ($before (thc:status "terminal-task")) ("active" "addressed"))))
+
 ; A turn that saw an incomplete context, as a degraded history reply does,
 ; never closes its message: only a complete one does.
 !(let* (($_ (tcf:start "degraded"))
@@ -355,4 +366,4 @@
    (nt:require a-failed-marking-never-fails-the-answered-turn
      (and (case $admitted (((1 $new) (not (== $new ""))) ($other False))) (== $observed 0))))
 
-!(let* (($_ (tcf:stop)) ($_ (nt:all-ran 19))) (println! UNIT_TURN_HOST_CLAIMS_OK))
+!(let* (($_ (tcf:stop)) ($_ (nt:all-ran 20))) (println! UNIT_TURN_HOST_CLAIMS_OK))

@@ -1271,6 +1271,37 @@ The transport byte cap is not a guarantee that the JSON codec accepts every
 body below it. Parser work and depth limits can reject a smaller body; these
 remain an explicit qualification limit for large contexts and replies.
 
+### Replies and watches in the default loop
+
+```metta
+(send "Here is the result.")
+(send "mail:reviewer" "Please check the result.")
+(watch "changes" "python3 -u changes.py")
+(watch "changes" "python3 -u changes.py" "reply")
+```
+
+A plain `send` answers the person. A terminal session replies to its own
+console. In Telegram the configured primary chat takes precedence over
+the last personal chat. Address other destinations explicitly with
+`terminal`, `telegram:CHAT_ID`, `mail:NAME`, `mail:ACCOUNT/AGENT`, or the
+configured `irc` or `mattermost` channel. The older `mail-send` and
+`send-telegram-chat` commands still work. Acceptance into an inbox or
+outgoing queue does not establish that somebody read the message.
+
+A watch runs a foreground command in the project. Flush each report as
+one newline-terminated UTF-8 line on standard output. Put diagnostics on
+standard error. By default a line wakes the agent with an observation.
+For direct reporting, supply a destination as for `send`. The special
+destination `reply` binds the person's address when the watch starts.
+A line then goes there without a model call. Only select direct reporting
+for output intended for that recipient.
+
+Reusing a name replaces the watch. The agent resumes registered watches
+on restart, so the program should retain any source position it needs.
+An observed exit ends the watch and reports its status. Use `jobs` to
+find the job ID, `job-output` to inspect output and the latest receipt,
+and `job-stop` to withdraw it. An ordinary `background` job runs once.
+
 ### Provider calls and tools
 
 The native Responses decoder accepts JSON replies and collected SSE bodies. It

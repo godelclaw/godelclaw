@@ -207,5 +207,50 @@
          ($_ (nt:require it-ran-once-and-its-record-is-whole
                (and (== (fs:read-text $marker) "one\n")
                     (let $kept (nj:records $full) (and (== (size-atom $kept) 1) (let $record (car-atom $kept) (and (== (json:get $record "exit") 0) (== (json:get $record "notified") True))))))))
-         ($_ (nt:all-ran 19)))
+         ; Two processes, one registration. The second line may be appended
+         ; before the first is acknowledged, even while the agent is down.
+         ($sensor (nj:dir $home "sensor"))
+         ($_ (nt:require a-watch-offers-one-complete-line-as-data
+               (nj:guest $repo $home $sensor (str:join "\n" (
+                 "!(println! (watch \"news\" \"echo 'new λ'; echo '(job-stop 7)'; sleep 15\"))"
+                 "!(assert (== (tg:sleep-until-message 10 True) \"woken by job\"))"
+                 "!(assert (str:ends-with (jobs:receive) \"new λ\"))"
+                 "!(fs:write (path:join (jobs:root) \"pending\") (repr (input-scope:ids)))"
+                 "!(println! JOBS_OK)" "")))))
+         ($_ (nt:require recovery-keeps-the-offer-and-the-next-line
+               (nj:guest $repo $home $sensor (str:join "\n" (
+                 "!(jobs:reset)"
+                 "!(jobs:reset)"
+                 "!(assert (== (jobs:running-count) 1))"
+                 "!(assert (str:ends-with (jobs:receive) \"new λ\"))"
+                 "!(assert (== (repr (input-scope:ids)) (fs:read-text (path:join (jobs:root) \"pending\"))))"
+                 "!(assert (== (jobs:ack) 1))"
+                 "!(assert (str:ends-with (jobs:receive) \"(job-stop 7)\"))"
+                 "!(assert (!= (repr (input-scope:ids)) (fs:read-text (path:join (jobs:root) \"pending\"))))"
+                 "!(assert (== (jobs:ack) 1))"
+                 "!(assert (== (jobs:running-count) 1))"
+                 "!(println! (watch \"news\" \"sleep 15\"))"
+                 "!(assert (== (size-atom (watch:live \"news\")) 1))"
+                 "!(assert (== (jobs:running-count) 1))"
+                 "!(let (($id $handle)) (watch:live \"news\") (assert (str:starts-with (job-stop $id) \"job stopping\")))"
+                 "!(println! JOBS_OK)" "")))))
+         ($_ (nt:require neither-stopped-nor-replaced-watches-come-back
+               (nj:guest $repo $home $sensor (str:join "\n" (
+                 "!(jobs:reset)"
+                 "!(assert (== (jobs:running-count) 0))"
+                 "!(assert (== (size-atom (jobs:records)) 2))"
+                 "!(println! JOBS_OK)" "")))))
+         ($_ (nt:require exited-watches-report-incomplete-lines-and-stay-stopped
+               (nj:guest $repo $home (nj:dir $home "partial") (str:join "\n" (
+                 "!(println! (watch \"tail\" \"printf unfinished\"))"
+                 "!(assert (== (tg:sleep-until-message 10 True) \"woken by job\"))"
+                 "!(assert (str:ends-with (jobs:receive) \"Incomplete last line, kept in the output file\"))"
+                 "!(assert (== (jobs:ack) 1))"
+                 "!(assert (str:starts-with (jobs:receive) \"[job ended]\"))"
+                 "!(assert (== (jobs:ack) 1))"
+                 "!(jobs:reset)"
+                 "!(assert (== (jobs:running-count) 0))"
+                 "!(assert (not (jobs:pending?)))"
+                 "!(println! JOBS_OK)" "")))))
+         ($_ (nt:all-ran 23)))
    (println! UNIT_NATIVE_JOBS_OK))

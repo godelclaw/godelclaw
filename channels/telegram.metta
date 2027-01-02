@@ -654,6 +654,8 @@
      (let ($seq $task $chat $text $bot $tier $uid) $head
        (if (== $tail ()) ($seq) (tg:last-seq $tail)))))
 
+(= (tg:private? $chat)
+   (and (!= $chat "") (not (str:starts-with $chat "-"))))
 (= (tg:apply-route $routed)
    (case $routed
      ((() True)
@@ -662,7 +664,8 @@
       ((runtime $tier)
        (let $a (tg:set last-human 1) (let $b (tg:set last-tier $tier) True)))
       (($chat $bot $tier)
-       (let $a (tg:set reply-chat $chat)
+       (let* (($a (tg:set reply-chat $chat))
+              ($_ (if (or $bot (not (tg:private? $chat))) () (tg:set personal-chat $chat))))
          (let $p (tg:publish "reply_chat" $chat)
            (let $b (tg:set last-human (if $bot 0 1))
              (let $c (tg:set last-tier (if $bot "full" $tier)) True))))))))
@@ -1395,10 +1398,10 @@
      (if (not (== $primary ""))
        (let $known (tg:chat-title $primary)
          (let $title (if (== $known $primary) "your main Telegram chat" (str:join "" ("the Telegram chat " $known)))
-           (format-args "(send \"...\") goes to {} (id {}); (send-telegram-chat \"id\" \"...\") goes to any other." ($title $primary))))
-       (let $current (tg:get reply-chat "")
+           (format-args "(send \"...\") goes to {} (id {}); (send \"telegram:id\" \"...\") goes to any other." ($title $primary))))
+       (let $current (tg:get personal-chat "")
          (if (== $current "") ""
-           (format-args "(send \"...\") goes to the Telegram chat you were last written in (id {}); (send-telegram-chat \"id\" \"...\") goes to any other." ($current)))))))
+           (format-args "(send \"...\") goes to your last personal Telegram chat (id {}); (send \"telegram:id\" \"...\") goes to any other." ($current)))))))
 
 (= (tg:conversation-window $max-events)
    (tg:conversation-window-for $max-events ""))

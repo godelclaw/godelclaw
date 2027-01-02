@@ -829,6 +829,7 @@
    (progn
      (initMemory)
      (initChannels)
+     (jobs:reset)
      (println! (ga:kernel-pass))
      (let $initial (initLoop)
        (if (system:env-nonempty? "GODELCLAW_CHAT")
