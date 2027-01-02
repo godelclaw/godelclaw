@@ -4,7 +4,7 @@ A build fails because its cache is disabled. Next time, an unrelated
 file has changed. Is the old failure still useful? What if the cache
 came back, or the new task can proceed without it?
 
-The [Lean model](https://github.com/godelclaw/MeTTapedia/blob/63e84e44b125023a40a979c9e855d8be5ab5ebe7/lean/mettapedia/Mettapedia/CognitiveArchitecture/RecurringDecision.lean)
+The [Lean model](https://github.com/godelclaw/MeTTapedia/blob/5638189481d8426707d22d874f3957817d2274c2/lean/mettapedia/Mettapedia/CognitiveArchitecture/RecurringDecision.lean)
 keeps the first successful **or inconclusive** check in a fixed order.
 It permits skipping a pure check only when the old diagnosis still
 establishes failure for this goal, this action and this snapshot. The
@@ -150,8 +150,8 @@ requires three correct replies. For top two we rank distinct proposals
 by support, break ties by worker slot and try up to two. With five replies
 and at least two correct, the top two must include the answer. When all
 five can be wrong, agreement alone offers no such guarantee. See
-[VerifiedTeam](https://github.com/godelclaw/MeTTapedia/blob/63e84e44b125023a40a979c9e855d8be5ab5ebe7/lean/mettapedia/Mettapedia/CognitiveArchitecture/VerifiedTeam.lean)
-and the [sharp bound on checks](https://github.com/godelclaw/MeTTapedia/blob/63e84e44b125023a40a979c9e855d8be5ab5ebe7/lean/mettapedia/Mettapedia/CognitiveArchitecture/TeamChecks.lean).
+[VerifiedTeam](https://github.com/godelclaw/MeTTapedia/blob/5638189481d8426707d22d874f3957817d2274c2/lean/mettapedia/Mettapedia/CognitiveArchitecture/VerifiedTeam.lean)
+and the [sharp bound on checks](https://github.com/godelclaw/MeTTapedia/blob/5638189481d8426707d22d874f3957817d2274c2/lean/mettapedia/Mettapedia/CognitiveArchitecture/TeamChecks.lean).
 
 ### What happened on the repair tasks?
 
@@ -189,6 +189,49 @@ solo proposals covered 90. The five concurrent proposals also reached
 90 in combination. This is a replay on boundary-heavy templates.
 The control computes a failing input even when the model did not see
 one. Its cost is outside the latency table.
+
+### Can a weaker model's mistakes improve the tests?
+
+Try the original failing input on each proposed repair. It can eliminate
+bad edits, but passing it can leave an error one input away. For example,
+a strict majority of 28 requires 15. The candidates in pack 28 included
+28, 14 and 15. Requiring rejection of 14 votes lets threshold 28 through.
+Also requiring acceptance of 15 votes singles out 15.
+
+For each template, try adding the previous input, the next input, 0
+or 127. Discard a choice if both tests pass on a known wrong edit.
+Using the five concurrent 3B replies without hints on packs 0–19 left
+a single rule for each template. In template order the rules were
+next, next, previous, next and 127. The analogous 7B replies alone left
+all four choices open for cycling through IDs. An ambiguous choice
+does not justify substituting a smaller test suite.
+
+With those rules frozen, replay the five concurrent 7B replies without
+hints on packs 20–39. Check distinct proposals in order of decreasing
+support, breaking ties by worker slot. Stop at the first one that passes.
+
+| Rule | Correct | Wrong | Unanswered | Input comparisons |
+|---|---:|---:|---:|---:|
+| At least three matching replies | 15 | 81 | 4 | 0 |
+| Original failure only | 28 | 33 | 39 | 131 |
+| Original failure plus one learned test | 29 | 0 | 71 | 218 |
+| All inputs, stopping at first mismatch | 29 | 0 | 71 | 6,353 |
+
+One of the 33 wrong selections hid a correct proposal. In the other
+32 cases no worker had the answer. See the [coverage bound](https://github.com/godelclaw/MeTTapedia/blob/5638189481d8426707d22d874f3957817d2274c2/lean/mettapedia/Mettapedia/CognitiveArchitecture/VerifiedTeam.lean#L165-L233).
+The counts assume the original failure is known. Finding it from scratch
+adds 2,424 comparisons to either strategy that uses it. The replay
+charges another 5,661 comparisons once to learn the tests from the 3B
+records, including finding those initial failures. At this workload,
+one use costs 8,303 comparisons including setup. Two similar uses would
+cost 10,945 versus 12,706 for two full scans. This estimate excludes
+model calls and the separate exhaustive audit.
+
+This is an exploratory replay of existing data. The audit checks
+agreement with the full specification on all 100 candidate constants
+for every recorded repair. Changing the allowed edits can invalidate
+the tests. For example, a special case returning true at zero votes
+would pass both majority tests above. No timing saving was measured.
 
 ### What happened on the route tasks?
 
@@ -239,7 +282,7 @@ unhinted solo proposals covered 84, and with five concurrent proposals
 
 ## Reproduce the measurements
 
-Check out [the matching MeTTapedia sources](https://github.com/godelclaw/MeTTapedia/blob/63e84e44b125023a40a979c9e855d8be5ab5ebe7/lean/mettapedia/Mettapedia/CognitiveArchitecture)
+Check out [the matching MeTTapedia sources](https://github.com/godelclaw/MeTTapedia/blob/5638189481d8426707d22d874f3957817d2274c2/lean/mettapedia/Mettapedia/CognitiveArchitecture)
 and set `METTAPEDIA` to that repository root. Start in GödelClaw.
 
 ```sh
@@ -250,6 +293,7 @@ lake env lean --run "$study/TeamTrial.lean" show 0
 lake env lean --run "$study/TeamTrial.lean" repairs 0
 lake env lean --run "$study/TeamTrial.lean" audit "$study/measurements.tsv"
 lake env lean --run "$study/TeamTrial.lean" audit "$study/feedback.tsv"
+lake env lean --run "$study/TeamTrial.lean" probes "$study/measurements.tsv" "$study/feedback.tsv"
 ```
 
 To collect another series, use a local llama.cpp server with five

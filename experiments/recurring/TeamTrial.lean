@@ -117,6 +117,8 @@ def Repair.diagnostic (r : Repair) : String :=
   | none => "No failure."
   | some n => s!" At n={n} got {r.eval r.current n}, expected {r.expected n}."
 
+def repairRotation (p : Nat) := (3*p+1)%5
+
 def repairs (p : Nat) : List Repair :=
   let batch := 8 + (7*p+11) % 46
   let members := 12 + (13*p+27) % 75
@@ -139,7 +141,7 @@ def repairs (p : Nat) : List Repair :=
      fun x n => if x == 0 then 128 else first+n%x, width⟩,
     ⟨s!"min(n, ?)   // most of n jobs that can run now on {workers} free workers with {slots} slots each",
      workers, fun n => n - (n - workers*slots), fun x n => min n x, workers*slots⟩]
-  tests.rotateLeft ((3*p+1)%5)
+  tests.rotateLeft (repairRotation p)
 
 def repairPrompt (summary : Bool) (batch : List Repair) : String :=
   let rows := batch.zipIdx.map fun (r,i) =>
@@ -396,10 +398,130 @@ def audit (file : String) : IO Unit := do
   if edits > 0 then
     IO.println s!"Repairs including repeats: {simple}/{edits} local, {supplemented}/{edits} with proposals."
 
+/-- A second test chosen on packs 0–19. The rule sees only a template
+and the first failing input of the original program. -/
+inductive Probe | prev | next | low | high deriving Inhabited, Repr
+
+def Probe.atInput (rule : Probe) (f : Nat) : Nat :=
+  match rule with
+  | .prev => f - 1
+  | .next => min 127 (f + 1)
+  | .low => 0
+  | .high => 127
+
+def Repair.agrees (r : Repair) (n x : Nat) := r.eval x n == r.expected n
+
+structure Sample where
+  repair : Repair
+  template : Nat
+  failure : Nat
+  replies : List Nat
+
+/-- Only recorded constants go into the training set. The stored key
+is checked for drift and never used to choose the next test. -/
+def samples (file model : String) (start : Nat) : IO (Array Sample) := do
+  let mut seen : Array Nat := #[]
+  let mut jobs : Array Sample := #[]
+  for line in (← IO.FS.lines file) do
+    let row := line.splitOn "\t"
+    unless row.take 5 == [model, "repairs", "2048", "off", "five"] do continue
+    let some p := row[5]?.bind String.toNat? | throw (IO.userError "bad pack")
+    unless row.length == 12 && start ≤ p && p < start+20 && !seen.contains p do
+      throw (IO.userError s!"unexpected or duplicate pack {p}")
+    seen := seen.push p
+    let batch := repairs p
+    let votes := row[7]!.splitOn ","
+    unless String.join (batch.map fun r => digits r.solution) == row[6]! &&
+        votes.length == 5 && votes.all (fun v => v == "----------" ||
+          (v.length == 10 && v.toList.all Char.isDigit)) do
+      throw (IO.userError s!"bad data in pack {p}")
+    for (r, j) in batch.zipIdx do
+      let some f := r.firstFailure | throw (IO.userError "no failing input")
+      let xs := votes.filterMap fun v => ((v.drop (2*j)).take 2).toString.toNat?
+      jobs := jobs.push ⟨r, (j + repairRotation p) % 5, f, xs⟩
+  unless seen.size == 20 do throw (IO.userError s!"incomplete series for {model}")
+  return jobs
+
+/-- Number of input comparisons until the first passing proposal.
+Do not charge simulated checks of unreached proposals. -/
+def tryProbes (r : Repair) (ranked inputs : List Nat) : Option Nat × Nat := Id.run do
+  let mut cost := 0
+  for x in ranked do
+    let firstMismatch := inputs.findIdx fun n => !r.agrees n x
+    cost := cost + min inputs.length (firstMismatch + 1)
+    if firstMismatch == inputs.length then return (some x, cost)
+  return (none, cost)
+
+/-- An incorrect proposal passing at two inputs rules out the second
+input as a sufficient companion for the original failure. Return every
+remaining option so that ambiguity is visible. -/
+def learnProbes (jobs : Array Sample) : Array (List Probe) × Nat := Id.run do
+  let choices : List Probe := [.prev, .next, .low, .high]
+  let mut rules := Array.replicate 5 choices
+  let mut cost := 0
+  for ⟨r, k, f, xs⟩ in jobs do
+    cost := cost + f + 1
+    for x in xs.eraseDups do
+      cost := cost + 1
+      if r.agrees f x then
+        let (passed, tests) := tryProbes r [x] (List.range 128)
+        cost := cost + tests
+        if passed.isNone then
+          cost := cost + rules[k]!.length
+          rules := rules.set! k (rules[k]!.filter fun a => !r.agrees (a.atInput f) x)
+  return (rules, cost)
+
+/-- Rank distinct proposals by count, retaining slot order within a tie.
+Freeze the probes before checking transfer on the full candidate family. -/
+def replayProbes (rules : Array Probe) (jobs : Array Sample) (start : Nat) : IO Unit := do
+  let mut scores := Array.replicate 4 (0, 0, 0, 0)
+  let mut discovery := 0
+  let mut exposed := 0
+  let mut falsePasses := 0
+  for ⟨r, k, f, xs⟩ in jobs do
+    let probe := rules[k]!.atInput f
+    let paired := fun x => r.agrees f x && r.agrees probe x
+    unless (List.range 100).all (fun x => paired x == r.passes x) do
+      throw (IO.userError s!"failed transfer for {r.line}")
+    let ranked := xs.eraseDups.mergeSort (fun a b => xs.count a >= xs.count b)
+    discovery := discovery + f + 1
+    let trace : List VerifiedTeam.Check :=
+      ranked.map fun x => ⟨r.passes x, r.agrees f x⟩
+    if trace.any (·.right) then
+      let earlier := VerifiedTeam.Check.beforeFirst trace
+      exposed := exposed + earlier.length
+      falsePasses := falsePasses + earlier.countP (·.passed)
+    let picks := (ranked.find? (fun x => xs.count x >= 3), 0) ::
+      [[f], [f, probe], List.range 128].map (tryProbes r ranked)
+    for ((choice, cost), i) in picks.zipIdx do
+      let (yes, no, left, tests) := scores[i]!
+      let total := tests + cost
+      scores := scores.set! i (match choice with
+        | none => (yes, no, left+1, total)
+        | some x => if r.passes x then (yes+1, no, left, total) else (yes, no+1, left, total))
+  IO.println s!"Packs {start}–{start+19}   correct   wrong   unanswered   input checks"
+  for (label, y, n, u, work) in ["majority", "first failure", "two probes", "all inputs"].zip scores.toList do
+    IO.println s!"{label}\t{y}\t{n}\t{u}\t{work}"
+  IO.println s!"Finding the original failures separately took {discovery} checks."
+  IO.println s!"Before the first good edit, {falsePasses} of {exposed} wrong edits passed the first test."
+
+def compareProbes (first second : String) : IO Unit := do
+  let (choices, trainingCost) := learnProbes (← samples first "qwen2.5-3b" 0)
+  unless choices.all (fun xs => xs.length == 1) do
+    throw (IO.userError s!"no unique rule per template: {repr choices}")
+  let rules := choices.map List.head!
+  IO.println s!"Second probes from 3B in template order {repr rules}"
+  IO.println s!"Learning these rules including failure discovery took {trainingCost} input comparisons."
+  let early ← samples first "qwen2.5-7b" 0
+  IO.println s!"Options left using 7B alone {repr ((learnProbes early).1.map List.length)}"
+  replayProbes rules early 0
+  replayProbes rules (← samples second "qwen2.5-7b" 20) 20
+
 end Trial
 
 def main (args : List String) : IO Unit := do
   match args with
+  | ["probes",first,second] => Trial.compareProbes first second
   | ["audit",file] => Trial.audit file
   | [what,p] =>
     unless what == "show" || what == "repairs" do throw (IO.userError "use show or repairs")
@@ -419,4 +541,4 @@ def main (args : List String) : IO Unit := do
     let constrained := format == "letters" || format == "numbers"
     let fixes := format == "repairs" || format == "numbers"
     Trial.study ⟨p,model,t,constrained,fixes,cap⟩ n plan start
-  | _ => throw <| IO.userError "audit FILE | (show|repairs) PACK | PORT MODEL PACKS all|compare|feedback|solo|five|split|serial TIMEOUT_SECONDS plain|letters|repairs|numbers MAX_TOKENS [START]"
+  | _ => throw <| IO.userError "probes FIRST SECOND | audit FILE | (show|repairs) PACK | PORT MODEL PACKS all|compare|feedback|solo|five|split|serial TIMEOUT_SECONDS plain|letters|repairs|numbers MAX_TOKENS [START]"
