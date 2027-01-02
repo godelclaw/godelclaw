@@ -130,7 +130,8 @@
                       (if (and (== (sf:get $receipt "status" "") "accepted")
                                (and (== $name (str:concat $id ".json")) (== (sf:get $receipt "id" "") $id)))
                         (if (and (== (sf:get $record "recipient" "") (mail:name))
-                                 (== (str:join "" ((system:getenv-or-default "USER" "") "/" (sf:get $record "sender" ""))) (mail:terminal)))
+                                 (case (str:split "/" (mail:terminal))
+                                   ((($_ $client) (== $client (sf:get $record "sender" ""))) ($missing False))))
                           (channel:unpresented? (str:concat "mail:" $id)) False) False)) False)))
        (if $new True (channel:accepted? $dir (cdr-atom $names) $since)))))
 ; Keep a private cursor, never the received bodies. NEXT after a pending
@@ -254,7 +255,7 @@
       ((ViaTelegram $id) (if (== $key "") (tg:send-effect $body $id) (tg:send $body $id)))
       ((ViaChat $kind) (chat:send $kind $body))
       ($unknown (channel:missing $place)))))
-(= (channel:accepted? $result)
+(= (channel:positive-receipt? $result)
    (or (str:starts-with $result "MAILED ")
        (or (str:starts-with $result "sent message ") (str:starts-with $result "durably queued: "))))
 (= (send-telegram-chat $chat_id $msg)

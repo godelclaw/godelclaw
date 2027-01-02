@@ -161,7 +161,7 @@
            ((() ())
             (($marked)
              (let $result (channel:deliver $to $line $key)
-               (if (channel:accepted? $result)
+               (if (channel:positive-receipt? $result)
                  (watch:advance (jobs:set $r "receipt" (jobs:string $result)) $size $end)
                  (watch:offer $r $end (str:join "" ($unknown $result "\n" $line))))))))))))
 (= (watch:output $r $bytes)

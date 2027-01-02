@@ -134,7 +134,11 @@
 ; writes the names never decides anything.
 (= (tools:placed $command $pairs)
    (let* (($specs (tools:specs $command)) ($keys (map-atom $specs $spec (let $declared (tools:spec-name $spec) (tools:key $declared))))
-          ($given (filter-atom $pairs $pair (let (JsonPair $name $value) $pair (!= $value JsonNull)))) ($strange (tools:strange $given $keys)))
+          ($given (filter-atom $pairs $pair
+                    (let (JsonPair $name $value) $pair
+                      (and (!= $value JsonNull)
+                           (!= ($command $name $value) ("send" "place" (JsonString "")))))))
+          ($strange (tools:strange $given $keys)))
      (if (and (== $command "send") (== (tools:given $given "message") JsonNull))
        (tools:refused "send needs a message")
      (if (== $strange ()) (tools:ordered $command $specs $given)

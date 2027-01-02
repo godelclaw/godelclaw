@@ -39,6 +39,8 @@
         ($other False)))))
 !(nt:require a-destination-cannot-substitute-for-a-message
    (tt:writes "send" "{\"place\":\"terminal\"}" "(send (refused \"send needs a message\"))"))
+!(nt:require an-empty-optional-place-is-the-ordinary-reply
+   (tt:writes "send" "{\"message\":\"body\",\"place\":\"\"}" "(send \"body\")"))
 !(nt:require an-address-alone-is-never-inferred-to-be-a-message
    (tt:writes "send" "{\"to\":\"mail:peer\"}" "(send (refused \"send needs a message\"))"))
 !(nt:require historical-tools-replay-as-commands
@@ -508,4 +510,4 @@
 !(let* (($_ (tools:begin "kimi:k3.1-pro")) ($each (map-atom (thought another own) $kind (tt:keeps $kind "ls"))) ($_text (tools:begin "syn:large:text")))
    (nt:require in-text-nothing-of-what-is-kept-counts (nt:equal (map-atom $each $kept (tools:size $kept)) (0 0 0))))
 
-!(let* (($_ (tools:begin "syn:large:text")) ($_ (nt:all-ran 65))) (println! UNIT_TOOL_TURNS_OK))
+!(let* (($_ (tools:begin "syn:large:text")) ($_ (nt:all-ran 66))) (println! UNIT_TOOL_TURNS_OK))

@@ -1096,10 +1096,11 @@
           ($result (collapse (once (catch (tg:rest-check $deadline $seconds $enabled $ms))))))
      (case $result
        (((idle:waiting)
-         (if (== $to Synchronous)
-           (tg:recheck $armed $deadline $seconds $enabled $to (idle:wait $armed $ms $enabled))
-           (reactor:park (idle:interest $armed $enabled) $ms
-             (|-> ($notice) (tg:recheck $armed $deadline $seconds $enabled $to $notice)))))
+         (let $wait (if (and $enabled (watch:again?)) 0 $ms)
+           (if (== $to Synchronous)
+             (tg:recheck $armed $deadline $seconds $enabled $to (idle:wait $armed $wait $enabled))
+             (reactor:park (idle:interest $armed $enabled) $wait
+               (|-> ($notice) (tg:recheck $armed $deadline $seconds $enabled $to $notice))))))
         (((Error $where $why)) (tg:leave $armed $to (WatchFailed ($where $why))))
         (($wake) (tg:leave $armed $to $wake))
         ($missing (tg:leave $armed $to (WatchFailed no-channel-result)))))))
