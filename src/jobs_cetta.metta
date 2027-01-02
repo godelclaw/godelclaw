@@ -142,7 +142,9 @@
               ($with-code (jobs:set $with-state "exit" (jobs:number $code)))
               ($with-time (jobs:set $with-code "ended" (jobs:number (system:wall-time))))
               ($stopped (if (jobs:stop-requested? $id) (jobs:set $with-time "stop_requested" (JsonBool True)) $with-time))
-              ($next (jobs:set $stopped "notified" (JsonBool False))))
+              ; Replacing or withdrawing a watch is already known to the caller.
+              ($own (and (jobs:stop-requested? $id) (!= (watch:name $record) "")))
+              ($next (jobs:set $stopped "notified" (JsonBool $own))))
          (case (catch (jobs:save $next))
            ((("written" $_ $_ $_ $_)
              (progn (io:poll $handle)

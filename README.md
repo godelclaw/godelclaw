@@ -1281,8 +1281,8 @@ remain an explicit qualification limit for large contexts and replies.
 ```
 
 A plain `send` answers the person. A terminal session replies to its own
-console. In Telegram the configured primary chat takes precedence over
-the last personal chat. Address other destinations explicitly with
+console. A private Telegram request keeps its own address. Autonomous messages
+use the configured primary chat when available. Address other destinations explicitly with
 `terminal`, `telegram:CHAT_ID`, `mail:NAME`, `mail:ACCOUNT/AGENT`, or the
 configured `irc` or `mattermost` channel. The older `mail-send` and
 `send-telegram-chat` commands still work. Acceptance into an inbox or
@@ -1300,7 +1300,8 @@ Reusing a name replaces the watch. The agent resumes registered watches
 on restart, so the program should retain any source position it needs.
 An observed exit ends the watch and reports its status. Use `jobs` to
 find the job ID, `job-output` to inspect output and the latest receipt,
-and `job-stop` to withdraw it. Both accept the watch name or job ID. An ordinary `background` job runs once.
+and `job-stop` to withdraw it. Both accept the watch name or job ID.
+An ordinary `background` job runs once.
 
 ### Provider calls and tools
 

@@ -1407,8 +1407,8 @@
    (let $primary (tg:primary)
      (if (not (== $primary ""))
        (let $known (tg:chat-title $primary)
-         (let $title (if (== $known $primary) "your main Telegram chat" (str:join "" ("the Telegram chat " $known)))
-           (format-args "Main Telegram chat {} (id {}). Use (send \"telegram:id\" \"...\") for an explicit chat." ($title $primary))))
+         (let $title (if (== $known $primary) "" (str:concat " " $known))
+           (format-args "Main Telegram chat{} (id {}). Use (send \"telegram:id\" \"...\") for an explicit chat." ($title $primary))))
        (let $current (tg:get personal-chat "")
          (if (== $current "") ""
            (format-args "Last personal Telegram chat (id {}). Use (send \"telegram:id\" \"...\") for an explicit chat." ($current)))))))
